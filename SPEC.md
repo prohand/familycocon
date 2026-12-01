@@ -1195,3 +1195,29 @@ Corrigé, avec un test par point :
 Non corrigé (choix à faire) : supprimer une récurrence de virement « avec
 les opérations passées » efface aussi les revenus déjà reçus au commun ;
 la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
+
+## Espace enfants : mission « pas faite », validation directe (01/12/2026)
+- Sur l'espace d'un enfant, un parent touche « 😕 Pas faite » sous une
+  mission du jour ni cochée ni validée (à faire ou à refaire) : des étoiles
+  sont retirées (par défaut celles de la mission, de 1 à 20 au choix ;
+  `POST /enfants/missions/{id}/pasfaite`).
+- Le retrait est une ligne de `etoiles_bonus` (négative, motif « Pas faite :
+  titre »), reliée à la mission et à sa période (migration 0057 :
+  `mission_id`, `occurrence`, index unique) : une seule fois par période,
+  double envoi sans effet. Il apparaît dans l'historique.
+- Jamais sous zéro : s'il manque des étoiles, on retire ce qu'il reste
+  (« il n'en restait que 2 ») ; à 0 étoile, refusé. Solde lu et retrait
+  écrit dans une transaction.
+- La carte affiche « 😕 Pas faite : −N ⭐ » ; l'enfant ne peut plus la cocher
+  pour cette période. « ↩ Annuler » (parent) rend les étoiles
+  (`POST /enfants/missions/{id}/pasfaite/annuler`).
+- Une mission cochée (à valider) ne peut pas être marquée pas faite : le
+  parent la met d'abord « À refaire ». L'enfant et les parents sont
+  prévenus.
+- Validation directe : sous une mission à faire ou à refaire, un parent
+  touche « ✓ Faite : +N ⭐ » (il l'a vue faite) : la mission est validée
+  sans que l'enfant la coche, étoiles gagnées tout de suite
+  (`POST /enfants/missions/{id}/valider`, requête `ValiderDirectement`).
+  Valide aussi une mission « à valider ». Rien si elle est déjà validée
+  (double envoi) ou marquée pas faite. L'enfant et les parents sont
+  prévenus (« Bravo Léa ! +3 ⭐ »).

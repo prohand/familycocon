@@ -111,6 +111,132 @@ func (m *Module) annuler(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	m.renvoyer(w, r, c, mi.EnfantID)
 }
 
+// validerDirect : un parent valide une mission du jour sans attendre que
+// l'enfant la coche (il l'a vue faite) : les étoiles sont gagnées tout de
+// suite, comme une mission validée.
+func (m *Module) validerDirect(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	ctx := r.Context()
+	mi, err := m.mission(r, c)
+	if err != nil {
+		m.a.Echec(w, r, http.StatusNotFound, "Mission introuvable.")
+		return
+	}
+	cle, due := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	if !due {
+		m.a.Echec(w, r, http.StatusBadRequest, "Cette mission n'est pas pour aujourd'hui.")
+		return
+	}
+	n, err := m.a.Q.ValiderDirectement(ctx, donnees.ValiderDirectementParams{Occurrence: cle, Le: time.Now().Unix(),
+		Par: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, MissionID: mi.ID, FamilleID: c.Famille.ID})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	// n = 0 : déjà validée (double envoi) ou marquée « pas faite » : la
+	// page rechargée montre le bon état.
+	if n > 0 {
+		enfant := m.nomEnfant(r, c, mi.EnfantID)
+		m.a.PublierPour(c, mod, fmt.Sprintf("Bravo %s ! +%d ⭐ pour « %s »", enfant, mi.Etoiles, mi.Titre), append(m.a.Parents(ctx, c), mi.EnfantID))
+		appli.Notifier(w, fmt.Sprintf("+%d ⭐ pour %s", mi.Etoiles, enfant), false)
+	}
+	m.renvoyer(w, r, c, mi.EnfantID)
+}
+
+// pasFaite : un parent marque « pas faite » une mission du jour que
+// l'enfant n'a pas faite : des étoiles lui sont retirées (par défaut, celles
+// que la mission rapporte). Le solde ne passe jamais sous zéro : s'il manque
+// des étoiles, on retire ce qu'il reste. Une seule fois par période.
+func (m *Module) pasFaite(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	ctx := r.Context()
+	mi, err := m.mission(r, c)
+	if err != nil {
+		m.a.Echec(w, r, http.StatusNotFound, "Mission introuvable.")
+		return
+	}
+	cle, due := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	if !due {
+		m.a.Echec(w, r, http.StatusBadRequest, "Cette mission n'est pas pour aujourd'hui.")
+		return
+	}
+	// Nombre d'étoiles à retirer : celles de la mission si rien n'est donné.
+	n := mi.Etoiles
+	if v := strings.TrimSpace(r.PostFormValue("etoiles")); v != "" {
+		n, err = strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 || n > bonusMax {
+			m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("De 1 à %d étoiles.", bonusMax))
+			return
+		}
+	}
+	enfant := m.nomEnfant(r, c, mi.EnfantID)
+	// Solde lu et retrait écrit dans une transaction : deux retraits en même
+	// temps ne font pas passer le solde sous zéro.
+	retirees, fait, plusRien := int64(0), int64(0), false
+	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		g, err := q.EtoilesGagnees(ctx, mi.EnfantID)
+		if err != nil {
+			return err
+		}
+		e, err := q.EtoilesEchangees(ctx, mi.EnfantID)
+		if err != nil {
+			return err
+		}
+		b, err := q.EtoilesBonus(ctx, mi.EnfantID)
+		if err != nil {
+			return err
+		}
+		retirees = min(n, g+b-e.Depensees-e.Reservees)
+		if retirees <= 0 {
+			plusRien = true
+			return nil
+		}
+		fait, err = q.MarquerPasFaite(ctx, donnees.MarquerPasFaiteParams{
+			Etoiles: -retirees, Motif: "Pas faite : " + mi.Titre, Par: sql.NullInt64{Int64: c.Membre.ID, Valid: true},
+			Le: time.Now().Unix(), Occurrence: sql.NullString{String: cle, Valid: true}, MissionID: mi.ID, FamilleID: c.Famille.ID,
+		})
+		return err
+	})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if plusRien {
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("%s n'a pas d'étoile à retirer.", enfant))
+		return
+	}
+	// fait = 0 : déjà marquée, ou cochée / validée entre-temps : la page
+	// rechargée montre le bon état.
+	if fait > 0 {
+		m.a.PublierPour(c, mod, fmt.Sprintf("%s : « %s » %s pas faite : −%d ⭐", enfant, mi.Titre, mi.Emoji, retirees), append(m.a.Parents(ctx, c), mi.EnfantID))
+		texte := fmt.Sprintf("−%d ⭐ pour %s", retirees, enfant)
+		if retirees < n {
+			texte += fmt.Sprintf(" (il n'en restait que %d)", retirees)
+		}
+		appli.Notifier(w, texte, false)
+	}
+	m.renvoyer(w, r, c, mi.EnfantID)
+}
+
+// annulerPasFaite : le parent s'est trompé, les étoiles sont rendues.
+func (m *Module) annulerPasFaite(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	mi, err := m.mission(r, c)
+	if err != nil {
+		m.a.Echec(w, r, http.StatusNotFound, "Mission introuvable.")
+		return
+	}
+	cle, _ := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	n, err := m.a.Q.AnnulerPasFaite(r.Context(), donnees.AnnulerPasFaiteParams{MissionID: sql.NullInt64{Int64: mi.ID, Valid: true},
+		Occurrence: sql.NullString{String: cle, Valid: true}, FamilleID: c.Famille.ID})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if n > 0 {
+		m.a.PublierPour(c, mod, fmt.Sprintf("%s : étoiles rendues pour « %s » %s", m.nomEnfant(r, c, mi.EnfantID), mi.Titre, mi.Emoji), append(m.a.Parents(r.Context(), c), mi.EnfantID))
+		appli.Notifier(w, "Étoiles rendues", false)
+	}
+	m.renvoyer(w, r, c, mi.EnfantID)
+}
+
 // decider : un parent valide (les étoiles sont gagnées) ou refuse.
 func (m *Module) decider(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()

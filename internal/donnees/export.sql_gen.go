@@ -405,7 +405,7 @@ func (q *Queries) ExportEcheances(ctx context.Context, familleID int64) ([]Echea
 }
 
 const exportEtoilesBonus = `-- name: ExportEtoilesBonus :many
-SELECT id, famille_id, enfant_id, etoiles, motif, par, le FROM etoiles_bonus WHERE famille_id = ?
+SELECT id, famille_id, enfant_id, etoiles, motif, par, le, mission_id, occurrence FROM etoiles_bonus WHERE famille_id = ?
 `
 
 func (q *Queries) ExportEtoilesBonus(ctx context.Context, familleID int64) ([]EtoilesBonus, error) {
@@ -425,6 +425,8 @@ func (q *Queries) ExportEtoilesBonus(ctx context.Context, familleID int64) ([]Et
 			&i.Motif,
 			&i.Par,
 			&i.Le,
+			&i.MissionID,
+			&i.Occurrence,
 		); err != nil {
 			return nil, err
 		}
