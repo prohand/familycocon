@@ -1,0 +1,41 @@
+{{define "contenu"}}
+{{/* Visionneuse d'une pièce jointe (appli.VueVisionneuse) : dans la page de
+     l'appli, avec « ✕ Fermer » (retour à la note, la tâche…) et
+     « Télécharger ». PDF : dessiné page par page par PDF.js (app.js). */}}
+{{with .Donnees}}
+<section class="visionneuse-barre">
+  <a class="bouton petit secondaire" href="{{.Retour}}">✕ Fermer</a>
+  <h1 class="visionneuse-titre">{{or .Icone "📎"}} <span class="nom-joint">{{.Nom}}</span></h1>
+  <a class="bouton petit secondaire" href="{{.Charger}}" download aria-label="Télécharger {{.Nom}}">⬇️</a>
+</section>
+{{if eq .Genre "pdf"}}
+<div class="visionneuse-pdf" data-pdf="{{.Fichier}}">
+  <p class="aide" data-pdf-etat>Ouverture du PDF…</p>
+</div>
+{{else if eq .Genre "image"}}
+<div class="carte visionneuse-image"><img src="{{.Fichier}}" alt="{{.Nom}}"></div>
+{{else if eq .Genre "courriel"}}
+  {{- $date := .Date}}
+  {{- with .Courriel}}
+<article class="carte courriel">
+  <h2 class="sous-titre">{{if .Objet}}{{.Objet}}{{else}}(sans objet){{end}}</h2>
+  <dl class="entetes-courriel">
+    {{- if .De}}<dt>De</dt><dd>{{.De}}</dd>{{end}}
+    {{- if .A}}<dt>À</dt><dd>{{.A}}</dd>{{end}}
+    {{- if .Cc}}<dt>Copie</dt><dd>{{.Cc}}</dd>{{end}}
+    {{- if $date}}<dt>Date</dt><dd>{{$date}}</dd>{{end}}
+  </dl>
+  {{- if .Pieces}}
+  <p class="aide">📎 Joints au message : {{range $i, $p := .Pieces}}{{if $i}}, {{end}}{{$p}}{{end}} <small>(téléchargez le message pour les ouvrir)</small></p>
+  {{- end}}
+  <div class="texte-courriel">{{if .Texte}}{{.Texte}}{{else}}<em>Message sans texte.</em>{{end}}</div>
+  {{- if .Coupe}}<p class="aide">Message long : la suite est dans le fichier téléchargé.</p>{{end}}
+</article>
+  {{- else}}
+<p class="carte">Ce message ne peut pas être lu ici : téléchargez-le avec ⬇️.</p>
+  {{- end}}
+{{else}}
+<p class="carte">Ce fichier ne s'ouvre pas dans l'appli : <a href="{{.Charger}}" download>le télécharger</a>.</p>
+{{end}}
+{{end}}
+{{end}}

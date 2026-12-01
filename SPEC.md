@@ -1246,3 +1246,34 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   10 Mo (évite un long envoi refusé à la fin sur un téléphone).
 - Les formulaires de modification ne changent pas (le bloc « 📎 Pièces
   jointes » reste en dessous).
+
+## Visionneuse des pièces jointes ; courriels .eml (01/12/2026)
+- Constat (iPhone, appli sur l'écran d'accueil via Firefox) : un PDF
+  ouvert depuis l'appli n'avait pas de croix pour le fermer (nouvel
+  onglet, sans la barre de l'appli).
+- `GET /joints/{id}/voir?retour=…` : la pièce dans une page de l'appli,
+  avec « ✕ Fermer » (retour à la note, la tâche… ; adresse de ce site
+  seulement, sinon l'accueil) et « ⬇️ » (télécharger : `?telecharger=1`,
+  toujours en pièce jointe). Mêmes droits que le téléchargement.
+  - PDF : dessiné page par page dans le téléphone par **PDF.js 5.7.284**
+    (build « legacy », Mozilla, Apache-2.0 ; décodeurs d'images OpenJPEG
+    BSD-2, JBIG2 de PDFium BSD-3, qcms MIT). Un PDF dans un cadre ne montre
+    que sa 1re page sur iPhone (bogue connu de Safari) : PDF.js est la seule
+    façon fiable. Fichiers dans `web/ocr/pdfjs57/` (~680 Ko compressés),
+    servis comme le lecteur de tickets (`/ocr/…`, gzip, « immutable »,
+    WebAssembly permis dans le worker seulement), téléchargés à la
+    première ouverture d'un PDF. Le serveur ne charge rien en mémoire.
+    Seules les pages proches de l'écran sont dessinées (×1,5 pour zoomer,
+    2 500 px de large au plus), les autres effacées.
+  - Image (JPEG, PNG, GIF, WebP) : affichée dans la page.
+  - Courriel (.eml) : en-têtes (De, À, Copie, Date, Objet), texte, noms des
+    fichiers joints au message. Lu par le serveur (`internal/courriel`,
+    bibliothèque standard ; 4 Mo lus au plus, 100 000 caractères montrés ;
+    UTF-8, latin-1, latin-9, windows-1252). Un courriel HTML seulement est
+    réduit à son texte ; aucun HTML du message n'est jamais affiché.
+  - Autres (Word, Excel, ZIP…) : téléchargés directement (lien `download`).
+- `.eml` accepté (10 Mo, comme les autres) : texte qui commence par un
+  en-tête (« Nom: … » ou la ligne « From … » d'une boîte mbox) ; une page
+  web renommée est refusée. Téléchargé en `message/rfc822`, `nosniff`.
+- Coût : binaire +0,7 Mo (22,4 Mo, `-s -w`) ; RAM au démarrage inchangée
+  (45 Mio après 50 pages).

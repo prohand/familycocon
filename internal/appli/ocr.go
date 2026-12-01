@@ -26,6 +26,12 @@ import (
 // dans web/ocr/zxing316 (~420 Ko compressés), lancé dans le worker
 // lecteur.js : un iPhone n'a pas de lecteur de codes dans son navigateur.
 //
+// Et pour la visionneuse des pièces jointes : PDF.js 5.7 (Mozilla,
+// Apache-2.0 ; décodeurs d'images OpenJPEG, JBIG2 de PDFium et qcms, licences
+// BSD/MIT), dans web/ocr/pdfjs57 (~680 Ko compressés), téléchargé à la
+// première ouverture d'un PDF. Version « legacy » : marche aussi sur les
+// iPhone un peu anciens.
+//
 // Ces réponses autorisent WebAssembly ('wasm-unsafe-eval') : le lecteur
 // est un programme WebAssembly, lancé dans un « worker » dont la politique
 // de sécurité est celle de sa propre réponse. Le reste du site n'en a pas
@@ -39,7 +45,7 @@ var cspOCR = strings.Replace(csp, "script-src 'self'", "script-src 'self' 'wasm-
 // décompressés pour un client qui ne lit pas le gzip.
 func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 	nom := path.Clean("/" + r.PathValue("fichier"))[1:]
-	if !(strings.HasPrefix(nom, "v7/") || strings.HasPrefix(nom, "zxing316/")) || strings.Count(nom, "/") != 1 {
+	if !(strings.HasPrefix(nom, "v7/") || strings.HasPrefix(nom, "zxing316/") || strings.HasPrefix(nom, "pdfjs57/")) || strings.Count(nom, "/") != 1 {
 		http.NotFound(w, r)
 		return
 	}
@@ -76,7 +82,7 @@ func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	t := mime.TypeByExtension(path.Ext(nom))
-	if path.Ext(nom) == ".js" {
+	if path.Ext(nom) == ".js" || path.Ext(nom) == ".mjs" { // .mjs : module (PDF.js)
 		t = "text/javascript; charset=utf-8"
 	}
 	h.Set("Content-Type", t)

@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package courriel lit un message enregistré (.eml) pour le montrer dans
+// la visionneuse des pièces jointes : expéditeur, destinataires, date,
+// objet, texte, et le nom des fichiers joints au message. Bibliothèque
+// standard seulement. Le texte rendu est du texte brut (une version HTML
+// est réduite à son texte) : la page l'échappe, aucun HTML du message
+// n'est jamais affiché tel quel.
+package courriel
+
+import (
+	"bytes"
+	"encoding/base64"
+	"html"
+	"io"
+	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
+	"net/mail"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// Bornes : un message de 10 Mo (pièces comprises) n'est pas lu en entier.
+const (
+	lectureMax    = 4 << 20 // octets lus dans le fichier
+	texteMax      = 100_000 // caractères de texte montrés
+	profondeurMax = 6       // parties imbriquées
+	piecesMax     = 50
+)
+
+// Message : ce que la visionneuse montre.
+type Message struct {
+	De, A, Cc, Objet string
+	Date             time.Time
+	Texte            string   // texte brut
+	Pieces           []string // noms des fichiers joints au message
+	Coupe            bool     // texte trop long (ou message trop gros) : coupé
+}
+
+// Lire : le message, depuis le fichier .eml.
+func Lire(r io.Reader) (Message, error) {
+	var m Message
+	lr := &io.LimitedReader{R: r, N: lectureMax}
+	msg, err := mail.ReadMessage(lr)
+	if err != nil {
+		return m, err
+	}
+	m.De = entete(msg.Header.Get("From"))
+	m.A = entete(msg.Header.Get("To"))
+	m.Cc = entete(msg.Header.Get("Cc"))
+	m.Objet = entete(msg.Header.Get("Subject"))
+	if d, err := msg.Header.Date(); err == nil {
+		m.Date = d
+	}
+	var l lecteur
+	l.partie(msg.Header, msg.Body, 0)
+	switch {
+	case l.texte != "":
+		m.Texte = l.texte
+	case l.html != "":
+		m.Texte = TexteDeHTML(l.html)
+	}
+	m.Pieces = l.pieces
+	if utf8.RuneCountInString(m.Texte) > texteMax {
+		m.Texte = string([]rune(m.Texte)[:texteMax])
+		m.Coupe = true
+	}
+	if lr.N <= 0 {
+		m.Coupe = true
+	}
+	m.Texte = strings.TrimSpace(m.Texte)
+	return m, nil
+}
+
+// lecteur : parcourt les parties du message.
+type lecteur struct {
+	texte, html string
+	pieces      []string
+}
+
+// partie : une partie (ou le message lui-même) : texte, HTML, fichier
+// joint, ou plusieurs parties (multipart/...).
+func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int) {
+	get := func(k string) string {
+		if v := h[k]; len(v) > 0 {
+			return v[0]
+		}
+		return ""
+	}
+	typ, params, err := mime.ParseMediaType(get("Content-Type"))
+	if err != nil || typ == "" {
+		typ, params = "text/plain", map[string]string{}
+	}
+	disposition, dparams, _ := mime.ParseMediaType(get("Content-Disposition"))
+	nom := dparams["filename"]
+	if nom == "" {
+		nom = params["name"]
+	}
+	if strings.HasPrefix(typ, "multipart/") {
+		if profondeur >= profondeurMax || params["boundary"] == "" {
+			return
+		}
+		mr := multipart.NewReader(corps, params["boundary"])
+		for {
+			p, err := mr.NextRawPart()
+			if err != nil {
+				return
+			}
+			l.partie(p.Header, p, profondeur+1)
+		}
+	}
+	// Un fichier joint (ou une partie non textuelle) : son nom seulement.
+	if disposition == "attachment" || !strings.HasPrefix(typ, "text/") {
+		if nom != "" && len(l.pieces) < piecesMax {
+			l.pieces = append(l.pieces, entete(nom))
+		}
+		return
+	}
+	// Le premier texte et le premier HTML seulement (les autres parties
+	// textuelles : calendrier, vcard… sont sautées).
+	if (typ == "text/plain" && l.texte != "") || (typ == "text/html" && l.html != "") || (typ != "text/plain" && typ != "text/html") {
+		return
+	}
+	b, err := io.ReadAll(io.LimitReader(decodeur(get("Content-Transfer-Encoding"), corps), lectureMax))
+	if err != nil && len(b) == 0 {
+		return
+	}
+	s := versUTF8(b, params["charset"])
+	if typ == "text/plain" {
+		l.texte = s
+	} else {
+		l.html = s
+	}
+}
+
+// decodeur : base64 ou quoted-printable ; le reste est lu tel quel.
+func decodeur(encodage string, r io.Reader) io.Reader {
+	switch strings.ToLower(strings.TrimSpace(encodage)) {
+	case "base64":
+		// Le décodeur saute les retours à la ligne (\r, \n).
+		return base64.NewDecoder(base64.StdEncoding, r)
+	case "quoted-printable":
+		return quotedprintable.NewReader(r)
+	}
+	return r
+}
+
+// decodeurMots : les en-têtes encodés (« =?UTF-8?Q?=C3=A9t=C3=A9?= »).
+var decodeurMots = mime.WordDecoder{CharsetReader: func(charset string, r io.Reader) (io.Reader, error) {
+	b, err := io.ReadAll(io.LimitReader(r, 64<<10))
+	if err != nil {
+		return nil, err
+	}
+	return strings.NewReader(versUTF8(b, charset)), nil
+}}
+
+// entete : un en-tête lisible (mots encodés décodés, sans saut de ligne).
+func entete(v string) string {
+	if d, err := decodeurMots.DecodeHeader(v); err == nil {
+		v = d
+	}
+	v = strings.Join(strings.Fields(strings.ToValidUTF8(v, "�")), " ")
+	if utf8.RuneCountInString(v) > 1000 {
+		v = string([]rune(v)[:1000]) + "…"
+	}
+	return v
+}
+
+// windows1252 : les caractères 0x80 à 0x9F (le reste est comme latin-1).
+var windows1252 = [32]rune{
+	'€', '�', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '�', 'Ž', '�',
+	'�', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '�', 'ž', 'Ÿ',
+}
+
+// latin9 : les 8 caractères où iso-8859-15 diffère de latin-1.
+var latin9 = map[byte]rune{0xA4: '€', 0xA6: 'Š', 0xA8: 'š', 0xB4: 'Ž', 0xB8: 'ž', 0xBC: 'Œ', 0xBD: 'œ', 0xBE: 'Ÿ'}
+
+// versUTF8 : le texte dans le jeu de caractères annoncé, en UTF-8. Les
+// courriels français sont en UTF-8, latin-1, latin-9 ou windows-1252 ;
+// un autre jeu est lu comme de l'UTF-8 (caractères invalides remplacés).
+func versUTF8(b []byte, charset string) string {
+	switch strings.ToLower(strings.TrimSpace(charset)) {
+	case "iso-8859-1", "iso8859-1", "latin1", "latin-1", "windows-1252", "cp1252":
+		// Beaucoup de messages « latin-1 » sont en fait en windows-1252
+		// (€, guillemets, apostrophe courbe) : lus comme tels.
+		return huitBits(b, nil)
+	case "iso-8859-15", "iso8859-15", "latin9", "latin-9":
+		return huitBits(b, latin9)
+	}
+	return strings.ToValidUTF8(string(b), "�")
+}
+
+// huitBits : un octet = un caractère (latin-1, avec les caractères de
+// windows-1252 de 0x80 à 0x9F, et ceux de « autres » à leur place).
+func huitBits(b []byte, autres map[byte]rune) string {
+	var s strings.Builder
+	s.Grow(len(b) + len(b)/4)
+	for _, c := range b {
+		if r, ok := autres[c]; ok {
+			s.WriteRune(r)
+		} else if c >= 0x80 && c < 0xA0 {
+			s.WriteRune(windows1252[c-0x80])
+		} else {
+			s.WriteRune(rune(c))
+		}
+	}
+	return s.String()
+}
+
+// Réduction d'un HTML à son texte.
+var (
+	reBlocsCaches = regexp.MustCompile(`(?is)<(head|style|script|title)\b.*?</(head|style|script|title)\s*>`)
+	reCommentaire = regexp.MustCompile(`(?s)<!--.*?-->`)
+	reFinLigne    = regexp.MustCompile(`(?i)<br\s*/?>|</(p|div|tr|h[1-6]|li|table|blockquote|ul|ol)\s*>`)
+	rePuce        = regexp.MustCompile(`(?i)<li\b[^>]*>`)
+	reBalise      = regexp.MustCompile(`(?s)<[^>]*>`)
+	reBlancs      = regexp.MustCompile(`[ \t\x{00A0}]+`)
+	reLignesVides = regexp.MustCompile(`\n{3,}`)
+)
+
+// TexteDeHTML : le texte d'un courriel HTML (sans mise en forme).
+func TexteDeHTML(h string) string {
+	h = reBlocsCaches.ReplaceAllString(h, "")
+	h = reCommentaire.ReplaceAllString(h, "")
+	h = strings.ReplaceAll(h, "\r", "")
+	h = strings.ReplaceAll(h, "\n", " ")
+	h = rePuce.ReplaceAllString(h, "\n• ")
+	h = reFinLigne.ReplaceAllString(h, "\n")
+	h = reBalise.ReplaceAllString(h, "")
+	h = html.UnescapeString(h)
+	lignes := strings.Split(h, "\n")
+	for i, l := range lignes {
+		lignes[i] = strings.TrimSpace(reBlancs.ReplaceAllString(l, " "))
+	}
+	return strings.TrimSpace(reLignesVides.ReplaceAllString(strings.Join(lignes, "\n"), "\n\n"))
+}
+
+// reEntete : une ligne d'en-tête (« Nom: valeur »).
+var reEntete = regexp.MustCompile(`^[!-9;-~]+:`)
+
+// Debut : le début d'un fichier ressemble-t-il à un message (.eml) ?
+// Texte (ni binaire ni page web), qui commence par un en-tête (ou par la
+// ligne « From … » d'une boîte mbox).
+func Debut(b []byte) bool {
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
+	premiere, _, _ := bytes.Cut(b, []byte("\n"))
+	return reEntete.Match(premiere) || bytes.HasPrefix(premiere, []byte("From "))
+}

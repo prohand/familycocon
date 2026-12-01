@@ -14,6 +14,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"familycocon/internal/courriel"
 	"familycocon/internal/donnees"
 )
 
@@ -47,7 +49,7 @@ const (
 	JointsParObjet    = 20
 	JointsParFamille  = 2 << 30 // octets
 	nomJointMax       = 120     // caractères du nom d'origine
-	AccepteJoints     = ".pdf,.jpg,.jpeg,.png,.gif,.webp,.heic,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf,.zip"
+	AccepteJoints     = ".pdf,.jpg,.jpeg,.png,.gif,.webp,.heic,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf,.zip,.eml"
 	debutVerifieJoint = 512
 )
 
@@ -70,6 +72,7 @@ var (
 	estHEIC  = func(b []byte) bool { return len(b) >= 12 && string(b[4:8]) == "ftyp" }
 	estRTF   = func(b []byte) bool { return bytes.HasPrefix(b, []byte(`{\rtf`)) }
 	estTexte = func(b []byte) bool { return strings.HasPrefix(http.DetectContentType(b), "text/plain") }
+	estEML   = func(b []byte) bool { return estTexte(b) && courriel.Debut(b) }
 )
 
 // typesJoints : extension → type accepté.
@@ -94,6 +97,9 @@ var typesJoints = map[string]typeJoint{
 	".pptx": {"application/vnd.openxmlformats-officedocument.presentationml.presentation", "📽️", false, estZIP},
 	".odp":  {"application/vnd.oasis.opendocument.presentation", "📽️", false, estZIP},
 	".zip":  {"application/zip", "🗜️", false, estZIP},
+	// Courriel enregistré : texte qui commence par des en-têtes. Téléchargé
+	// tel quel (message/rfc822) ; la visionneuse en montre le texte.
+	".eml": {"message/rfc822", "✉️", false, estEML},
 }
 
 // DroitsJoints : ce membre voit-il l'objet, et peut-il y ajouter ou en
@@ -108,6 +114,19 @@ type Joint struct {
 	donnees.PiecesJointe
 	Icone       string
 	TailleTexte string // « 1,2 Mo »
+	// Visible : s'ouvre dans la visionneuse de l'appli (PDF, image,
+	// courriel) ; sinon, téléchargé.
+	Visible bool
+}
+
+// Adresse : le lien d'une pièce. PDF, image et courriel s'ouvrent dans la
+// visionneuse (« ✕ Fermer » ramène à retour) ; le reste est téléchargé.
+func (j Joint) Adresse(retour string) string {
+	id := strconv.FormatInt(j.ID, 10)
+	if j.Visible {
+		return "/joints/" + id + "/voir?retour=" + url.QueryEscape(retour)
+	}
+	return "/joints/" + id + "/" + url.PathEscape(j.Nom) + "?telecharger=1"
 }
 
 // VueJoints : le bloc « 📎 Pièces jointes » d'un objet (gabarit
@@ -123,7 +142,9 @@ type VueJoints struct {
 }
 
 func versJoint(p donnees.PiecesJointe) Joint {
-	return Joint{PiecesJointe: p, Icone: typesJoints[strings.ToLower(filepath.Ext(p.Nom))].icone, TailleTexte: TailleLisible(p.Taille)}
+	ext := strings.ToLower(filepath.Ext(p.Fichier))
+	t := typesJoints[ext]
+	return Joint{PiecesJointe: p, Icone: t.icone, TailleTexte: TailleLisible(p.Taille), Visible: t.ouvrir || ext == ".eml"}
 }
 
 // TailleLisible : « 850 Ko », « 1,2 Mo ».
@@ -160,6 +181,7 @@ func (a *App) JointsParObjet(ctx context.Context, c *Contexte, module string) (m
 
 func (a *App) routesJoints() {
 	a.Route("POST /joints/{module}/{objet}", "", Membre, a.envoyerJoints)
+	a.Route("GET /joints/{id}/voir", "", Membre, a.voirJoint)
 	a.Route("GET /joints/{id}/{nom}", "", Membre, a.telechargerJoint)
 	a.Route("POST /joints/{id}/supprimer", "", Membre, a.supprimerJoint)
 	a.AjouterMinute(a.menageJoints)
@@ -462,8 +484,10 @@ func (a *App) telechargerJoint(w http.ResponseWriter, r *http.Request, c *Contex
 	h.Set("Content-Type", p.Type)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "private, no-store")
+	// « ?telecharger=1 » (bouton « Télécharger » de la visionneuse) :
+	// toujours téléchargé.
 	disposition := "attachment"
-	if t.ouvrir {
+	if t.ouvrir && r.URL.Query().Get("telecharger") != "1" {
 		disposition = "inline"
 	}
 	if t.mime == "application/pdf" {
@@ -475,6 +499,59 @@ func (a *App) telechargerJoint(w http.ResponseWriter, r *http.Request, c *Contex
 	}
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": p.Nom}))
 	http.ServeContent(w, r, "", time.Unix(p.CreeLe, 0), f)
+}
+
+// VueVisionneuse : la page « joints/voir ».
+type VueVisionneuse struct {
+	Joint
+	Genre    string // pdf, image, courriel, autre
+	Fichier  string // adresse du fichier (ouvert dans le navigateur)
+	Charger  string // adresse pour le télécharger
+	Retour   string // « ✕ Fermer »
+	Courriel *courriel.Message
+	Date     string // date du courriel (« Mardi 1 décembre 2026 à 10:30 »)
+}
+
+// voirJoint : GET /joints/{id}/voir : la pièce dans une page de l'appli,
+// avec « ✕ Fermer » et « Télécharger ». Ouvert dans un nouvel onglet, un
+// PDF n'avait ni croix ni retour (appli installée sur l'écran d'accueil de
+// l'iPhone). PDF : dessiné par PDF.js dans le téléphone (app.js) ; image :
+// telle quelle ; courriel (.eml) : en-têtes et texte, lus par le serveur.
+func (a *App) voirJoint(w http.ResponseWriter, r *http.Request, c *Contexte) {
+	p, voir, _ := a.jointPermis(r, c)
+	if !voir {
+		a.Echec(w, r, http.StatusNotFound, "Pièce jointe introuvable.")
+		return
+	}
+	j := versJoint(p)
+	base := "/joints/" + strconv.FormatInt(p.ID, 10) + "/" + url.PathEscape(p.Nom)
+	v := VueVisionneuse{Joint: j, Fichier: base, Charger: base + "?telecharger=1", Retour: retourSur(r.URL.Query().Get("retour"))}
+	ext := strings.ToLower(filepath.Ext(p.Fichier))
+	switch {
+	case ext == ".pdf":
+		v.Genre = "pdf"
+	case ext == ".eml":
+		v.Genre = "courriel"
+		f, err := os.Open(filepath.Join(a.DossierPieces(), strconv.FormatInt(p.FamilleID, 10), filepath.Base(p.Fichier)))
+		if err != nil {
+			a.ErreurInterne(w, r, err)
+			return
+		}
+		m, err := courriel.Lire(f)
+		_ = f.Close()
+		if err == nil {
+			v.Courriel = &m
+			if !m.Date.IsZero() {
+				d := m.Date.In(c.Lieu)
+				v.Date = DateLongue(d) + " " + strconv.Itoa(d.Year()) + " à " + d.Format("15:04")
+			}
+		}
+	case typesJoints[ext].ouvrir:
+		v.Genre = "image"
+	default:
+		v.Genre = "autre"
+	}
+	a.Afficher(w, r, c, "joints/voir", p.Nom, p.Module, v)
 }
 
 // supprimerJoint : POST /joints/{id}/supprimer.
