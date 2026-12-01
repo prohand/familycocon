@@ -5,6 +5,7 @@ package notes
 import (
 	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"testing"
@@ -126,5 +127,88 @@ func TestJointsNotes(t *testing.T) {
 	a.EffacerJointsOrphelins(context.Background())
 	if code, _ := marie.Get("/joints/" + idSecret + "/x"); code != http.StatusNotFound {
 		t.Fatal("pièce d'une note supprimée encore là")
+	}
+}
+
+// Pièces jointes choisies dès la création d'une note : gardées une fois la
+// note créée ; un fichier refusé n'empêche pas la note ; le bouton cliqué
+// (que htmx met après les fichiers) est bien lu.
+func TestJointsCreationNote(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+
+	// Le formulaire de création propose les fichiers.
+	if _, p := marie.Get("/notes/nouvelle"); !strings.Contains(p, `enctype="multipart/form-data"`) || !strings.Contains(p, "data-joints-creation") {
+		t.Fatalf("champ « Pièces jointes » absent de la création :\n%s", p)
+	}
+	// Une note et deux fichiers (plus de 1 Mio en tout : taille d'envoi des
+	// pièces jointes, pas celle d'un formulaire).
+	pdf := append([]byte("%PDF-1.4\n"), bytes.Repeat([]byte("x"), 2<<20)...)
+	code, p := marie.PostFichiers("/notes", map[string]string{"titre": "Garantie", "texte": "frigo", "couleur": "2"},
+		essai.Fichier{Champ: "fichier", Nom: "facture.pdf", Contenu: pdf},
+		essai.Fichier{Champ: "fichier", Nom: "liste.csv", Contenu: []byte("a;b\n1;2\n")})
+	if code != http.StatusOK || !strings.Contains(p, "Note enregistrée ✓ · 2 pièces jointes 📎") {
+		t.Fatalf("création avec fichiers : %d\n%s", code, p)
+	}
+	_, p = marie.Get("/notes")
+	id := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Garantie</h3>`)
+	if _, p = marie.Get("/notes/" + id); !strings.Contains(p, "facture.pdf") || !strings.Contains(p, "liste.csv") || !strings.Contains(p, "frigo") {
+		t.Fatalf("pièces ou texte absents :\n%s", p)
+	}
+
+	// Un fichier refusé : la note est créée quand même, et on le dit.
+	code, p = marie.PostFichiers("/notes", map[string]string{"titre": "Piège", "texte": "x"},
+		essai.Fichier{Champ: "fichier", Nom: "page.html", Contenu: []byte("<script>x</script>")})
+	if code != http.StatusOK || !strings.Contains(p, "⚠️ Fichier refusé") {
+		t.Fatalf("fichier refusé à la création : %d\n%s", code, p)
+	}
+	if _, p = marie.Get("/notes"); !strings.Contains(p, "<h3>Piège</h3>") {
+		t.Fatal("note non créée après un fichier refusé")
+	}
+
+	// Comme htmx : aucun fichier choisi (champ vide), puis le bouton cliqué
+	// « Enregistrer et ajouter des photos » après les fichiers.
+	var corps bytes.Buffer
+	mw := multipart.NewWriter(&corps)
+	_ = mw.WriteField("titre", "Sans fichier")
+	_ = mw.WriteField("texte", "rien")
+	w, _ := mw.CreateFormFile("fichier", "")
+	_, _ = w.Write(nil)
+	_ = mw.WriteField("suite", "ouvrir")
+	_ = mw.Close()
+	req, _ := http.NewRequest("POST", srv.URL+"/notes", &corps)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Jeton", marie.Jeton)
+	req.Header.Set("HX-Request", "true")
+	rep, err := marie.C.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep.Body.Close()
+	if rep.StatusCode != http.StatusNoContent || !strings.HasSuffix(rep.Header.Get("HX-Location"), "?modifier=1") {
+		t.Fatalf("bouton après les fichiers non lu : %d %q", rep.StatusCode, rep.Header.Get("HX-Location"))
+	}
+
+	// Une note vide : refusée, sans rien garder.
+	if code, _ := marie.PostFichiers("/notes", map[string]string{"titre": ""},
+		essai.Fichier{Champ: "fichier", Nom: "a.pdf", Contenu: pdf}); code != http.StatusBadRequest {
+		t.Fatalf("note vide avec fichier : %d", code)
+	}
+	// Sans JavaScript (jeton dans le formulaire, petit envoi) : gardé aussi.
+	jeton := marie.Jeton
+	marie.Jeton = ""
+	code, p = marie.PostFichiers("/notes", map[string]string{"_jeton": jeton, "titre": "Sans script"},
+		essai.Fichier{Champ: "fichier", Nom: "devis.pdf", Contenu: pdf})
+	if code != http.StatusOK || !strings.Contains(p, "1 pièce jointe 📎") {
+		t.Fatalf("création sans JavaScript : %d\n%s", code, p)
+	}
+	// Gros envoi sans l'en-tête X-Jeton : refusé sans lire le corps (la
+	// page reçue a remis le jeton : on l'enlève encore).
+	marie.Jeton = ""
+	code, _ = marie.PostFichiers("/notes", map[string]string{"_jeton": jeton, "titre": "x"},
+		essai.Fichier{Champ: "fichier", Nom: "b.pdf", Contenu: append(bytes.Clone(pdf), bytes.Repeat([]byte("x"), 7<<20)...)})
+	marie.Jeton = jeton
+	if code != http.StatusForbidden {
+		t.Fatalf("création multipart sans en-tête X-Jeton : %d", code)
 	}
 }

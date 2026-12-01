@@ -138,3 +138,17 @@ func TestJointsProjet(t *testing.T) {
 		t.Fatalf("pièce ajoutée au projet privé d'un autre : %d", code)
 	}
 }
+
+// Un projet créé avec une pièce jointe : la pièce est sur sa fiche.
+func TestJointsCreationProjet(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	if _, p := marie.Get("/projets/nouveau"); !strings.Contains(p, "data-joints-creation") {
+		t.Fatal("champ « Pièces jointes » absent de la création")
+	}
+	code, p := marie.PostFichiers("/projets", map[string]string{"nom": "Cuisine", "emoji": "🍳"},
+		essai.Fichier{Champ: "fichier", Nom: "devis.pdf", Contenu: []byte("%PDF-1.4\ndevis")})
+	if code != 200 || !strings.Contains(p, "1 pièce jointe 📎") || !strings.Contains(p, "devis.pdf") {
+		t.Fatalf("création avec fichier : %d\n%s", code, p)
+	}
+}

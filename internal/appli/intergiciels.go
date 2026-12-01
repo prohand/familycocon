@@ -112,7 +112,9 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 			// 8 Mio sur une connexion mobile lente : plus que les 30 s du serveur.
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(3 * time.Minute))
 		}
-		if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/joints/") {
+		// Pièces jointes, ou création d'un objet avec ses fichiers (note,
+		// tâche, projet : voir joints_creation.go).
+		if (r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/joints/")) || a.envoiCreationJoints(r) {
 			taille = TailleMaxJoints // pièces jointes (10 Mo chacune, plusieurs à la fois)
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Minute))
 		}

@@ -5,7 +5,7 @@
   <a class="retour" href="{{if .Nouveau}}/projets{{else}}/projets/{{.P.ID}}{{end}}">‹ Retour</a>
   <h1>{{if .Nouveau}}🎯 Nouveau projet{{else}}✏️ {{.P.Nom}}{{end}}</h1>
 </section>
-<form class="carte" method="post" action="{{if .Nouveau}}/projets{{else}}/projets/{{.P.ID}}{{end}}">
+<form class="carte" method="post" action="{{if .Nouveau}}/projets{{else}}/projets/{{.P.ID}}{{end}}"{{if .Nouveau}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
   <label class="champ"><span>Nom</span><input name="nom" value="{{.P.Nom}}" maxlength="80" placeholder="Ex. : Vacances en Bretagne" required autofocus></label>
   <div class="ligne-emoji" data-lieu-emojis><span class="aide">Image</span>{{template "champ-emoji" dict "Emoji" .P.Emoji}}<span class="aide">touchez pour changer</span></div>
@@ -23,6 +23,7 @@
     <input type="checkbox" name="prive" value="1"{{if .P.PersoDe}} checked{{end}}><span class="glissiere"></span>
   </label>
   {{end}}
+  {{if .Nouveau}}{{template "joints-creation"}}{{end}}
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
 {{end}}

@@ -50,6 +50,7 @@
 | Revue de sécurité du 28/11/2026 : images piégées, pièces jointes d'un objet supprimé, mémoire, Fuelio, Argon2id, règles plus strictes (SPEC « Revue de sécurité (28/11/2026) ») | **fait** |
 | Scan du ticket de carburant : ticket posé sur un fond coloré, ligne du carburant en gros caractères (v0.9.28, SPEC § 18) | **fait** (essayé sur la vraie photo, dans Chromium) |
 | Espace enfants : mission « pas faite », étoiles retirées par un parent, annulable ; validation directe par un parent (SPEC « mission pas faite ») | **fait** |
+| Pièces jointes dès la création d'une note, d'une tâche ou d'un projet (SPEC « Pièces jointes dès la création ») | **fait** (tests ; à essayer sur iPhone) |
 
 ## Mesures
 

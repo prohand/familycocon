@@ -38,6 +38,7 @@ func Brancher(a *appli.App) {
 	a.Route("GET /notes/contenu", mod, appli.Membre, m.contenu)
 	a.Route("GET /notes/nouvelle", mod, appli.Membre, m.formulaire)
 	a.Route("POST /notes", mod, appli.Membre, m.creer)
+	a.AccepterJointsCreation("/notes")
 	a.Route("GET /notes/{id}", mod, appli.Membre, m.formulaire)
 	a.Route("POST /notes/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /notes/{id}/epingler", mod, appli.Membre, m.epingler)
@@ -447,6 +448,13 @@ func apercu(titre, texte string) string {
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	// Fichiers joints dès la création : les champs sont lus d'abord (voir
+	// appli.LireCreation), les fichiers une fois l'objet créé.
+	j, err := m.a.LireCreation(r)
+	if err != nil {
+		m.a.EchecCreation(w, r, err)
+		return
+	}
 	s, msg := lire(r)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
@@ -474,7 +482,8 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	m.annoncer(r.Context(), c, n)
-	m.a.Flash(w, "Note enregistrée ✓")
+	// Les fichiers (avant de lire « suite » : htmx le met après eux).
+	m.a.Flash(w, "Note enregistrée ✓"+j.Garder(r.Context(), c, mod, n.ID))
 	// Une liste s'ouvre aussitôt (pour cocher, ajouter des éléments ou des
 	// photos) ; une note simple ramène à la liste des notes.
 	if r.PostFormValue("suite") == "ouvrir" {

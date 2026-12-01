@@ -1967,6 +1967,9 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .liste-joints a { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .liste-joints small { color: var(--texte-doux); white-space: nowrap; }
 .liste-joints form { margin: 0; }
+/* Pièces jointes choisies dans un formulaire de création. */
+.joints-creation input[type=file] { font-weight: 600; cursor: pointer; }
+.joints-creation > .aide { display: block; margin-top: 4px; }
 .ajout-joint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ajout-joint label { position: relative; overflow: hidden; cursor: pointer; }
 /* Le vrai champ fichier, invisible, couvre le bouton (touché = choisir). */

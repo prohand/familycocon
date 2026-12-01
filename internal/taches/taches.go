@@ -44,6 +44,7 @@ func Brancher(a *appli.App) {
 	a.Route("GET /taches/contenu", mod, appli.Membre, m.contenu)
 	a.Route("GET /taches/nouvelle", mod, appli.Membre, m.formulaire)
 	a.Route("POST /taches", mod, appli.Membre, m.creer)
+	a.AccepterJointsCreation("/taches")
 	a.Route("GET /taches/{id}/modifier", mod, appli.Membre, m.formulaire)
 	a.Route("POST /taches/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /taches/{id}/faire", mod, appli.Membre, m.faire)
@@ -785,6 +786,13 @@ func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte) (s saisieTac
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	// Fichiers joints dès la création : les champs sont lus d'abord (voir
+	// appli.LireCreation), les fichiers une fois l'objet créé.
+	j, err := m.a.LireCreation(r)
+	if err != nil {
+		m.a.EchecCreation(w, r, err)
+		return
+	}
 	s, msg := m.lireFormulaire(r, c)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
@@ -812,7 +820,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	}
 	// Confiée à quelqu'un (ou à tour de rôle) : seuls eux sont notifiés.
 	m.annoncer(r.Context(), c, t, fmt.Sprintf("%s a ajouté la tâche « %s » %s", c.Membre.Nom, t.Titre, t.Emoji), s.pour)
-	m.a.Flash(w, "Tâche ajoutée ✓")
+	m.a.Flash(w, "Tâche ajoutée ✓"+j.Garder(r.Context(), c, mod, t.ID))
 	m.a.Rediriger(w, r, "/taches")
 }
 
