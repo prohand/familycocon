@@ -111,6 +111,37 @@ func (m *Module) annuler(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	m.renvoyer(w, r, c, mi.EnfantID)
 }
 
+// validerDirect : un parent valide une mission du jour sans attendre que
+// l'enfant la coche (il l'a vue faite) : les étoiles sont gagnées tout de
+// suite, comme une mission validée.
+func (m *Module) validerDirect(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	ctx := r.Context()
+	mi, err := m.mission(r, c)
+	if err != nil {
+		m.a.Echec(w, r, http.StatusNotFound, "Mission introuvable.")
+		return
+	}
+	cle, due := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	if !due {
+		m.a.Echec(w, r, http.StatusBadRequest, "Cette mission n'est pas pour aujourd'hui.")
+		return
+	}
+	n, err := m.a.Q.ValiderDirectement(ctx, donnees.ValiderDirectementParams{Occurrence: cle, Le: time.Now().Unix(),
+		Par: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, MissionID: mi.ID, FamilleID: c.Famille.ID})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	// n = 0 : déjà validée (double envoi) ou marquée « pas faite » : la
+	// page rechargée montre le bon état.
+	if n > 0 {
+		enfant := m.nomEnfant(r, c, mi.EnfantID)
+		m.a.PublierPour(c, mod, fmt.Sprintf("Bravo %s ! +%d ⭐ pour « %s »", enfant, mi.Etoiles, mi.Titre), append(m.a.Parents(ctx, c), mi.EnfantID))
+		appli.Notifier(w, fmt.Sprintf("+%d ⭐ pour %s", mi.Etoiles, enfant), false)
+	}
+	m.renvoyer(w, r, c, mi.EnfantID)
+}
+
 // pasFaite : un parent marque « pas faite » une mission du jour que
 // l'enfant n'a pas faite : des étoiles lui sont retirées (par défaut, celles
 // que la mission rapporte). Le solde ne passe jamais sous zéro : s'il manque

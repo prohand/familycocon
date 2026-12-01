@@ -55,6 +55,8 @@
           {{- if not $.Donnees.ParParent}}
           <button class="gros-bouton" hx-post="/enfants/missions/{{.ID}}/faire" hx-target="#espace" hx-swap="outerHTML">C'est fait ! ✋</button>
           {{- else}}<p class="etat">À faire{{if eq .Mission.SansVerification 1}} · sans vérification{{end}}</p>
+          {{- /* Le parent l'a vue faite : il la valide sans attendre que l'enfant la coche. */}}
+          <button class="bouton petit" hx-post="/enfants/missions/{{.ID}}/valider" hx-target="#espace" hx-swap="outerHTML">✓ Faite : +{{.Mission.Etoiles}} ⭐</button>
           {{- /* Mission pas faite : le parent retire des étoiles (celles de la mission par défaut). */}}
           <details class="pas-faite">
             <summary>😕 Pas faite</summary>

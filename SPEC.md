@@ -1196,7 +1196,7 @@ Non corrigé (choix à faire) : supprimer une récurrence de virement « avec
 les opérations passées » efface aussi les revenus déjà reçus au commun ;
 la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
 
-## Espace enfants : mission « pas faite » (01/12/2026)
+## Espace enfants : mission « pas faite », validation directe (01/12/2026)
 - Sur l'espace d'un enfant, un parent touche « 😕 Pas faite » sous une
   mission du jour ni cochée ni validée (à faire ou à refaire) : des étoiles
   sont retirées (par défaut celles de la mission, de 1 à 20 au choix ;
@@ -1214,3 +1214,10 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
 - Une mission cochée (à valider) ne peut pas être marquée pas faite : le
   parent la met d'abord « À refaire ». L'enfant et les parents sont
   prévenus.
+- Validation directe : sous une mission à faire ou à refaire, un parent
+  touche « ✓ Faite : +N ⭐ » (il l'a vue faite) : la mission est validée
+  sans que l'enfant la coche, étoiles gagnées tout de suite
+  (`POST /enfants/missions/{id}/valider`, requête `ValiderDirectement`).
+  Valide aussi une mission « à valider ». Rien si elle est déjà validée
+  (double envoi) ou marquée pas faite. L'enfant et les parents sont
+  prévenus (« Bravo Léa ! +3 ⭐ »).

@@ -146,3 +146,16 @@ DELETE FROM etoiles_bonus WHERE mission_id = ? AND occurrence = ? AND famille_id
 -- name: PasFaitesOccurrences :many
 SELECT mission_id, occurrence, etoiles FROM etoiles_bonus
 WHERE famille_id = ? AND mission_id IS NOT NULL AND occurrence IN (sqlc.slice('occurrences'));
+
+-- Un parent valide directement une mission (sans que l'enfant l'ait cochee) :
+-- etoiles gagnees tout de suite. Possible si la mission est a faire, a
+-- refaire ou a valider ; 0 ligne si elle est deja validee (double envoi) ou
+-- marquee " pas faite " pour la periode.
+-- name: ValiderDirectement :execrows
+INSERT INTO missions_faites (mission_id, occurrence, etat, etoiles, coche_le, decide_par, decide_le)
+SELECT m.id, sqlc.arg(occurrence), 'validee', m.etoiles, sqlc.arg(le), sqlc.arg(par), sqlc.arg(le)
+FROM missions m WHERE m.id = sqlc.arg(mission_id) AND m.famille_id = sqlc.arg(famille_id) AND m.active = 1
+  AND NOT EXISTS (SELECT 1 FROM etoiles_bonus b WHERE b.mission_id = m.id AND b.occurrence = sqlc.arg(occurrence))
+ON CONFLICT (mission_id, occurrence) DO UPDATE SET
+  etat = 'validee', etoiles = excluded.etoiles, coche_le = excluded.coche_le, decide_par = excluded.decide_par, decide_le = excluded.decide_le
+WHERE missions_faites.etat IN ('refusee', 'attente');

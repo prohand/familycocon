@@ -1034,3 +1034,39 @@ func (q *Queries) RetirerRecompense(ctx context.Context, arg RetirerRecompensePa
 	_, err := q.db.ExecContext(ctx, retirerRecompense, arg.ID, arg.FamilleID)
 	return err
 }
+
+const validerDirectement = `-- name: ValiderDirectement :execrows
+INSERT INTO missions_faites (mission_id, occurrence, etat, etoiles, coche_le, decide_par, decide_le)
+SELECT m.id, ?1, 'validee', m.etoiles, ?2, ?3, ?2
+FROM missions m WHERE m.id = ?4 AND m.famille_id = ?5 AND m.active = 1
+  AND NOT EXISTS (SELECT 1 FROM etoiles_bonus b WHERE b.mission_id = m.id AND b.occurrence = ?1)
+ON CONFLICT (mission_id, occurrence) DO UPDATE SET
+  etat = 'validee', etoiles = excluded.etoiles, coche_le = excluded.coche_le, decide_par = excluded.decide_par, decide_le = excluded.decide_le
+WHERE missions_faites.etat IN ('refusee', 'attente')
+`
+
+type ValiderDirectementParams struct {
+	Occurrence string
+	Le         int64
+	Par        sql.NullInt64
+	MissionID  int64
+	FamilleID  int64
+}
+
+// Un parent valide directement une mission (sans que l'enfant l'ait cochee) :
+// etoiles gagnees tout de suite. Possible si la mission est a faire, a
+// refaire ou a valider ; 0 ligne si elle est deja validee (double envoi) ou
+// marquee " pas faite " pour la periode.
+func (q *Queries) ValiderDirectement(ctx context.Context, arg ValiderDirectementParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, validerDirectement,
+		arg.Occurrence,
+		arg.Le,
+		arg.Par,
+		arg.MissionID,
+		arg.FamilleID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

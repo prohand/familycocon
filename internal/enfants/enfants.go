@@ -42,6 +42,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /enfants/missions/{id}/supprimer", mod, appli.Parent, m.supprimerMission)
 	a.Route("POST /enfants/missions/{id}/faire", mod, appli.Membre, m.faire)
 	a.Route("POST /enfants/missions/{id}/annuler", mod, appli.Membre, m.annuler)
+	a.Route("POST /enfants/missions/{id}/valider", mod, appli.Parent, m.validerDirect)
 	a.Route("POST /enfants/missions/{id}/pasfaite", mod, appli.Parent, m.pasFaite)
 	a.Route("POST /enfants/missions/{id}/pasfaite/annuler", mod, appli.Parent, m.annulerPasFaite)
 	a.Route("POST /enfants/validations/{id}/{decision}", mod, appli.Parent, m.decider)
