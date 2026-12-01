@@ -50,7 +50,8 @@
 | Revue de sécurité du 28/11/2026 : images piégées, pièces jointes d'un objet supprimé, mémoire, Fuelio, Argon2id, règles plus strictes (SPEC « Revue de sécurité (28/11/2026) ») | **fait** |
 | Scan du ticket de carburant : ticket posé sur un fond coloré, ligne du carburant en gros caractères (v0.9.28, SPEC § 18) | **fait** (essayé sur la vraie photo, dans Chromium) |
 | Espace enfants : mission « pas faite », étoiles retirées par un parent, annulable ; validation directe par un parent (SPEC « mission pas faite ») | **fait** |
-| Pièces jointes dès la création d'une note, d'une tâche ou d'un projet (SPEC « Pièces jointes dès la création ») | **fait** (tests ; à essayer sur iPhone) |
+| Pièces jointes dès la création d'une note, d'une tâche ou d'un projet (SPEC « Pièces jointes dès la création », v0.9.31) | **fait** (essayé sur iPhone par l'utilisateur) |
+| Visionneuse des pièces jointes (PDF.js, images, « ✕ Fermer ») ; courriels .eml acceptés et lisibles (SPEC « Visionneuse des pièces jointes ») | **fait** (tests ; essai Chromium en iPhone simulé ; à essayer sur iPhone) |
 
 ## Mesures
 
@@ -66,6 +67,7 @@
 | 23/11/2026 | v0.7.0 (notes, pleins, graphiques, scan du ticket) | 19,9 Mo (amd64), contre 17,9 pour v0.6.0 (+1,8 Mo : lecteur de tickets compressé, servi depuis le binaire sans être chargé en mémoire) | non remesurée | 33 Mio (RSS) au démarrage, comme v0.6.0 | scan d'un vrai ticket : ~5 s dans le navigateur (le serveur ne fait que l'analyse du texte) |
 | 24/11/2026 | v0.9.12+ (catégories, pièces jointes, tâches privées, rappels) | 19,6 Mo (amd64, `-s -w`) | non remesurée (pas de Docker ici) | 40 Mio (RSS) au démarrage sur une base neuve, contre 33 pour v0.7.0 (plus de gabarits et de requêtes) | 42 Mio après 200 pages de connexion ; un envoi de pièce jointe est écrit sur le disque au fil de la lecture (jamais gardé en mémoire) |
 | 28/11/2026 | revue de sécurité (v0.9.26+) | 21,6 Mo (amd64, `-s -w`) | non remesurée (pas de Docker ici) | 43 Mio (RSS) au démarrage sur une base neuve, contre 40 pour v0.9.12 (modules ajoutés depuis) | 44 Mio après 100 pages de connexion ; une image refusée ne prend plus de mémoire (en-tête lu seulement) |
+| 01/12/2026 | visionneuse PDF.js, courriels .eml (v0.9.32) | 22,4 Mo (amd64, `-s -w`), +0,7 Mo : PDF.js compressé, servi depuis le binaire sans être chargé en mémoire | non remesurée (pas de Docker ici) | 45 Mio (RSS) après 50 pages, base neuve | PDF de 3 pages affiché en ~1 s dans Chromium (iPhone simulé) |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

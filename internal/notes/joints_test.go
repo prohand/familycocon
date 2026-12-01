@@ -37,7 +37,7 @@ func TestJointsNotes(t *testing.T) {
 		t.Fatalf("envoi : %d", code)
 	}
 	_, p = marie.Get("/notes/" + assurance)
-	id := essai.Trouver(t, p, `href="/joints/(\d+)/Contrat%202026.pdf"`)
+	id := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=[^"]*">📄 <span class="nom-joint">Contrat 2026.pdf`)
 	if !strings.Contains(p, "liste.csv") || !strings.Contains(p, "📄") {
 		t.Fatalf("pièces non montrées :\n%s", p)
 	}
@@ -94,7 +94,7 @@ func TestJointsNotes(t *testing.T) {
 	// Note privée de Marie : Léa ne voit pas ses pièces.
 	marie.PostFichiers("/joints/notes/"+secret, nil, essai.Fichier{Champ: "fichier", Nom: "journal.pdf", Contenu: pdf})
 	_, p = marie.Get("/notes/" + secret)
-	idSecret := essai.Trouver(t, p, `href="/joints/(\d+)/journal.pdf"`)
+	idSecret := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=[^"]*">📄 <span class="nom-joint">journal.pdf`)
 	if code, _ := lea.Get("/joints/" + idSecret + "/x"); code != http.StatusNotFound {
 		t.Fatalf("pièce d'une note privée téléchargée par Léa : %d", code)
 	}
@@ -210,5 +210,87 @@ func TestJointsCreationNote(t *testing.T) {
 	marie.Jeton = jeton
 	if code != http.StatusForbidden {
 		t.Fatalf("création multipart sans en-tête X-Jeton : %d", code)
+	}
+}
+
+// Visionneuse : PDF, image et courriel s'ouvrent dans une page de l'appli
+// (avec « ✕ Fermer ») ; le reste est téléchargé. Courriels .eml acceptés
+// (pas une page web renommée), montrés en texte seulement.
+func TestVisionneuse(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	marie.Post("/notes", map[string]string{"titre": "Maison", "texte": "x", "privee": "1"})
+	_, p := marie.Get("/notes")
+	note := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Maison</h3>`)
+	eml := "From: Banque <b@exemple.fr>\r\nSubject: =?UTF-8?Q?Relev=C3=A9?=\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+		"<p>Votre relevé</p><script>alert(1)</script>\r\n"
+	code, _ := marie.PostFichiers("/joints/notes/"+note, nil,
+		essai.Fichier{Champ: "fichier", Nom: "plan.pdf", Contenu: []byte("%PDF-1.4\nplan")},
+		essai.Fichier{Champ: "fichier", Nom: "releve.eml", Contenu: []byte(eml)},
+		essai.Fichier{Champ: "fichier", Nom: "liste.csv", Contenu: []byte("a;b\n")})
+	if code != http.StatusOK {
+		t.Fatalf("envoi : %d", code)
+	}
+	// Un faux courriel (page web renommée) : refusé.
+	if code, _ := marie.PostFichiers("/joints/notes/"+note, nil,
+		essai.Fichier{Champ: "fichier", Nom: "piege.eml", Contenu: []byte("<html><script>x</script></html>")}); code != http.StatusBadRequest {
+		t.Fatalf("faux .eml accepté : %d", code)
+	}
+	_, p = marie.Get("/notes/" + note)
+	pdf := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=%2Fnotes%2F`+note+`">📄`)
+	courriel := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=[^"]*">✉️`)
+	if !strings.Contains(p, `/liste.csv?telecharger=1" download>`) {
+		t.Fatalf("le CSV n'est pas téléchargé directement :\n%s", p)
+	}
+
+	// PDF : la page de l'appli, « ✕ Fermer » ramène à la note.
+	_, v := marie.Get("/joints/" + pdf + "/voir?retour=/notes/" + note)
+	if !strings.Contains(v, `data-pdf="/joints/`+pdf+`/plan.pdf"`) || !strings.Contains(v, `href="/notes/`+note+`">✕ Fermer`) ||
+		!strings.Contains(v, `/plan.pdf?telecharger=1" download`) {
+		t.Fatalf("visionneuse PDF :\n%s", v)
+	}
+	// Retour vers un autre site : refusé (accueil).
+	if _, v = marie.Get("/joints/" + pdf + "/voir?retour=//autre.site"); !strings.Contains(v, `href="/">✕ Fermer`) {
+		t.Fatal("retour vers un autre site accepté")
+	}
+	// « Télécharger » : toujours en pièce jointe.
+	rep, err := marie.C.Get(srv.URL + "/joints/" + pdf + "/plan.pdf?telecharger=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep.Body.Close()
+	if !strings.HasPrefix(rep.Header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("téléchargement : %v", rep.Header)
+	}
+	// Courriel : en-têtes et texte, jamais le HTML du message.
+	_, v = marie.Get("/joints/" + courriel + "/voir")
+	if !strings.Contains(v, "Relevé") || !strings.Contains(v, "Votre relevé") || !strings.Contains(v, "Banque &lt;b@exemple.fr&gt;") ||
+		strings.Contains(v, "alert(1)") || strings.Contains(v, "<p>Votre") {
+		t.Fatalf("visionneuse courriel :\n%s", v)
+	}
+	// Téléchargé tel quel, jamais ouvert par le navigateur.
+	rep, err = marie.C.Get(srv.URL + "/joints/" + courriel + "/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep.Body.Close()
+	if rep.Header.Get("Content-Type") != "message/rfc822" || !strings.HasPrefix(rep.Header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("courriel téléchargé : %v", rep.Header)
+	}
+	// Note privée : Léa ne voit pas la visionneuse.
+	if code, _ := lea.Get("/joints/" + pdf + "/voir"); code != http.StatusNotFound {
+		t.Fatalf("visionneuse d'une note privée ouverte par Léa : %d", code)
+	}
+	// PDF.js servi compressé, comme module JavaScript.
+	req, _ := http.NewRequest("GET", srv.URL+"/ocr/pdfjs57/pdf.min.mjs", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	rep, err = http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep.Body.Close()
+	if rep.StatusCode != 200 || !strings.HasPrefix(rep.Header.Get("Content-Type"), "text/javascript") || rep.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("PDF.js : %d %v", rep.StatusCode, rep.Header)
 	}
 }

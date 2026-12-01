@@ -1820,3 +1820,108 @@ document.addEventListener("change", function (e) {
     f.value = "";
   }
 });
+
+// Visionneuse des pièces jointes : un PDF (div[data-pdf]) est dessiné page
+// par page par PDF.js 5.7 (Mozilla, Apache-2.0), chargé à la demande depuis
+// /ocr/pdfjs57/ (~680 Ko, une seule fois). Un PDF affiché dans un cadre ne
+// montre que sa première page sur iPhone ; ouvert à part, il n'a ni croix
+// ni retour dans l'appli installée. Seules les pages proches de l'écran
+// sont dessinées (les autres sont effacées) : un long PDF ne remplit pas la
+// mémoire du téléphone.
+(function () {
+  "use strict";
+  var DOSSIER = "/ocr/pdfjs57/";
+  var bibliotheque = null;
+  function charger() {
+    if (!bibliotheque) {
+      bibliotheque = import(DOSSIER + "pdf.min.mjs").then(function (m) {
+        m.GlobalWorkerOptions.workerSrc = DOSSIER + "pdf.worker.min.mjs";
+        return m;
+      });
+      bibliotheque.catch(function () { bibliotheque = null; });
+    }
+    return bibliotheque;
+  }
+
+  function ouvrir(zone) {
+    if (zone.getAttribute("data-pret")) return;
+    zone.setAttribute("data-pret", "1");
+    var etat = zone.querySelector("[data-pdf-etat]");
+    var echec = function () {
+      etat.textContent = "Ce PDF ne s'ouvre pas ici : téléchargez-le avec ⬇️.";
+    };
+    charger().then(function (pdfjs) {
+      return pdfjs.getDocument({
+        url: zone.getAttribute("data-pdf"),
+        wasmUrl: DOSSIER,
+        isEvalSupported: false, // pas d'eval (politique de sécurité stricte)
+        useSystemFonts: true,
+        enableXfa: false
+      }).promise;
+    }).then(function (doc) {
+      etat.textContent = doc.numPages > 1 ? doc.numPages + " pages" : "";
+      return doc.getPage(1).then(function (p1) {
+        var v1 = p1.getViewport({ scale: 1 });
+        var pages = [];
+        for (var n = 1; n <= doc.numPages; n++) {
+          var cadre = document.createElement("div");
+          cadre.className = "page-pdf";
+          // Hauteur réservée (proportions de la 1re page) : la page ne saute
+          // pas quand les autres se dessinent.
+          cadre.style.aspectRatio = v1.width + " / " + v1.height;
+          cadre.setAttribute("data-num", n);
+          cadre.appendChild(document.createElement("canvas"));
+          zone.appendChild(cadre);
+          pages.push(cadre);
+        }
+        surveiller(doc, pages);
+      });
+    }).catch(echec);
+  }
+
+  // Dessine les pages proches de l'écran, efface les lointaines.
+  function surveiller(doc, pages) {
+    var taches = {};
+    function dessiner(cadre) {
+      var n = +cadre.getAttribute("data-num");
+      if (taches[n]) return;
+      taches[n] = "attente";
+      doc.getPage(n).then(function (page) {
+        if (taches[n] !== "attente") return;
+        var v = page.getViewport({ scale: 1 });
+        cadre.style.aspectRatio = v.width + " / " + v.height;
+        // Assez fin pour zoomer un peu (×1,5), sans dépasser 2 500 px de large.
+        var finesse = Math.min(window.devicePixelRatio || 1, 2) * 1.5;
+        var echelle = Math.min(cadre.clientWidth * finesse, 2500) / v.width;
+        var vue = page.getViewport({ scale: echelle });
+        var canvas = cadre.querySelector("canvas");
+        canvas.width = Math.floor(vue.width);
+        canvas.height = Math.floor(vue.height);
+        var t = page.render({ canvas: canvas, canvasContext: canvas.getContext("2d"), viewport: vue });
+        taches[n] = t;
+        t.promise.catch(function () {});
+      });
+    }
+    function effacer(cadre) {
+      var n = +cadre.getAttribute("data-num");
+      var t = taches[n];
+      if (t && t.cancel) t.cancel();
+      delete taches[n];
+      var canvas = cadre.querySelector("canvas");
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    if (!window.IntersectionObserver) {
+      pages.forEach(dessiner);
+      return;
+    }
+    var obs = new IntersectionObserver(function (entrees) {
+      entrees.forEach(function (e) { (e.isIntersecting ? dessiner : effacer)(e.target); });
+    }, { rootMargin: "150% 0px" });
+    pages.forEach(function (p) { obs.observe(p); });
+  }
+
+  function tout() { document.querySelectorAll("div[data-pdf]").forEach(ouvrir); }
+  document.addEventListener("DOMContentLoaded", tout);
+  document.addEventListener("htmx:afterSettle", tout);
+})();
