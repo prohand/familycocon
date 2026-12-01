@@ -5,6 +5,9 @@ package notes
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"image"
+	"image/png"
 	"mime/multipart"
 	"net/http"
 	"strings"
@@ -292,5 +295,55 @@ func TestVisionneuse(t *testing.T) {
 	rep.Body.Close()
 	if rep.StatusCode != 200 || !strings.HasPrefix(rep.Header.Get("Content-Type"), "text/javascript") || rep.Header.Get("Content-Encoding") != "gzip" {
 		t.Fatalf("PDF.js : %d %v", rep.StatusCode, rep.Header)
+	}
+}
+
+// Images d'un courriel : montrées dans la visionneuse (lues dans le
+// message) ; un autre fichier joint au message est toujours téléchargé,
+// jamais ouvert (une page web jointe ne s'exécute pas).
+func TestCourrielImages(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Post("/notes", map[string]string{"titre": "Photos", "texte": "x"})
+	_, p := marie.Get("/notes")
+	note := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Photos</h3>`)
+	var img bytes.Buffer
+	_ = png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 40, 30)))
+	eml := "From: a@b.fr\r\nSubject: Photos\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain\r\n\r\nRegarde !\r\n" +
+		"--b\r\nContent-Type: image/png; name=\"chat.png\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" + base64.StdEncoding.EncodeToString(img.Bytes()) + "\r\n" +
+		"--b\r\nContent-Type: text/html; name=\"piege.html\"\r\nContent-Disposition: attachment; filename=\"piege.html\"\r\n\r\n<script>alert(1)</script>\r\n" +
+		"--b\r\nContent-Type: image/png; name=\"faux.png\"\r\n\r\n<script>alert(2)</script>\r\n" +
+		"--b--\r\n"
+	if code, _ := marie.PostFichiers("/joints/notes/"+note, nil, essai.Fichier{Champ: "fichier", Nom: "photos.eml", Contenu: []byte(eml)}); code != 200 {
+		t.Fatalf("envoi : %d", code)
+	}
+	_, p = marie.Get("/notes/" + note)
+	id := essai.Trouver(t, p, `href="/joints/(\d+)/voir`)
+	_, v := marie.Get("/joints/" + id + "/voir")
+	if !strings.Contains(v, `<img src="/joints/`+id+`/courriel/1" alt="chat.png"`) || !strings.Contains(v, `/courriel/2" download>`) ||
+		!strings.Contains(v, `/courriel/3" download>`) {
+		t.Fatalf("visionneuse :\n%s", v)
+	}
+	lire := func(num string) *http.Response {
+		rep, err := marie.C.Get(srv.URL + "/joints/" + id + "/courriel/" + num)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rep.Body.Close()
+		return rep
+	}
+	if rep := lire("1"); rep.Header.Get("Content-Type") != "image/png" || !strings.HasPrefix(rep.Header.Get("Content-Disposition"), "inline") {
+		t.Fatalf("image : %v", rep.Header)
+	}
+	// La page web jointe, et une « image » qui n'en est pas une : téléchargées.
+	for _, n := range []string{"2", "3"} {
+		if rep := lire(n); rep.Header.Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(rep.Header.Get("Content-Disposition"), "attachment") ||
+			rep.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("pièce %s : %v", n, rep.Header)
+		}
+	}
+	if rep := lire("9"); rep.StatusCode != http.StatusNotFound {
+		t.Fatalf("rang inconnu : %d", rep.StatusCode)
 	}
 }

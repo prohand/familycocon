@@ -15,7 +15,7 @@
 {{else if eq .Genre "image"}}
 <div class="carte visionneuse-image"><img src="{{.Fichier}}" alt="{{.Nom}}"></div>
 {{else if eq .Genre "courriel"}}
-  {{- $date := .Date}}
+  {{- $date := .Date}}{{$id := .ID}}
   {{- with .Courriel}}
 <article class="carte courriel">
   <h2 class="sous-titre">{{if .Objet}}{{.Objet}}{{else}}(sans objet){{end}}</h2>
@@ -25,11 +25,21 @@
     {{- if .Cc}}<dt>Copie</dt><dd>{{.Cc}}</dd>{{end}}
     {{- if $date}}<dt>Date</dt><dd>{{$date}}</dd>{{end}}
   </dl>
-  {{- if .Pieces}}
-  <p class="aide">📎 Joints au message : {{range $i, $p := .Pieces}}{{if $i}}, {{end}}{{$p}}{{end}} <small>(téléchargez le message pour les ouvrir)</small></p>
-  {{- end}}
-  <div class="texte-courriel">{{if .Texte}}{{.Texte}}{{else}}<em>Message sans texte.</em>{{end}}</div>
+  <div class="texte-courriel">{{if .Texte}}{{.Texte}}{{else if not .Images}}<em>Message sans texte.</em>{{end}}</div>
   {{- if .Coupe}}<p class="aide">Message long : la suite est dans le fichier téléchargé.</p>{{end}}
+  {{- /* Images du message (placées dans le texte ou jointes) : lues dans le
+         message par le serveur ; jamais d'image prise sur Internet. */}}
+  {{- if .Images}}
+  <div class="images-courriel">
+    {{- range .Images}}<img src="/joints/{{$id}}/courriel/{{.Num}}" alt="{{.Nom}}" loading="lazy">{{end}}
+  </div>
+  {{- end}}
+  {{- if .Pieces}}
+  <h3 class="sous-titre">📎 Joints au message</h3>
+  <ul class="liste-joints">
+    {{- range .Pieces}}<li><a href="/joints/{{$id}}/courriel/{{.Num}}" download>📎 <span class="nom-joint">{{.Nom}}</span></a></li>{{end}}
+  </ul>
+  {{- end}}
 </article>
   {{- else}}
 <p class="carte">Ce message ne peut pas être lu ici : téléchargez-le avec ⬇️.</p>

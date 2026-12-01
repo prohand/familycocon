@@ -2,43 +2,71 @@
 
 // Package courriel lit un message enregistré (.eml) pour le montrer dans
 // la visionneuse des pièces jointes : expéditeur, destinataires, date,
-// objet, texte, et le nom des fichiers joints au message. Bibliothèque
-// standard seulement. Le texte rendu est du texte brut (une version HTML
-// est réduite à son texte) : la page l'échappe, aucun HTML du message
-// n'est jamais affiché tel quel.
+// objet, texte, et les fichiers joints au message (images montrées, les
+// autres à télécharger). Bibliothèque standard seulement. Le texte rendu
+// est du texte brut (une version HTML est réduite à son texte) : la page
+// l'échappe, aucun HTML du message n'est jamais affiché tel quel.
 package courriel
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"html"
+	"image"
+	_ "image/gif" // tailles des images (DecodeConfig)
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
+	"net/http"
 	"net/mail"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
-// Bornes : un message de 10 Mo (pièces comprises) n'est pas lu en entier.
+// Bornes.
 const (
-	lectureMax    = 4 << 20 // octets lus dans le fichier
-	texteMax      = 100_000 // caractères de texte montrés
-	profondeurMax = 6       // parties imbriquées
+	lectureMax    = 12 << 20 // octets lus dans le fichier (pièces jointes : 10 Mo au plus)
+	texteOctets   = 4 << 20  // octets lus pour le texte
+	texteMax      = 100_000  // caractères de texte montrés
+	profondeurMax = 6        // parties imbriquées
 	piecesMax     = 50
+	imageMin      = 16 // pixels : plus petit, une image est un « espaceur » ou un mouchard
 )
+
+// Piece : un fichier joint au message (ou une image placée dans son texte).
+type Piece struct {
+	Num   int    // rang dans le message (1, 2…) : /joints/{id}/courriel/{num}
+	Nom   string // nom du fichier (inventé s'il n'en a pas)
+	Type  string // type annoncé (image/jpeg…)
+	Image bool   // image à montrer (JPEG, PNG, GIF, WebP)
+}
 
 // Message : ce que la visionneuse montre.
 type Message struct {
 	De, A, Cc, Objet string
 	Date             time.Time
-	Texte            string   // texte brut
-	Pieces           []string // noms des fichiers joints au message
-	Coupe            bool     // texte trop long (ou message trop gros) : coupé
+	Texte            string  // texte brut
+	Images           []Piece // images à montrer
+	Pieces           []Piece // autres fichiers (à télécharger)
+	Coupe            bool    // texte trop long (ou message trop gros) : coupé
 }
+
+// typesImages : les images que le navigateur affiche.
+var typesImages = map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}
+
+// EstImage : ce type est-il une image montrable ?
+func EstImage(typ string) bool { return typesImages[typ] != "" }
+
+// ErrIntrouvable : pas de pièce à ce rang.
+var ErrIntrouvable = errors.New("pièce introuvable")
 
 // Lire : le message, depuis le fichier .eml.
 func Lire(r io.Reader) (Message, error) {
@@ -55,7 +83,26 @@ func Lire(r io.Reader) (Message, error) {
 	if d, err := msg.Header.Date(); err == nil {
 		m.Date = d
 	}
-	var l lecteur
+	l := lecteur{lireTexte: true}
+	l.piece = func(p Piece, corps io.Reader) bool {
+		if p.Image {
+			// Pas vraiment une image (son début ne correspond pas) : à
+			// télécharger. Toute petite : espaceur ou mouchard, ignorée.
+			br := bufio.NewReaderSize(corps, 512)
+			debut, _ := br.Peek(512)
+			if http.DetectContentType(debut) != p.Type {
+				p.Image = false
+			} else if !assezGrande(br) {
+				return false
+			}
+		}
+		if p.Image && len(m.Images) < piecesMax {
+			m.Images = append(m.Images, p)
+		} else if !p.Image && len(m.Pieces) < piecesMax {
+			m.Pieces = append(m.Pieces, p)
+		}
+		return false
+	}
 	l.partie(msg.Header, msg.Body, 0)
 	switch {
 	case l.texte != "":
@@ -63,7 +110,6 @@ func Lire(r io.Reader) (Message, error) {
 	case l.html != "":
 		m.Texte = TexteDeHTML(l.html)
 	}
-	m.Pieces = l.pieces
 	if utf8.RuneCountInString(m.Texte) > texteMax {
 		m.Texte = string([]rune(m.Texte)[:texteMax])
 		m.Coupe = true
@@ -75,15 +121,55 @@ func Lire(r io.Reader) (Message, error) {
 	return m, nil
 }
 
-// lecteur : parcourt les parties du message.
+// Extraire : la pièce de rang num, décodée, passée à f (lue en flux).
+func Extraire(r io.Reader, num int, f func(p Piece, corps io.Reader) error) error {
+	msg, err := mail.ReadMessage(&io.LimitedReader{R: r, N: lectureMax})
+	if err != nil {
+		return err
+	}
+	trouve := false
+	var errF error
+	l := lecteur{}
+	l.piece = func(p Piece, corps io.Reader) bool {
+		if p.Num != num {
+			return false
+		}
+		trouve = true
+		errF = f(p, corps)
+		return true
+	}
+	l.partie(msg.Header, msg.Body, 0)
+	if !trouve {
+		return ErrIntrouvable
+	}
+	return errF
+}
+
+// assezGrande : une image de plus de 16 × 16 pixels (WebP : on ne sait
+// pas lire sa taille, gardée).
+func assezGrande(r io.Reader) bool {
+	c, _, err := image.DecodeConfig(r)
+	return err != nil || (c.Width >= imageMin && c.Height >= imageMin)
+}
+
+// lecteur : parcourt les parties du message, toujours dans le même ordre
+// (les rangs des pièces sont les mêmes pour Lire et Extraire).
 type lecteur struct {
-	texte, html string
-	pieces      []string
+	lireTexte       bool
+	texte, html     string
+	vuTexte, vuHTML bool
+	num             int
+	fini            bool
+	// piece : appelée pour chaque pièce (corps décodé) ; true : arrêter.
+	piece func(p Piece, corps io.Reader) bool
 }
 
 // partie : une partie (ou le message lui-même) : texte, HTML, fichier
 // joint, ou plusieurs parties (multipart/...).
 func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int) {
+	if l.fini {
+		return
+	}
 	get := func(k string) string {
 		if v := h[k]; len(v) > 0 {
 			return v[0]
@@ -104,35 +190,63 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 			return
 		}
 		mr := multipart.NewReader(corps, params["boundary"])
-		for {
+		for !l.fini {
 			p, err := mr.NextRawPart()
 			if err != nil {
 				return
 			}
 			l.partie(p.Header, p, profondeur+1)
 		}
+		return
 	}
-	// Un fichier joint (ou une partie non textuelle) : son nom seulement.
-	if disposition == "attachment" || !strings.HasPrefix(typ, "text/") {
-		if nom != "" && len(l.pieces) < piecesMax {
-			l.pieces = append(l.pieces, entete(nom))
+	texte := typ == "text/plain" || typ == "text/html"
+	// Le premier texte et le premier HTML (pas en pièce jointe) : le corps
+	// du message.
+	if texte && disposition != "attachment" && ((typ == "text/plain" && !l.vuTexte) || (typ == "text/html" && !l.vuHTML)) {
+		if typ == "text/plain" {
+			l.vuTexte = true
+		} else {
+			l.vuHTML = true
+		}
+		if !l.lireTexte {
+			return
+		}
+		b, err := io.ReadAll(io.LimitReader(decodeur(get("Content-Transfer-Encoding"), corps), texteOctets))
+		if err != nil && len(b) == 0 {
+			return
+		}
+		if s := versUTF8(b, params["charset"]); typ == "text/plain" {
+			l.texte = s
+		} else {
+			l.html = s
 		}
 		return
 	}
-	// Le premier texte et le premier HTML seulement (les autres parties
-	// textuelles : calendrier, vcard… sont sautées).
-	if (typ == "text/plain" && l.texte != "") || (typ == "text/html" && l.html != "") || (typ != "text/plain" && typ != "text/html") {
+	// Une autre partie textuelle sans nom (calendrier, 2e version du
+	// texte…) : sautée.
+	if strings.HasPrefix(typ, "text/") && nom == "" && disposition != "attachment" {
 		return
 	}
-	b, err := io.ReadAll(io.LimitReader(decodeur(get("Content-Transfer-Encoding"), corps), lectureMax))
-	if err != nil && len(b) == 0 {
-		return
+	// Une pièce : image (même placée dans le texte) ou fichier joint.
+	l.num++
+	p := Piece{Num: l.num, Nom: entete(nom), Type: typ, Image: EstImage(typ)}
+	p.Nom = strings.NewReplacer("/", "_", "\\", "_").Replace(p.Nom)
+	if p.Nom == "" {
+		ext := typesImages[typ]
+		if ext == "" {
+			if typ == "message/rfc822" {
+				ext = ".eml"
+			} else if exts, _ := mime.ExtensionsByType(typ); len(exts) > 0 {
+				ext = exts[0]
+			}
+		}
+		p.Nom = "piece-" + strconv.Itoa(l.num) + ext
+		if p.Image {
+			p.Nom = "image-" + strconv.Itoa(l.num) + ext
+		}
 	}
-	s := versUTF8(b, params["charset"])
-	if typ == "text/plain" {
-		l.texte = s
-	} else {
-		l.html = s
+	if l.piece(p, decodeur(get("Content-Transfer-Encoding"), corps)) {
+		l.fini = true
 	}
 }
 
