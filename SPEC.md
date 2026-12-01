@@ -1277,3 +1277,18 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   web renommée est refusée. Téléchargé en `message/rfc822`, `nosniff`.
 - Coût : binaire +0,7 Mo (22,4 Mo, `-s -w`) ; RAM au démarrage inchangée
   (45 Mio après 50 pages).
+
+## Courriels .eml : images et fichiers joints (01/12/2026)
+- Constat : les images d'un .eml n'apparaissaient pas (seulement le texte
+  et le nom des fichiers).
+- La visionneuse montre maintenant, sous le texte, les images du message :
+  celles placées dans le texte (`cid:`) et celles jointes (JPEG, PNG, GIF,
+  WebP). Les images de moins de 16 × 16 pixels (espaceurs, mouchards) sont
+  ignorées ; une image prise sur Internet n'est jamais chargée.
+- Les autres fichiers du message (PDF, Word…) sont listés et se
+  téléchargent un par un.
+- `GET /joints/{id}/courriel/{num}` : la pièce n° num, lue en flux dans le
+  message et décodée (`courriel.Extraire`). Image dont le début correspond
+  au type annoncé : affichée ; tout le reste : `application/octet-stream`
+  en pièce jointe, `nosniff` (une page web jointe ne s'exécute pas).
+  Mêmes droits que la pièce jointe.

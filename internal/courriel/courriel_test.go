@@ -3,6 +3,11 @@
 package courriel
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/png"
+	"io"
 	"strings"
 	"testing"
 )
@@ -46,7 +51,7 @@ func TestMultipart(t *testing.T) {
 	if !strings.Contains(m.Texte, "facture de l'été") || strings.Contains(m.Texte, "<p>") {
 		t.Fatalf("texte : %q", m.Texte)
 	}
-	if len(m.Pieces) != 1 || m.Pieces[0] != "facture.pdf" {
+	if len(m.Pieces) != 1 || m.Pieces[0].Nom != "facture.pdf" || m.Pieces[0].Num != 1 || len(m.Images) != 0 {
 		t.Fatalf("pièces : %v", m.Pieces)
 	}
 }
@@ -93,5 +98,50 @@ func TestDebut(t *testing.T) {
 		if Debut([]byte(c.debut)) != c.ok {
 			t.Errorf("Debut(%q) != %v", c.debut, c.ok)
 		}
+	}
+}
+
+// pngDe : une image PNG de l × h pixels, en base64.
+func pngDe(t *testing.T, l, h int) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, l, h))); err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(b.Bytes())
+}
+
+// Images : celle placée dans le texte (cid, sans nom) et celle jointe sont
+// montrées ; un pixel « mouchard » est ignoré ; Extraire rend la bonne,
+// décodée.
+func TestImages(t *testing.T) {
+	src := "From: a@b.fr\r\nSubject: Photos\r\nContent-Type: multipart/related; boundary=\"rel\"\r\n\r\n" +
+		"--rel\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Regarde</p><img src=\"cid:logo\">\r\n" +
+		"--rel\r\nContent-Type: image/png\r\nContent-ID: <logo>\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pngDe(t, 40, 30) + "\r\n" +
+		"--rel\r\nContent-Type: image/gif\r\nContent-Transfer-Encoding: base64\r\n\r\nR0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==\r\n" +
+		"--rel\r\nContent-Type: image/png; name=\"vacances.png\"\r\nContent-Disposition: attachment; filename=\"vacances.png\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pngDe(t, 64, 48) + "\r\n" +
+		"--rel--\r\n"
+	m, err := Lire(strings.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Images) != 2 || m.Images[0].Nom != "image-1.png" || m.Images[1].Nom != "vacances.png" || m.Images[1].Num != 3 || len(m.Pieces) != 0 {
+		t.Fatalf("images : %+v / pièces : %+v", m.Images, m.Pieces)
+	}
+	if m.Texte != "Regarde" {
+		t.Fatalf("texte : %q", m.Texte)
+	}
+	err = Extraire(strings.NewReader(src), 3, func(p Piece, corps io.Reader) error {
+		c, _, err := image.DecodeConfig(corps)
+		if err != nil || c.Width != 64 || p.Type != "image/png" {
+			t.Fatalf("image extraite : %+v %v %+v", c, err, p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Extraire(strings.NewReader(src), 9, func(Piece, io.Reader) error { return nil }); err != ErrIntrouvable {
+		t.Fatalf("rang inconnu : %v", err)
 	}
 }

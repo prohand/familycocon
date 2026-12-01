@@ -182,6 +182,7 @@ func (a *App) JointsParObjet(ctx context.Context, c *Contexte, module string) (m
 func (a *App) routesJoints() {
 	a.Route("POST /joints/{module}/{objet}", "", Membre, a.envoyerJoints)
 	a.Route("GET /joints/{id}/voir", "", Membre, a.voirJoint)
+	a.Route("GET /joints/{id}/courriel/{num}", "", Membre, a.pieceCourriel)
 	a.Route("GET /joints/{id}/{nom}", "", Membre, a.telechargerJoint)
 	a.Route("POST /joints/{id}/supprimer", "", Membre, a.supprimerJoint)
 	a.AjouterMinute(a.menageJoints)
@@ -552,6 +553,51 @@ func (a *App) voirJoint(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		v.Genre = "autre"
 	}
 	a.Afficher(w, r, c, "joints/voir", p.Nom, p.Module, v)
+}
+
+// pieceCourriel : GET /joints/{id}/courriel/{num} : une image ou un
+// fichier joint à un courriel (.eml), lu en flux dans le message. Une
+// image dont le début correspond au type annoncé est affichée ; tout le
+// reste est téléchargé (application/octet-stream), jamais ouvert par le
+// navigateur (une page web jointe au message ne s'exécute pas).
+func (a *App) pieceCourriel(w http.ResponseWriter, r *http.Request, c *Contexte) {
+	p, voir, _ := a.jointPermis(r, c)
+	num, _ := strconv.Atoi(r.PathValue("num"))
+	if !voir || strings.ToLower(filepath.Ext(p.Fichier)) != ".eml" || num < 1 {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(filepath.Join(a.DossierPieces(), strconv.FormatInt(p.FamilleID, 10), filepath.Base(p.Fichier)))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	err = courriel.Extraire(f, num, func(pc courriel.Piece, corps io.Reader) error {
+		br := bufio.NewReaderSize(corps, debutVerifieJoint)
+		debut, _ := br.Peek(debutVerifieJoint)
+		nom := nomJoint(pc.Nom)
+		if nom == "" {
+			nom = "piece"
+		}
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Cache-Control", "private, no-store")
+		if pc.Image && http.DetectContentType(debut) == pc.Type {
+			h.Set("Content-Type", pc.Type)
+			h.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": nom}))
+		} else {
+			h.Set("Content-Type", "application/octet-stream")
+			h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": nom}))
+		}
+		_, err := io.Copy(w, io.LimitReader(br, 2*JointMax))
+		return err
+	})
+	if errors.Is(err, courriel.ErrIntrouvable) {
+		http.NotFound(w, r)
+	} else if err != nil {
+		a.Journal.Warn("pièce d'un courriel", "joint", p.ID, "num", num, "erreur", err)
+	}
 }
 
 // supprimerJoint : POST /joints/{id}/supprimer.
