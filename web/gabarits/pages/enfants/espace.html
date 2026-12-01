@@ -45,11 +45,26 @@
           {{- else}}
           <button class="lien-discret bouton-texte" hx-post="/enfants/missions/{{.ID}}/annuler" hx-target="#espace" hx-swap="outerHTML">Oups, pas encore fini</button>
           {{- end}}
+        {{- else if eq .Etat "pasfaite"}}
+        <p class="etat">😕 Pas faite : −{{.Retirees}} ⭐</p>
+          {{- if $.Donnees.ParParent}}
+          <button class="lien-discret bouton-texte" hx-post="/enfants/missions/{{.ID}}/pasfaite/annuler" hx-target="#espace" hx-swap="outerHTML" hx-confirm="Rendre les {{.Retirees}} ⭐ à {{$.Donnees.Enfant.Nom}} ?">↩ Annuler</button>
+          {{- end}}
         {{- else}}
           {{if eq .Etat "refusee"}}<p class="etat">💪 À refaire</p>{{end}}
           {{- if not $.Donnees.ParParent}}
           <button class="gros-bouton" hx-post="/enfants/missions/{{.ID}}/faire" hx-target="#espace" hx-swap="outerHTML">C'est fait ! ✋</button>
-          {{- else}}<p class="etat">À faire{{if eq .Mission.SansVerification 1}} · sans vérification{{end}}</p>{{end}}
+          {{- else}}<p class="etat">À faire{{if eq .Mission.SansVerification 1}} · sans vérification{{end}}</p>
+          {{- /* Mission pas faite : le parent retire des étoiles (celles de la mission par défaut). */}}
+          <details class="pas-faite">
+            <summary>😕 Pas faite</summary>
+            <form method="post" action="/enfants/missions/{{.ID}}/pasfaite" hx-post="/enfants/missions/{{.ID}}/pasfaite" hx-target="#espace" hx-swap="outerHTML">
+              {{template "jeton" $c.CSRF}}
+              <label class="champ etroit"><span>Étoiles à retirer</span><input name="etoiles" type="number" min="1" max="20" value="{{.Mission.Etoiles}}" required></label>
+              <button class="bouton petit secondaire">− Retirer</button>
+            </form>
+          </details>
+          {{- end}}
         {{- end}}
         {{if $.Donnees.ParParent}}<a class="crayon" href="/enfants/missions/{{.ID}}" aria-label="Modifier {{.Titre}}">✏️</a>{{end}}
       </article>

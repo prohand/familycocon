@@ -1342,6 +1342,11 @@ progress.progres.enfants::-moz-progress-bar { background: linear-gradient(90deg,
 }
 :root[data-theme="sombre"] .mission.validee { background: linear-gradient(160deg, #6B5410, #7A4A14); }
 .mission.refusee { outline: 3px dashed var(--enfants-t); }
+/* Mission pas faite : étoiles retirées par un parent */
+.mission.pasfaite { opacity: .7; }
+.mission .pas-faite { margin-top: 6px; font-size: .85rem; }
+.mission .pas-faite summary { cursor: pointer; font-weight: 700; color: var(--texte-doux); }
+.mission .pas-faite form { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 6px; }
 .gros-bouton {
   margin-top: 6px; border: 0; cursor: pointer;
   padding: 12px 18px; border-radius: 999px;

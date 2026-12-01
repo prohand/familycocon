@@ -166,13 +166,15 @@ type Echeance struct {
 }
 
 type EtoilesBonus struct {
-	ID        int64
-	FamilleID int64
-	EnfantID  int64
-	Etoiles   int64
-	Motif     string
-	Par       sql.NullInt64
-	Le        int64
+	ID         int64
+	FamilleID  int64
+	EnfantID   int64
+	Etoiles    int64
+	Motif      string
+	Par        sql.NullInt64
+	Le         int64
+	MissionID  sql.NullInt64
+	Occurrence sql.NullString
 }
 
 type Evenement struct {

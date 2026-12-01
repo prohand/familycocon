@@ -54,6 +54,25 @@ func (q *Queries) AnnulerCoche(ctx context.Context, arg AnnulerCocheParams) erro
 	return err
 }
 
+const annulerPasFaite = `-- name: AnnulerPasFaite :execrows
+DELETE FROM etoiles_bonus WHERE mission_id = ? AND occurrence = ? AND famille_id = ?
+`
+
+type AnnulerPasFaiteParams struct {
+	MissionID  sql.NullInt64
+	Occurrence sql.NullString
+	FamilleID  int64
+}
+
+// Le parent s'est trompe : les etoiles sont rendues.
+func (q *Queries) AnnulerPasFaite(ctx context.Context, arg AnnulerPasFaiteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, annulerPasFaite, arg.MissionID, arg.Occurrence, arg.FamilleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const bonusIdentiqueRecent = `-- name: BonusIdentiqueRecent :one
 SELECT count(*) FROM etoiles_bonus WHERE enfant_id = ? AND etoiles = ? AND motif = ? AND le >= ?
 `
@@ -116,6 +135,7 @@ INSERT INTO missions_faites (mission_id, occurrence, etat, etoiles, coche_le, de
 SELECT m.id, ?1, CASE WHEN m.sans_verification = 1 THEN 'validee' ELSE 'attente' END,
   ?2, ?3, CASE WHEN m.sans_verification = 1 THEN ?3 ELSE NULL END
 FROM missions m WHERE m.id = ?4 AND m.famille_id = ?5
+  AND NOT EXISTS (SELECT 1 FROM etoiles_bonus b WHERE b.mission_id = m.id AND b.occurrence = ?1)
 ON CONFLICT (mission_id, occurrence) DO UPDATE SET
   etat = excluded.etat, etoiles = excluded.etoiles, coche_le = excluded.coche_le, decide_par = NULL, decide_le = excluded.decide_le
 WHERE missions_faites.etat = 'refusee'
@@ -130,6 +150,7 @@ type CocherMissionParams struct {
 }
 
 // Une mission refusee peut etre recochee ; une mission validee ne bouge plus.
+// Une mission marquee " pas faite " pour la periode ne se coche plus.
 // La mission doit etre a la famille ; 0 ligne si elle est deja cochee.
 // Mission " pas besoin de verifier " (sans_verification) : validee tout de
 // suite (decide_le = coche_le, decide_par vide : personne n'a decide).
@@ -567,6 +588,44 @@ func (q *Queries) FaiteMissionParID(ctx context.Context, arg FaiteMissionParIDPa
 	return i, err
 }
 
+const marquerPasFaite = `-- name: MarquerPasFaite :execrows
+INSERT INTO etoiles_bonus (famille_id, enfant_id, etoiles, motif, par, le, mission_id, occurrence)
+SELECT m.famille_id, m.enfant_id, ?1, ?2, ?3, ?4, m.id, ?5
+FROM missions m WHERE m.id = ?6 AND m.famille_id = ?7 AND m.active = 1
+  AND NOT EXISTS (SELECT 1 FROM missions_faites f WHERE f.mission_id = m.id AND f.occurrence = ?5
+    AND f.etat IN ('attente', 'validee'))
+ON CONFLICT DO NOTHING
+`
+
+type MarquerPasFaiteParams struct {
+	Etoiles    int64
+	Motif      string
+	Par        sql.NullInt64
+	Le         int64
+	Occurrence sql.NullString
+	MissionID  int64
+	FamilleID  int64
+}
+
+// Mission " pas faite " : un parent retire des etoiles pour la periode
+// (occurrence). 0 ligne si la mission est cochee (a valider) ou validee pour
+// cette periode, ou si elle est deja marquee pas faite (double envoi).
+func (q *Queries) MarquerPasFaite(ctx context.Context, arg MarquerPasFaiteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, marquerPasFaite,
+		arg.Etoiles,
+		arg.Motif,
+		arg.Par,
+		arg.Le,
+		arg.Occurrence,
+		arg.MissionID,
+		arg.FamilleID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const missionParID = `-- name: MissionParID :one
 SELECT id, famille_id, enfant_id, titre, emoji, etoiles, categorie, repetition, active, cree_par, cree_le, sans_verification FROM missions WHERE id = ? AND famille_id = ? AND active = 1
 `
@@ -837,6 +896,56 @@ func (q *Queries) ModifierRecompense(ctx context.Context, arg ModifierRecompense
 		arg.FamilleID,
 	)
 	return err
+}
+
+const pasFaitesOccurrences = `-- name: PasFaitesOccurrences :many
+SELECT mission_id, occurrence, etoiles FROM etoiles_bonus
+WHERE famille_id = ? AND mission_id IS NOT NULL AND occurrence IN (/*SLICE:occurrences*/?)
+`
+
+type PasFaitesOccurrencesParams struct {
+	FamilleID   int64
+	Occurrences []sql.NullString
+}
+
+type PasFaitesOccurrencesRow struct {
+	MissionID  sql.NullInt64
+	Occurrence sql.NullString
+	Etoiles    int64
+}
+
+func (q *Queries) PasFaitesOccurrences(ctx context.Context, arg PasFaitesOccurrencesParams) ([]PasFaitesOccurrencesRow, error) {
+	query := pasFaitesOccurrences
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.FamilleID)
+	if len(arg.Occurrences) > 0 {
+		for _, v := range arg.Occurrences {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:occurrences*/?", strings.Repeat(",?", len(arg.Occurrences))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:occurrences*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PasFaitesOccurrencesRow{}
+	for rows.Next() {
+		var i PasFaitesOccurrencesRow
+		if err := rows.Scan(&i.MissionID, &i.Occurrence, &i.Etoiles); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recompenseParID = `-- name: RecompenseParID :one

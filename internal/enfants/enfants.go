@@ -42,6 +42,8 @@ func Brancher(a *appli.App) {
 	a.Route("POST /enfants/missions/{id}/supprimer", mod, appli.Parent, m.supprimerMission)
 	a.Route("POST /enfants/missions/{id}/faire", mod, appli.Membre, m.faire)
 	a.Route("POST /enfants/missions/{id}/annuler", mod, appli.Membre, m.annuler)
+	a.Route("POST /enfants/missions/{id}/pasfaite", mod, appli.Parent, m.pasFaite)
+	a.Route("POST /enfants/missions/{id}/pasfaite/annuler", mod, appli.Parent, m.annulerPasFaite)
 	a.Route("POST /enfants/validations/{id}/{decision}", mod, appli.Parent, m.decider)
 	a.Route("POST /enfants/validations/tout", mod, appli.Parent, m.toutValider)
 	a.Route("POST /enfants/enfant/{id}/bonus", mod, appli.Parent, m.bonus)
@@ -65,6 +67,9 @@ const (
 	Validee       = "validee"
 	Refusee       = "refusee"
 	PasAujourdhui = "pasaujourdhui"
+	// PasFaite : un parent a retiré des étoiles car la mission n'a pas été
+	// faite (pour la période en cours).
+	PasFaite = "pasfaite"
 )
 
 // CarteMission : une mission et son état aujourd'hui.
@@ -74,7 +79,12 @@ type CarteMission struct {
 	Etat         string
 	FaiteID      int64 // pour valider directement depuis l'espace de l'enfant
 	JusteValidee bool  // validée il y a moins de 2 minutes : petite fête
+	Retirees     int64 // mission pas faite : étoiles retirées (nombre positif)
 }
+
+// PeutPasFaite : un parent peut marquer la mission « pas faite » (elle
+// n'est ni cochée ni validée pour aujourd'hui).
+func (c CarteMission) PeutPasFaite() bool { return c.Etat == AFaire || c.Etat == Refusee }
 
 // Etoiles : « ⭐⭐⭐ ».
 func (c CarteMission) Etoiles() string { return strings.Repeat("⭐", int(c.Mission.Etoiles)) }
@@ -136,6 +146,29 @@ func (m *Module) missionsDuJour(ctx context.Context, c *appli.Contexte) ([]Carte
 		cartes[i].Etat = f.Etat
 		cartes[i].FaiteID = f.ID
 		cartes[i].JusteValidee = f.Etat == Validee && f.DecideLe.Valid && time.Now().Unix()-f.DecideLe.Int64 < 120
+	}
+	// Missions marquées « pas faite » par un parent pour la période en cours.
+	occ := make([]sql.NullString, len(liste))
+	for i, k := range liste {
+		occ[i] = sql.NullString{String: k, Valid: true}
+	}
+	pasFaites, err := m.a.Q.PasFaitesOccurrences(ctx, donnees.PasFaitesOccurrencesParams{FamilleID: c.Famille.ID, Occurrences: occ})
+	if err != nil {
+		return nil, err
+	}
+	retraits := make(map[cleFaite]int64, len(pasFaites))
+	for _, p := range pasFaites {
+		retraits[cleFaite{p.MissionID.Int64, p.Occurrence.String}] = -p.Etoiles
+	}
+	for i := range cartes {
+		if cartes[i].Etat == "finie" || cartes[i].Etat == PasAujourdhui {
+			continue
+		}
+		cle, _ := cartes[i].Regle.Occurrence(maintenant)
+		if n, ok := retraits[cleFaite{cartes[i].ID, cle}]; ok {
+			cartes[i].Etat = PasFaite
+			cartes[i].Retirees = n
+		}
 	}
 	return cartes, nil
 }
