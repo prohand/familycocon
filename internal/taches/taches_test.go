@@ -539,3 +539,25 @@ func TestScoresVisibles(t *testing.T) {
 		t.Fatalf("Léa compte les tâches privées ou réservées aux parents :\n%s", page)
 	}
 }
+
+// Une tâche créée avec une pièce jointe : la pièce est sur la tâche.
+func TestJointsCreationTache(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	if _, p := marie.Get("/taches/nouvelle"); !strings.Contains(p, "data-joints-creation") {
+		t.Fatal("champ « Pièces jointes » absent de la création")
+	}
+	code, p := marie.PostFichiers("/taches", map[string]string{"titre": "Payer la cantine", "assigne": "0"},
+		essai.Fichier{Champ: "fichier", Nom: "facture.pdf", Contenu: []byte("%PDF-1.4\nfacture")})
+	if code != 200 || !strings.Contains(p, "Tâche ajoutée ✓ · 1 pièce jointe 📎") {
+		t.Fatalf("création avec fichier : %d\n%s", code, p)
+	}
+	id := essai.Trouver(t, p, `/taches/(\d+)/faire"[^>]*Payer la cantine`)
+	if _, p = marie.Get("/taches/" + id + "/modifier"); !strings.Contains(p, "facture.pdf") {
+		t.Fatalf("pièce absente de la tâche :\n%s", p)
+	}
+	// Le formulaire de modification reste un formulaire classique.
+	if strings.Contains(p, "data-joints-creation") {
+		t.Fatal("champ de création sur la modification")
+	}
+}

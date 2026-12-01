@@ -1806,3 +1806,17 @@ document.addEventListener("change", function (e) {
     }
   }).catch(function () {});
 })();
+
+// Pièces jointes choisies à la création (note, tâche, projet) : 5 fichiers
+// et 10 Mo chacun au plus, vérifiés dès le choix (sinon l'envoi, long sur
+// un téléphone, serait refusé à la fin).
+document.addEventListener("change", function (e) {
+  var f = e.target;
+  if (!f.matches || !f.matches("input[data-joints-creation]") || !f.files) return;
+  var gros = false;
+  for (var i = 0; i < f.files.length; i++) if (f.files[i].size > 10 * 1024 * 1024) gros = true;
+  if (f.files.length > 5 || gros) {
+    window.fcToast(gros ? "Fichier trop gros : 10 Mo au plus" : "5 fichiers au plus", true);
+    f.value = "";
+  }
+});

@@ -346,6 +346,50 @@ func fichiersEnvoyes(r *http.Request, f func(nom string, corps io.Reader) error)
 	}
 }
 
+// ajouterJoint : garde un fichier envoyé et l'attache à l'objet (places
+// vérifiées avant d'écrire, puis recomptées sous verrou).
+func (a *App) ajouterJoint(ctx context.Context, c *Contexte, module string, objet int64, nom string, corps io.Reader) error {
+	nom = nomJoint(nom)
+	if nom == "" {
+		return errJointType
+	}
+	if k, err := a.Q.CompterJointsObjet(ctx, donnees.CompterJointsObjetParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet}); err != nil {
+		return err
+	} else if k >= JointsParObjet {
+		return errJointPlace
+	}
+	if k, err := a.Q.TailleJointsFamille(ctx, c.Famille.ID); err != nil {
+		return err
+	} else if k+JointMax > JointsParFamille {
+		return errJointPlace
+	}
+	fichier, taille, t, err := a.garderJoint(c.Famille.ID, nom, corps)
+	if err != nil {
+		return err
+	}
+	if err := a.enregistrerJoint(ctx, donnees.AjouterJointParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet, Nom: nom,
+		Type: t.mime, Taille: taille, Fichier: fichier, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()}); err != nil {
+		a.effacerFichierJoint(donnees.PiecesJointe{FamilleID: c.Famille.ID, Fichier: fichier})
+		return err
+	}
+	return nil
+}
+
+// messageJoint : le statut et le message à montrer pour une erreur
+// d'envoi (statut 500 : erreur interne, sans détail).
+func messageJoint(err error) (int, string) {
+	var trop *http.MaxBytesError
+	switch {
+	case errors.Is(err, errJointType):
+		return http.StatusBadRequest, "Fichier refusé : PDF, image, document (Word, Excel, PowerPoint, LibreOffice), texte, CSV ou ZIP seulement."
+	case errors.Is(err, errJointTaille), errors.As(err, &trop):
+		return http.StatusRequestEntityTooLarge, fmt.Sprintf("Fichier trop gros : %d Mo au plus par fichier, 50 Mo par envoi.", JointMax>>20)
+	case errors.Is(err, errJointPlace):
+		return http.StatusBadRequest, fmt.Sprintf("Plus de place : %d pièces au plus ici, 2 Go pour la famille.", JointsParObjet)
+	}
+	return http.StatusInternalServerError, "Pièce jointe non enregistrée (erreur du serveur)."
+}
+
 // envoyerJoints : POST /joints/{module}/{objet} : un ou plusieurs fichiers.
 func (a *App) envoyerJoints(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	ctx := r.Context()
@@ -357,54 +401,28 @@ func (a *App) envoyerJoints(w http.ResponseWriter, r *http.Request, c *Contexte)
 	}
 	n := 0
 	retour, err := fichiersEnvoyes(r, func(nom string, corps io.Reader) error {
-		nom = nomJoint(nom)
-		if nom == "" {
-			return errJointType
+		err := a.ajouterJoint(ctx, c, module, objet, nom, corps)
+		if err == nil {
+			n++
 		}
-		if k, err := a.Q.CompterJointsObjet(ctx, donnees.CompterJointsObjetParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet}); err != nil {
-			return err
-		} else if k >= JointsParObjet {
-			return errJointPlace
-		}
-		if k, err := a.Q.TailleJointsFamille(ctx, c.Famille.ID); err != nil {
-			return err
-		} else if k+JointMax > JointsParFamille {
-			return errJointPlace
-		}
-		fichier, taille, t, err := a.garderJoint(c.Famille.ID, nom, corps)
-		if err != nil {
-			return err
-		}
-		if err := a.enregistrerJoint(ctx, donnees.AjouterJointParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet, Nom: nom,
-			Type: t.mime, Taille: taille, Fichier: fichier, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()}); err != nil {
-			a.effacerFichierJoint(donnees.PiecesJointe{FamilleID: c.Famille.ID, Fichier: fichier})
-			return err
-		}
-		n++
-		return nil
+		return err
 	})
-	var trop *http.MaxBytesError
-	// Une partie a pu être gardée avant l'erreur : on le dit (sinon on la
-	// renverrait, en double).
-	deja := ""
-	if err != nil && n > 0 {
-		deja = Pluriel(n, "pièce jointe ajoutée", "pièces jointes ajoutées") + ", puis : "
-		a.Publier(c, module, "")
+	if err != nil {
+		statut, msg := messageJoint(err)
+		if statut == http.StatusInternalServerError {
+			a.ErreurInterne(w, r, err)
+			return
+		}
+		// Une partie a pu être gardée avant l'erreur : on le dit (sinon on
+		// la renverrait, en double).
+		if n > 0 {
+			msg = Pluriel(n, "pièce jointe ajoutée", "pièces jointes ajoutées") + ", puis : " + msg
+			a.Publier(c, module, "")
+		}
+		a.Echec(w, r, statut, msg)
+		return
 	}
-	switch {
-	case errors.Is(err, errJointType):
-		a.Echec(w, r, http.StatusBadRequest, deja+"Fichier refusé : PDF, image, document (Word, Excel, PowerPoint, LibreOffice), texte, CSV ou ZIP seulement.")
-		return
-	case errors.Is(err, errJointTaille), errors.As(err, &trop):
-		a.Echec(w, r, http.StatusRequestEntityTooLarge, deja+fmt.Sprintf("Fichier trop gros : %d Mo au plus par fichier, 50 Mo par envoi.", JointMax>>20))
-		return
-	case errors.Is(err, errJointPlace):
-		a.Echec(w, r, http.StatusBadRequest, deja+fmt.Sprintf("Plus de place : %d pièces au plus ici, 2 Go pour la famille.", JointsParObjet))
-		return
-	case err != nil:
-		a.ErreurInterne(w, r, err)
-		return
-	case n == 0:
+	if n == 0 {
 		a.Echec(w, r, http.StatusBadRequest, "Choisissez un fichier.")
 		return
 	}

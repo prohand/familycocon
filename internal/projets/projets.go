@@ -62,6 +62,7 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 	a.AjouterRecherche(mod, m.chercher)
 	a.Route("GET /projets/nouveau", mod, appli.Membre, m.formulaire)
 	a.Route("POST /projets", mod, appli.Membre, m.enregistrer)
+	a.AccepterJointsCreation("/projets")
 	a.Route("GET /projets/{id}", mod, appli.Membre, m.fiche)
 	a.Route("GET /projets/{id}/modifier", mod, appli.Membre, m.formulaire)
 	a.Route("POST /projets/{id}", mod, appli.Membre, m.enregistrer)
@@ -273,6 +274,13 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 
 func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
+	// Fichiers joints dès la création : les champs sont lus d'abord (voir
+	// appli.LireCreation), les fichiers une fois l'objet créé.
+	j, err := m.a.LireCreation(r)
+	if err != nil {
+		m.a.EchecCreation(w, r, err)
+		return
+	}
 	nom := strings.TrimSpace(r.PostFormValue("nom"))
 	desc := strings.TrimSpace(r.PostFormValue("description"))
 	if n := utf8.RuneCountInString(nom); n < 1 || n > 80 || utf8.RuneCountInString(desc) > 2000 {
@@ -350,7 +358,9 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		}
 		m.a.Publier(c, mod, "")
 	}
-	m.a.Flash(w, "Projet enregistré "+emoji)
+	// Fichiers joints (nouveau projet seulement : le formulaire de
+	// modification n'en envoie pas).
+	m.a.Flash(w, "Projet enregistré "+emoji+j.Garder(ctx, c, mod, id))
 	m.a.Rediriger(w, r, fmt.Sprintf("/projets/%d", id))
 }
 

@@ -50,6 +50,16 @@
 </div>
 {{end}}
 
+{{/* Pièces jointes dès la création (note, tâche, projet ; formulaire en
+     multipart) : envoyées avec le formulaire, attachées une fois l'objet
+     créé. À mettre APRÈS tous les champs : le serveur lit les champs
+     d'abord (appli.LireCreation). */}}
+{{define "joints-creation"}}
+<label class="champ joints-creation"><span>📎 Pièces jointes <small class="aide">(facultatif)</small></span>
+  <input type="file" name="fichier" multiple accept="{{accepteJoints}}" data-joints-creation>
+  <small class="aide">PDF, image, document, tableur, texte, ZIP : 5 fichiers de 10 Mo au plus.</small></label>
+{{end}}
+
 {{define "choix-couleur"}}
 <fieldset class="couleurs">
   <legend class="sr">Couleur</legend>

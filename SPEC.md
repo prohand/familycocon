@@ -1221,3 +1221,28 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   Valide aussi une mission « à valider ». Rien si elle est déjà validée
   (double envoi) ou marquée pas faite. L'enfant et les parents sont
   prévenus (« Bravo Léa ! +3 ⭐ »).
+
+## Pièces jointes dès la création (01/12/2026)
+- Constat (iPhone, Firefox) : « pas de bouton » pour joindre un fichier.
+  Le bloc « 📎 Pièces jointes » n'existait qu'après l'enregistrement
+  (note rouverte, tâche en modification, fiche du projet).
+- Désormais, les formulaires « Nouvelle note », « Nouvelle tâche » et
+  « Nouveau projet » ont un champ « 📎 Pièces jointes » (facultatif,
+  plusieurs fichiers). Le formulaire part en multipart avec ses fichiers.
+- Ordre côté serveur (`internal/appli/joints_creation.go`) :
+  1. `LireCreation` lit les champs en flux (1 Mio en tout) et s'arrête au
+     premier fichier ; les champs vont dans `r.PostForm` ;
+  2. le module vérifie et crée l'objet comme avant ;
+  3. `JointsCreation.Garder` lit les fichiers et les attache (même code
+     que « Joindre un fichier » : `ajouterJoint`, écrit sur le disque au fil
+     de la lecture, jamais en mémoire). Les champs placés après les fichiers
+     (bouton cliqué, ajouté à la fin par htmx) sont lus aussi.
+- Un fichier refusé (type, taille, place) n'annule pas l'objet : il est
+  créé, et le message le dit (« Note enregistrée ✓ · ⚠️ Fichier refusé… »).
+- Taille d'envoi : celle des pièces jointes (5 × 10 Mo) pour ces trois
+  chemins, en multipart seulement (`AccepterJointsCreation`). Même règle
+  du jeton : un gros envoi sans l'en-tête `X-Jeton` est refusé sans être lu.
+- `app.js` refuse dès le choix plus de 5 fichiers ou un fichier de plus de
+  10 Mo (évite un long envoi refusé à la fin sur un téléphone).
+- Les formulaires de modification ne changent pas (le bloc « 📎 Pièces
+  jointes » reste en dessous).

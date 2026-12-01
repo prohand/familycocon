@@ -5,7 +5,7 @@
   <a class="retour" href="/taches">‹ Tâches</a>
   <h1>{{if .Nouvelle}}✨ Nouvelle tâche{{else}}✏️ {{.Tache.Titre}}{{end}}</h1>
 </section>
-<form class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}">
+<form class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
   <label class="champ"><span>Quoi ?</span>
     <input name="titre" value="{{.Tache.Titre}}" placeholder="Ex. : Sortir les poubelles" maxlength="80" required{{if .Nouvelle}} autofocus{{end}}></label>
@@ -59,6 +59,7 @@
     <input type="checkbox" name="parents" value="1"{{if eq .Tache.Parents 1}} checked{{end}}><span class="glissiere"></span>
   </label>
   {{end}}
+  {{if .Nouvelle}}{{template "joints-creation"}}{{end}}
   <div class="boutons"><button class="bouton">{{if .Nouvelle}}Ajouter la tâche{{else}}Enregistrer{{end}}</button></div>
 </form>
 {{if not .Nouvelle}}

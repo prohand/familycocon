@@ -54,12 +54,14 @@ type App struct {
 	echeances  map[string]EcheancesFunc
 	calendrier map[string]CalendrierFunc
 	joints     map[string]DroitsJoints // pièces jointes : droits par module
-	blocs      []BlocAccueil
-	ajouts     []Ajout
-	partages   []Partage
-	recherches map[string]RechercheFunc
-	departs    []DepartFunc
-	minutes    []MinuteFunc // tâches de chaque minute (AjouterMinute)
+	// creationsJoints : chemins de création qui reçoivent aussi des fichiers.
+	creationsJoints map[string]bool
+	blocs           []BlocAccueil
+	ajouts          []Ajout
+	partages        []Partage
+	recherches      map[string]RechercheFunc
+	departs         []DepartFunc
+	minutes         []MinuteFunc // tâches de chaque minute (AjouterMinute)
 }
 
 // DepartFunc : ce qu'un module efface quand un membre quitte la famille
@@ -73,22 +75,23 @@ func (a *App) AjouterDepart(f DepartFunc) { a.departs = append(a.departs, f) }
 // modules peuvent d'abord ajouter leurs fonctions avec AjouterFonctions).
 func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error) {
 	a := &App{
-		Config:       cfg,
-		DB:           db,
-		Q:            donnees.New(db),
-		Journal:      journal,
-		Mux:          http.NewServeMux(),
-		Demarre:      time.Now(),
-		Limiteur:     NouveauLimiteur(),
-		Direct:       nouveauDirect(),
-		Corbeille:    nouvelleCorbeille(),
-		Memoire:      NouvelleMemoireCourte(2000, memoireParMembre),
-		MemoireDefis: NouvelleMemoireCourte(2000, memoireParAdresse),
-		resumes:      map[string]ResumeFunc{},
-		recherches:   map[string]RechercheFunc{},
-		echeances:    map[string]EcheancesFunc{},
-		calendrier:   map[string]CalendrierFunc{},
-		joints:       map[string]DroitsJoints{},
+		Config:          cfg,
+		DB:              db,
+		Q:               donnees.New(db),
+		Journal:         journal,
+		Mux:             http.NewServeMux(),
+		Demarre:         time.Now(),
+		Limiteur:        NouveauLimiteur(),
+		Direct:          nouveauDirect(),
+		Corbeille:       nouvelleCorbeille(),
+		Memoire:         NouvelleMemoireCourte(2000, memoireParMembre),
+		MemoireDefis:    NouvelleMemoireCourte(2000, memoireParAdresse),
+		resumes:         map[string]ResumeFunc{},
+		recherches:      map[string]RechercheFunc{},
+		echeances:       map[string]EcheancesFunc{},
+		calendrier:      map[string]CalendrierFunc{},
+		joints:          map[string]DroitsJoints{},
+		creationsJoints: map[string]bool{},
 	}
 	sous, err := fs.Sub(web.Fichiers, "statique")
 	if err != nil {
