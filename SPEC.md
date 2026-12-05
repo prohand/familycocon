@@ -1292,3 +1292,19 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   au type annoncé : affichée ; tout le reste : `application/octet-stream`
   en pièce jointe, `nosniff` (une page web jointe ne s'exécute pas).
   Mêmes droits que la pièce jointe.
+
+## Modules choisis pour chaque enfant (05/12/2026)
+- Page Famille › un enfant › « 🧩 Ce que Léa voit » : un interrupteur par
+  module de la famille (ceux réservés aux parents n'y sont pas : un enfant
+  ne les voit jamais). Un parent voit toujours tout.
+- Colonne `membres.modules_caches` (migration 0058) : les modules **cachés**
+  (vide : tout est ouvert). Un module ajouté plus tard est donc ouvert par
+  défaut. Le choix d'un module désactivé pour la famille est gardé.
+- Un module caché disparaît pour l'enfant comme un module désactivé : tuile,
+  barre du bas, page (404 « pas ouvert pour toi »), recherche, accueil,
+  « À venir », agenda, notifications (push, à l'écran, rappel du matin),
+  flux iCal de l'agenda. Les données ne changent pas.
+- Au changement, les pages ouvertes de l'enfant se rechargent et son temps
+  réel se rebranche avec ses nouveaux modules.
+- Le lien qui rend un appareil de confiance (§ 4) n'est pas fait : un parent
+  se connecte une fois sur l'appareil.

@@ -284,6 +284,7 @@ type Membre struct {
 	CalmeDebut      string
 	CalmeFin        string
 	AccueilReplies  string
+	ModulesCaches   string
 }
 
 type Mission struct {
