@@ -53,6 +53,7 @@
 | Pièces jointes dès la création d'une note, d'une tâche ou d'un projet (SPEC « Pièces jointes dès la création », v0.9.31) | **fait** (essayé sur iPhone par l'utilisateur) |
 | Visionneuse des pièces jointes (PDF.js, images, « ✕ Fermer ») ; courriels .eml acceptés et lisibles (SPEC « Visionneuse des pièces jointes », v0.9.32) | **fait** (PDF essayé sur iPhone par l'utilisateur) |
 | Courriels .eml : images montrées, fichiers du message téléchargeables (SPEC « Courriels .eml : images ») | **fait** (tests ; essai Chromium en iPhone simulé ; à essayer sur iPhone) |
+| Modules choisis pour chaque enfant (page Famille ; SPEC « Modules choisis pour chaque enfant ») | **fait** (tests ; essai Chromium) |
 
 ## Mesures
 

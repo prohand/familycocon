@@ -28,9 +28,12 @@ type Contexte struct {
 	Membre  donnees.Membre
 	Famille donnees.Famille
 	Lieu    *time.Location  // fuseau de la famille
-	Actifs  map[string]bool // modules activés
-	CSRF    string
-	jeton   []byte // empreinte de la session
+	Actifs  map[string]bool // modules activés pour ce membre
+	// Caches : modules qu'un parent a cachés à cet enfant (page Famille) ;
+	// ils sont aussi retirés d'Actifs. Vide pour un parent.
+	Caches map[string]bool
+	CSRF   string
+	jeton  []byte // empreinte de la session
 	// membres : membres de la famille, lus une seule fois par requête
 	// (l'accueil les demandait six fois). Voir App.Membres.
 	membres   []donnees.Membre
@@ -46,7 +49,8 @@ func (c *Contexte) Replie(bloc string) bool {
 	return slices.Contains(strings.Split(c.Membre.AccueilReplies, ","), bloc)
 }
 
-// Actif : le module est-il activé pour la famille ?
+// Actif : le module est-il activé pour la famille, et pas caché à ce
+// membre (enfant) par un parent ?
 func (c *Contexte) Actif(module string) bool { return c.Actifs[module] }
 
 // Voit : le module est activé ET ce membre peut l'ouvrir (un module réservé
@@ -183,11 +187,26 @@ func (a *App) NouveauContexte(m donnees.Membre, f donnees.Famille, csrf string, 
 	if err != nil {
 		lieu = time.UTC
 	}
-	c := &Contexte{Membre: m, Famille: f, Lieu: lieu, CSRF: csrf, jeton: jeton, Actifs: map[string]bool{}}
+	c := &Contexte{Membre: m, Famille: f, Lieu: lieu, CSRF: csrf, jeton: jeton, Actifs: map[string]bool{}, Caches: ModulesCaches(m)}
 	for _, mod := range strings.Split(f.Modules, ",") {
-		c.Actifs[mod] = true
+		if !c.Caches[mod] {
+			c.Actifs[mod] = true
+		}
 	}
 	return c
+}
+
+// ModulesCaches : les modules qu'un parent a cachés à ce membre. Rien pour
+// un parent (il voit toujours tout : il ne peut pas se fermer une page).
+func ModulesCaches(m donnees.Membre) map[string]bool {
+	if m.Role == RoleParent || m.ModulesCaches == "" {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, mod := range strings.Split(m.ModulesCaches, ",") {
+		out[mod] = true
+	}
+	return out
 }
 
 // jetonCSRFValide : jeton envoyé par htmx (en-tête X-Jeton) ou par un

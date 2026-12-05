@@ -111,6 +111,11 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r) // agenda désactivé
 		return
 	}
+	// Agenda caché à cet enfant par un parent : plus de flux non plus.
+	if mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: lien.MembreID, FamilleID: f.ID}); err != nil || appli.ModulesCaches(mb)[mod] {
+		http.NotFound(w, r)
+		return
+	}
 	lieu, err := time.LoadLocation(f.Fuseau)
 	if err != nil {
 		lieu = time.UTC

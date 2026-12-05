@@ -807,6 +807,10 @@ details.membre > summary { list-style: none; cursor: pointer; }
 details.membre > summary::-webkit-details-marker { display: none; }
 details.membre[open] > summary { padding-bottom: 4px; }
 details.membre .reglages-membre { padding: 0 0 14px 46px; }
+/* Modules qu'un parent ouvre ou cache à un enfant (page Famille) */
+.modules-enfant { margin: 14px 0; }
+.modules-enfant h3 { font-size: 1rem; margin-bottom: 2px; }
+.modules-enfant .bouton { margin-top: 8px; }
 .etiquette {
   font-size: .72rem;
   font-weight: 800;

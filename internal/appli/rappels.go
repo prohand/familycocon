@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -135,7 +136,7 @@ func (a *App) blocAVenir(ctx context.Context, c *Contexte) (template.HTML, error
 	auj := minuitDe(c.Maintenant())
 	var ech []Echeance
 	for _, e := range a.Echeances(ctx, c.Famille, auj, auj.AddDate(0, 0, 31)) {
-		if e.PourMembre(c.Membre.ID, c.EstParent()) {
+		if e.PourMembre(c.Membre.ID, c.EstParent()) && !c.Caches[e.Module] {
 			ech = append(ech, e)
 		}
 	}
@@ -245,7 +246,21 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 				}
 			}
 		}
-		// Les parents qui ont des échéances privées : leur notification à eux.
+		// Enfants à qui un parent a caché des modules (page Famille) : leur
+		// notification à eux, sans les lignes de ces modules.
+		caches := map[int64]map[string]bool{}
+		if len(tous) > 0 || len(prives) > 0 {
+			membres, err := a.Q.MembresDeFamille(ctx, f.ID)
+			if err != nil {
+				a.Journal.Error("rappels : membres", "erreur", err)
+			}
+			for _, mb := range membres {
+				if mc := ModulesCaches(mb); mc != nil {
+					caches[mb.ID] = mc
+				}
+			}
+		}
+		// Les membres qui ont des échéances privées : leur notification à eux.
 		var avecPrives []int64
 		for membre, l := range prives {
 			mb, err := a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: membre, FamilleID: f.ID})
@@ -256,9 +271,22 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 			if mb.Role == RoleParent {
 				ech, lignes = append(append([]Echeance{}, l...), parents...), append(append([]string{}, lignesPrives[membre]...), lignesParents...)
 			}
+			avecPrives = append(avecPrives, membre)
+			if ech, lignes = sansCaches(ech, lignes, caches[membre]); len(ech) == 0 {
+				continue
+			}
 			texte, url := texteRappels(ech, lignes)
 			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, pour: []int64{membre}})
-			avecPrives = append(avecPrives, membre)
+		}
+		for membre, mc := range caches {
+			if slices.Contains(avecPrives, membre) {
+				continue // déjà fait plus haut
+			}
+			avecPrives = append(avecPrives, membre) // pas la notification commune
+			if ech, lignes := sansCaches(tous, lignesTous, mc); len(ech) > 0 {
+				texte, url := texteRappels(ech, lignes)
+				a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, pour: []int64{membre}})
+			}
 		}
 		if len(parents) > 0 {
 			texte, url := texteRappels(parents, lignesParents)
@@ -273,6 +301,22 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 		a.Journal.Info("rappels envoyés", "nombre", n)
 	}
 	return n
+}
+
+// sansCaches : les échéances (et leurs lignes) sans celles des modules
+// cachés à un enfant.
+func sansCaches(ech []Echeance, lignes []string, caches map[string]bool) ([]Echeance, []string) {
+	if len(caches) == 0 {
+		return ech, lignes
+	}
+	var e2 []Echeance
+	var l2 []string
+	for i, e := range ech {
+		if !caches[e.Module] {
+			e2, l2 = append(e2, e), append(l2, lignes[i])
+		}
+	}
+	return e2, l2
 }
 
 // texteRappels : le texte de la notification du matin (une ligne par

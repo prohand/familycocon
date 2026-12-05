@@ -70,7 +70,7 @@ func (q *Queries) CreerFamille(ctx context.Context, arg CreerFamilleParams) (Fam
 const creerMembre = `-- name: CreerMembre :one
 INSERT INTO membres (famille_id, nom, role, couleur, identifiant, mdp, pin, push_modules, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies
+RETURNING id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies, modules_caches
 `
 
 type CreerMembreParams struct {
@@ -121,12 +121,13 @@ func (q *Queries) CreerMembre(ctx context.Context, arg CreerMembreParams) (Membr
 		&i.CalmeDebut,
 		&i.CalmeFin,
 		&i.AccueilReplies,
+		&i.ModulesCaches,
 	)
 	return i, err
 }
 
 const enfantsAvecPin = `-- name: EnfantsAvecPin :many
-SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies FROM membres WHERE famille_id = ? AND actif = 1 AND role = 'enfant' AND pin IS NOT NULL
+SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies, modules_caches FROM membres WHERE famille_id = ? AND actif = 1 AND role = 'enfant' AND pin IS NOT NULL
 ORDER BY id
 `
 
@@ -162,6 +163,7 @@ func (q *Queries) EnfantsAvecPin(ctx context.Context, familleID int64) ([]Membre
 			&i.CalmeDebut,
 			&i.CalmeFin,
 			&i.AccueilReplies,
+			&i.ModulesCaches,
 		); err != nil {
 			return nil, err
 		}
@@ -195,7 +197,7 @@ func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
 }
 
 const membreParID = `-- name: MembreParID :one
-SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies FROM membres WHERE id = ? AND famille_id = ? AND actif = 1
+SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies, modules_caches FROM membres WHERE id = ? AND famille_id = ? AND actif = 1
 `
 
 type MembreParIDParams struct {
@@ -229,12 +231,13 @@ func (q *Queries) MembreParID(ctx context.Context, arg MembreParIDParams) (Membr
 		&i.CalmeDebut,
 		&i.CalmeFin,
 		&i.AccueilReplies,
+		&i.ModulesCaches,
 	)
 	return i, err
 }
 
 const membreParIdentifiant = `-- name: MembreParIdentifiant :one
-SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies FROM membres WHERE identifiant = ? AND actif = 1
+SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies, modules_caches FROM membres WHERE identifiant = ? AND actif = 1
 `
 
 func (q *Queries) MembreParIdentifiant(ctx context.Context, identifiant sql.NullString) (Membre, error) {
@@ -263,12 +266,13 @@ func (q *Queries) MembreParIdentifiant(ctx context.Context, identifiant sql.Null
 		&i.CalmeDebut,
 		&i.CalmeFin,
 		&i.AccueilReplies,
+		&i.ModulesCaches,
 	)
 	return i, err
 }
 
 const membresDeFamille = `-- name: MembresDeFamille :many
-SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies FROM membres WHERE famille_id = ? AND actif = 1
+SELECT id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies, modules_caches FROM membres WHERE famille_id = ? AND actif = 1
 ORDER BY CASE role WHEN 'parent' THEN 0 ELSE 1 END, id
 `
 
@@ -304,6 +308,7 @@ func (q *Queries) MembresDeFamille(ctx context.Context, familleID int64) ([]Memb
 			&i.CalmeDebut,
 			&i.CalmeFin,
 			&i.AccueilReplies,
+			&i.ModulesCaches,
 		); err != nil {
 			return nil, err
 		}
@@ -436,6 +441,22 @@ type ModifierModulesParams struct {
 
 func (q *Queries) ModifierModules(ctx context.Context, arg ModifierModulesParams) error {
 	_, err := q.db.ExecContext(ctx, modifierModules, arg.Modules, arg.ID)
+	return err
+}
+
+const modifierModulesCaches = `-- name: ModifierModulesCaches :exec
+UPDATE membres SET modules_caches = ? WHERE id = ? AND famille_id = ? AND role = 'enfant'
+`
+
+type ModifierModulesCachesParams struct {
+	ModulesCaches string
+	ID            int64
+	FamilleID     int64
+}
+
+// Modules caches a un enfant (page Famille).
+func (q *Queries) ModifierModulesCaches(ctx context.Context, arg ModifierModulesCachesParams) error {
+	_, err := q.db.ExecContext(ctx, modifierModulesCaches, arg.ModulesCaches, arg.ID, arg.FamilleID)
 	return err
 }
 

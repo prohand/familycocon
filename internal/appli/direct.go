@@ -38,6 +38,7 @@ const abonnesMax = 40
 type abonne struct {
 	ch     chan []byte
 	membre int64
+	caches map[string]bool // modules cachés à ce membre : pas de notification
 }
 
 // Direct : les abonnés, rangés par famille.
@@ -49,7 +50,7 @@ type Direct struct {
 
 func nouveauDirect() *Direct { return &Direct{abonnes: map[int64][]abonne{}} }
 
-func (d *Direct) abonner(famille, membre int64) chan []byte {
+func (d *Direct) abonner(famille, membre int64, caches map[string]bool) chan []byte {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	ch := make(chan []byte, 16)
@@ -62,7 +63,7 @@ func (d *Direct) abonner(famille, membre int64) chan []byte {
 		close(l[0].ch)
 		l = l[1:]
 	}
-	d.abonnes[famille] = append(l, abonne{ch: ch, membre: membre})
+	d.abonnes[famille] = append(l, abonne{ch: ch, membre: membre, caches: caches})
 	return ch
 }
 
@@ -121,14 +122,15 @@ func (d *Direct) Publier(famille int64, m Message) { d.PublierPour(famille, m, n
 
 // PublierPour : comme Publier, mais la notification (le texte) ne s'affiche
 // que chez les membres de pour (vide : toute la famille) ; les autres pages
-// se mettent quand même à jour.
+// se mettent quand même à jour. Un enfant à qui ce module est caché n'a pas
+// non plus la notification.
 func (d *Direct) PublierPour(famille int64, m Message, pour []int64) {
 	b, err := json.Marshal(m)
 	if err != nil {
 		return
 	}
 	sans := b
-	if len(pour) > 0 && m.Texte != "" {
+	if m.Texte != "" {
 		m.Texte = ""
 		if sans, err = json.Marshal(m); err != nil {
 			return
@@ -138,7 +140,7 @@ func (d *Direct) PublierPour(famille int64, m Message, pour []int64) {
 	defer d.mu.Unlock()
 	for _, x := range d.abonnes[famille] {
 		msg := b
-		if len(pour) > 0 && !slices.Contains(pour, x.membre) {
+		if (len(pour) > 0 && !slices.Contains(pour, x.membre)) || x.caches[m.Module] {
 			msg = sans
 		}
 		select {
@@ -253,7 +255,7 @@ func (a *App) direct(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	}
 	_ = rc.Flush()
 
-	ch := a.Direct.abonner(c.Famille.ID, c.Membre.ID)
+	ch := a.Direct.abonner(c.Famille.ID, c.Membre.ID, c.Caches)
 	defer a.Direct.desabonner(c.Famille.ID, ch)
 	minuteur := time.NewTicker(pouls)
 	defer minuteur.Stop()

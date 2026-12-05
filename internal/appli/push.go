@@ -184,6 +184,7 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 		choisi := an.voulu || contient(strings.Split(ab.PushModules, ","), an.module)
 		if !choisi || enLigne ||
 			(an.parents && ab.Role != RoleParent) || (an.sansParents && ab.Role == RoleParent) ||
+			(ab.Role != RoleParent && contient(strings.Split(ab.ModulesCaches, ","), an.module)) || // module caché à cet enfant
 			(len(an.pour) > 0 && !slices.Contains(an.pour, ab.MembreID)) || slices.Contains(an.sauf, ab.MembreID) ||
 			calme(ab.CalmeDebut, ab.CalmeFin) {
 			continue

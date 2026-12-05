@@ -20,7 +20,7 @@
 
 <section class="carte bloc">
   <h2>👥‍👧 Membres</h2>
-  {{- range .Membres}}
+  {{- range $m := .Membres}}
   <details class="membre">
     <summary class="membre-ligne">
       <span class="avatar c{{.Couleur}}">{{visage .}}</span>
@@ -43,6 +43,21 @@
         <label class="champ"><span>Nouveau code PIN</span>
           <input name="pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off" required></label>
         <button class="bouton petit secondaire">Changer le code</button>
+      </form>
+      {{end}}
+      {{with index $.Donnees.ModulesEnfants .ID}}
+      <form method="post" action="/famille/membres/{{$m.ID}}/modules" class="modules-enfant">
+        {{template "jeton" $c.CSRF}}
+        <h3>🧩 Ce que {{$m.Nom}} voit</h3>
+        <p class="aide">Un module éteint disparaît pour {{$m.Nom}} seulement (ses données sont gardées).</p>
+        {{- range .}}
+        <label class="interrupteur">
+          <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}</span>
+          <input type="checkbox" name="module_{{.Cle}}" value="1"{{if .Ouvert}} checked{{end}}>
+          <span class="glissiere"></span>
+        </label>
+        {{- end}}
+        <button class="bouton petit">Enregistrer ses modules</button>
       </form>
       {{end}}
       {{if and .Mdp.Valid (ne .ID $c.Membre.ID)}}

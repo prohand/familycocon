@@ -37,14 +37,17 @@ var Fuseaux = []string{
 const dureeInvitation = 7 * 24 * time.Hour
 
 type donneesFamille struct {
-	Membres     []donnees.Membre
-	Fuseaux     []string
-	Devises     []string
-	Catalogue   []ModuleDef
-	Invitations int
-	Lien        string // lien d'invitation qui vient d'être créé (affiché une fois)
-	Erreur      string
-	Serveur     *carteServeur // serveur d'une seule famille : état du serveur
+	Membres   []donnees.Membre
+	Fuseaux   []string
+	Devises   []string
+	Catalogue []ModuleDef
+	// ModulesEnfants : pour chaque enfant, les modules qu'un parent peut
+	// lui ouvrir ou lui cacher (ceux de la famille, sauf ceux des parents).
+	ModulesEnfants map[int64][]moduleEnfant
+	Invitations    int
+	Lien           string // lien d'invitation qui vient d'être créé (affiché une fois)
+	Erreur         string
+	Serveur        *carteServeur // serveur d'une seule famille : état du serveur
 }
 
 func (a *App) routesFamille() {
@@ -56,6 +59,7 @@ func (a *App) routesFamille() {
 	a.Route("POST /famille/invitations/annuler", "", Parent, a.annulerInvitations)
 	a.Route("POST /famille/membres/{id}", "", Parent, a.modifierMembre)
 	a.Route("POST /famille/membres/{id}/pin", "", Parent, a.changerPin)
+	a.Route("POST /famille/membres/{id}/modules", "", Parent, a.modulesEnfant)
 	a.Route("POST /famille/membres/{id}/retirer", "", Parent, a.retirerMembre)
 	a.Route("POST /famille/appareils/oublier", "", Parent, a.oublierAppareils)
 	a.Route("GET /famille/export.json", "", Parent, a.exporter)
@@ -70,8 +74,79 @@ func (a *App) afficherFamille(w http.ResponseWriter, r *http.Request, c *Context
 	inv, _ := a.Q.InvitationsEnCours(r.Context(), donnees.InvitationsEnCoursParams{FamilleID: c.Famille.ID, ExpireLe: time.Now().Unix()})
 	d.Invitations = len(inv)
 	d.Fuseaux, d.Devises, d.Catalogue = Fuseaux, Devises, Catalogue
+	d.ModulesEnfants = map[int64][]moduleEnfant{}
+	for _, m := range d.Membres {
+		if m.Role == RoleEnfant {
+			d.ModulesEnfants[m.ID] = modulesPourEnfant(c, m)
+		}
+	}
 	d.Serveur = a.etatServeur(r.Context(), c)
 	a.Afficher(w, r, c, "famille", "Ma famille", "", d)
+}
+
+// moduleEnfant : un interrupteur « Modules de Léo » (page Famille).
+type moduleEnfant struct {
+	ModuleDef
+	Ouvert bool // l'enfant voit ce module
+}
+
+// modulesPourEnfant : les modules de la famille qu'un parent peut ouvrir ou
+// cacher à cet enfant. Ceux des parents (budget…) n'y sont pas : un enfant
+// ne les voit jamais.
+func modulesPourEnfant(c *Contexte, m donnees.Membre) []moduleEnfant {
+	caches := ModulesCaches(m)
+	var out []moduleEnfant
+	for _, mod := range Catalogue {
+		if c.Actif(mod.Cle) && !mod.Parents {
+			out = append(out, moduleEnfant{ModuleDef: mod, Ouvert: !caches[mod.Cle]})
+		}
+	}
+	return out
+}
+
+// modulesEnfant : un parent choisit les modules qu'un enfant voit. Un module
+// caché disparaît pour lui (tuile, barre du bas, page, notifications), comme
+// un module désactivé pour toute la famille ; ses données sont gardées.
+func (a *App) modulesEnfant(w http.ResponseWriter, r *http.Request, c *Contexte) {
+	m, err := a.membreCible(r, c)
+	if err != nil || m.Role != RoleEnfant {
+		a.Echec(w, r, http.StatusNotFound, "Enfant introuvable.")
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		a.Echec(w, r, http.StatusBadRequest, "Formulaire invalide.")
+		return
+	}
+	// Les choix des modules absents du formulaire (désactivés pour la
+	// famille) sont gardés : réactivés, ils restent cachés à l'enfant.
+	montres := map[string]bool{}
+	for _, mod := range modulesPourEnfant(c, m) {
+		montres[mod.Cle] = true
+	}
+	var caches []string
+	for _, mod := range Catalogue {
+		if montres[mod.Cle] {
+			if r.PostForm.Get("module_"+mod.Cle) != "1" {
+				caches = append(caches, mod.Cle)
+			}
+		} else if ModulesCaches(m)[mod.Cle] {
+			caches = append(caches, mod.Cle)
+		}
+	}
+	if err := a.Q.ModifierModulesCaches(r.Context(), donnees.ModifierModulesCachesParams{
+		ModulesCaches: strings.Join(caches, ","), ID: m.ID, FamilleID: c.Famille.ID,
+	}); err != nil {
+		a.ErreurInterne(w, r, err)
+		return
+	}
+	a.Journal.Info("modules d'un enfant modifiés", "famille", c.Famille.ID, "membre", m.ID, "caches", strings.Join(caches, ","))
+	// Ses pages ouvertes se rechargent (tuiles, barre du bas). Puis son temps
+	// réel est coupé : il se rebranche tout seul avec ses nouveaux modules
+	// (le message de rechargement, déjà en file, est lu avant la coupure).
+	a.Publier(c, ModuleFamille, "")
+	a.Direct.FermerMembre(c.Famille.ID, m.ID)
+	a.Flash(w, "Modules de "+m.Nom+" enregistrés ✓")
+	a.Rediriger(w, r, "/famille")
 }
 
 func (a *App) pageFamille(w http.ResponseWriter, r *http.Request, c *Contexte) {
