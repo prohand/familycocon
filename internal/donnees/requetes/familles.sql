@@ -54,6 +54,10 @@ UPDATE membres SET nom = ?, couleur = ?, avatar = ? WHERE id = ? AND famille_id 
 -- name: ModifierMdp :exec
 UPDATE membres SET mdp = ? WHERE id = ?;
 
+-- Modules caches a un enfant (page Famille).
+-- name: ModifierModulesCaches :exec
+UPDATE membres SET modules_caches = ? WHERE id = ? AND famille_id = ? AND role = 'enfant';
+
 -- name: ModifierPin :exec
 UPDATE membres SET pin = ? WHERE id = ? AND famille_id = ?;
 

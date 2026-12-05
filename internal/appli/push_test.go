@@ -125,7 +125,7 @@ func TestNotificationsPush(t *testing.T) {
 	}
 
 	// Thomas a une page ouverte : pas de push.
-	ch := a.Direct.abonner(1, membreID(t, a, "thomas"))
+	ch := a.Direct.abonner(1, membreID(t, a, "thomas"), nil)
 	a.Publier(cMarie, "agenda", "Marie a ajouté « Dentiste »")
 	time.Sleep(100 * time.Millisecond)
 	if len(attendre(2)) != 2 {
@@ -281,7 +281,7 @@ func TestTexteRappels(t *testing.T) {
 // membres visés ; les autres pages se mettent quand même à jour.
 func TestDirectCible(t *testing.T) {
 	d := nouveauDirect()
-	vise, autre := d.abonner(1, 10), d.abonner(1, 20)
+	vise, autre := d.abonner(1, 10, nil), d.abonner(1, 20, nil)
 	d.PublierPour(1, Message{Module: "enfants", Texte: "à valider"}, []int64{10})
 	if m := string(<-vise); !strings.Contains(m, "à valider") {
 		t.Fatalf("membre visé : %s", m)

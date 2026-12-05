@@ -56,6 +56,10 @@ func (a *App) Route(motif, module string, acces Acces, h Gestionnaire) {
 			a.Echec(w, r, http.StatusUnauthorized, "Session terminée : reconnectez-vous.")
 			return
 		}
+		if module != "" && c.Caches[module] {
+			a.PageErreur(w, r, c, http.StatusNotFound, "Module fermé", "Ce module n'est pas ouvert pour toi. Demande à un parent 🙂")
+			return
+		}
 		if module != "" && !c.Actif(module) {
 			a.PageErreur(w, r, c, http.StatusNotFound, "Module désactivé", "Ce module n'est pas activé pour votre famille.")
 			return

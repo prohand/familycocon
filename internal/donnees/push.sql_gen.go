@@ -11,7 +11,8 @@ import (
 
 const abonnementsFamille = `-- name: AbonnementsFamille :many
 SELECT abonnements_push.id, abonnements_push.adresse, abonnements_push.p256dh, abonnements_push.auth,
-       membres.id AS membre_id, membres.push_modules, membres.role, membres.calme_debut, membres.calme_fin
+       membres.id AS membre_id, membres.push_modules, membres.role, membres.calme_debut, membres.calme_fin,
+       membres.modules_caches
 FROM abonnements_push JOIN membres ON membres.id = abonnements_push.membre_id
 WHERE membres.famille_id = ? AND membres.actif = 1 AND membres.id <> ?2
 `
@@ -22,15 +23,16 @@ type AbonnementsFamilleParams struct {
 }
 
 type AbonnementsFamilleRow struct {
-	ID          int64
-	Adresse     string
-	P256dh      []byte
-	Auth        []byte
-	MembreID    int64
-	PushModules string
-	Role        string
-	CalmeDebut  string
-	CalmeFin    string
+	ID            int64
+	Adresse       string
+	P256dh        []byte
+	Auth          []byte
+	MembreID      int64
+	PushModules   string
+	Role          string
+	CalmeDebut    string
+	CalmeFin      string
+	ModulesCaches string
 }
 
 func (q *Queries) AbonnementsFamille(ctx context.Context, arg AbonnementsFamilleParams) ([]AbonnementsFamilleRow, error) {
@@ -52,6 +54,7 @@ func (q *Queries) AbonnementsFamille(ctx context.Context, arg AbonnementsFamille
 			&i.Role,
 			&i.CalmeDebut,
 			&i.CalmeFin,
+			&i.ModulesCaches,
 		); err != nil {
 			return nil, err
 		}
