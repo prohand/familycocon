@@ -172,7 +172,7 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 // leur heure (même aux membres qui ont l'appli ouverte).
 func (m *Module) envoyerRappelsAvant(ctx context.Context, maintenant time.Time) {
 	for _, e := range m.rappelsAvantDus(ctx, maintenant) {
-		m.a.Rappeler(ctx, e.famille, moduleRappels, e.texte, e.url, nil)
+		m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texte, e.url, nil)
 		m.a.Journal.Info("rappel d'un événement envoyé", "evenement", e.evt)
 	}
 	// Une fois par jour : les traces de plus de 60 jours sont oubliées.

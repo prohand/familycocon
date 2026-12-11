@@ -113,3 +113,17 @@ func TestSansCaches(t *testing.T) {
 func donneesMembre(id int64) donnees.MembreParIDParams {
 	return donnees.MembreParIDParams{ID: id, FamilleID: 1}
 }
+
+// Rappel « juste avant » de l'agenda (module « rappels ») : pas envoyé à un
+// enfant à qui l'agenda est caché.
+func TestCacheOrigine(t *testing.T) {
+	if !cache("notes,agenda", "rappels", "agenda") {
+		t.Fatal("rappel de l'agenda envoyé à un enfant qui ne voit pas l'agenda")
+	}
+	if cache("notes", "rappels", "agenda") || cache("", "rappels", "") {
+		t.Fatal("rappel retenu sans raison")
+	}
+	if !cache("taches", "taches", "") {
+		t.Fatal("module caché non retenu")
+	}
+}

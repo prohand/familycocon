@@ -49,6 +49,7 @@ type annonce struct {
 	sauf            []int64 // membres exclus (ils ont reçu leur propre version)
 	toujours        bool    // même aux membres qui ont l'appli ouverte (rappel à une heure dite)
 	voulu           bool    // même aux membres qui n'ont pas choisi ce module (appel voulu, voir Appeler)
+	origine         string  // module d'où vient un rappel (agenda) : pas envoyé à un enfant à qui il est caché
 }
 
 // tailleFile : au-delà, les annonces sont perdues (elles restent visibles
@@ -184,7 +185,7 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 		choisi := an.voulu || contient(strings.Split(ab.PushModules, ","), an.module)
 		if !choisi || enLigne ||
 			(an.parents && ab.Role != RoleParent) || (an.sansParents && ab.Role == RoleParent) ||
-			(ab.Role != RoleParent && contient(strings.Split(ab.ModulesCaches, ","), an.module)) || // module caché à cet enfant
+			(ab.Role != RoleParent && cache(ab.ModulesCaches, an.module, an.origine)) || // module caché à cet enfant
 			(len(an.pour) > 0 && !slices.Contains(an.pour, ab.MembreID)) || slices.Contains(an.sauf, ab.MembreID) ||
 			calme(ab.CalmeDebut, ab.CalmeFin) {
 			continue
@@ -253,6 +254,23 @@ func (a *App) heuresCalmes(w http.ResponseWriter, r *http.Request, c *Contexte) 
 		a.Flash(w, "Heures calmes : de "+de+" à "+jusqua+" ✓")
 	}
 	a.Rediriger(w, r, "/moi")
+}
+
+// cache : le module de l'annonce (ou celui d'où vient le rappel) est-il
+// dans la liste des modules cachés à un enfant ?
+func cache(caches, module, origine string) bool {
+	l := strings.Split(caches, ",")
+	return contient(l, module) || (origine != "" && contient(l, origine))
+}
+
+// RappelerDepuis : comme Rappeler, pour une notification « Rappels » qui
+// vient d'un module (origine) : un enfant à qui ce module est caché ne la
+// reçoit pas (l'agenda caché ne doit pas se montrer par ses rappels).
+func (a *App) RappelerDepuis(ctx context.Context, famille int64, module, origine, texte, url string, pour []int64) {
+	if a.Push == nil {
+		return
+	}
+	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, origine: origine, texte: texte, url: url, pour: pour, toujours: true})
 }
 
 // Rappeler : une notification à l'heure demandée (rappel d'une liste…),
