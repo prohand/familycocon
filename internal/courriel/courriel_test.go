@@ -145,3 +145,46 @@ func TestImages(t *testing.T) {
 		t.Fatalf("rang inconnu : %v", err)
 	}
 }
+
+// Fichier piégé : des mégaoctets d'en-têtes (mail.ReadMessage les gardait
+// tous en mémoire) : refusé sans être lu.
+func TestEntetesTropLongs(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("From: a@b.fr\n")
+	for i := 0; b.Len() < 2<<20; i++ {
+		b.WriteString("X-" + strings.Repeat("a", 10) + ": b\n")
+	}
+	b.WriteString("\nTexte")
+	if _, err := Lire(strings.NewReader(b.String())); err != ErrEntetes {
+		t.Fatalf("Lire : %v, voulu ErrEntetes", err)
+	}
+	if err := Extraire(strings.NewReader(b.String()), 1, func(Piece, io.Reader) error { return nil }); err != ErrEntetes {
+		t.Fatalf("Extraire : %v, voulu ErrEntetes", err)
+	}
+	// Un message normal (en-têtes courts) est toujours lu.
+	if m, err := Lire(strings.NewReader(multi)); err != nil || m.Objet == "" {
+		t.Fatalf("message normal : %v %q", err, m.Objet)
+	}
+}
+
+// Des milliers de parties : seules les premières sont parcourues.
+func TestPartiesBornees(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("From: a@b.fr\nContent-Type: multipart/mixed; boundary=x\n\n")
+	for i := 0; i < 2000; i++ {
+		b.WriteString("--x\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=f.bin\n\nabc\n")
+	}
+	b.WriteString("--x--\n")
+	m, err := Lire(strings.NewReader(b.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Pieces) != piecesMax {
+		t.Fatalf("%d pièces", len(m.Pieces))
+	}
+	// Au-delà de partiesMax : introuvable.
+	err = Extraire(strings.NewReader(b.String()), partiesMax+10, func(Piece, io.Reader) error { return nil })
+	if err != ErrIntrouvable {
+		t.Fatalf("pièce %d : %v", partiesMax+10, err)
+	}
+}

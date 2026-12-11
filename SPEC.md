@@ -281,7 +281,7 @@ Les points laissés « à décider » par la revue sont traités :
   endroit), mais un oubli ne passe plus : une clé absente du `Catalogue` est
   refusée au démarrage, et un test vérifie que chaque module du `Catalogue` a
   sa page.
-- **Image de construction** épinglée par empreinte (`golang:1.27.4-bookworm@sha256:…`).
+- **Image de construction** épinglée par empreinte (`golang:1.27.x-bookworm@sha256:…`, 1.27.5 depuis le 11/12/2026).
 - **Accueil** : abonnements et anniversaires lus une seule fois par requête.
 
 ## 14. Revue des fonctions et de l'interface (v0.5.0)
@@ -1308,3 +1308,25 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   réel se rebranche avec ses nouveaux modules.
 - Le lien qui rend un appareil de confiance (§ 4) n'est pas fait : un parent
   se connecte une fois sur l'appareil.
+
+## Revue de sécurité (11/12/2026)
+Relecture du code ajouté depuis la revue du 28/11 (pièces jointes à la
+création, visionneuse, courriels .eml, missions « pas faites », modules
+cachés à un enfant) et `govulncheck`. Aucun accès aux données d'une autre
+famille, ni à une note privée ou « parents seulement » ; HTML des courriels
+jamais affiché ; PDF.js sans script ni `eval`. Corrigé, avec un test :
+- **Go 1.27.5** (au lieu de 1.27.4) : 6 failles de la bibliothèque standard
+  (HTTP/2, `net/http`, `mime/multipart`, `encoding/json`) touchaient le
+  serveur. `go.mod`, `Makefile`, CI et `Dockerfile` (empreinte de l'image).
+- **Courriel piégé** : `mail.ReadMessage` garde tous les en-têtes en
+  mémoire ; un .eml de 10 Mo fait d'en-têtes prenait plus de 130 Mo à
+  l'ouverture (conteneur tué, pour toutes les familles). En-têtes : 256 Kio
+  au plus (`ErrEntetes`) ; 500 parties parcourues au plus ; deux courriels
+  lus à la fois au plus pour tout le serveur.
+- **Formulaires de création avec fichiers** (note, tâche, projet) : les
+  noms des champs comptent dans la limite de 1 Mio (des champs vides au nom
+  de 9 Mo restaient en mémoire) ; 200 champs au plus.
+- **Visionneuse PDF** : 500 pages montrées au plus (un PDF de 100 000
+  pages minuscules figeait le téléphone) ; le reste se télécharge.
+- **Rappel « juste avant » de l'agenda** : n'est plus envoyé à un enfant à
+  qui l'agenda est caché (`RappelerDepuis`).

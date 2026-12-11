@@ -46,8 +46,13 @@ type JointsCreation struct {
 	mr      *multipart.Reader // envoi lu en flux (htmx)
 	suivant *multipart.Part   // premier fichier, déjà ouvert
 	form    *multipart.Form   // envoi sans JavaScript : déjà lu par Go
-	reste   int64             // place restante pour les champs
+	reste   int64             // place restante pour les champs (noms et valeurs)
+	champs  int               // champs lus (champsMax au plus)
 }
+
+// champsMax : champs d'un formulaire de création (le plus gros en a une
+// trentaine).
+const champsMax = 200
 
 // LireCreation : lit les champs d'un formulaire de création. Formulaire
 // classique (sans fichier) : rien à faire. En multipart, les champs vont
@@ -101,17 +106,26 @@ func (a *App) LireCreation(r *http.Request) (*JointsCreation, error) {
 // formulaire classique). Un champ fichier vide (rien choisi) est sauté.
 func (j *JointsCreation) lireChamp(p *multipart.Part) error {
 	defer p.Close()
+	if j.champs++; j.champs > champsMax {
+		return errChampsTrop
+	}
 	if p.FileName() != "" || p.FormName() == "fichier" || p.FormName() == "" {
 		return nil
 	}
-	b, err := io.ReadAll(io.LimitReader(p, j.reste+1))
+	// Le nom compte aussi : 5 champs vides au nom de 9 Mo gardaient 45 Mo
+	// en mémoire (r.PostForm).
+	nom := int64(len(p.FormName()))
+	if nom > j.reste {
+		return errChampsTrop
+	}
+	b, err := io.ReadAll(io.LimitReader(p, j.reste-nom+1))
 	if err != nil {
 		return err
 	}
-	if int64(len(b)) > j.reste {
+	if nom+int64(len(b)) > j.reste {
 		return errChampsTrop
 	}
-	j.reste -= int64(len(b))
+	j.reste -= nom + int64(len(b))
 	j.r.PostForm.Add(p.FormName(), string(b))
 	if j.r.Form != nil {
 		j.r.Form.Add(p.FormName(), string(b))

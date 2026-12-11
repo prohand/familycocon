@@ -1859,11 +1859,15 @@ document.addEventListener("change", function (e) {
         enableXfa: false
       }).promise;
     }).then(function (doc) {
-      etat.textContent = doc.numPages > 1 ? doc.numPages + " pages" : "";
+      // 500 pages montrées au plus : un PDF piégé de 100 000 pages minuscules
+      // figerait le téléphone. La suite est dans le fichier téléchargé.
+      var montrees = Math.min(doc.numPages, 500);
+      etat.textContent = doc.numPages > montrees ? montrees + " premières pages sur " + doc.numPages + " (le reste : bouton ⬇️)"
+        : doc.numPages > 1 ? doc.numPages + " pages" : "";
       return doc.getPage(1).then(function (p1) {
         var v1 = p1.getViewport({ scale: 1 });
         var pages = [];
-        for (var n = 1; n <= doc.numPages; n++) {
+        for (var n = 1; n <= montrees; n++) {
           var cadre = document.createElement("div");
           cadre.className = "page-pdf";
           // Hauteur réservée (proportions de la 1re page) : la page ne saute
