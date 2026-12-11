@@ -18,34 +18,40 @@
   <input type="hidden" name="compte" value="{{.Compte}}">
   <label class="champ"><span>Montant ({{.Devise}})</span>
     <input class="gros-montant" name="montant" value="{{.Montant}}" inputmode="decimal" placeholder="0,00" autocomplete="off" required autofocus></label>
+  {{/* Le libellé juste sous le montant : tapé, il choisit la catégorie (app.js). */}}
+  <label class="champ"><span>Libellé (facultatif)</span><input name="libelle" value="{{.Op.Libelle}}" maxlength="80" placeholder="Ex. : Supermarché" list="libelles" autocomplete="off"{{if and .Nouvelle (not .Virement)}} data-cat-auto{{end}}>
+    <small class="aide cat-auto" hidden></small></label>
   {{if .Virement}}<input type="hidden" name="categorie" value="{{.Op.Categorie}}">{{else}}
   <fieldset class="categories">
     <legend>Catégorie{{if .Nouvelle}} <small>· {{if eq .Op.Sens "revenu"}}<a href="/budget/nouvelle?compte={{.Compte}}">c'est une dépense ?</a>{{else}}<a href="/budget/nouvelle?compte={{.Compte}}&amp;sens=revenu">c'est un revenu ?</a>{{end}}</small>{{end}}</legend>
     <div class="grille-cat">
       {{- range .Categories}}
-      <label class="{{.Sens}}"><input type="radio" name="categorie" value="{{.Cle}}"{{if eq .Cle $.Donnees.Op.Categorie}} checked{{end}} required>
+      <label class="{{.Sens}}"><input type="radio" name="categorie" value="{{.Cle}}"{{if eq .Cle $.Donnees.Op.Categorie}} checked{{end}}{{with index $.Donnees.Mots .Cle}} data-mots="{{.}}"{{end}} required>
         <span><b>{{.Emoji}}</b>{{.Nom}}</span></label>
       {{- end}}
     </div>
   </fieldset>{{end}}
   <div class="rangee">
-    <label class="champ"><span>Libellé (facultatif)</span><input name="libelle" value="{{.Op.Libelle}}" maxlength="80" placeholder="Ex. : Supermarché" list="libelles" autocomplete="off"{{if and .Nouvelle (not .Virement)}} data-cat-auto{{end}}>
-      <small class="aide cat-auto" hidden></small></label>
     <label class="champ"><span>Date</span><input type="date" name="jour" value="{{.Op.Jour}}"{{if not .Nouvelle}} required{{end}}></label>
+    <label class="champ"><span>Qui ?</span>
+      <select name="membre"><option value="0">—</option>
+        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.Op.MembreID.Valid (eq .ID $.Donnees.Op.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}
+      </select></label>
   </div>
-  <label class="champ"><span>Qui ?</span>
-    <select name="membre"><option value="0">—</option>
-      {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.Op.MembreID.Valid (eq .ID $.Donnees.Op.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}
-    </select></label>
   {{if .Nouvelle}}
-  <div class="rangee">
-    <label class="champ"><span>🔁 Revient</span>
-      <select name="frequence"><option value="">Une seule fois</option>{{range .Frequences}}<option value="{{.Cle}}">{{.Nom}}</option>{{end}}</select></label>
-    <label class="champ"><span>Jusqu'au (facultatif)</span><input type="date" name="fin"></label>
+  {{/* « Jusqu'au » et « Date variable » cachés (CSS :has) tant que « Une seule fois » est choisi. */}}
+  <div class="revient-op">
+    <div class="rangee">
+      <label class="champ"><span>🔁 Revient</span>
+        <select name="frequence"><option value="">Une seule fois</option>{{range .Frequences}}<option value="{{.Cle}}">{{.Nom}}</option>{{end}}</select></label>
+      <label class="champ si-revient"><span>Jusqu'au (facultatif)</span><input type="date" name="fin"></label>
+    </div>
+    <p class="aide">Salaire, loyer, crédit… : elle sera ajoutée toute seule à chaque date.</p>
+    <div class="si-revient">
+      <label class="case-a-cocher"><input type="checkbox" name="a_confirmer" value="1"> ⏳ Date variable : à confirmer chaque fois</label>
+      <p class="aide">Cantine, facture, remboursement… : la date peut rester vide (ce mois-ci). Rien n'est ajouté tout seul. À la date prévue, vous dites « C'est passé » (vraie date, vrai montant) ou « Pas cette fois ». En attendant, c'est compté dans le reste à vivre.</p>
+    </div>
   </div>
-  <p class="aide">Salaire, loyer, crédit… : elle sera ajoutée toute seule à chaque date.</p>
-  <label class="case-a-cocher"><input type="checkbox" name="a_confirmer" value="1"> ⏳ Date variable : à confirmer chaque fois</label>
-  <p class="aide">Cantine, facture, remboursement… : la date peut rester vide (ce mois-ci). Rien n'est ajouté tout seul. À la date prévue, vous dites « C'est passé » (vraie date, vrai montant) ou « Pas cette fois ». En attendant, c'est compté dans le reste à vivre.</p>
   {{else if .Recurrence}}
   <p class="aide">🔁 Revient {{.Recurrence}} : cette modification ne touche que cette fois-ci. <a href="/recurrences/{{.Op.RecurrenceID.Int64}}">Modifier les prochaines fois ›</a></p>
   {{end}}

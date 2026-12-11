@@ -58,6 +58,16 @@ WHERE famille_id = sqlc.arg(famille_id) AND perso_de = sqlc.arg(compte)
   AND (sqlc.arg(motif) = '' OR instr(plier(libelle), plier(sqlc.arg(motif))) > 0)
 ORDER BY jour DESC, id DESC LIMIT 300;
 
+-- Export CSV : comme ChercherOperations, mais jusqu'a "limite" lignes
+-- (mois affiche ou recherche) : les plus recentes, remises dans l ordre en Go.
+-- name: ExporterOperations :many
+SELECT * FROM operations
+WHERE famille_id = sqlc.arg(famille_id) AND perso_de = sqlc.arg(compte)
+  AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au)
+  AND (sqlc.arg(categorie) = '' OR categorie = sqlc.arg(categorie))
+  AND (sqlc.arg(motif) = '' OR instr(plier(libelle), plier(sqlc.arg(motif))) > 0)
+ORDER BY jour DESC, id DESC LIMIT sqlc.arg(limite);
+
 -- Totaux de la meme recherche (sur tout, pas seulement les lignes montrees).
 -- name: TotauxRecherche :one
 SELECT count(*) AS nombre,

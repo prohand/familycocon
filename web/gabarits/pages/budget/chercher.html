@@ -30,6 +30,8 @@
   <p class="reste-titre">{{pluriel .Nombre "opération trouvée" "opérations trouvées"}}{{if .Tronquee}} <small>(les 300 plus récentes montrées)</small>{{end}}</p>
   <p class="reste-montant">{{montant .Total .Devise}}</p>
   {{if .Revenus}}<div class="reste-detail"><span>⬆️ Revenus <b>{{montant .Revenus .Devise}}</b></span></div>{{end}}
+  {{/* Export pour un tableur : la même recherche (texte, catégorie, période), toutes les lignes. */}}
+  {{if .Nombre}}<p class="export-csv"><a class="bouton secondaire petit" href="{{.ExportURL}}" download hx-boost="false">⬇️ CSV</a></p>{{end}}
 </section>
 {{- range .Jours}}
 <h3 class="jour-histo">{{.Titre}}</h3>

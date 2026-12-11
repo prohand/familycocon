@@ -1929,3 +1929,63 @@ document.addEventListener("change", function (e) {
   document.addEventListener("DOMContentLoaded", tout);
   document.addEventListener("htmx:afterSettle", tout);
 })();
+
+// Budget (11/12/2026) : catégorie devinée d'après un libellé NOUVEAU
+// (« Essence Total » → Transport), avec les mots de chaque catégorie
+// (data-mots, écrits par le serveur : internal/budget/deviner.go, même
+// recherche que DevinerCategorie). Un libellé déjà vu garde la priorité :
+// le bloc « comme la dernière fois », plus haut, s'en occupe. Rien ne va :
+// la catégorie de départ revient. Jamais si on a choisi soi-même une
+// catégorie.
+(function () {
+  function plier(t) {
+    return (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+      .replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss");
+  }
+  // Le libellé en mots : lettres et chiffres seulement.
+  function mots(t) { return plier(t).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean); }
+  // Le même mot, ou son pluriel en -s / -x.
+  function meme(m, c) { return m === c || m === c + "s" || m === c + "x"; }
+  // Le premier mot du libellé qui fait deviner une catégorie l'emporte ;
+  // à la même place, le mot cherché le plus long.
+  function deviner(form, libelle) {
+    var m = mots(libelle), radios = form.querySelectorAll("input[name=categorie][data-mots]");
+    for (var i = 0; i < m.length; i++) {
+      var trouve = null, long = 0;
+      for (var r = 0; r < radios.length; r++) {
+        var liste = radios[r].getAttribute("data-mots").split("|");
+        for (var k = 0; k < liste.length; k++) {
+          var c = liste[k].split(" "), ok = c.length > long && i + c.length <= m.length;
+          for (var j = 0; ok && j < c.length; j++) ok = meme(m[i + j], c[j]);
+          if (ok) { trouve = radios[r]; long = c.length; }
+        }
+      }
+      if (trouve) return trouve;
+    }
+    return null;
+  }
+  document.addEventListener("input", function (e) {
+    var champ = e.target;
+    if (!champ.matches || !champ.matches("input[data-cat-auto]") || !champ.form || champ.form.hasAttribute("data-cat-choisie")) return;
+    var form = champ.form, info = champ.parentNode.querySelector(".cat-auto"), v = mots(champ.value).join(" ");
+    // Libellé déjà vu (liste des libellés) : choisi plus haut.
+    var liste = champ.list;
+    for (var i = 0; liste && i < liste.options.length; i++) {
+      if (mots(liste.options[i].value).join(" ") === v && info && !info.hidden) return;
+    }
+    var radio = deviner(form, champ.value);
+    if (radio && radio.parentNode.offsetParent) {
+      radio.checked = true;
+      if (info) {
+        var b = radio.parentNode.querySelector("b"), emoji = b ? b.textContent : "";
+        info.textContent = emoji + " " + radio.parentNode.textContent.replace(emoji, "").trim() + " : d'après le libellé";
+        info.hidden = false;
+      }
+      return;
+    }
+    if (info) info.hidden = true;
+    // Rien de deviné : la catégorie cochée au départ (attribut checked).
+    var depart = form.querySelector("input[name=categorie][checked]");
+    if (depart) depart.checked = true;
+  });
+})();

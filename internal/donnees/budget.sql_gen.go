@@ -144,6 +144,73 @@ func (q *Queries) CreerOperation(ctx context.Context, arg CreerOperationParams) 
 	return i, err
 }
 
+const exporterOperations = `-- name: ExporterOperations :many
+SELECT id, famille_id, sens, montant, categorie, libelle, jour, membre_id, fixe, cree_par, cree_le, recurrence_id, perso_de, virement_id FROM operations
+WHERE famille_id = ?1 AND perso_de = ?2
+  AND jour >= ?3 AND jour <= ?4
+  AND (?5 = '' OR categorie = ?5)
+  AND (?6 = '' OR instr(plier(libelle), plier(?6)) > 0)
+ORDER BY jour DESC, id DESC LIMIT ?7
+`
+
+type ExporterOperationsParams struct {
+	FamilleID int64
+	Compte    int64
+	Du        string
+	Au        string
+	Categorie interface{}
+	Motif     interface{}
+	Limite    int64
+}
+
+// Export CSV : comme ChercherOperations, mais jusqu'a "limite" lignes
+// (mois affiche ou recherche) : les plus recentes, remises dans l ordre en Go.
+func (q *Queries) ExporterOperations(ctx context.Context, arg ExporterOperationsParams) ([]Operation, error) {
+	rows, err := q.db.QueryContext(ctx, exporterOperations,
+		arg.FamilleID,
+		arg.Compte,
+		arg.Du,
+		arg.Au,
+		arg.Categorie,
+		arg.Motif,
+		arg.Limite,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Operation{}
+	for rows.Next() {
+		var i Operation
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.Sens,
+			&i.Montant,
+			&i.Categorie,
+			&i.Libelle,
+			&i.Jour,
+			&i.MembreID,
+			&i.Fixe,
+			&i.CreePar,
+			&i.CreeLe,
+			&i.RecurrenceID,
+			&i.PersoDe,
+			&i.VirementID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const libellesRecents = `-- name: LibellesRecents :many
 SELECT libelle, categorie, CAST(max(jour) AS TEXT) AS dernier FROM operations
 WHERE famille_id = ? AND perso_de = ? AND libelle <> ''

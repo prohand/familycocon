@@ -2116,3 +2116,14 @@ details.partie[open] { padding-bottom: 16px; }
 /* Notes : « Dupliquer » et son petit texte d'aide. */
 .dupliquer-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dupliquer-note .aide { margin: 0; flex: 1 1 180px; }
+
+/* Budget (11/12/2026) */
+/* Vues du budget (Le mois, Les prochains mois, L'année, Chercher) : sur
+   petit écran, elles passent à la ligne au lieu de sortir de l'écran. */
+.pilules.vues-budget { flex-wrap: wrap; overflow: visible; gap: 6px; }
+/* Nouvelle opération : « Jusqu'au » et « Date variable » seulement pour
+   une opération qui revient (cachés quand « Une seule fois » est choisi). */
+.revient-op:has(select[name=frequence] option[value=""]:checked) .si-revient { display: none; }
+/* Bouton « ⬇️ CSV » (mois affiché, recherche). */
+.export-csv { margin: 8px 0; text-align: right; }
+.reste .export-csv { text-align: center; margin-bottom: 0; }

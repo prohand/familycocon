@@ -38,6 +38,7 @@ type vueRecherche struct {
 	Devise     string
 	Perso      bool // budget perso
 	Compte     string
+	ExportURL  string // la même recherche, en CSV (export.go)
 }
 
 // choixPeriode : une pastille de période de la recherche.
@@ -97,6 +98,13 @@ func (m *Module) chercher(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		v.Periodes = append(v.Periodes, p)
 	}
 	v.Cherche = v.Q != "" || v.Cat != ""
+	exp := url.Values{"compte": {v.Compte}}
+	for k, x := range map[string]string{"q": v.Q, "cat": v.Cat, "periode": cle} {
+		if x != "" {
+			exp.Set(k, x)
+		}
+	}
+	v.ExportURL = "/budget/chercher/csv?" + exp.Encode()
 	if v.Cherche {
 		ops, err := m.a.Q.ChercherOperations(ctx, donnees.ChercherOperationsParams{FamilleID: c.Famille.ID, Compte: compte, Du: du, Au: au,
 			Categorie: v.Cat, Motif: v.Q})
