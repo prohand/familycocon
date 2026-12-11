@@ -1925,3 +1925,296 @@ document.addEventListener("change", function (e) {
   document.addEventListener("DOMContentLoaded", tout);
   document.addEventListener("htmx:afterSettle", tout);
 })();
+
+// Courses sans réseau (11/12/2026) : au magasin, un produit touché se coche
+// tout de suite à l'écran, même sans réseau. L'action (« pris » ou « plus
+// pris ») attend dans une file (localStorage), puis part au retour du
+// réseau (événement « online », ou au prochain chargement d'une page), dans
+// l'ordre, avec le jeton CSRF (X-Jeton). Le serveur reçoit l'état voulu, pas
+// « inverser » : renvoyer une action déjà faite ne change rien. Une bande
+// dit ce qui attend : « Hors ligne : 3 changements à envoyer ».
+(function () {
+  "use strict";
+  var CLE = "fc-courses-file";
+  var RECHARGE = "fc-courses-recharge"; // page rechargée une fois (jeton périmé)
+  var COCHER = /^\/courses\/produit\/\d+\/cocher$/;
+  var LISTE = /^\/courses\/liste\/\d+$/;
+  var envoi = false; // un envoi de la file en cours
+
+  function membre() { return document.body.getAttribute("data-membre") || ""; }
+  function jeton() {
+    try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
+  }
+  // La file : [{ url, pris, membre }], la plus ancienne d'abord.
+  function lire() {
+    try { return JSON.parse(localStorage.getItem(CLE)) || []; } catch (_) { return []; }
+  }
+  function ecrire(file) {
+    try {
+      if (file.length) localStorage.setItem(CLE, JSON.stringify(file));
+      else localStorage.removeItem(CLE);
+    } catch (_) {}
+    bande();
+  }
+  // Seulement les actions du membre connecté (appareil partagé).
+  function miennes() {
+    var m = membre();
+    return lire().filter(function (a) { return a.membre === m; });
+  }
+  // L'adresse d'envoi d'une case, si c'est un produit des courses.
+  function adresse(elt) {
+    var u = elt && elt.getAttribute && elt.getAttribute("hx-post");
+    return u && COCHER.test(u) ? u : "";
+  }
+
+  // Mise en file : une seule action par produit (la dernière compte).
+  function garder(elt) {
+    var url = adresse(elt);
+    var file = lire().filter(function (a) { return a.url !== url; });
+    file.push({ url: url, pris: elt.checked ? "1" : "0", membre: membre() });
+    ecrire(file);
+    compter();
+  }
+
+  // « 3 pris sur 12 » et la barre, recomptés à l'écran.
+  function compter() {
+    var l = document.getElementById("liste-courses");
+    if (!l) return;
+    var cases = l.querySelectorAll(".ligne-produit input[type=checkbox]");
+    var pris = 0;
+    cases.forEach(function (c) { if (c.checked) pris++; });
+    var texte = l.querySelector(".avancement"), barre = l.querySelector("progress.progres");
+    if (texte) texte.textContent = pris + " pris sur " + cases.length;
+    if (barre) { barre.max = cases.length; barre.value = pris; }
+    // Le compte de chaque rayon (« 1/2 »).
+    l.querySelectorAll("details.rayon").forEach(function (d) {
+      var c = d.querySelectorAll(".ligne-produit input[type=checkbox]"), n = 0, s = d.querySelector("summary .compte");
+      c.forEach(function (x) { if (x.checked) n++; });
+      if (s) s.textContent = n + "/" + c.length;
+    });
+  }
+
+  // Page gardée par le service worker (plus ancienne que la file) : les
+  // cases suivent la file.
+  function appliquer() {
+    miennes().forEach(function (a) {
+      var c = document.querySelector('input[hx-post="' + a.url + '"]');
+      if (c) c.checked = a.pris === "1";
+    });
+    if (miennes().length) compter();
+  }
+
+  // La bande en haut de la page.
+  function bande() {
+    var n = miennes().length;
+    var b = document.getElementById("bande-hors-ligne");
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "bande-hors-ligne";
+      b.className = "bande-hors-ligne";
+      b.setAttribute("role", "status");
+      (document.getElementById("contenu") || document.body).prepend(b);
+    }
+    b.textContent = (navigator.onLine ? "En attente : " : "Hors ligne : ") + n +
+      (n > 1 ? " changements à envoyer" : " changement à envoyer");
+  }
+
+  // La copie de la liste gardée par le service worker est remise à jour
+  // quand on quitte l'appli (on range le téléphone pour entrer au magasin).
+  function garderPage() {
+    if (!LISTE.test(location.pathname) || !navigator.onLine) return;
+    fetch(location.pathname, { credentials: "same-origin", headers: { "X-Hors-Ligne": "garder" } }).catch(function () {});
+  }
+
+  // Envoi de la file, une action après l'autre.
+  function rejouer() {
+    if (envoi || !navigator.onLine) return;
+    var a = miennes()[0];
+    if (!a) return;
+    envoi = true;
+    fetch(a.url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "X-Jeton": jeton(), "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
+      body: "pris=" + a.pris
+    }).then(function (rep) {
+      envoi = false;
+      // Session terminée : la file attend la reconnexion.
+      if (rep.status === 401) { bande(); return; }
+      // Jeton refusé : page gardée d'une ancienne session. On recharge une
+      // fois (page neuve, jeton neuf), puis l'action est abandonnée.
+      if (rep.status === 403 && !sessionStorage.getItem(RECHARGE)) {
+        sessionStorage.setItem(RECHARGE, "1");
+        location.reload();
+        return;
+      }
+      // Serveur indisponible : on réessaiera.
+      if (rep.status >= 500) { bande(); return; }
+      // Fait, ou refusé pour de bon (produit retiré entre-temps…) : suivante.
+      sessionStorage.removeItem(RECHARGE);
+      ecrire(lire().filter(function (x) { return !(x.url === a.url && x.pris === a.pris && x.membre === a.membre); }));
+      if (miennes().length) { rejouer(); return; }
+      // File vide : la liste est rechargée (et sa copie hors ligne aussi).
+      if (document.querySelector("#liste-courses[hx-get]")) htmx.trigger(document.body, "maj-courses");
+      garderPage();
+    }, function () { envoi = false; bande(); });
+  }
+
+  // Avant l'envoi par htmx : l'état voulu est celui de la case (et pas
+  // celui écrit dans la page, périmé après un changement hors ligne).
+  document.addEventListener("htmx:configRequest", function (e) {
+    var elt = e.detail && e.detail.elt;
+    if (adresse(elt)) e.detail.parameters.pris = elt.checked ? "1" : "0";
+  });
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    var elt = e.detail && e.detail.elt, url = adresse(elt);
+    if (!url) return;
+    if (navigator.onLine) {
+      // Envoi direct : il remplace une action plus ancienne en attente.
+      var file = lire(), reste = file.filter(function (a) { return a.url !== url; });
+      if (reste.length !== file.length) ecrire(reste);
+      return;
+    }
+    e.preventDefault();
+    garder(elt);
+  });
+  // Réseau perdu sans que le navigateur le sache encore : l'envoi échoue,
+  // l'action est gardée (sans le message « Pas de réseau »).
+  document.addEventListener("htmx:sendError", function (e) {
+    if (!adresse(e.detail && e.detail.elt)) return;
+    e.stopPropagation();
+    garder(e.detail.elt);
+  }, true);
+
+  window.addEventListener("online", rejouer);
+  window.addEventListener("offline", bande);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") garderPage();
+  });
+  document.addEventListener("DOMContentLoaded", function () { appliquer(); bande(); rejouer(); });
+  document.addEventListener("htmx:afterSettle", bande);
+})();
+
+// Glisser-déposer (11/12/2026) : ranger une liste au doigt ou à la souris
+// (Pointer Events, sans bibliothèque). Balisage :
+//   - le conteneur : data-glisser="adresse" (POST « ordre » = les id dans le
+//     nouvel ordre) ; data-glisser-cible="#bloc" : la réponse remplace ce
+//     bloc ; data-glisser-formulaire : le conteneur est un formulaire,
+//     envoyé en entier (champ « ordre » mis à jour, action=glisser) ;
+//   - chaque élément : data-glisser-id="…", et une poignée .poignee.
+// Seule la poignée lance un glisser (touch-action: none dans le CSS) :
+// ailleurs, le doigt fait défiler la page comme d'habitude. Un élément ne
+// bouge que parmi ses voisins qui se suivent (pas par-dessus un
+// paragraphe). Les boutons ↑ ↓ restent (clavier, lecteurs d'écran).
+(function () {
+  "use strict";
+  var g = null; // le glisser en cours : { el, boite, depart, id }
+
+  // L'élément et ses voisins qui se suivent, dans l'ordre de la page.
+  function groupe(el) {
+    var l = [el], x = el;
+    while ((x = x.previousElementSibling) && x.hasAttribute("data-glisser-id")) l.unshift(x);
+    x = el;
+    while ((x = x.nextElementSibling) && x.hasAttribute("data-glisser-id")) l.push(x);
+    return l;
+  }
+  function ids(l) { return l.map(function (x) { return x.getAttribute("data-glisser-id"); }); }
+
+  // Formulaire (Mon accueil) : champ « ordre » et flèches du premier et du
+  // dernier à jour.
+  function formulaire(b) {
+    if (!b.hasAttribute("data-glisser-formulaire")) return;
+    var l = Array.prototype.slice.call(b.querySelectorAll("[data-glisser-id]"));
+    var champ = b.querySelector("input[name=ordre]");
+    if (champ) champ.value = ids(l).join(",");
+    l.forEach(function (x, i) {
+      var m = x.querySelector('button[value^="monter:"]'), d = x.querySelector('button[value^="descendre:"]');
+      if (m) m.disabled = i === 0;
+      if (d) d.disabled = i === l.length - 1;
+    });
+  }
+
+  // Envoi refusé ou impossible : chacun reprend sa place.
+  function remettre(c) {
+    var l = groupe(c.el), apres = l[l.length - 1].nextSibling, parent = c.el.parentNode;
+    c.depart.forEach(function (x) { parent.insertBefore(x, apres); });
+    formulaire(c.boite);
+  }
+
+  function envoyer(c) {
+    var b = c.boite, l = groupe(c.el), corps;
+    formulaire(b);
+    if (b.hasAttribute("data-glisser-formulaire")) {
+      corps = new URLSearchParams(new FormData(b));
+      corps.set("action", "glisser");
+    } else {
+      corps = new URLSearchParams();
+      corps.set("ordre", ids(l).join(","));
+      // Notes : chaque ligne telle qu'affichée (le serveur vérifie qu'elle
+      // n'a pas changé entre-temps).
+      l.forEach(function (x) {
+        var a = x.querySelector("input[name=avant]");
+        if (a) corps.append("avant", a.value);
+      });
+    }
+    var jeton = "";
+    try { jeton = JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) {}
+    fetch(b.getAttribute("data-glisser"), {
+      method: "POST", credentials: "same-origin", body: corps,
+      headers: { "X-Jeton": jeton, "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" }
+    }).then(function (rep) {
+      if (!rep.ok) throw rep;
+      var cible = b.getAttribute("data-glisser-cible");
+      if (cible && rep.status === 200) {
+        return rep.text().then(function (html) { htmx.swap(cible, html, { swapStyle: "outerHTML" }); });
+      }
+    }).catch(function (rep) {
+      remettre(c);
+      var msg = "Pas de réseau : l'ordre n'est pas enregistré";
+      try { msg = JSON.parse(rep.headers.get("HX-Trigger"))["fc-toast"].texte; } catch (_) {}
+      if (window.fcToast) window.fcToast(msg, true);
+    });
+  }
+
+  document.addEventListener("pointerdown", function (e) {
+    var p = e.target.closest && e.target.closest(".poignee");
+    var el = p && p.closest("[data-glisser-id]");
+    var boite = el && el.closest("[data-glisser]");
+    if (!boite || g || e.button > 0) return;
+    e.preventDefault(); // ni sélection de texte, ni défilement
+    try { p.setPointerCapture(e.pointerId); } catch (_) {}
+    g = { el: el, boite: boite, depart: groupe(el), id: e.pointerId };
+    el.classList.add("en-glisse");
+  });
+
+  document.addEventListener("pointermove", function (e) {
+    if (!g || e.pointerId !== g.id) return;
+    e.preventDefault();
+    var y = e.clientY, autres = groupe(g.el).filter(function (x) { return x !== g.el; });
+    if (!autres.length) return;
+    // Le premier voisin dont le milieu est sous le doigt : l'élément passe
+    // devant lui ; aucun : il va après le dernier.
+    var devant = null;
+    for (var i = 0; i < autres.length; i++) {
+      var r = autres[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { devant = autres[i]; break; }
+    }
+    var dernier = autres[autres.length - 1];
+    if (devant && g.el.nextElementSibling !== devant) devant.before(g.el);
+    else if (!devant && dernier.nextElementSibling !== g.el) dernier.after(g.el);
+    // Près du bord de l'écran : la page défile.
+    if (y < 60) window.scrollBy(0, -12);
+    else if (y > window.innerHeight - 60) window.scrollBy(0, 12);
+  });
+
+  function fin(e) {
+    if (!g || e.pointerId !== g.id) return;
+    var c = g;
+    g = null;
+    c.el.classList.remove("en-glisse");
+    if (e.type === "pointercancel") { remettre(c); return; }
+    if (ids(groupe(c.el)).join() !== ids(c.depart).join()) envoyer(c);
+  }
+  document.addEventListener("pointerup", fin);
+  document.addEventListener("pointercancel", fin);
+})();

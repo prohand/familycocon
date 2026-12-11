@@ -2073,3 +2073,16 @@ details.partie[open] { padding-bottom: 16px; }
 .texte-courriel { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--bordure); padding-top: 12px; }
 .images-courriel { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .images-courriel img { display: block; max-width: 100%; height: auto; border-radius: var(--rayon-petit); }
+
+/* Hors ligne, glisser-déposer (11/12/2026) */
+/* Courses cochées sans réseau : la bande « Hors ligne : 3 changements à envoyer ». */
+.bande-hors-ligne { position: sticky; top: 0; z-index: 5; margin: 0 0 10px; padding: 8px 14px; border-radius: var(--rayon-petit);
+  background: var(--corail-doux); color: var(--texte); font-weight: 800; font-size: .9rem; text-align: center; }
+/* Poignée ⠿ (44 px) : seul endroit qui lance un glisser ; ailleurs le doigt fait défiler la page. */
+.poignee { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  margin: -4px 0; font-size: 1.3rem; line-height: 1; color: var(--texte-doux); cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.poignee:active { cursor: grabbing; }
+.en-glisse { position: relative; z-index: 2; background: var(--carte); border-radius: var(--rayon-petit); box-shadow: var(--ombre-forte); opacity: .95; }
+.ligne.etape .poignee, .ligne-accueil .poignee { margin-right: -8px; }
+.rangee-element .poignee { margin-left: -8px; }

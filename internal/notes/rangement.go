@@ -36,6 +36,7 @@ func (m *Module) routesRangement() {
 	a.Route("POST /notes/elements/{id}/{ligne}/supprimer", mod, appli.Membre, m.elementSupprimer)
 	a.Route("POST /notes/elements/{id}/{ligne}/monter", mod, appli.Membre, m.elementMonter)
 	a.Route("POST /notes/elements/{id}/{ligne}/descendre", mod, appli.Membre, m.elementDescendre)
+	a.Route("POST /notes/elements/{id}/ordre", mod, appli.Membre, m.elementsOrdre) // glisser-déposer (app.js)
 	a.Route("POST /notes/{id}/cochees", mod, appli.Membre, m.cocheesEnBas)
 	a.Route("POST /notes/{id}/rappel", mod, appli.Membre, m.rappel)
 	a.AjouterMinute(m.envoyerRappels)
@@ -183,6 +184,61 @@ func (m *Module) deplacer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		}
 	}
 	m.ecrire(w, r, c, n, lignes)
+}
+
+// elementsOrdre : le nouvel ordre d'une suite de cases, après un
+// glisser-déposer (app.js). « ordre » : les numéros de ligne dans le nouvel
+// ordre (« 3,1,2 ») ; « avant » (une fois par élément, dans le même ordre) :
+// chaque ligne telle qu'elle était affichée. Les lignes doivent se suivre et
+// être toutes des cases ; si l'une a changé entre-temps, rien n'est touché.
+func (m *Module) elementsOrdre(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	n, ok := m.note(r, c)
+	if !ok {
+		m.a.Echec(w, r, http.StatusNotFound, "Note introuvable.")
+		return
+	}
+	if !modifiable(c, n) {
+		m.a.Echec(w, r, http.StatusForbidden, "Seul son auteur (ou un parent) peut ranger cette liste.")
+		return
+	}
+	lignes := strings.Split(n.Texte, "\n")
+	_ = r.ParseForm()
+	avant := r.PostForm["avant"]
+	morceaux := strings.Split(r.PostFormValue("ordre"), ",")
+	if len(morceaux) < 2 || len(morceaux) > len(lignes) || len(avant) != len(morceaux) {
+		m.a.Echec(w, r, http.StatusBadRequest, "Ordre invalide.")
+		return
+	}
+	ordre := make([]int, len(morceaux))
+	for k, x := range morceaux {
+		i, err := strconv.Atoi(x)
+		if err != nil || i < 0 || i >= len(lignes) || slices.Contains(ordre[:k], i) {
+			m.a.Echec(w, r, http.StatusBadRequest, "Ordre invalide.")
+			return
+		}
+		ordre[k] = i
+		ligne := strings.TrimRight(lignes[i], "\r")
+		if ligne != avant[k] {
+			m.a.Echec(w, r, http.StatusConflict, "La liste vient de changer : rechargez la page.")
+			return
+		}
+		if _, _, _, estCase := lireCase(ligne); !estCase {
+			m.a.Echec(w, r, http.StatusBadRequest, "Ce n'est pas un élément de la liste.")
+			return
+		}
+	}
+	// Les places occupées : des lignes qui se suivent (pas de saut par-dessus
+	// un paragraphe), remplies dans le nouvel ordre.
+	places := slices.Sorted(slices.Values(ordre))
+	if places[len(places)-1]-places[0] != len(places)-1 {
+		m.a.Echec(w, r, http.StatusBadRequest, "Les éléments doivent se suivre.")
+		return
+	}
+	nouvelles := slices.Clone(lignes)
+	for k, i := range ordre {
+		nouvelles[places[k]] = lignes[i]
+	}
+	m.ecrire(w, r, c, n, nouvelles)
 }
 
 // cocheesEnBas : le réglage de la note (« en_bas » = 1 ou 0).

@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -451,5 +452,64 @@ func TestPartageesPriveesEtAgenda(t *testing.T) {
 	}
 	if _, p = lea.Get("/agenda?vue=semaine&date=" + quand.Format("2006-01-02")); !strings.Contains(p, "Wifi") || strings.Contains(p, "Journal") {
 		t.Fatal("agenda de Léa : note privée de Marie montrée, ou rappel partagé absent")
+	}
+}
+
+// Glisser-déposer : POST /notes/elements/{id}/ordre (nouvel ordre d'une
+// suite de cases). Refusé à un enfant, pour une ligne qui a changé, pour des
+// lignes qui ne se suivent pas ou qui ne sont pas des cases.
+func TestOrdreElements(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	marie.Get("/notes/nouvelle")
+	_, page := marie.Post("/notes", map[string]string{"titre": "Valise", "texte": "Habits\n[ ] pulls\n[x] maillot\n[ ] livre\nFin\n[ ] clé"})
+	id := essai.Trouver(t, page, `/notes/(\d+)/cochees`)
+	texte := func() string {
+		_, p := marie.Get("/notes/" + id)
+		return essai.Trouver(t, p, `(?s)<textarea name="texte"[^>]*>(.*?)</textarea>`)
+	}
+	envoyer := func(n *essai.Navigateur, ordre string, avant ...string) int {
+		code, _ := n.PostValeurs("/notes/elements/"+id+"/ordre", url.Values{"ordre": {ordre}, "avant": avant})
+		return code
+	}
+	// Le bloc « Ranger » porte la poignée et l'adresse d'envoi.
+	if _, p := marie.Get("/notes/liste/" + id + "?ranger=1"); !strings.Contains(p, `data-glisser="/notes/elements/`+id+`/ordre"`) ||
+		!strings.Contains(p, `data-glisser-id="3"`) || !strings.Contains(p, `class="poignee"`) {
+		t.Fatalf("bloc Ranger sans glisser-déposer :\n%s", p)
+	}
+	lea.Get("/notes/" + id)
+	if code := envoyer(lea, "3,1,2", "[ ] livre", "[ ] pulls", "[x] maillot"); code != http.StatusForbidden {
+		t.Fatalf("ordre changé par un enfant : %d", code)
+	}
+	marie.Get("/notes/" + id)
+	if code := envoyer(marie, "3,1,2", "[ ] livre", "[ ] pulls", "[x] maillot"); code != 200 {
+		t.Fatalf("ordre : %d", code)
+	}
+	if got := texte(); got != "Habits\n[ ] livre\n[ ] pulls\n[x] maillot\nFin\n[ ] clé" {
+		t.Fatalf("après glisser-déposer : %q", got)
+	}
+	// Ligne périmée (l'ancien ordre) : rien ne bouge.
+	if code := envoyer(marie, "3,1,2", "[ ] livre", "[ ] pulls", "[x] maillot"); code != http.StatusConflict {
+		t.Fatalf("ligne périmée : %d", code)
+	}
+	// Par-dessus « Fin » (pas une suite), une ligne qui n'est pas une case,
+	// un doublon, un numéro hors de la note.
+	for _, cas := range []struct {
+		ordre string
+		avant []string
+	}{
+		{"5,1", []string{"[ ] clé", "[ ] livre"}},
+		{"0,1", []string{"Habits", "[ ] livre"}},
+		{"1,1", []string{"[ ] livre", "[ ] livre"}},
+		{"1,99", []string{"[ ] livre", "x"}},
+		{"1,2", []string{"[ ] livre"}},
+	} {
+		if code := envoyer(marie, cas.ordre, cas.avant...); code == 200 {
+			t.Errorf("ordre %q accepté", cas.ordre)
+		}
+	}
+	if got := texte(); got != "Habits\n[ ] livre\n[ ] pulls\n[x] maillot\nFin\n[ ] clé" {
+		t.Fatalf("texte touché par un ordre refusé : %q", got)
 	}
 }

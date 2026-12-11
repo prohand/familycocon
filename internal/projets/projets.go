@@ -16,6 +16,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -69,6 +70,7 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 	a.Route("POST /projets/{id}/terminer", mod, appli.Membre, m.terminer)
 	a.Route("POST /projets/{id}/supprimer", mod, appli.Parent, m.supprimer)
 	a.Route("POST /projets/{id}/etapes", mod, appli.Membre, m.ajouterEtape)
+	a.Route("POST /projets/{id}/etapes/ordre", mod, appli.Membre, m.ordreEtapes) // glisser-déposer (app.js)
 	a.Route("POST /projets/etapes/{id}/modifier", mod, appli.Membre, m.modifierEtape)
 	a.Route("POST /projets/etapes/{id}/cocher", mod, appli.Membre, m.cocher)
 	a.Route("POST /projets/etapes/{id}/supprimer", mod, appli.Parent, m.supprimerEtape)
@@ -534,6 +536,59 @@ func (m *Module) supprimerEtape(w http.ResponseWriter, r *http.Request, c *appli
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Étape supprimée")
 	m.a.Rediriger(w, r, fmt.Sprintf("/projets/%d", e.ProjetID))
+}
+
+// ordreEtapes : POST /projets/{id}/etapes/ordre, « ordre » = les id des
+// étapes dans le nouvel ordre (« 12,9,15 »), après un glisser-déposer
+// (app.js). Tous ceux qui voient le projet (comme pour modifier une étape).
+// Seules les étapes de ce projet comptent ; leur rang devient 1, 2, 3…
+func (m *Module) ordreEtapes(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	p, ok := m.projet(r, c, idDe(r))
+	if !ok {
+		m.a.Echec(w, r, http.StatusNotFound, "Projet introuvable.")
+		return
+	}
+	morceaux := strings.Split(r.PostFormValue("ordre"), ",")
+	if len(morceaux) > EtapesMax {
+		m.a.Echec(w, r, http.StatusBadRequest, "Ordre invalide.")
+		return
+	}
+	etapes, err := m.a.Q.EtapesProjet(r.Context(), donnees.EtapesProjetParams{ProjetID: p.ID, FamilleID: c.Famille.ID})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	duProjet := map[int64]bool{}
+	for _, e := range etapes {
+		duProjet[e.ID] = true
+	}
+	var ids []int64
+	for _, x := range morceaux {
+		id, err := strconv.ParseInt(x, 10, 64)
+		if err != nil || !duProjet[id] || slices.Contains(ids, id) {
+			m.a.Echec(w, r, http.StatusBadRequest, "Ordre invalide : rechargez la page.")
+			return
+		}
+		ids = append(ids, id)
+	}
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		for k, id := range ids {
+			if err := q.RangerEtape(r.Context(), donnees.RangerEtapeParams{Rang: int64(k + 1), ID: id, ProjetID: p.ID, FamilleID: c.Famille.ID}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	m.a.Publier(c, mod, "")
+	if appli.EstHtmx(r) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	m.a.Rediriger(w, r, fmt.Sprintf("/projets/%d", p.ID))
 }
 
 // ---------- Accueil et rappels ----------
