@@ -56,7 +56,7 @@ func TestFicheUrgenceDroits(t *testing.T) {
 	}
 	_, page = leo.Get("/urgence")
 	for _, attendu := range []string{"3 rue des Lilas", "Dr Durand", `href="tel:0102030405"`, `href="tel:&#43;33144556677"`,
-		`href="tel:0140054848"`, "Allergie aux arachides", "&lt;script&gt;", "Mise à jour le", "par Marie"} {
+		`href="tel:0140054848"`, "Allergie aux arachides", "&lt;script&gt;", "Mise à jour le " + strings.ToLower(appli.JourFR(essai.Maintenant())), "par Marie"} {
 		if !strings.Contains(page, attendu) {
 			t.Fatalf("%q absent de la fiche", attendu)
 		}

@@ -2090,6 +2090,7 @@ details.partie[open] { padding-bottom: 16px; }
   .urgence .carte { box-shadow: none; border: 1px solid #999; break-inside: avoid; }
   .urgence-numero b { background: none; border: 1px solid #000; color: #000; }
   .urgence a { color: #000; text-decoration: none; }
+  .urgence .appel { display: none; }
 }
 /* Tableau de cuisine (pages/tableau.html) : plein écran pour une tablette
    posée, gros caractères ; ni en-tête ni barre du bas. */

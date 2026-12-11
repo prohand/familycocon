@@ -78,7 +78,7 @@ type vueUrgence struct {
 	Fiche      donnees.Urgence
 	Nationaux  []Numero
 	Enfants    []Enfant
-	ModifieLe  string // « Lundi 7 décembre », vide : jamais remplie
+	ModifieLe  string // « lundi 7 décembre », vide : jamais remplie
 	ModifiePar string
 	Max        map[string]int // plafonds, pour les maxlength du formulaire
 }
@@ -101,7 +101,8 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (*vueUrgence, error) {
 		return nil, err
 	}
 	if f.ModifieLe > 0 {
-		v.ModifieLe = appli.DateLongue(c.Heure(f.ModifieLe))
+		d := appli.DateLongue(c.Heure(f.ModifieLe))  // « Vendredi 11 décembre »
+		v.ModifieLe = strings.ToLower(d[:1]) + d[1:] // « le vendredi 11 décembre »
 		for _, mb := range membres {
 			if f.ModifiePar.Valid && mb.ID == f.ModifiePar.Int64 {
 				v.ModifiePar = mb.Nom
