@@ -57,6 +57,7 @@ type App struct {
 	// creationsJoints : chemins de création qui reçoivent aussi des fichiers.
 	creationsJoints map[string]bool
 	blocs           []BlocAccueil
+	tableaux        []BlocAccueil // blocs du tableau de cuisine (AjouterTableau)
 	ajouts          []Ajout
 	partages        []Partage
 	recherches      map[string]RechercheFunc

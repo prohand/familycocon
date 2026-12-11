@@ -1363,3 +1363,24 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   `familycocon-pages`, vidé à la déconnexion, comme la liste de courses).
   Le lien de Moi et l'enregistrement chargent la page en entier (pas
   htmx) : c'est ce chargement que le service worker garde.
+
+## Tableau de cuisine (11/12/2026)
+- Page `/tableau` : plein écran pour une tablette posée (gros caractères,
+  ni en-tête ni barre du bas, bouton « ⛶ Plein écran », l'écran reste
+  allumé par Wake Lock si le navigateur le permet). Liens dans Moi et
+  « Mon accueil ».
+- Contenu : l'heure (avancée par app.js, fuseau de la famille) et la date,
+  puis les blocs des modules (`AjouterTableau`) : événements du jour (avec
+  « 🚗 qui emmène »), repas de midi et du soir, tâches du jour pas faites
+  (12 au plus), produits à prendre de chaque liste de courses (4 listes,
+  40 produits). Lecture seule.
+- Sécurité : **pas de nouveau type de session**. La tablette est connectée
+  avec un compte normal (un enfant, par exemple : un compte de parent
+  laissé ouvert dans la cuisine ouvre tout le reste de l'appli) ; le
+  tableau ne montre que ce que ce membre
+  voit (modules réservés aux parents ou cachés à un enfant, tâches privées
+  ou « parents seulement »), avec les mêmes requêtes que l'accueil. La
+  session expire comme les autres (`FC_SESSION_MAX_JOURS`).
+- Mise à jour : comme l'accueil (temps réel : événement `maj`, `maj-tout`
+  à la reconnexion), et toutes les 5 minutes (le jour qui change, le
+  repas qui suit).

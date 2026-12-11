@@ -1,0 +1,25 @@
+{{define "contenu"}}
+{{/* Tableau de cuisine : plein écran (l'en-tête et la barre du bas sont
+     cachés par app.css quand la page contient .tableau), gros caractères. */}}
+<div class="tableau" data-tableau>
+  <div class="tableau-haut">
+    <a class="tableau-sortir" href="/">‹ Quitter</a>
+    <button class="bouton secondaire petit" type="button" data-plein-ecran>⛶ Plein écran</button>
+  </div>
+  {{/* Rechargé quand un autre membre change quelque chose (temps réel),
+       et toutes les 5 minutes (jour, repas de midi puis du soir). */}}
+  <div id="tableau-maj" hx-get="{{.Adresse}}" hx-trigger="maj from:body delay:1s, maj-tout from:body delay:300ms, every 300s" hx-select="#tableau-maj" hx-swap="outerHTML" hx-disinherit="*">
+  <header class="tableau-date">
+    <span class="tableau-heure" data-horloge data-fuseau="{{.C.Famille.Fuseau}}">{{.Donnees.Heure}}</span>
+    <span class="tableau-jour">{{.Donnees.Date}}</span>
+  </header>
+  {{if .Donnees.Blocs}}
+  <div class="tableau-blocs">
+    {{- range .Donnees.Blocs}}{{.}}{{end}}
+  </div>
+  {{else}}
+  <p class="tableau-rien">Aucun module à montrer ici.</p>
+  {{end}}
+  </div>
+</div>
+{{end}}

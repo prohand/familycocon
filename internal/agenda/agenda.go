@@ -79,6 +79,7 @@ func Brancher(a *appli.App) {
 	a.AjouterSemaine(mod, 1, m.semaine)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocAccueil})
+	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🗓️", Texte: "Un événement", URL: "/agenda/nouveau"})
 	a.AjouterPartage(appli.Partage{Module: mod, Emoji: "🗓️", Texte: "À l'agenda", URL: "/agenda/nouveau"})
 }
@@ -880,6 +881,16 @@ func (m *Module) semaine(ctx context.Context, c *appli.Contexte, debut, fin time
 		s += " dont " + strconv.Itoa(moi) + " où tu emmènes"
 	}
 	return s, nil
+}
+
+// blocTableau : les événements du jour, sur le tableau de cuisine (même
+// vide : « Rien de prévu »).
+func (m *Module) blocTableau(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
+	occ, err := m.duJourMeme(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	return m.a.RendreBloc("agenda/agenda", "tableau-agenda", c, occ)
 }
 
 // dureeMax : la durée la plus longue d'un événement selon sa répétition.

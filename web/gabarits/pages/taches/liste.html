@@ -157,3 +157,17 @@
 {{/* Tâche « Parents » : l'un ou l'autre des parents. */}}
 {{define "avatar-parents"}}<span class="avatar petit ctous" title="Parents">👥</span>{{end}}
 
+
+{{/* Tableau de cuisine : les tâches du jour pas encore faites (lecture seule). */}}
+{{define "tableau-taches"}}
+<section class="tableau-bloc">
+  <h2>✅ À faire aujourd'hui</h2>
+  {{- range .Donnees.Taches}}
+  <div class="tableau-ligne"><span class="tableau-quand">{{.Emoji}}</span><span class="quoi">{{.Titre}}{{with .Rappel}}<small>{{.}}</small>{{end}}</span>
+    {{if and (not .Assigne) (eq .PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" .Assigne}}{{end}}</div>
+  {{- else}}
+  <p class="tableau-rien">Tout est fait 🎉</p>
+  {{- end}}
+  {{if .Donnees.Plus}}<p class="tableau-rien">… et {{.Donnees.Plus}} de plus</p>{{end}}
+</section>
+{{end}}

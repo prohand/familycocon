@@ -12,6 +12,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -43,6 +44,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterSemaine(mod, 2, m.semaine)
+	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 2, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🍽️", Texte: "Un repas", URL: "/menus"})
 }
 
@@ -416,6 +418,29 @@ func (m *Module) semaine(ctx context.Context, c *appli.Contexte, debut, fin time
 		return "tous les repas prévus", nil
 	}
 	return appli.Pluriel(reste, "repas à prévoir", "repas à prévoir"), nil
+}
+
+// repasDuJour : les deux repas d'aujourd'hui (nil : rien de prévu).
+type repasDuJour struct {
+	Midi, Soir *donnees.Repas
+}
+
+// blocTableau : les repas du jour, sur le tableau de cuisine.
+func (m *Module) blocTableau(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
+	jour := repetition.CleJour(c.Maintenant())
+	repas, err := m.a.Q.RepasPeriode(ctx, donnees.RepasPeriodeParams{FamilleID: c.Famille.ID, Du: jour, Au: jour})
+	if err != nil {
+		return "", err
+	}
+	var v repasDuJour
+	for i := range repas {
+		if repas[i].Moment == "midi" {
+			v.Midi = &repas[i]
+		} else {
+			v.Soir = &repas[i]
+		}
+	}
+	return m.a.RendreBloc("menus/semaine", "tableau-menus", c, v)
 }
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {

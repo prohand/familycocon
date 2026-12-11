@@ -2091,3 +2091,28 @@ details.partie[open] { padding-bottom: 16px; }
   .urgence-numero b { background: none; border: 1px solid #000; color: #000; }
   .urgence a { color: #000; text-decoration: none; }
 }
+/* Tableau de cuisine (pages/tableau.html) : plein écran pour une tablette
+   posée, gros caractères ; ni en-tête ni barre du bas. */
+body:has(.tableau) { padding-bottom: 16px; }
+body:has(.tableau) .entete, body:has(.tableau) .nav-bas { display: none; }
+body:has(.tableau) main.conteneur { max-width: none; }
+.tableau { padding: 12px 8px; font-size: clamp(1.1rem, 1.6vw + .6rem, 1.7rem); }
+.tableau-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 1rem; }
+.tableau-sortir { color: var(--texte-doux); font-weight: 700; }
+.tableau-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin: 8px 0 20px; }
+.tableau-heure { font-size: 3.2em; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--corail-fonce); }
+.tableau-jour { font-size: 1.6em; font-weight: 800; }
+.tableau-blocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr)); gap: 16px; }
+.tableau-bloc { background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 16px 20px; }
+.tableau-bloc h2 { font-size: 1.2em; margin-bottom: 10px; }
+.tableau-bloc h3 { font-size: 1em; margin: 10px 0 4px; color: var(--texte-doux); }
+.tableau-large { grid-column: 1 / -1; }
+.tableau-ligne { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--bordure); }
+.tableau-ligne:first-of-type { border-top: 0; }
+.tableau-ligne .quoi { flex: 1; min-width: 0; font-weight: 700; }
+.tableau-ligne .quoi small { display: block; font-size: .75em; font-weight: 600; color: var(--texte-doux); }
+.tableau-quand { flex-shrink: 0; min-width: 4.2em; font-weight: 800; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.tableau-ligne .pastille { font-size: .7em; }
+.tableau-produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
+.tableau-produits small { color: var(--texte-doux); font-weight: 600; }
+.tableau-rien, .tableau-vide { color: var(--texte-doux); font-weight: 600; margin: 4px 0; }

@@ -110,3 +110,17 @@
 </div>
 </details>
 {{end}}
+
+{{/* Tableau de cuisine : les événements du jour, en grand, sans lien. */}}
+{{define "tableau-agenda"}}
+<section class="tableau-bloc">
+  <h2>🗓️ Aujourd'hui</h2>
+  {{- range .Donnees}}
+  <div class="tableau-ligne"><span class="tableau-quand">{{.Heure}}</span>
+    <span class="quoi">{{.Evt.Titre}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{with .Conducteur}}<small>🚗 {{.Nom}} emmène</small>{{end}}</span>
+    <span class="pastilles">{{template "pastilles" .Membres}}</span></div>
+  {{- else}}
+  <p class="tableau-rien">Rien de prévu.</p>
+  {{- end}}
+</section>
+{{end}}
