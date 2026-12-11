@@ -194,10 +194,11 @@ type vueListe struct {
 	Edition     int64                       // produit en cours de modification
 	Ajout       bool                        // venu du bouton « + » : curseur dans le champ
 	Rafraichir  bool                        // le bloc se recharge sur un changement venu d'ailleurs
-	Souvent     []donnees.SouventAchetesRow // souvent achetés, pas sur la liste
+	Souvent     []donnees.SouventAchetesRow // « Les habituels » : souvent achetés, pas sur la liste
 }
 
-// souventMax : pastilles « Souvent achetés » affichées sous la liste.
+// souventMax : pastilles « Les habituels » (produits les plus souvent
+// achetés, pas sur la liste) affichées en haut de la liste.
 const souventMax = 10
 
 func (m *Module) vue(ctx context.Context, c *appli.Contexte, liste donnees.Liste) (*vueListe, error) {
@@ -253,7 +254,8 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, liste donnees.Liste
 		}
 		return -1
 	})
-	// Souvent achetés : un toucher pour les remettre sur la liste.
+	// Les habituels (souvent achetés) : un toucher pour les remettre sur la
+	// liste. Un produit pris (coché) peut revenir ; un produit à prendre non.
 	surListe := map[string]bool{}
 	for _, p := range produits {
 		if p.Pris == 0 {

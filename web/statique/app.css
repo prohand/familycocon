@@ -2105,3 +2105,14 @@ details.partie[open] { padding-bottom: 16px; }
 .texte-courriel { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--bordure); padding-top: 12px; }
 .images-courriel { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .images-courriel img { display: block; max-width: 100%; height: auto; border-radius: var(--rayon-petit); }
+
+/* Courses, notes, recherche (11/12/2026) */
+/* Courses : « Les habituels », une rangée qui défile (un toucher ajoute),
+   repliable (état gardé par l'appareil, comme les rayons). */
+.habituels { margin: 0 0 12px; }
+.habituels > summary { cursor: pointer; font-weight: 800; font-size: .9rem; color: var(--texte-doux); padding: 4px 0; }
+.habituels .pilules-souvent { flex-wrap: nowrap; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.habituels .pilule { white-space: nowrap; }
+/* Notes : « Dupliquer » et son petit texte d'aide. */
+.dupliquer-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dupliquer-note .aide { margin: 0; flex: 1 1 180px; }

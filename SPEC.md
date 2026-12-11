@@ -1355,3 +1355,29 @@ D'après des captures iPhone (clair et sombre) :
 Non fait : thème sombre écrit une seule fois avec `light-dark()` (iPhone
 avec Safari 17.5 au moins : trop récent) ; échelle unique des tailles de
 police (gros changement, à faire seul).
+
+## Courses habituels, dupliquer une note, recherche (11/12/2026)
+- Courses, « ⭐ Les habituels » : en haut de la liste, une rangée qui défile
+  de 10 produits au plus, les plus souvent achetés (`produits_connus.compte`
+  ≥ 2) qui ne sont pas à prendre sur la liste (un produit coché revient).
+  Un toucher l'ajoute par le même chemin que le champ (`POST …/produits`,
+  temps réel comme d'habitude). Repliable ; l'état est gardé par l'appareil
+  (même mémoire que les rayons). Remplace « Souvent achetés » en bas.
+- Courses : texte d'aide du champ raccourci (« Ajouter un produit… ») ;
+  l'exemple passe dans la bulle (`title`).
+- Notes, « 📄 Dupliquer » (`POST /notes/{id}/dupliquer`) : copie
+  « Titre (copie) » (80 caractères au plus ; sans titre, la première ligne),
+  cases décochées, même catégorie, couleur et « cochés en bas », non
+  épinglée, sans rappel. La copie est à celui qui duplique ; seul celui qui
+  voit la note peut la dupliquer (404 sinon). Privée → copie privée (au même
+  auteur, seul à la voir) ; « parents seulement » gardé. Photos (repères
+  retirés du texte) et pièces jointes non copiées, dit sous le bouton.
+  Plafond de notes de la famille vérifié dans la transaction. Pas de
+  notification (une copie n'apporte rien de nouveau), seulement le temps réel.
+- Recherche globale : Abonnements (nom et notes ; parents seulement, privés
+  de l'autre parent exclus, comme le module) et Espace enfants (missions et
+  récompenses en cours ; un enfant ne trouve que ses missions, liens vers son
+  espace ; un parent, toutes, liens vers leur fiche). Listes courtes :
+  filtrées en Go (`texte.Contient`), pas de nouvelle requête.
+- Recherche : une seule lettre → « Tapez au moins 2 lettres » (aucun module
+  interrogé), au lieu de « Rien trouvé ».

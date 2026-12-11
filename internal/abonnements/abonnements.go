@@ -70,6 +70,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
+	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📺", Texte: "Un abonnement", URL: "/abonnements/nouveau"})
 }
 

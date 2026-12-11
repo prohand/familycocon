@@ -92,6 +92,14 @@
   <p class="aide">{{if eq .Note.Privee 1}}Vous seul recevrez la notification.{{else}}Tous ceux qui voient la note la recevront (selon leurs réglages de notifications).{{end}}</p>
 </details>
 {{end}}
+{{if not .Nouvelle}}
+{{/* Dupliquer : toute personne qui voit la note (la copie est à elle). */}}
+<form class="bloc dupliquer-note" method="post" action="/notes/{{.Note.ID}}/dupliquer">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton secondaire">📄 Dupliquer</button>
+  <p class="aide">Copie {{if .Cases}}décochée, {{end}}dans la même catégorie ; photos et pièces jointes non copiées.</p>
+</form>
+{{end}}
 {{if .Supprimable}}
 <form class="bloc" method="post" action="/notes/{{.Note.ID}}/supprimer" hx-confirm="Supprimer cette {{if .Cases}}liste{{else}}note{{end}} ?">
   {{template "jeton" $c.CSRF}}

@@ -37,6 +37,7 @@ type groupeResultats struct {
 
 type donneesChercher struct {
 	Q       string
+	Court   bool // une seule lettre : « Tapez au moins 2 lettres »
 	Groupes []groupeResultats
 }
 
@@ -45,7 +46,9 @@ func (a *App) pageChercher(w http.ResponseWriter, r *http.Request, c *Contexte) 
 	if utf8.RuneCountInString(d.Q) > 60 {
 		d.Q = string([]rune(d.Q)[:60])
 	}
-	// Une seule lettre trouverait tout : deux au moins.
+	// Une seule lettre trouverait tout : deux au moins (sinon on le dit,
+	// plutôt que « Rien trouvé »).
+	d.Court = utf8.RuneCountInString(d.Q) == 1
 	if utf8.RuneCountInString(d.Q) >= 2 {
 		for _, m := range ModulesVisibles(c) { // dans l'ordre des tuiles
 			f, ok := a.recherches[m.Cle]

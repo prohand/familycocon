@@ -58,6 +58,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /enfants/echanges/{id}/{decision}", mod, appli.Parent, m.deciderEchange)
 
 	a.AjouterResume(mod, m.resume)
+	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "⭐", Texte: "Une mission pour un enfant", URL: "/enfants/missions/nouvelle"})
 }
 
