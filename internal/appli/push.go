@@ -157,8 +157,8 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	// celles du membre (elle reste visible dans l'appli). Les rappels à une
 	// heure choisie et celui du matin partent quand même.
 	// « Je pars faire les courses » (appel voulu) est de l'activité : il se
-	// tait aussi.
-	calmePermis := (!an.toujours || an.voulu) && an.module != moduleRappels
+	// tait aussi. Le résumé de la semaine (rien d'urgent) aussi.
+	calmePermis := (!an.toujours || an.voulu || an.module == moduleSemaine) && an.module != moduleRappels
 	var heure time.Time // heure de la famille, lue au premier besoin
 	calme := func(debut, fin string) bool {
 		if !calmePermis || debut == "" || fin == "" {
@@ -283,6 +283,15 @@ func (a *App) Rappeler(ctx context.Context, famille int64, module, texte, url st
 	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, texte: texte, url: url, pour: pour, toujours: true})
 }
 
+// RappelerSauf : comme RappelerDepuis, à toute la famille sauf ces membres
+// (ils ont reçu leur propre version : « 🚗 C'est toi qui emmènes »).
+func (a *App) RappelerSauf(ctx context.Context, famille int64, module, origine, texte, url string, sauf []int64) {
+	if a.Push == nil {
+		return
+	}
+	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, origine: origine, texte: texte, url: url, sauf: sauf, toujours: true})
+}
+
 // envoisSimultanes : envois vers les services de push en même temps.
 const envoisSimultanes = 4
 
@@ -368,8 +377,10 @@ func (a *App) choixNotifications(w http.ResponseWriter, r *http.Request, c *Cont
 		return
 	}
 	var choix []string
-	if r.PostForm.Get("push_"+moduleRappels) == "1" {
-		choix = append(choix, moduleRappels)
+	for _, cle := range []string{moduleRappels, moduleSemaine} {
+		if r.PostForm.Get("push_"+cle) == "1" {
+			choix = append(choix, cle)
+		}
 	}
 	for _, m := range Catalogue {
 		if r.PostForm.Get("push_"+m.Cle) == "1" {

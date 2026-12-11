@@ -17,6 +17,7 @@ import (
 	"familycocon/internal/projets"
 	"familycocon/internal/suivi"
 	"familycocon/internal/taches"
+	"familycocon/internal/urgence"
 )
 
 // brancherModules ajoute les routes de chaque module (courses, agenda…).
@@ -34,5 +35,6 @@ func brancherModules(a *appli.App) error {
 	s := suivi.Brancher(a) // échéances et carnet communs
 	foyer.Brancher(a, s)
 	projets.Brancher(a, s)
+	urgence.Brancher(a) // socle : la fiche urgence (pas un module)
 	return nil
 }

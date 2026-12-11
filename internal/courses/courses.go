@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"slices"
 	"strconv"
@@ -51,6 +52,7 @@ func Brancher(a *appli.App) {
 	a.AjouterRecherche(mod, m.chercher)
 
 	a.AjouterResume(mod, m.resume)
+	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 4, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🛒", Texte: "Un produit à acheter", URL: "/courses?ajout=1"})
 	a.AjouterPartage(appli.Partage{Module: mod, Emoji: "🛒", Texte: "Aux courses (une ligne = un produit)", URL: "/courses/partage", Poster: true})
 }
@@ -822,6 +824,53 @@ func (m *Module) supprimerListe(w http.ResponseWriter, r *http.Request, c *appli
 	}
 	m.a.Flash(w, "Liste « "+liste.Nom+" » supprimée")
 	m.a.Rediriger(w, r, "/courses")
+}
+
+// Tableau de cuisine : listes montrées, et produits par liste.
+const (
+	tableauListesMax   = 4
+	tableauProduitsMax = 40
+)
+
+// listeTableau : une liste et ses produits à prendre.
+type listeTableau struct {
+	Liste    donnees.Liste
+	Produits []donnees.Produit
+	Plus     int // produits non montrés
+}
+
+// blocTableau : les produits à prendre de chaque liste (celles qui en ont),
+// sur le tableau de cuisine.
+func (m *Module) blocTableau(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
+	listes, err := m.a.Q.ListesDeFamille(ctx, c.Famille.ID)
+	if err != nil {
+		return "", err
+	}
+	var out []listeTableau
+	for _, l := range listes {
+		if len(out) == tableauListesMax {
+			break
+		}
+		produits, err := m.a.Q.ProduitsDeListe(ctx, l.ID)
+		if err != nil {
+			return "", err
+		}
+		lt := listeTableau{Liste: l}
+		for _, p := range produits {
+			if p.Pris != 0 {
+				continue
+			}
+			if len(lt.Produits) == tableauProduitsMax {
+				lt.Plus++
+				continue
+			}
+			lt.Produits = append(lt.Produits, p)
+		}
+		if len(lt.Produits) > 0 {
+			out = append(out, lt)
+		}
+	}
+	return m.a.RendreBloc("courses/liste", "tableau-courses", c, out)
 }
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {

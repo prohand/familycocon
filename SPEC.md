@@ -1437,8 +1437,84 @@ police (gros changement, à faire seul).
     se suivent, toutes des cases, sinon refus (409 si la note a changé).
   - Étapes d'un projet (à faire seulement) : `POST /projets/{id}/etapes/ordre`
     (`ordre` = id, 200 au plus, de ce projet seulement ; tous ceux qui voient
-    le projet). Colonne `projet_etapes.rang` (migration 0059) : tri « à faire
+    le projet). Colonne `projet_etapes.rang` (migration 0061) : tri « à faire
     d'abord, rang, date » ; 0 pour toutes au départ (ordre d'avant) ; une
     étape ajoutée après un rangement va à la fin.
   - Mon accueil : la route existante `POST /moi/accueil` (tout le
     formulaire, `action=glisser` : enregistré sans message).
+
+## Agenda : « Qui emmène ? » (11/12/2026)
+- Chaque événement peut avoir un conducteur : un **parent** de la famille,
+  facultatif (liste « 🚗 Qui emmène ? » du formulaire ; un enfant ou un
+  inconnu est refusé). Colonne `evenements.conducteur_id` (migration 0059).
+- Montré sur chaque ligne d'événement (semaine, jour du mois, « Aujourd'hui »
+  de l'accueil, tableau de cuisine) : « 🚗 Paul emmène ».
+- Rappel juste avant (si l'événement en a un) : le conducteur reçoit sa
+  version, « 🚗 C'est toi qui emmènes · Dans 15 min : Judo à 17 h 00 » ; les
+  autres la version commune, suivie de « · 🚗 Paul ». Mêmes règles que les
+  autres rappels (notifications « Rappels » du membre).
+- Un membre qui quitte la famille n'emmène plus personne (`AjouterDepart` :
+  le champ est vidé).
+
+## Résumé de la semaine (11/12/2026)
+- Le dimanche à 18 h (fuseau de la famille), une notification pour la
+  semaine qui vient (lundi à dimanche) : « 📅 Ta semaine : 4 événements dont
+  1 où tu emmènes, 3 repas à prévoir », puis une ligne par échéance
+  (« 🎂 Mercredi : Anniversaire de Paul », 4 au plus, puis « … et 2 autres »).
+  Toucher ouvre l'agenda à cette semaine.
+- Construit comme le rappel du matin : les échéances (`Echeances`) plus la
+  phrase de chaque module qui en fournit une (`AjouterSemaine` : agenda,
+  menus). Une notification par membre, calculée avec ses droits : modules
+  réservés aux parents, échéances privées, modules cachés à un enfant.
+- Rien d'urgent : elle se tait pendant les heures calmes du membre (elle
+  n'est pas renvoyée ensuite), mais part même si l'appli est ouverte.
+- Jour envoyé noté dans la table `serveur` (`semaine:<famille>`) : un
+  serveur arrêté à 18 h rattrape jusqu'à 21 h, jamais deux fois.
+- Moi › Notifications : « 📅 Résumé de la semaine » (clé `semaine` de
+  `membres.push_modules`). Par défaut : oui pour les parents (nouveaux
+  parents ; migration 0059 pour ceux qui avaient gardé les rappels), non
+  pour les enfants.
+
+## Fiche urgence / baby-sitter (11/12/2026)
+- Page `/urgence` (paquet `internal/urgence`), du **socle** : pas un module
+  qu'on désactive ou qu'on cache à un enfant (on en a besoin le jour où rien
+  d'autre ne compte). Lien dans Moi ; aussi sur la page « hors ligne ».
+- Contenu : numéros nationaux écrits dans la page (15, 18, 17, 112, 114), le
+  centre antipoison de la région (à noter : il n'y a pas de numéro national),
+  adresse du domicile, « pour nous joindre », médecin, école (avec 📞),
+  santé de chaque enfant (allergies, traitement), consignes libres.
+- Droits : tous les membres lisent ; seuls les parents modifient
+  (`/urgence/modifier`, `POST /urgence`). Santé : un champ par enfant actif
+  de la famille (les autres identifiants envoyés sont ignorés), effacée
+  quand l'enfant quitte la famille (`AjouterDepart`).
+- Plafonds : adresse 200, « pour nous joindre » 300, médecin et école 80,
+  téléphones 30 (chiffres, espaces, + . - ( ) seulement), santé 500 par
+  enfant, consignes 2000 caractères. Tables `urgence` et `urgence_sante`
+  (migration 0060), comprises dans l'export JSON.
+- Imprimable : bouton « 🖨️ Imprimer » (`data-imprimer`, app.js) et règles
+  `@media print` (sans barres ni boutons, noir sur blanc).
+- Hors ligne : le service worker garde la dernière fiche ouverte (cache
+  `familycocon-pages`, vidé à la déconnexion, comme la liste de courses).
+  Le lien de Moi et l'enregistrement chargent la page en entier (pas
+  htmx) : c'est ce chargement que le service worker garde.
+
+## Tableau de cuisine (11/12/2026)
+- Page `/tableau` : plein écran pour une tablette posée (gros caractères,
+  ni en-tête ni barre du bas, bouton « ⛶ Plein écran », l'écran reste
+  allumé par Wake Lock si le navigateur le permet). Liens dans Moi et
+  « Mon accueil ».
+- Contenu : l'heure (avancée par app.js, fuseau de la famille) et la date,
+  puis les blocs des modules (`AjouterTableau`) : événements du jour (avec
+  « 🚗 qui emmène »), repas de midi et du soir, tâches du jour pas faites
+  (12 au plus), produits à prendre de chaque liste de courses (4 listes,
+  40 produits). Lecture seule.
+- Sécurité : **pas de nouveau type de session**. La tablette est connectée
+  avec un compte normal (un enfant, par exemple : un compte de parent
+  laissé ouvert dans la cuisine ouvre tout le reste de l'appli) ; le
+  tableau ne montre que ce que ce membre
+  voit (modules réservés aux parents ou cachés à un enfant, tâches privées
+  ou « parents seulement »), avec les mêmes requêtes que l'accueil. La
+  session expire comme les autres (`FC_SESSION_MAX_JOURS`).
+- Mise à jour : comme l'accueil (temps réel : événement `maj`, `maj-tout`
+  à la reconnexion), et toutes les 5 minutes (le jour qui change, le
+  repas qui suit).

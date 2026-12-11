@@ -60,8 +60,8 @@ func (a *App) pageMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		noms = append(noms, rc.Nom)
 	}
 	d.BarreTexte = strings.Join(noms, ", ")
-	d.NbPushMax = len(d.Modules) + 1 // + les rappels
-	for _, cle := range append([]string{"rappels"}, cleModules(d.Modules)...) {
+	d.NbPushMax = len(d.Modules) + 2 // + les rappels et le résumé de la semaine
+	for _, cle := range append([]string{moduleRappels, moduleSemaine}, cleModules(d.Modules)...) {
 		if slices.Contains(d.Push, cle) {
 			d.NbPush++
 		}

@@ -71,3 +71,12 @@
   <select name="liste">{{range .Listes}}<option value="{{.ID}}"{{if eq .ID $choisie}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 {{end}}
 {{end}}
+
+{{/* Tableau de cuisine : les repas du jour. */}}
+{{define "tableau-menus"}}
+<section class="tableau-bloc">
+  <h2>🍽️ Au menu</h2>
+  <div class="tableau-ligne"><span class="tableau-quand">☀️ Midi</span><span class="quoi">{{with .Donnees.Midi}}{{.Nom}}{{else}}<i class="tableau-vide">à prévoir</i>{{end}}</span></div>
+  <div class="tableau-ligne"><span class="tableau-quand">🌙 Soir</span><span class="quoi">{{with .Donnees.Soir}}{{.Nom}}{{else}}<i class="tableau-vide">à prévoir</i>{{end}}</span></div>
+</section>
+{{end}}

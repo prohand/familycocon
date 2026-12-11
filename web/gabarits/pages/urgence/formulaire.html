@@ -1,0 +1,39 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/urgence">‹ Fiche urgence</a>
+  <h1>✏️ Fiche urgence</h1>
+  <p>Lisible par toute la famille (et par qui garde les enfants).</p>
+</section>
+<form class="carte" method="post" action="/urgence">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>🏠 Adresse de la maison (à donner aux secours)</span>
+    <textarea name="adresse" rows="2" maxlength="{{index .Max "adresse"}}">{{.Fiche.Adresse}}</textarea></label>
+  <label class="champ"><span>👨‍👩‍👧 Pour nous joindre</span>
+    <textarea name="joindre" rows="3" maxlength="{{index .Max "joindre"}}" placeholder="Maman : 06 …&#10;Papa : 06 …&#10;Mamie : 01 …">{{.Fiche.Joindre}}</textarea></label>
+  <div class="rangee">
+    <label class="champ"><span>🩺 Médecin</span><input name="medecin" value="{{.Fiche.Medecin}}" maxlength="{{index .Max "court"}}" placeholder="Dr Durand"></label>
+    <label class="champ"><span>Son téléphone</span><input type="tel" name="medecin_tel" value="{{.Fiche.MedecinTel}}" maxlength="{{index .Max "tel"}}"></label>
+  </div>
+  <div class="rangee">
+    <label class="champ"><span>🏫 École</span><input name="ecole" value="{{.Fiche.Ecole}}" maxlength="{{index .Max "court"}}"></label>
+    <label class="champ"><span>Son téléphone</span><input type="tel" name="ecole_tel" value="{{.Fiche.EcoleTel}}" maxlength="{{index .Max "tel"}}"></label>
+  </div>
+  <label class="champ"><span>☠️ Centre antipoison de votre région</span><input type="tel" name="antipoison" value="{{.Fiche.Antipoison}}" maxlength="{{index .Max "tel"}}"></label>
+  <p class="aide">Liste des centres : centres-antipoison.net.</p>
+  {{if .Enfants}}
+  <fieldset class="sans-bord">
+    <legend>💊 Santé des enfants <small>(allergies, traitement, asthme…)</small></legend>
+    {{- range .Enfants}}
+    <label class="champ"><span>{{.Membre.Nom}}</span>
+      <textarea name="sante_{{.Membre.ID}}" rows="2" maxlength="{{index $.Donnees.Max "sante"}}">{{.Sante}}</textarea></label>
+    {{- end}}
+  </fieldset>
+  {{end}}
+  <label class="champ"><span>📝 Consignes</span>
+    <textarea name="consignes" rows="5" maxlength="{{index .Max "consignes"}}" placeholder="Coucher à 20 h 30, pas d'écran après le dîner, la clé est chez la voisine…">{{.Fiche.Consignes}}</textarea></label>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{end}}
+{{end}}

@@ -95,7 +95,7 @@
 {{define "ligne-evt"}}
 <a class="ligne evt" href="{{.Lien}}">
   <span class="heure">{{.Heure}}{{with .HeureFin}}<small>{{.}}</small>{{end}}</span>
-  <span class="quoi">{{.Evt.Titre}}{{if .Modifiee}}<small>✏️ modifié cette fois</small>{{end}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{if .Contacts}}<small>👤 {{range $i, $x := .Contacts}}{{if $i}}, {{end}}{{$x.Nom}}{{end}}</small>{{end}}</span>
+  <span class="quoi">{{.Evt.Titre}}{{if .Modifiee}}<small>✏️ modifié cette fois</small>{{end}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{if .Contacts}}<small>👤 {{range $i, $x := .Contacts}}{{if $i}}, {{end}}{{$x.Nom}}{{end}}</small>{{end}}{{with .Conducteur}}<small class="conducteur">🚗 {{.Nom}} emmène</small>{{end}}</span>
   <span class="pastilles">{{template "pastilles" .Membres}}</span>
 </a>
 {{end}}
@@ -109,4 +109,18 @@
   {{- range .Donnees}}{{template "ligne-evt" .}}{{end}}
 </div>
 </details>
+{{end}}
+
+{{/* Tableau de cuisine : les événements du jour, en grand, sans lien. */}}
+{{define "tableau-agenda"}}
+<section class="tableau-bloc">
+  <h2>🗓️ Aujourd'hui</h2>
+  {{- range .Donnees}}
+  <div class="tableau-ligne"><span class="tableau-quand">{{.Heure}}</span>
+    <span class="quoi">{{.Evt.Titre}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{with .Conducteur}}<small>🚗 {{.Nom}} emmène</small>{{end}}</span>
+    <span class="pastilles">{{template "pastilles" .Membres}}</span></div>
+  {{- else}}
+  <p class="tableau-rien">Rien de prévu.</p>
+  {{- end}}
+</section>
 {{end}}

@@ -153,3 +153,19 @@
   </div>
 </form>
 {{end}}
+
+{{/* Tableau de cuisine : les produits à prendre, liste par liste. */}}
+{{define "tableau-courses"}}
+<section class="tableau-bloc tableau-large">
+  <h2>🛒 Courses</h2>
+  {{- range .Donnees}}
+  {{if gt (len $.Donnees) 1}}<h3>{{.Liste.Nom}}</h3>{{end}}
+  <ul class="tableau-produits">
+    {{- range .Produits}}<li>{{.Emoji}} {{.Nom}}{{with .Quantite}} <small>{{.}}</small>{{end}}</li>{{end}}
+    {{- if .Plus}}<li class="tableau-vide">… et {{.Plus}} de plus</li>{{end}}
+  </ul>
+  {{- else}}
+  <p class="tableau-rien">Liste à jour ✓</p>
+  {{- end}}
+</section>
+{{end}}

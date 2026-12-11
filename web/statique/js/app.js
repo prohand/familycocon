@@ -2282,3 +2282,54 @@ document.addEventListener("change", function (e) {
   document.addEventListener("pointerup", fin);
   document.addEventListener("pointercancel", fin);
 })();
+
+// Bouton « Imprimer » (data-imprimer) : la fiche urgence. Pas de script
+// dans la page (CSP stricte) : écouté ici.
+document.addEventListener("click", function (e) {
+  if (e.target.closest && e.target.closest("[data-imprimer]")) window.print();
+});
+
+// Tableau de cuisine (/tableau, data-tableau) :
+//   - l'heure (data-horloge, fuseau de la famille dans data-fuseau) avance
+//     toute seule ; le reste de la page se recharge par le temps réel ;
+//   - l'écran reste allumé tant que la page est affichée (Wake Lock, si le
+//     navigateur le permet) ;
+//   - bouton « Plein écran » (data-plein-ecran).
+(function () {
+  "use strict";
+  function horloge() {
+    document.querySelectorAll("[data-horloge]").forEach(function (h) {
+      var o = { hour: "2-digit", minute: "2-digit" };
+      var f = h.getAttribute("data-fuseau");
+      if (f) o.timeZone = f;
+      try { h.textContent = new Date().toLocaleTimeString("fr-FR", o); } catch (_) {}
+    });
+  }
+  setInterval(horloge, 10000);
+  document.addEventListener("htmx:afterSettle", horloge);
+
+  var verrou = null;
+  function eveil() {
+    var sur = !!document.querySelector("[data-tableau]");
+    if (!sur && verrou) {
+      verrou.release().catch(function () {});
+      verrou = null;
+      return;
+    }
+    if (!sur || verrou || !navigator.wakeLock || document.visibilityState !== "visible") return;
+    navigator.wakeLock.request("screen").then(function (v) {
+      verrou = v;
+      v.addEventListener("release", function () { if (verrou === v) verrou = null; });
+    }).catch(function () {});
+  }
+  document.addEventListener("DOMContentLoaded", eveil);
+  document.addEventListener("htmx:afterSettle", eveil);
+  document.addEventListener("visibilitychange", eveil); // rendu par le navigateur quand l'onglet est caché
+
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("[data-plein-ecran]")) return;
+    var d = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    else if (d.requestFullscreen) d.requestFullscreen().catch(function () {});
+  });
+})();

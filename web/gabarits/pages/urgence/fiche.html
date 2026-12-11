@@ -1,0 +1,71 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{/* Fiche urgence / baby-sitter : lisible par tous, gardée sans réseau
+     (service worker), imprimable (app.css, @media print). */}}
+<section class="titre-page">
+  <a class="retour" href="/moi">‹ Moi</a>
+  <h1>🆘 Fiche urgence</h1>
+  <p>{{$c.Famille.Nom}} · pour la baby-sitter, les grands-parents…</p>
+</section>
+<div class="urgence">
+<section class="carte bloc urgence-numeros">
+  <h2>📞 Numéros d'urgence</h2>
+  {{- range .Nationaux}}
+  <a class="ligne urgence-numero" href="tel:{{.Numero}}"><b>{{.Numero}}</b><span class="quoi">{{.Nom}}{{if .Aide}}<small>{{.Aide}}</small>{{end}}</span></a>
+  {{- end}}
+  {{- if .Fiche.Antipoison}}
+  <a class="ligne urgence-numero" href="tel:{{$.Donnees.Tel .Fiche.Antipoison}}"><b>☠️</b><span class="quoi">Centre antipoison<small>{{.Fiche.Antipoison}}</small></span></a>
+  {{- else}}
+  <div class="ligne urgence-numero"><b>☠️</b><span class="quoi">Centre antipoison<small>celui de votre région (centres-antipoison.net){{if $c.EstParent}} : à noter dans la fiche{{end}}</small></span></div>
+  {{- end}}
+</section>
+
+{{if .Fiche.Adresse}}
+<section class="carte bloc">
+  <h2>🏠 Adresse de la maison</h2>
+  <p class="texte-long urgence-adresse">{{.Fiche.Adresse}}</p>
+  <p class="aide">À donner aux secours.</p>
+</section>
+{{end}}
+
+{{if .Fiche.Joindre}}
+<section class="carte bloc">
+  <h2>👨‍👩‍👧 Pour nous joindre</h2>
+  <p class="texte-long">{{.Fiche.Joindre}}</p>
+</section>
+{{end}}
+
+{{if or .Fiche.Medecin .Fiche.MedecinTel .Fiche.Ecole .Fiche.EcoleTel}}
+<section class="carte bloc fiche">
+  {{if or .Fiche.Medecin .Fiche.MedecinTel}}<div class="ligne"><span class="p-emoji">🩺</span><span class="quoi">{{or .Fiche.Medecin "Médecin"}}<small>Médecin{{with .Fiche.MedecinTel}} · {{.}}{{end}}</small></span>{{with .Fiche.MedecinTel}}<a class="appel" href="tel:{{$.Donnees.Tel .}}" aria-label="Appeler le médecin">📞</a>{{end}}</div>{{end}}
+  {{if or .Fiche.Ecole .Fiche.EcoleTel}}<div class="ligne"><span class="p-emoji">🏫</span><span class="quoi">{{or .Fiche.Ecole "École"}}<small>École{{with .Fiche.EcoleTel}} · {{.}}{{end}}</small></span>{{with .Fiche.EcoleTel}}<a class="appel" href="tel:{{$.Donnees.Tel .}}" aria-label="Appeler l'école">📞</a>{{end}}</div>{{end}}
+</section>
+{{end}}
+
+{{if .Enfants}}
+<section class="carte bloc">
+  <h2>💊 Santé des enfants</h2>
+  {{- range .Enfants}}
+  <div class="ligne urgence-enfant"><span class="avatar c{{.Membre.Couleur}}">{{visage .Membre}}</span>
+    <span class="quoi">{{.Membre.Nom}}{{if .Sante}}<small class="texte-long">{{.Sante}}</small>{{else}}<small>Rien de particulier.</small>{{end}}</span></div>
+  {{- end}}
+</section>
+{{end}}
+
+{{if .Fiche.Consignes}}
+<section class="carte bloc">
+  <h2>📝 Consignes</h2>
+  <p class="texte-long">{{.Fiche.Consignes}}</p>
+</section>
+{{end}}
+
+{{if .ModifieLe}}<p class="aide">Mise à jour le {{.ModifieLe}}{{with .ModifiePar}} par {{.}}{{end}}.</p>{{end}}
+<p class="aide non-imprime">📶 Une fois ouverte, cette fiche reste lisible sans réseau sur cet appareil.</p>
+<div class="boutons non-imprime">
+  <button class="bouton secondaire" type="button" data-imprimer>🖨️ Imprimer</button>
+  {{if $c.EstParent}}<a class="bouton" href="/urgence/modifier">✏️ Modifier</a>{{end}}
+</div>
+</div>
+{{end}}
+{{end}}

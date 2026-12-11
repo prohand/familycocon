@@ -67,6 +67,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 2, Rendre: m.blocAccueil})
+	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 3, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "✅", Texte: "Une tâche", URL: "/taches/nouvelle"})
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterCalendrier(mod, m.calendrier)
@@ -997,6 +998,26 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 		l = l[:5]
 	}
 	return m.a.RendreBloc("taches/liste", "accueil-taches", c, l)
+}
+
+// tableauTachesMax : tâches montrées sur le tableau de cuisine.
+const tableauTachesMax = 12
+
+// blocTableau : les tâches du jour pas encore faites, sur le tableau de
+// cuisine (lecture seule ; mêmes droits que l'accueil du membre).
+func (m *Module) blocTableau(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
+	l, err := m.aFaireAujourdhui(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	v := struct {
+		Taches []ligneTache
+		Plus   int
+	}{Taches: l}
+	if len(l) > tableauTachesMax {
+		v.Taches, v.Plus = l[:tableauTachesMax], len(l)-tableauTachesMax
+	}
+	return m.a.RendreBloc("taches/liste", "tableau-taches", c, v)
 }
 
 // resumeDescription : la première ligne non vide de la description, sans

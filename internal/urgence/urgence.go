@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package urgence : la fiche urgence / baby-sitter de la famille (page
+// /urgence). Les numéros d'urgence nationaux, l'adresse du domicile, comment
+// joindre les parents, le médecin, l'école, la santé de chaque enfant
+// (allergies, traitement…) et des consignes libres.
+//
+// Elle fait partie du socle (pas un module qu'on désactive) : on en a
+// besoin le jour où rien d'autre ne compte.
+//
+// Droits : tous les membres la lisent ; seuls les parents la modifient.
+// Imprimable (règles @media print d'app.css) et gardée par le service
+// worker pour être lue sans réseau (comme la liste de courses).
+package urgence
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"familycocon/internal/appli"
+	"familycocon/internal/contacts"
+	"familycocon/internal/donnees"
+)
+
+// Plafonds de taille (en caractères).
+const (
+	courtMax     = 80   // médecin, école
+	telMax       = 30   // un numéro de téléphone
+	adresseMax   = 200  // adresse du domicile
+	joindreMax   = 300  // pour joindre les parents
+	santeMax     = 500  // santé d'un enfant
+	consignesMax = 2000 // consignes libres
+)
+
+// Module : la fiche urgence.
+type Module struct{ a *appli.App }
+
+// Brancher ajoute les routes de la fiche.
+func Brancher(a *appli.App) {
+	m := &Module{a: a}
+	a.Route("GET /urgence", "", appli.Membre, m.page)
+	a.Route("GET /urgence/modifier", "", appli.Parent, m.formulaire)
+	a.Route("POST /urgence", "", appli.Parent, m.enregistrer)
+	// Un enfant qui quitte la famille : ses données de santé partent avec lui.
+	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		return q.SupprimerSante(ctx, donnees.SupprimerSanteParams{MembreID: membre, FamilleID: famille})
+	})
+}
+
+// Numero : un numéro d'urgence national.
+type Numero struct {
+	Numero, Nom, Aide string
+}
+
+// Nationaux : les numéros d'urgence (France), écrits dans la page.
+var Nationaux = []Numero{
+	{"15", "SAMU", "urgence médicale"},
+	{"18", "Pompiers", "incendie, accident, malaise"},
+	{"17", "Police, gendarmerie", ""},
+	{"112", "Urgence européenne", "depuis n'importe quel téléphone, dans toute l'Europe"},
+	{"114", "Urgence par SMS", "pour qui ne peut pas parler ou entendre"},
+}
+
+// Enfant : la santé d'un enfant.
+type Enfant struct {
+	Membre donnees.Membre
+	Sante  string
+}
+
+// vueUrgence : la fiche affichée (ou le formulaire).
+type vueUrgence struct {
+	Fiche      donnees.Urgence
+	Nationaux  []Numero
+	Enfants    []Enfant
+	ModifieLe  string // « lundi 7 décembre », vide : jamais remplie
+	ModifiePar string
+	Max        map[string]int // plafonds, pour les maxlength du formulaire
+}
+
+// Tel : le numéro pour un lien tel: (chiffres et + seulement).
+func (v *vueUrgence) Tel(t string) string { return contacts.LienTel(t) }
+
+// lire : la fiche de la famille (vide si jamais remplie) et la santé des enfants.
+func (m *Module) lire(r *http.Request, c *appli.Contexte) (*vueUrgence, error) {
+	ctx := r.Context()
+	v := &vueUrgence{Nationaux: Nationaux, Max: map[string]int{"court": courtMax, "tel": telMax,
+		"adresse": adresseMax, "joindre": joindreMax, "sante": santeMax, "consignes": consignesMax}}
+	f, err := m.a.Q.LireUrgence(ctx, c.Famille.ID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	v.Fiche = f
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if f.ModifieLe > 0 {
+		d := appli.DateLongue(c.Heure(f.ModifieLe))  // « Vendredi 11 décembre »
+		v.ModifieLe = strings.ToLower(d[:1]) + d[1:] // « le vendredi 11 décembre »
+		for _, mb := range membres {
+			if f.ModifiePar.Valid && mb.ID == f.ModifiePar.Int64 {
+				v.ModifiePar = mb.Nom
+			}
+		}
+	}
+	sante, err := m.a.Q.SanteFamille(ctx, c.Famille.ID)
+	if err != nil {
+		return nil, err
+	}
+	parMembre := map[int64]string{}
+	for _, s := range sante {
+		parMembre[s.MembreID] = s.Sante
+	}
+	for _, mb := range membres {
+		if mb.Role != appli.RoleParent {
+			v.Enfants = append(v.Enfants, Enfant{Membre: mb, Sante: parMembre[mb.ID]})
+		}
+	}
+	return v, nil
+}
+
+func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	v, err := m.lire(r, c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	m.a.Afficher(w, r, c, "urgence/fiche", "Fiche urgence", "", v)
+}
+
+func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	v, err := m.lire(r, c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	m.a.Afficher(w, r, c, "urgence/formulaire", "Modifier la fiche urgence", "", v)
+}
+
+// champ : un champ du formulaire, sans espaces autour, à sa taille maximale.
+type champ struct {
+	nom, libelle string
+	max          int
+	tel          bool // un numéro de téléphone (chiffres, espaces, + . - ( ))
+}
+
+var champs = []champ{
+	{"adresse", "Adresse", adresseMax, false},
+	{"joindre", "Pour nous joindre", joindreMax, false},
+	{"medecin", "Médecin", courtMax, false},
+	{"medecin_tel", "Téléphone du médecin", telMax, true},
+	{"ecole", "École", courtMax, false},
+	{"ecole_tel", "Téléphone de l'école", telMax, true},
+	{"antipoison", "Centre antipoison", telMax, true},
+	{"consignes", "Consignes", consignesMax, false},
+}
+
+// telValide : un numéro (chiffres, espaces et + . - ( ) seulement).
+func telValide(t string) bool {
+	for _, r := range t {
+		if !(r >= '0' && r <= '9') && !strings.ContainsRune(" +.-()", r) {
+			return false
+		}
+	}
+	return true
+}
+
+// lireChamps : les champs du formulaire, vérifiés (message d'erreur sinon).
+func lireChamps(r *http.Request) (map[string]string, string) {
+	v := map[string]string{}
+	for _, ch := range champs {
+		s := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue(ch.nom), "\r\n", "\n"))
+		if utf8.RuneCountInString(s) > ch.max {
+			return nil, ch.libelle + " : " + strconv.Itoa(ch.max) + " caractères au plus."
+		}
+		if ch.tel && !telValide(s) {
+			return nil, ch.libelle + " : un numéro de téléphone (chiffres seulement)."
+		}
+		v[ch.nom] = s
+	}
+	return v, ""
+}
+
+func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	ctx := r.Context()
+	if err := r.ParseForm(); err != nil {
+		m.a.Echec(w, r, http.StatusBadRequest, "Formulaire invalide.")
+		return
+	}
+	v, msg := lireChamps(r)
+	if msg != "" {
+		m.a.Echec(w, r, http.StatusBadRequest, msg)
+		return
+	}
+	// Santé : seulement les enfants actifs de la famille (les champs
+	// d'autres membres sont ignorés).
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	sante := map[int64]string{}
+	for _, mb := range membres {
+		if mb.Role == appli.RoleParent {
+			continue
+		}
+		s := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("sante_"+strconv.FormatInt(mb.ID, 10)), "\r\n", "\n"))
+		if utf8.RuneCountInString(s) > santeMax {
+			m.a.Echec(w, r, http.StatusBadRequest, "Santé de "+mb.Nom+" : "+strconv.Itoa(santeMax)+" caractères au plus.")
+			return
+		}
+		sante[mb.ID] = s
+	}
+	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := q.EnregistrerUrgence(ctx, donnees.EnregistrerUrgenceParams{FamilleID: c.Famille.ID,
+			Adresse: v["adresse"], Joindre: v["joindre"], Medecin: v["medecin"], MedecinTel: v["medecin_tel"],
+			Ecole: v["ecole"], EcoleTel: v["ecole_tel"], Antipoison: v["antipoison"], Consignes: v["consignes"],
+			ModifieLe: time.Now().Unix(), ModifiePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}}); err != nil {
+			return err
+		}
+		for id, s := range sante {
+			if s == "" {
+				if err := q.SupprimerSante(ctx, donnees.SupprimerSanteParams{MembreID: id, FamilleID: c.Famille.ID}); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := q.EnregistrerSante(ctx, donnees.EnregistrerSanteParams{MembreID: id, FamilleID: c.Famille.ID, Sante: s}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	m.a.Journal.Info("fiche urgence modifiée", "famille", c.Famille.ID, "par", c.Membre.ID)
+	m.a.Flash(w, "Fiche urgence enregistrée ✓")
+	// Page rechargée en entier : le service worker garde la nouvelle copie.
+	m.a.RedirigerComplet(w, r, "/urgence")
+}

@@ -92,6 +92,7 @@ func (a *App) routesAccueil() {
 	a.Route("POST /riche/apercu", "", Membre, a.apercuRiche)
 	a.Route("GET /partager", "", Membre, a.pagePartager)
 	a.Route("GET /chercher", "", Membre, a.pageChercher)
+	a.Route("GET /tableau", "", Membre, a.pageTableau)
 }
 
 func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
