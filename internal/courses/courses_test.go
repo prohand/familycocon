@@ -285,7 +285,9 @@ func TestHabituelsPlafond(t *testing.T) {
 	if c := strings.Count(frag, `aria-label="Ajouter `); c != souventMax {
 		t.Fatalf("%d habituels, attendu %d", c, souventMax)
 	}
-	if !strings.Contains(frag, `aria-label="Ajouter Miel"`) || strings.Index(frag, "Ajouter Miel") > strings.Index(frag, "Ajouter Pain") {
+	// Le miel est le premier bouton (les autres, achetés deux fois, suivent ;
+	// lesquels restent dépend de la seconde où ils ont été vus).
+	if i := strings.Index(frag, `aria-label="Ajouter `); i < 0 || !strings.HasPrefix(frag[i:], `aria-label="Ajouter Miel"`) {
 		t.Fatal("le plus acheté n'est pas en tête")
 	}
 }
