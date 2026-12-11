@@ -192,6 +192,7 @@ type Evenement struct {
 	RepetitionFin string
 	Rappel        int64
 	RappelAvant   string
+	ConducteurID  sql.NullInt64
 }
 
 type EvenementsContact struct {

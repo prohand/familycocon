@@ -68,6 +68,11 @@ func Brancher(a *appli.App) {
 	a.Route("POST /agenda/{id}/fois", mod, appli.Membre, m.modifierFois)
 	// Rappel juste avant (15 min, 1 h, la veille à 18 h) : vérifié chaque minute.
 	a.AjouterMinute(m.envoyerRappelsAvant)
+	// « Qui emmène ? » : un membre qui quitte la famille n'emmène plus personne.
+	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		return q.LibererConducteur(ctx, donnees.LibererConducteurParams{FamilleID: famille,
+			ConducteurID: sql.NullInt64{Int64: membre, Valid: true}})
+	})
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
@@ -88,6 +93,8 @@ type Occurrence struct {
 	Contacts []ContactEvt      // contacts du carnet cités (dentiste, Léo…)
 	Jour     string            // événement qui revient : date d'origine de cette fois
 	Modifiee bool              // fois modifiée (date, heure, lieu ou titre)
+	// Conducteur : « Qui emmène ? » (nil : personne de choisi).
+	Conducteur *donnees.Membre
 }
 
 // ContactEvt : un contact cité par un événement.
@@ -219,8 +226,12 @@ func (m *Module) Occurrences(ctx context.Context, c *appli.Contexte, debut, fin 
 	}
 	var out []Occurrence
 	for _, f := range lf {
-		out = append(out, Occurrence{Evt: f.evt, Debut: f.debut, Fin: f.fin, Membres: parEvt[f.evt.ID], Contacts: cites[f.evt.ID],
-			Jour: f.jour, Modifiee: f.modifiee})
+		o := Occurrence{Evt: f.evt, Debut: f.debut, Fin: f.fin, Membres: parEvt[f.evt.ID], Contacts: cites[f.evt.ID],
+			Jour: f.jour, Modifiee: f.modifiee}
+		if f.evt.ConducteurID.Valid {
+			o.Conducteur = parID[f.evt.ConducteurID.Int64] // nil s'il a quitté la famille
+		}
+		out = append(out, o)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Evt.Journee != out[j].Evt.Journee {
@@ -405,6 +416,18 @@ type formEvt struct {
 	Annulees   []jourAnnule
 	Fois       *formFois         // « Modifier cette fois seulement » (ouvert depuis une date)
 	ChoixAvant []ChoixRepetition // rappel juste avant
+	Adultes    []donnees.Membre  // « Qui emmène ? » : les parents
+}
+
+// adultes : les membres qui peuvent emmener (les parents).
+func adultes(membres []donnees.Membre) []donnees.Membre {
+	var out []donnees.Membre
+	for _, mb := range membres {
+		if mb.Role == appli.RoleParent {
+			out = append(out, mb)
+		}
+	}
+	return out
 }
 
 // jourAnnule : une fois annulée ou modifiée d'un événement qui revient.
@@ -447,6 +470,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	f.Adultes = adultes(f.Membres)
 	if f.Nouveau {
 		jour := minuit(c.Maintenant())
 		if d, err := time.ParseInLocation("2006-01-02", r.URL.Query().Get("date"), c.Lieu); err == nil {
@@ -545,6 +569,7 @@ type saisie struct {
 	rappelAvant                   string // '', 15min, 1h, veille
 	membres                       []int64
 	contacts                      []int64
+	conducteur                    sql.NullInt64 // « Qui emmène ? » (un parent)
 	// carnet : le formulaire proposait-il les contacts ? Sinon (carnet
 	// désactivé) les contacts déjà cités ne sont pas touchés.
 	carnet bool
@@ -640,6 +665,18 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
 			s.membres = append(s.membres, mb.ID)
 		}
 	}
+	// « Qui emmène ? » : vide (personne) ou un parent actif de la famille.
+	if v := f.Get("conducteur"); v != "" {
+		id, _ := strconv.ParseInt(v, 10, 64)
+		for _, mb := range adultes(membres) {
+			if mb.ID == id {
+				s.conducteur = sql.NullInt64{Int64: id, Valid: true}
+			}
+		}
+		if !s.conducteur.Valid {
+			return s, "« Qui emmène ? » : choisissez un parent de la famille."
+		}
+	}
 	// Contacts cités : seulement ceux de la famille, 10 au plus. La liste
 	// reçue est bornée AVANT la boucle (une requête par valeur).
 	s.carnet = carnetActif(c)
@@ -714,7 +751,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		}
 		e, err = q.CreerEvenement(ctx, donnees.CreerEvenementParams{
 			FamilleID: c.Famille.ID, Titre: s.titre, Lieu: s.lieu, Note: s.note, Debut: s.debut.Unix(), Fin: s.fin.Unix(),
-			Journee: bool01(s.journee), Repetition: s.repetition, RepetitionFin: s.repetitionFin, Rappel: bool01(s.rappel), RappelAvant: s.rappelAvant, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
+			Journee: bool01(s.journee), Repetition: s.repetition, RepetitionFin: s.repetitionFin, Rappel: bool01(s.rappel), RappelAvant: s.rappelAvant, ConducteurID: s.conducteur, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 		})
 		if err != nil {
 			return err
@@ -760,7 +797,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		if err := q.ModifierEvenement(ctx, donnees.ModifierEvenementParams{
 			Titre: s.titre, Lieu: s.lieu, Note: s.note, Debut: s.debut.Unix(), Fin: s.fin.Unix(),
-			Journee: bool01(s.journee), Repetition: s.repetition, RepetitionFin: s.repetitionFin, Rappel: bool01(s.rappel), RappelAvant: s.rappelAvant, ID: e.ID, FamilleID: c.Famille.ID,
+			Journee: bool01(s.journee), Repetition: s.repetition, RepetitionFin: s.repetitionFin, Rappel: bool01(s.rappel), RappelAvant: s.rappelAvant, ConducteurID: s.conducteur, ID: e.ID, FamilleID: c.Famille.ID,
 		}); err != nil {
 			return err
 		}

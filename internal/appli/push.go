@@ -265,6 +265,15 @@ func (a *App) Rappeler(ctx context.Context, famille int64, module, texte, url st
 	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, texte: texte, url: url, pour: pour, toujours: true})
 }
 
+// RappelerSauf : comme Rappeler, à toute la famille sauf ces membres (ils
+// ont reçu leur propre version : « 🚗 C'est toi qui emmènes »).
+func (a *App) RappelerSauf(ctx context.Context, famille int64, module, texte, url string, sauf []int64) {
+	if a.Push == nil {
+		return
+	}
+	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, texte: texte, url: url, sauf: sauf, toujours: true})
+}
+
 // envoisSimultanes : envois vers les services de push en même temps.
 const envoisSimultanes = 4
 

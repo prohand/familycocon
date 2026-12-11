@@ -27,7 +27,9 @@ import (
 // rappel ; une fois modifiée a le sien, à sa nouvelle heure.
 //
 // Destinataires : les mêmes que le rappel du matin (toute la famille, ceux
-// qui ont gardé les notifications « Rappels »).
+// qui ont gardé les notifications « Rappels »). « Qui emmène ? » : le
+// conducteur choisi reçoit sa propre version (« 🚗 C'est toi qui
+// emmènes… »), les autres la version commune, qui dit qui emmène.
 
 // Valeurs de rappel_avant.
 const (
@@ -85,6 +87,14 @@ type envoiAvant struct {
 	evt     int64
 	texte   string
 	url     string
+	// « Qui emmène ? » : le conducteur (0 : personne) et son texte à lui.
+	conducteur      int64
+	texteConducteur string
+}
+
+// texteConducteur : « 🚗 C'est toi qui emmènes · Dans 15 min : Judo à 17 h 00 ».
+func texteConducteur(texte string) string {
+	return "🚗 C'est toi qui emmènes · " + strings.TrimPrefix(texte, "⏰ ")
 }
 
 // texteRappelAvant : « ⏰ Dans 15 min : Judo à 17 h 00 (📍 Gymnase) »,
@@ -162,7 +172,15 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 				continue // déjà envoyé
 			}
 			o := Occurrence{Evt: f.evt, Debut: f.debut, Jour: f.jour}
-			out = append(out, envoiAvant{famille: fam.ID, evt: f.evt.ID, texte: texteRappelAvant(f, ici), url: o.Lien()})
+			e := envoiAvant{famille: fam.ID, evt: f.evt.ID, texte: texteRappelAvant(f, ici), url: o.Lien()}
+			// « Qui emmène ? » : un membre encore dans la famille seulement.
+			if id := f.evt.ConducteurID; id.Valid {
+				if mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: id.Int64, FamilleID: fam.ID}); err == nil {
+					e.conducteur, e.texteConducteur = mb.ID, texteConducteur(e.texte)
+					e.texte += " · 🚗 " + mb.Nom
+				}
+			}
+			out = append(out, e)
 		}
 	}
 	return out
@@ -172,7 +190,13 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 // leur heure (même aux membres qui ont l'appli ouverte).
 func (m *Module) envoyerRappelsAvant(ctx context.Context, maintenant time.Time) {
 	for _, e := range m.rappelsAvantDus(ctx, maintenant) {
-		m.a.Rappeler(ctx, e.famille, moduleRappels, e.texte, e.url, nil)
+		if e.conducteur != 0 {
+			// Le conducteur a son texte à lui ; les autres, le texte commun.
+			m.a.Rappeler(ctx, e.famille, moduleRappels, e.texteConducteur, e.url, []int64{e.conducteur})
+			m.a.RappelerSauf(ctx, e.famille, moduleRappels, e.texte, e.url, []int64{e.conducteur})
+		} else {
+			m.a.Rappeler(ctx, e.famille, moduleRappels, e.texte, e.url, nil)
+		}
 		m.a.Journal.Info("rappel d'un événement envoyé", "evenement", e.evt)
 	}
 	// Une fois par jour : les traces de plus de 60 jours sont oubliées.

@@ -1308,3 +1308,16 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   réel se rebranche avec ses nouveaux modules.
 - Le lien qui rend un appareil de confiance (§ 4) n'est pas fait : un parent
   se connecte une fois sur l'appareil.
+
+## Agenda : « Qui emmène ? » (11/12/2026)
+- Chaque événement peut avoir un conducteur : un **parent** de la famille,
+  facultatif (liste « 🚗 Qui emmène ? » du formulaire ; un enfant ou un
+  inconnu est refusé). Colonne `evenements.conducteur_id` (migration 0059).
+- Montré sur chaque ligne d'événement (semaine, jour du mois, « Aujourd'hui »
+  de l'accueil, tableau de cuisine) : « 🚗 Paul emmène ».
+- Rappel juste avant (si l'événement en a un) : le conducteur reçoit sa
+  version, « 🚗 C'est toi qui emmènes · Dans 15 min : Judo à 17 h 00 » ; les
+  autres la version commune, suivie de « · 🚗 Paul ». Mêmes règles que les
+  autres rappels (notifications « Rappels » du membre).
+- Un membre qui quitte la famille n'emmène plus personne (`AjouterDepart` :
+  le champ est vidé).
