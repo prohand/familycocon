@@ -865,7 +865,7 @@ func (q *Queries) ExportProduitsConnus(ctx context.Context, familleID int64) ([]
 }
 
 const exportProjetEtapes = `-- name: ExportProjetEtapes :many
-SELECT e.id, e.projet_id, e.famille_id, e.texte, e.jour, e.membre_id, e.faite_le, e.faite_par, e.cree_le FROM projet_etapes e JOIN projets p ON p.id = e.projet_id
+SELECT e.id, e.projet_id, e.famille_id, e.texte, e.jour, e.membre_id, e.faite_le, e.faite_par, e.cree_le, e.rang FROM projet_etapes e JOIN projets p ON p.id = e.projet_id
 WHERE e.famille_id = ? AND p.perso_de IN (0, ?2)
 `
 
@@ -893,6 +893,7 @@ func (q *Queries) ExportProjetEtapes(ctx context.Context, arg ExportProjetEtapes
 			&i.FaiteLe,
 			&i.FaitePar,
 			&i.CreeLe,
+			&i.Rang,
 		); err != nil {
 			return nil, err
 		}

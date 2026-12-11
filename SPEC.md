@@ -1410,3 +1410,35 @@ police (gros changement, à faire seul).
   cachés (CSS `:has`) tant que « Une seule fois » est choisi.
 - **Vues du budget** (Le mois, Les prochains mois, L'année, Chercher) :
   passent à la ligne sur petit écran (390 px) au lieu de sortir de l'écran.
+
+## Courses sans réseau, glisser-déposer (11/12/2026)
+- **Cocher sans réseau** (app.js, bloc « Courses sans réseau ») : hors ligne,
+  un produit touché se coche tout de suite (compteurs à jour) et l'action
+  attend dans une file (`localStorage` `fc-courses-file`, une action par
+  produit, la dernière compte, rangée avec le membre). Bande « Hors ligne :
+  3 changements à envoyer ». Au retour du réseau (`online`) ou au prochain
+  chargement : envoi dans l'ordre (`X-Jeton`), puis la liste est rechargée.
+  `POST /courses/produit/{id}/cocher` reçoit l'état voulu (`pris` = 1 ou 0),
+  pas « inverser » : renvoyer une action déjà faite ne change rien. Produit
+  retiré entre-temps : action oubliée ; session terminée (401) : la file
+  attend la reconnexion ; jeton refusé (403, page gardée d'une ancienne
+  session) : la page est rechargée une fois. En ligne, l'état envoyé est
+  celui de la case (`htmx:configRequest`), plus celui écrit dans la page.
+- **Copie hors ligne à jour** (sw.js) : la liste ouverte par un lien htmx
+  (`HX-Boosted`) est aussi gardée ; app.js la relit quand l'appli passe en
+  arrière-plan (`X-Hors-Ligne: garder`).
+- **Glisser-déposer** (app.js, Pointer Events, souris et doigt, sans
+  bibliothèque) : poignée ⠿ de 44 px (`touch-action: none` sur elle seule :
+  ailleurs la page défile). Un élément ne bouge que parmi ses voisins qui se
+  suivent. Hors ligne ou refus : chacun reprend sa place, avec un message.
+  Les flèches ↑ ↓ restent (clavier, lecteurs d'écran).
+  - Notes (mode « Ranger ») : `POST /notes/elements/{id}/ordre` (`ordre` =
+    numéros de ligne, `avant` = chaque ligne telle qu'affichée) ; lignes qui
+    se suivent, toutes des cases, sinon refus (409 si la note a changé).
+  - Étapes d'un projet (à faire seulement) : `POST /projets/{id}/etapes/ordre`
+    (`ordre` = id, 200 au plus, de ce projet seulement ; tous ceux qui voient
+    le projet). Colonne `projet_etapes.rang` (migration 0059) : tri « à faire
+    d'abord, rang, date » ; 0 pour toutes au départ (ordre d'avant) ; une
+    étape ajoutée après un rangement va à la fin.
+  - Mon accueil : la route existante `POST /moi/accueil` (tout le
+    formulaire, `action=glisser` : enregistré sans message).

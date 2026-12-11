@@ -11,8 +11,11 @@ import (
 )
 
 const ajouterEtape = `-- name: AjouterEtape :one
-INSERT INTO projet_etapes (projet_id, famille_id, texte, jour, membre_id, cree_le)
-VALUES (?, ?, ?, ?, ?, ?) RETURNING id, projet_id, famille_id, texte, jour, membre_id, faite_le, faite_par, cree_le
+INSERT INTO projet_etapes (projet_id, famille_id, texte, jour, membre_id, cree_le, rang)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+  (SELECT CASE WHEN COALESCE(MAX(e.rang), 0) = 0 THEN 0 ELSE MAX(e.rang) + 1 END
+   FROM projet_etapes e WHERE e.projet_id = ?1 AND e.famille_id = ?2))
+RETURNING id, projet_id, famille_id, texte, jour, membre_id, faite_le, faite_par, cree_le, rang
 `
 
 type AjouterEtapeParams struct {
@@ -24,6 +27,8 @@ type AjouterEtapeParams struct {
 	CreeLe    int64
 }
 
+// Une etape ajoutee va a la fin quand l'ordre a deja ete choisi a la main
+// (rang le plus grand + 1), sinon elle garde le rang 0 (ordre par date).
 func (q *Queries) AjouterEtape(ctx context.Context, arg AjouterEtapeParams) (ProjetEtape, error) {
 	row := q.db.QueryRowContext(ctx, ajouterEtape,
 		arg.ProjetID,
@@ -44,6 +49,7 @@ func (q *Queries) AjouterEtape(ctx context.Context, arg AjouterEtapeParams) (Pro
 		&i.FaiteLe,
 		&i.FaitePar,
 		&i.CreeLe,
+		&i.Rang,
 	)
 	return i, err
 }
@@ -159,7 +165,7 @@ func (q *Queries) CreerProjet(ctx context.Context, arg CreerProjetParams) (Proje
 }
 
 const etapeParID = `-- name: EtapeParID :one
-SELECT id, projet_id, famille_id, texte, jour, membre_id, faite_le, faite_par, cree_le FROM projet_etapes WHERE id = ? AND famille_id = ?
+SELECT id, projet_id, famille_id, texte, jour, membre_id, faite_le, faite_par, cree_le, rang FROM projet_etapes WHERE id = ? AND famille_id = ?
 `
 
 type EtapeParIDParams struct {
@@ -180,6 +186,7 @@ func (q *Queries) EtapeParID(ctx context.Context, arg EtapeParIDParams) (ProjetE
 		&i.FaiteLe,
 		&i.FaitePar,
 		&i.CreeLe,
+		&i.Rang,
 	)
 	return i, err
 }
@@ -240,8 +247,8 @@ func (q *Queries) EtapesPeriode(ctx context.Context, arg EtapesPeriodeParams) ([
 }
 
 const etapesProjet = `-- name: EtapesProjet :many
-SELECT id, projet_id, famille_id, texte, jour, membre_id, faite_le, faite_par, cree_le FROM projet_etapes WHERE projet_id = ? AND famille_id = ?
-ORDER BY faite_le > 0, jour = '', jour, id
+SELECT id, projet_id, famille_id, texte, jour, membre_id, faite_le, faite_par, cree_le, rang FROM projet_etapes WHERE projet_id = ? AND famille_id = ?
+ORDER BY faite_le > 0, rang, jour = '', jour, id
 `
 
 type EtapesProjetParams struct {
@@ -268,6 +275,7 @@ func (q *Queries) EtapesProjet(ctx context.Context, arg EtapesProjetParams) ([]P
 			&i.FaiteLe,
 			&i.FaitePar,
 			&i.CreeLe,
+			&i.Rang,
 		); err != nil {
 			return nil, err
 		}
@@ -513,6 +521,29 @@ func (q *Queries) ProjetsPrivesMembre(ctx context.Context, arg ProjetsPrivesMemb
 		return nil, err
 	}
 	return items, nil
+}
+
+const rangerEtape = `-- name: RangerEtape :exec
+UPDATE projet_etapes SET rang = ?1
+WHERE id = ?2 AND projet_id = ?3 AND famille_id = ?4
+`
+
+type RangerEtapeParams struct {
+	Rang      int64
+	ID        int64
+	ProjetID  int64
+	FamilleID int64
+}
+
+// Ordre choisi a la main (glisser-deposer).
+func (q *Queries) RangerEtape(ctx context.Context, arg RangerEtapeParams) error {
+	_, err := q.db.ExecContext(ctx, rangerEtape,
+		arg.Rang,
+		arg.ID,
+		arg.ProjetID,
+		arg.FamilleID,
+	)
+	return err
 }
 
 const supprimerEtape = `-- name: SupprimerEtape :exec

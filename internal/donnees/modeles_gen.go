@@ -442,6 +442,7 @@ type ProjetEtape struct {
 	FaiteLe   int64
 	FaitePar  sql.NullInt64
 	CreeLe    int64
+	Rang      int64
 }
 
 type Recette struct {

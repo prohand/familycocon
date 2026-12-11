@@ -11,11 +11,13 @@
 </section>
 {{if .P.Description}}<section class="carte bloc"><div class="contenu-note">{{riche .P.Description}}</div></section>{{end}}
 
-<section class="carte bloc">
+<section class="carte bloc" data-glisser="/projets/{{.P.ID}}/etapes/ordre">
   <div class="section-titre"><h2>✅ Étapes</h2>{{if .Total}}<span class="aide">{{.NbFaites}} / {{.Total}}</span>{{end}}</div>
   {{if .Total}}<progress class="progres projets" max="{{.Total}}" value="{{.NbFaites}}"></progress>{{end}}
   {{- range .Etapes}}
-  <div class="ligne etape{{if .FaiteLe}} faite{{end}}">
+  {{- /* Étape à faire : une poignée ⠿ pour la déplacer (glisser-déposer, app.js). */}}
+  <div class="ligne etape{{if .FaiteLe}} faite{{end}}"{{if not .FaiteLe}} data-glisser-id="{{.ID}}"{{end}}>
+    {{if not .FaiteLe}}<span class="poignee" aria-hidden="true" title="Glisser pour déplacer">⠿</span>{{end}}
     <form method="post" action="/projets/etapes/{{.ID}}/cocher">
       {{template "jeton" $c.CSRF}}<input type="hidden" name="faite" value="{{if .FaiteLe}}0{{else}}1{{end}}">
       <button class="coche{{if .FaiteLe}} cochee{{end}}" aria-label="{{if .FaiteLe}}À refaire : {{else}}Fait : {{end}}{{.Texte}}"></button>
