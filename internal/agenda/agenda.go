@@ -76,6 +76,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
+	a.AjouterSemaine(mod, 1, m.semaine)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocAccueil})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🗓️", Texte: "Un événement", URL: "/agenda/nouveau"})
@@ -859,6 +860,26 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 		return "", err
 	}
 	return m.a.RendreBloc("agenda/agenda", "accueil-agenda", c, occ)
+}
+
+// semaine : la phrase du résumé de la semaine (« 4 événements dont 2 où tu
+// emmènes ») ; rien s'il n'y a aucun événement.
+func (m *Module) semaine(ctx context.Context, c *appli.Contexte, debut, fin time.Time) (string, error) {
+	occ, err := m.Occurrences(ctx, c, debut, fin)
+	if err != nil || len(occ) == 0 {
+		return "", err
+	}
+	s := appli.Pluriel(len(occ), "événement", "événements")
+	moi := 0
+	for _, o := range occ {
+		if o.Conducteur != nil && o.Conducteur.ID == c.Membre.ID {
+			moi++
+		}
+	}
+	if moi > 0 {
+		s += " dont " + strconv.Itoa(moi) + " où tu emmènes"
+	}
+	return s, nil
 }
 
 // dureeMax : la durée la plus longue d'un événement selon sa répétition.

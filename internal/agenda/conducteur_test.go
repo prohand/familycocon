@@ -4,10 +4,12 @@ package agenda
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
 )
 
@@ -57,6 +59,24 @@ func TestQuiEmmene(t *testing.T) {
 	if len(l) != 1 || l[0].texte != "⏰ Dans 15 min : Judo à 17 h 00 (📍 Gymnase) · 🚗 Paul" ||
 		l[0].texteConducteur != "🚗 C'est toi qui emmènes · Dans 15 min : Judo à 17 h 00 (📍 Gymnase)" || l[0].conducteur == 0 {
 		t.Fatalf("rappel : %+v", l)
+	}
+
+	// Résumé de la semaine : Paul emmène une fois sur deux événements.
+	famille, err := a.Q.FamilleParID(t.Context(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idP, _ := strconv.ParseInt(idPaul, 10, 64)
+	mbPaul, err := a.Q.MembreParID(t.Context(), donnees.MembreParIDParams{ID: idP, FamilleID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cPaul := a.NouveauContexte(mbPaul, famille, "", nil)
+	if s, err := m.semaine(t.Context(), cPaul, d0, d0.AddDate(0, 0, 7)); err != nil || s != "2 événements dont 1 où tu emmènes" {
+		t.Fatalf("résumé de la semaine : %q %v", s, err)
+	}
+	if s, _ := m.semaine(t.Context(), cPaul, d0.AddDate(0, 0, 1), d0.AddDate(0, 0, 7)); s != "" {
+		t.Fatalf("semaine vide : %q", s)
 	}
 
 	// Modifier sans conducteur : vidé ; puis de nouveau Paul.

@@ -1321,3 +1321,22 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   autres rappels (notifications « Rappels » du membre).
 - Un membre qui quitte la famille n'emmène plus personne (`AjouterDepart` :
   le champ est vidé).
+
+## Résumé de la semaine (11/12/2026)
+- Le dimanche à 18 h (fuseau de la famille), une notification pour la
+  semaine qui vient (lundi à dimanche) : « 📅 Ta semaine : 4 événements dont
+  1 où tu emmènes, 3 repas à prévoir », puis une ligne par échéance
+  (« 🎂 Mercredi : Anniversaire de Paul », 4 au plus, puis « … et 2 autres »).
+  Toucher ouvre l'agenda à cette semaine.
+- Construit comme le rappel du matin : les échéances (`Echeances`) plus la
+  phrase de chaque module qui en fournit une (`AjouterSemaine` : agenda,
+  menus). Une notification par membre, calculée avec ses droits : modules
+  réservés aux parents, échéances privées, modules cachés à un enfant.
+- Rien d'urgent : elle se tait pendant les heures calmes du membre (elle
+  n'est pas renvoyée ensuite), mais part même si l'appli est ouverte.
+- Jour envoyé noté dans la table `serveur` (`semaine:<famille>`) : un
+  serveur arrêté à 18 h rattrape jusqu'à 21 h, jamais deux fois.
+- Moi › Notifications : « 📅 Résumé de la semaine » (clé `semaine` de
+  `membres.push_modules`). Par défaut : oui pour les parents (nouveaux
+  parents ; migration 0059 pour ceux qui avaient gardé les rappels), non
+  pour les enfants.

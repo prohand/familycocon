@@ -79,6 +79,11 @@
       <input type="checkbox" name="push_rappels" value="1"{{if contient .Push "rappels"}} checked{{end}}>
       <span class="glissiere"></span>
     </label>
+    <label class="interrupteur">
+      <span class="emoji">📅</span><span class="nom">Résumé de la semaine <small class="aide">(le dimanche à 18 h : événements, repas à prévoir, anniversaires…)</small></span>
+      <input type="checkbox" name="push_semaine" value="1"{{if contient .Push "semaine"}} checked{{end}}>
+      <span class="glissiere"></span>
+    </label>
     {{- range .Modules}}
     <label class="interrupteur">
       <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}</span>

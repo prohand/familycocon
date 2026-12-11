@@ -42,6 +42,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /menus/{jour}/{moment}/vider", mod, appli.Parent, m.vider)
 
 	a.AjouterResume(mod, m.resume)
+	a.AjouterSemaine(mod, 2, m.semaine)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🍽️", Texte: "Un repas", URL: "/menus"})
 }
 
@@ -396,6 +397,25 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 	}
 	appli.Notifier(w, appli.Pluriel(total, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒", false)
 	m.renvoyer(w, r, c, ref)
+}
+
+// semaine : la phrase du résumé de la semaine (« 3 repas à prévoir ») :
+// les créneaux (midi et soir) sans plat de la semaine [debut, fin[.
+func (m *Module) semaine(ctx context.Context, c *appli.Contexte, debut, fin time.Time) (string, error) {
+	repas, err := m.a.Q.RepasPeriode(ctx, donnees.RepasPeriodeParams{FamilleID: c.Famille.ID,
+		Du: repetition.CleJour(debut), Au: repetition.CleJour(fin.AddDate(0, 0, -1))})
+	if err != nil {
+		return "", err
+	}
+	creneaux := 0
+	for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
+		creneaux += 2 // midi et soir
+	}
+	reste := creneaux - len(repas) // un seul repas par créneau (clé unique)
+	if reste <= 0 {
+		return "tous les repas prévus", nil
+	}
+	return appli.Pluriel(reste, "repas à prévoir", "repas à prévoir"), nil
 }
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {

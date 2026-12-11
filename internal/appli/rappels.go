@@ -52,6 +52,17 @@ const moduleRappels = "rappels"
 // PushParDefaut : modules qui notifient un nouveau membre.
 const PushParDefaut = "agenda,taches,menus,enfants," + moduleRappels
 
+// PushParDefautParent : ceux d'un nouveau parent (plus le résumé de la semaine).
+const PushParDefautParent = PushParDefaut + "," + moduleSemaine
+
+// pushParDefautRole : les notifications d'un nouveau membre selon son rôle.
+func pushParDefautRole(role string) string {
+	if role == RoleParent {
+		return PushParDefautParent
+	}
+	return PushParDefaut
+}
+
 // lieuFamille : le fuseau de la famille.
 func lieuFamille(f donnees.Famille) *time.Location {
 	if l, err := time.LoadLocation(f.Fuseau); err == nil {
@@ -165,8 +176,12 @@ const finRattrapage = 20
 // leurs rappels du jour reçoivent une notification pour ce qui tombe
 // aujourd'hui et dans 7 jours. Le jour envoyé est noté en base : un serveur
 // arrêté à 9 h rattrape à son retour, et rien n'est envoyé deux fois.
+//
+// Le résumé de la semaine (le dimanche à 18 h, semaine.go) suit le même
+// rythme.
 func (a *App) rappelsQuotidiens(ctx context.Context) {
 	a.envoyerRappelsA(ctx, time.Now(), true)
+	a.envoyerSemaineA(ctx, time.Now(), true)
 	for {
 		maintenant := time.Now()
 		minuteur := time.NewTimer(maintenant.Truncate(time.Hour).Add(time.Hour).Sub(maintenant))
@@ -176,6 +191,7 @@ func (a *App) rappelsQuotidiens(ctx context.Context) {
 			return
 		case t := <-minuteur.C:
 			a.envoyerRappelsA(ctx, t, true)
+			a.envoyerSemaineA(ctx, t, true)
 		}
 	}
 }
