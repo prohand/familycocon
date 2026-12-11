@@ -1925,3 +1925,9 @@ document.addEventListener("change", function (e) {
   document.addEventListener("DOMContentLoaded", tout);
   document.addEventListener("htmx:afterSettle", tout);
 })();
+
+// Bouton « Imprimer » (data-imprimer) : la fiche urgence. Pas de script
+// dans la page (CSP stricte) : écouté ici.
+document.addEventListener("click", function (e) {
+  if (e.target.closest && e.target.closest("[data-imprimer]")) window.print();
+});

@@ -556,6 +556,26 @@ type TachesToursPass struct {
 	PasseLe  int64
 }
 
+type Urgence struct {
+	FamilleID  int64
+	Adresse    string
+	Joindre    string
+	Medecin    string
+	MedecinTel string
+	Ecole      string
+	EcoleTel   string
+	Antipoison string
+	Consignes  string
+	ModifieLe  int64
+	ModifiePar sql.NullInt64
+}
+
+type UrgenceSante struct {
+	MembreID  int64
+	FamilleID int64
+	Sante     string
+}
+
 type Vehicule struct {
 	ID              int64
 	FamilleID       int64

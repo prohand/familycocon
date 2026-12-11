@@ -104,3 +104,9 @@ SELECT * FROM categories_notes WHERE famille_id = ?;
 
 -- name: ExportNotes :many
 SELECT * FROM notes WHERE famille_id = ? AND (privee = 0 OR auteur_id = ?);
+
+-- name: ExportUrgence :many
+SELECT * FROM urgence WHERE famille_id = ?;
+
+-- name: ExportUrgenceSante :many
+SELECT * FROM urgence_sante WHERE famille_id = ?;

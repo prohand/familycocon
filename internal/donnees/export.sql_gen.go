@@ -1201,6 +1201,72 @@ func (q *Queries) ExportTachesFaites(ctx context.Context, arg ExportTachesFaites
 	return items, nil
 }
 
+const exportUrgence = `-- name: ExportUrgence :many
+SELECT famille_id, adresse, joindre, medecin, medecin_tel, ecole, ecole_tel, antipoison, consignes, modifie_le, modifie_par FROM urgence WHERE famille_id = ?
+`
+
+func (q *Queries) ExportUrgence(ctx context.Context, familleID int64) ([]Urgence, error) {
+	rows, err := q.db.QueryContext(ctx, exportUrgence, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Urgence{}
+	for rows.Next() {
+		var i Urgence
+		if err := rows.Scan(
+			&i.FamilleID,
+			&i.Adresse,
+			&i.Joindre,
+			&i.Medecin,
+			&i.MedecinTel,
+			&i.Ecole,
+			&i.EcoleTel,
+			&i.Antipoison,
+			&i.Consignes,
+			&i.ModifieLe,
+			&i.ModifiePar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportUrgenceSante = `-- name: ExportUrgenceSante :many
+SELECT membre_id, famille_id, sante FROM urgence_sante WHERE famille_id = ?
+`
+
+func (q *Queries) ExportUrgenceSante(ctx context.Context, familleID int64) ([]UrgenceSante, error) {
+	rows, err := q.db.QueryContext(ctx, exportUrgenceSante, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UrgenceSante{}
+	for rows.Next() {
+		var i UrgenceSante
+		if err := rows.Scan(&i.MembreID, &i.FamilleID, &i.Sante); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportVehicules = `-- name: ExportVehicules :many
 SELECT id, famille_id, nom, genre, immatriculation, modele, kilometrage, notes, cree_le, garage_id, assureur_id, vendu_le, budget, budget_perso_de FROM vehicules WHERE famille_id = ?
 `

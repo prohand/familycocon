@@ -22,6 +22,8 @@
 {{end}}
 
 <a class="carte bloc partie-lien" href="/moi/accueil"><span>🏠 Mon accueil<small>Ordre des modules, modules masqués</small></span><span class="fleche-droite">›</span></a>
+{{/* Chargement complet (sans htmx) : le service worker garde la fiche pour une lecture sans réseau. */}}
+<a class="carte bloc partie-lien" href="/urgence" hx-boost="false"><span>🆘 Fiche urgence<small>Numéros, médecin, santé des enfants : pour la baby-sitter</small></span><span class="fleche-droite">›</span></a>
 
 <details class="carte bloc partie">
   <summary><span>🎨 Mon profil<small>Prénom, date de naissance, avatar, couleur</small></span></summary>

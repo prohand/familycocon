@@ -1340,3 +1340,26 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   `membres.push_modules`). Par défaut : oui pour les parents (nouveaux
   parents ; migration 0059 pour ceux qui avaient gardé les rappels), non
   pour les enfants.
+
+## Fiche urgence / baby-sitter (11/12/2026)
+- Page `/urgence` (paquet `internal/urgence`), du **socle** : pas un module
+  qu'on désactive ou qu'on cache à un enfant (on en a besoin le jour où rien
+  d'autre ne compte). Lien dans Moi ; aussi sur la page « hors ligne ».
+- Contenu : numéros nationaux écrits dans la page (15, 18, 17, 112, 114), le
+  centre antipoison de la région (à noter : il n'y a pas de numéro national),
+  adresse du domicile, « pour nous joindre », médecin, école (avec 📞),
+  santé de chaque enfant (allergies, traitement), consignes libres.
+- Droits : tous les membres lisent ; seuls les parents modifient
+  (`/urgence/modifier`, `POST /urgence`). Santé : un champ par enfant actif
+  de la famille (les autres identifiants envoyés sont ignorés), effacée
+  quand l'enfant quitte la famille (`AjouterDepart`).
+- Plafonds : adresse 200, « pour nous joindre » 300, médecin et école 80,
+  téléphones 30 (chiffres, espaces, + . - ( ) seulement), santé 500 par
+  enfant, consignes 2000 caractères. Tables `urgence` et `urgence_sante`
+  (migration 0060), comprises dans l'export JSON.
+- Imprimable : bouton « 🖨️ Imprimer » (`data-imprimer`, app.js) et règles
+  `@media print` (sans barres ni boutons, noir sur blanc).
+- Hors ligne : le service worker garde la dernière fiche ouverte (cache
+  `familycocon-pages`, vidé à la déconnexion, comme la liste de courses).
+  Le lien de Moi et l'enregistrement chargent la page en entier (pas
+  htmx) : c'est ce chargement que le service worker garde.

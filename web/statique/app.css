@@ -2073,3 +2073,21 @@ details.partie[open] { padding-bottom: 16px; }
 .texte-courriel { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--bordure); padding-top: 12px; }
 .images-courriel { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .images-courriel img { display: block; max-width: 100%; height: auto; border-radius: var(--rayon-petit); }
+
+/* Agenda, urgence, tableau (11/12/2026) */
+/* Agenda : « Qui emmène ? » sur la ligne d'un événement. */
+.ligne.evt .conducteur { font-weight: 700; }
+/* Fiche urgence (pages/urgence/fiche.html) : gros numéros à toucher. */
+.urgence-numero b { flex-shrink: 0; min-width: 3.2rem; padding: 6px 8px; border-radius: var(--rayon-petit);
+  background: var(--corail-doux); color: var(--corail-fonce); font-size: 1.3rem; text-align: center; }
+.urgence-adresse { font-size: 1.15rem; font-weight: 700; margin: 0; }
+.urgence-enfant .quoi small { white-space: pre-wrap; }
+/* Impression : la fiche seule, sans barres ni boutons, en noir sur blanc. */
+@media print {
+  body { background: #fff; color: #000; }
+  .entete, .nav-bas, .toasts, .non-imprime, .titre-page .retour { display: none !important; }
+  main.conteneur { padding: 0; max-width: none; }
+  .urgence .carte { box-shadow: none; border: 1px solid #999; break-inside: avoid; }
+  .urgence-numero b { background: none; border: 1px solid #000; color: #000; }
+  .urgence a { color: #000; text-decoration: none; }
+}
