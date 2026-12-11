@@ -10,7 +10,7 @@
 <div class="barre-actions barre-notes">
   {{/* Catégories de la famille (filtre), puis « Sans catégorie ». */}}
   <nav class="pilules defile" aria-label="Catégories">
-    <a class="pilule{{if eq .Categorie 0}} active{{end}}" href="/notes{{with .Filtre}}?voir={{.}}{{end}}">Toutes</a>
+    <a class="pilule{{if eq .Categorie 0}} active{{end}}" href="/notes{{with .Filtre}}?voir={{.}}{{end}}">Toutes catégories</a>
     {{- range .Categories}}
     <a class="pilule{{if .Active}} active{{end}}" href="/notes?{{with $.Donnees.Filtre}}voir={{.}}&amp;{{end}}cat={{.ID}}">{{.Etiquette}}{{if .Nombre}} <small>{{.Nombre}}</small>{{end}}</a>
     {{- end}}
@@ -21,7 +21,7 @@
 {{/* Qui la voit : toutes, partagées (la famille), privées (moi seul). */}}
 <nav class="pilules petites voir" aria-label="Partagées ou privées">
   <span class="aide">Voir :</span>
-  <a class="pilule{{if eq .Filtre ""}} active{{end}}" href="/notes{{with .Cat}}?cat={{.}}{{end}}">Toutes{{with .Nombres.Toutes}} <small>{{.}}</small>{{end}}</a>
+  <a class="pilule{{if eq .Filtre ""}} active{{end}}" href="/notes{{with .Cat}}?cat={{.}}{{end}}">👀 Toutes{{with .Nombres.Toutes}} <small>{{.}}</small>{{end}}</a>
   <a class="pilule{{if eq .Filtre "partagees"}} active{{end}}" href="/notes?voir=partagees{{with .Cat}}&amp;cat={{.}}{{end}}">👪 Partagées{{with .Nombres.Partagees}} <small>{{.}}</small>{{end}}</a>
   <a class="pilule{{if eq .Filtre "privees"}} active{{end}}" href="/notes?voir=privees{{with .Cat}}&amp;cat={{.}}{{end}}">🔒 Privées{{with .Nombres.Privees}} <small>{{.}}</small>{{end}}</a>
   {{if $.C.EstParent}}<a class="pilule{{if eq .Filtre "enfants"}} active{{end}}" href="/notes?voir=enfants{{with .Cat}}&amp;cat={{.}}{{end}}" title="Ce que les enfants voient">🧒 Vues des enfants{{with .Nombres.Enfants}} <small>{{.}}</small>{{end}}</a>{{end}}

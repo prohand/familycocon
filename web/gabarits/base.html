@@ -39,11 +39,11 @@
 </main>
 <nav class="nav-bas" aria-label="Navigation principale">
   {{- range .Gauche}}
-  <a href="{{.URL}}"{{if $.Actif .}} class="actif" aria-current="page"{{end}}><span class="ico">{{emoji .Emoji}}</span>{{.Nom}}</a>
+  <a href="{{.URL}}"{{if $.Actif .}} class="actif" aria-current="page"{{end}}><span class="ico">{{emoji .Emoji}}</span>{{.NomCourt}}</a>
   {{- end}}
   <a class="plus" href="/ajouter" aria-label="Ajouter"{{if eq .Chemin "/ajouter"}} aria-current="page"{{end}}>+</a>
   {{- range .Droite}}
-  <a href="{{.URL}}"{{if $.Actif .}} class="actif" aria-current="page"{{end}}><span class="ico">{{emoji .Emoji}}</span>{{.Nom}}</a>
+  <a href="{{.URL}}"{{if $.Actif .}} class="actif" aria-current="page"{{end}}><span class="ico">{{emoji .Emoji}}</span>{{.NomCourt}}</a>
   {{- end}}
 </nav>
 {{- else}}

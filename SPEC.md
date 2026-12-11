@@ -1330,3 +1330,28 @@ jamais affiché ; PDF.js sans script ni `eval`. Corrigé, avec un test :
   pages minuscules figeait le téléphone) ; le reste se télécharge.
 - **Rappel « juste avant » de l'agenda** : n'est plus envoyé à un enfant à
   qui l'agenda est caché (`RappelerDepuis`).
+
+## Design : contrastes et zones à toucher (11/12/2026)
+D'après des captures iPhone (clair et sombre) :
+- **Contrastes** : nouvelles variables `--corail-texte` (liens et textes
+  corail, 5:1), `--bouton` / `--sur-bouton` (boutons : blanc sur corail foncé
+  en clair, texte foncé sur corail clair en sombre, 4,6:1 et 7:1),
+  `--bordure-forte` (bord des cases rondes, 3:1 ; elles étaient presque
+  invisibles). Couleurs de membre 3, 4 et 6 un peu plus foncées (initiales
+  blanches lisibles). Bords visibles en sombre (« ＋ » de l'agenda, boutons
+  secondaires).
+- **Focus au clavier** : contour corail partout (`:focus-visible`).
+- **Zones à toucher de 44 px** sans changer le dessin : coches des tâches,
+  « ＋ » de l'agenda, liens « Tout voir › ».
+- **Pages** : programme du jour au-dessus des tuiles pour un nouveau membre
+  (réglable dans « Organiser l'accueil ») ; petites pilules qui passent à
+  la ligne (« Masquées » de l'agenda était coupée) ; barre de l'éditeur sur
+  deux lignes au lieu de boutons hors de l'écran ; nom court dans la barre
+  du bas (« Étoiles », « Cartes ») ; « Toutes catégories » / « 👀 Toutes »
+  dans les notes ; « 👪 » pour « Tout le monde » ; crayon aligné ;
+  étiquettes toutes en gras.
+- **CSS** : règles en double fusionnées (`.legende`, `.case-a-cocher`,
+  `.rangee > .champ`, `.barre-mois`, `.graphique`, `.carte-fidelite`).
+Non fait : thème sombre écrit une seule fois avec `light-dark()` (iPhone
+avec Safari 17.5 au moins : trop récent) ; échelle unique des tailles de
+police (gros changement, à faire seul).

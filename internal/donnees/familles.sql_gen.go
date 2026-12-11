@@ -68,8 +68,8 @@ func (q *Queries) CreerFamille(ctx context.Context, arg CreerFamilleParams) (Fam
 }
 
 const creerMembre = `-- name: CreerMembre :one
-INSERT INTO membres (famille_id, nom, role, couleur, identifiant, mdp, pin, push_modules, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO membres (famille_id, nom, role, couleur, identifiant, mdp, pin, push_modules, cree_le, accueil_jour_haut)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 RETURNING id, famille_id, nom, role, couleur, identifiant, mdp, pin, raccourcis, actif, cree_le, push_modules, totp, totp_dernier, naissance, avatar, accueil, accueil_jour_haut, accueil_compact, calme_debut, calme_fin, accueil_replies, modules_caches
 `
 

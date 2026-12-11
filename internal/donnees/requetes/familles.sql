@@ -20,8 +20,8 @@ UPDATE familles SET nom = ?, fuseau = ?, devise = ? WHERE id = ?;
 UPDATE familles SET modules = ? WHERE id = ?;
 
 -- name: CreerMembre :one
-INSERT INTO membres (famille_id, nom, role, couleur, identifiant, mdp, pin, push_modules, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO membres (famille_id, nom, role, couleur, identifiant, mdp, pin, push_modules, cree_le, accueil_jour_haut)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 RETURNING *;
 
 -- name: MembreParIdentifiant :one
