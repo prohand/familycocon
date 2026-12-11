@@ -1308,3 +1308,32 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   réel se rebranche avec ses nouveaux modules.
 - Le lien qui rend un appareil de confiance (§ 4) n'est pas fait : un parent
   se connecte une fois sur l'appareil.
+
+## Budget : catégories devinées, export CSV (11/12/2026)
+- **Catégorie devinée** pour un libellé **nouveau** (jamais vu dans ce
+  budget) : petite table de mots par catégorie (`internal/budget/deviner.go`,
+  `DevinerCategorie`) : essence, carburant, station, Total, péage → Transport ;
+  cantine, école, fournitures → École ; pharmacie, médecin, docteur,
+  dentiste → Santé ; loyer, EDF, eau, box, assurance, restaurant, cinéma…
+  Majuscules, accents et pluriel en -s / -x à part ; le premier mot qui
+  fait deviner l'emporte, à la même place le plus long (« Uber Eats » →
+  Restaurants). Le formulaire porte les mots de ses catégories (`data-mots`)
+  et app.js fait la même recherche pendant la frappe (« 🚗 Transport :
+  d'après le libellé »). Un libellé déjà vu garde la catégorie de la
+  dernière fois (prioritaire) ; rien de deviné : « Courses » (ou la
+  catégorie de départ) revient ; jamais après un choix à la main.
+- **Export CSV** : bouton « ⬇️ CSV » dans « Toutes les opérations du mois »
+  (le mois affiché, filtre par catégorie compris : `/budget/csv`) et sur
+  Chercher (texte, catégorie, période : `/budget/chercher/csv`, sans la
+  limite des 300 lignes). Parents seulement ; le budget perso n'est que le
+  sien (comme les pages). Colonnes : Date (JJ/MM/AAAA), Libellé, Catégorie,
+  Montant (négatif pour une dépense, virgule décimale), Qui, Compte (Commun
+  ou Perso). Format pour Excel et LibreOffice en français : « ; », UTF-8
+  avec BOM, fins de ligne CRLF. Texte commençant par = + - @ précédé d'une
+  apostrophe (pas de formule). 10 000 lignes au plus (les plus récentes,
+  une dernière ligne le dit). `attachment`, `nosniff`, `no-store`.
+- **Nouvelle opération** : le libellé juste sous le montant, puis les
+  catégories, puis date et « Qui ? ». « Jusqu'au » et « Date variable »
+  cachés (CSS `:has`) tant que « Une seule fois » est choisi.
+- **Vues du budget** (Le mois, Les prochains mois, L'année, Chercher) :
+  passent à la ligne sur petit écran (390 px) au lieu de sortir de l'écran.

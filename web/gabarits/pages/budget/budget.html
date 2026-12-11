@@ -128,6 +128,8 @@
     <a class="pilule{{if eq .Cle $.Donnees.Filtre}} active{{end}}" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{$.Donnees.Mois}}&amp;cat={{.Cle}}#operations">{{.Emoji}} {{.Nom}}</a>
     {{- end}}
   </nav>
+  {{/* Export pour un tableur : le mois affiché, avec le filtre choisi. */}}
+  <p class="export-csv"><a class="bouton secondaire petit" href="/budget/csv?compte={{$.Donnees.Compte}}&amp;mois={{.Mois}}{{with .Filtre}}&amp;cat={{.}}{{end}}" download hx-boost="false">⬇️ CSV</a></p>
   {{end}}
   {{- range .Jours}}
   <h3 class="jour-histo">{{.Titre}}</h3>

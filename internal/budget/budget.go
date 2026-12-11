@@ -93,6 +93,8 @@ func Brancher(a *appli.App) {
 	a.Route("GET /budget/recurrences", mod, appli.Parent, m.pageRecurrences)
 	a.Route("GET /budget/prochains", mod, appli.Parent, m.pageProchains)
 	a.Route("GET /budget/chercher", mod, appli.Parent, m.chercher)
+	a.Route("GET /budget/csv", mod, appli.Parent, m.exportMois)
+	a.Route("GET /budget/chercher/csv", mod, appli.Parent, m.exportRecherche)
 	a.Route("GET /budget/annee", mod, appli.Parent, m.annee)
 	a.Route("GET /recurrences/{id}", mod, appli.Parent, m.formRecurrence)
 	a.Route("POST /recurrences/{id}", mod, appli.Parent, m.modifierRecurrence)
@@ -484,6 +486,9 @@ type formOp struct {
 	Recurrence string // « Chaque mois », si l'opération fait partie d'une récurrence
 	Devise     string
 	Verrouille bool // virement venu du budget perso d'un autre parent : lui seul le change
+	// Mots qui font deviner la catégorie d'un libellé nouveau (data-mots,
+	// voir deviner.go), par clé de catégorie ; nouvelle opération seulement.
+	Mots map[string]string
 }
 
 // operation : l'opération {id}, si elle est dans un budget de ce membre
@@ -537,6 +542,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		// Nouvelle opération : seulement les catégories du sens choisi (une
 		// tuile de dépense touchée sur « Nouveau revenu » le changeait en
 		// dépense sans le dire).
+		f.Mots = motsFormulaire()
 		f.Categories = nil
 		for _, cat := range Categories {
 			if cat.Sens == f.Op.Sens {
