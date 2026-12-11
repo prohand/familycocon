@@ -487,7 +487,10 @@ func rangee(note int64, x bloc, ligne, jeton string) string {
 	if x.cochee {
 		classe += " cochee"
 	}
-	return `<form class="` + classe + `" method="post" action="` + base + `" hx-post="` + base + `"` + cible + `>` +
+	// data-glisser-id et la poignée ⠿ : glisser-déposer (app.js) ; ↑ ↓
+	// restent pour le clavier et les lecteurs d'écran.
+	return `<form class="` + classe + `" method="post" action="` + base + `" hx-post="` + base + `"` + cible + fmt.Sprintf(` data-glisser-id="%d">`, x.ligne) +
+		`<span class="poignee" aria-hidden="true" title="Glisser pour déplacer">⠿</span>` +
 		`<input type="hidden" name="_jeton" value="` + esc(jeton) + `"><input type="hidden" name="avant" value="` + esc(ligne) + `">` +
 		`<input name="texte" value="` + esc(enLigne(x.texte, false)) + `" maxlength="200" aria-label="Élément" required autocomplete="off">` +
 		`<button class="bouton petit" aria-label="Enregistrer">✓</button>` +

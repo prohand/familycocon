@@ -188,3 +188,35 @@ func TestListeChoisie(t *testing.T) {
 		t.Fatal("liste choisie non retenue")
 	}
 }
+
+// Résumé de la semaine : les créneaux (midi et soir) sans plat.
+func TestMenusSemaine(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	lundi := essai.Maintenant().AddDate(0, 0, 7)
+	lundi = time.Date(lundi.Year(), lundi.Month(), lundi.Day(), 0, 0, 0, 0, lundi.Location())
+	for lundi.Weekday() != time.Monday {
+		lundi = lundi.AddDate(0, 0, -1)
+	}
+	for _, j := range []int{0, 2} {
+		jour := lundi.AddDate(0, 0, j).Format("2006-01-02")
+		marie.Get("/menus/" + jour + "/soir")
+		marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Soupe"})
+	}
+	f, err := a.Q.FamilleParID(t.Context(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mb, err := a.Q.MembresDeFamille(t.Context(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Module{a: a}
+	c := a.NouveauContexte(mb[0], f, "", nil)
+	if s, err := m.semaine(t.Context(), c, lundi, lundi.AddDate(0, 0, 7)); err != nil || s != "12 repas à prévoir" {
+		t.Fatalf("semaine : %q %v", s, err)
+	}
+	if s, _ := m.semaine(t.Context(), c, lundi, lundi.AddDate(0, 0, 1)); s != "1 repas à prévoir" {
+		t.Fatalf("un jour : %q", s)
+	}
+}

@@ -192,6 +192,7 @@ type Evenement struct {
 	RepetitionFin string
 	Rappel        int64
 	RappelAvant   string
+	ConducteurID  sql.NullInt64
 }
 
 type EvenementsContact struct {
@@ -442,6 +443,7 @@ type ProjetEtape struct {
 	FaiteLe   int64
 	FaitePar  sql.NullInt64
 	CreeLe    int64
+	Rang      int64
 }
 
 type Recette struct {
@@ -553,6 +555,26 @@ type TachesToursPass struct {
 	AMembre  sql.NullInt64
 	PassePar sql.NullInt64
 	PasseLe  int64
+}
+
+type Urgence struct {
+	FamilleID  int64
+	Adresse    string
+	Joindre    string
+	Medecin    string
+	MedecinTel string
+	Ecole      string
+	EcoleTel   string
+	Antipoison string
+	Consignes  string
+	ModifieLe  int64
+	ModifiePar sql.NullInt64
+}
+
+type UrgenceSante struct {
+	MembreID  int64
+	FamilleID int64
+	Sante     string
 }
 
 type Vehicule struct {

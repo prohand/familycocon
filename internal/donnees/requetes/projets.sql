@@ -27,14 +27,24 @@ DELETE FROM projets WHERE id = ? AND famille_id = ?;
 
 -- name: EtapesProjet :many
 SELECT * FROM projet_etapes WHERE projet_id = ? AND famille_id = ?
-ORDER BY faite_le > 0, jour = '', jour, id;
+ORDER BY faite_le > 0, rang, jour = '', jour, id;
 
 -- name: EtapeParID :one
 SELECT * FROM projet_etapes WHERE id = ? AND famille_id = ?;
 
+-- Une etape ajoutee va a la fin quand l'ordre a deja ete choisi a la main
+-- (rang le plus grand + 1), sinon elle garde le rang 0 (ordre par date).
 -- name: AjouterEtape :one
-INSERT INTO projet_etapes (projet_id, famille_id, texte, jour, membre_id, cree_le)
-VALUES (?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO projet_etapes (projet_id, famille_id, texte, jour, membre_id, cree_le, rang)
+VALUES (sqlc.arg(projet_id), sqlc.arg(famille_id), sqlc.arg(texte), sqlc.arg(jour), sqlc.arg(membre_id), sqlc.arg(cree_le),
+  (SELECT CASE WHEN COALESCE(MAX(e.rang), 0) = 0 THEN 0 ELSE MAX(e.rang) + 1 END
+   FROM projet_etapes e WHERE e.projet_id = sqlc.arg(projet_id) AND e.famille_id = sqlc.arg(famille_id)))
+RETURNING *;
+
+-- Ordre choisi a la main (glisser-deposer).
+-- name: RangerEtape :exec
+UPDATE projet_etapes SET rang = sqlc.arg(rang)
+WHERE id = sqlc.arg(id) AND projet_id = sqlc.arg(projet_id) AND famille_id = sqlc.arg(famille_id);
 
 -- name: CocherEtape :exec
 UPDATE projet_etapes SET faite_le = ?, faite_par = ? WHERE id = ? AND famille_id = ?;

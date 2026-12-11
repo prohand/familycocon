@@ -4,6 +4,7 @@ package projets
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,5 +59,69 @@ func TestModifierEtape(t *testing.T) {
 	}
 	if code, page := lea.Post("/projets/etapes/"+etapePrivee+"/modifier", map[string]string{"texte": "Trouver de belles planches"}); code != 200 || !strings.Contains(page, "Trouver de belles planches") {
 		t.Fatalf("propriétaire : %d", code)
+	}
+}
+
+// Glisser-déposer : POST /projets/{id}/etapes/ordre (id des étapes dans le
+// nouvel ordre). Une étape d'un autre projet, un doublon ou un projet
+// privé d'un autre : refusés. Une étape ajoutée ensuite va à la fin.
+func TestOrdreEtapes(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+
+	marie.Get("/projets/nouveau")
+	_, page := marie.Post("/projets", map[string]string{"nom": "Déménagement"})
+	id := essai.Trouver(t, page, `action="/projets/(\d+)/etapes"`)
+	etape := map[string]string{}
+	for _, x := range []string{"Cartons", "Camion", "Clés"} {
+		_, page = marie.Post("/projets/"+id+"/etapes", map[string]string{"texte": x})
+		etape[x] = essai.Trouver(t, page, `data-glisser-id="(\d+)">\s*<span class="poignee"[^>]*>⠿</span>\s*<form method="post" action="/projets/etapes/\d+/cocher">\s*<input type="hidden" name="_jeton" value="[^"]*"><input type="hidden" name="faite" value="1">\s*<button class="coche" aria-label="Fait : `+x+`"`)
+	}
+	ordre := func(n *essai.Navigateur) string {
+		_, p := n.Get("/projets/" + id)
+		var l []string
+		for _, x := range []string{"Cartons", "Camion", "Clés", "Peinture"} {
+			if i := strings.Index(p, "Fait : "+x); i >= 0 {
+				l = append(l, x)
+			}
+		}
+		slices.SortFunc(l, func(a, b string) int { return strings.Index(p, "Fait : "+a) - strings.Index(p, "Fait : "+b) })
+		return strings.Join(l, ",")
+	}
+	if got := ordre(marie); got != "Cartons,Camion,Clés" {
+		t.Fatalf("ordre de départ : %s", got)
+	}
+	// Léa voit le projet : elle peut le ranger.
+	lea.Get("/projets/" + id)
+	if code, _ := lea.Post("/projets/"+id+"/etapes/ordre", map[string]string{"ordre": etape["Clés"] + "," + etape["Cartons"] + "," + etape["Camion"]}); code != 200 {
+		t.Fatalf("ordre : %d", code)
+	}
+	if got := ordre(marie); got != "Clés,Cartons,Camion" {
+		t.Fatalf("après glisser-déposer : %s", got)
+	}
+	_, page = marie.Post("/projets/"+id+"/etapes", map[string]string{"texte": "Peinture"})
+	if got := ordre(marie); got != "Clés,Cartons,Camion,Peinture" {
+		t.Fatalf("étape ajoutée après un rangement : %s", got)
+	}
+
+	// Projet privé de Léa : Marie ne le range pas ; une étape d'un autre
+	// projet ou un doublon sont refusés.
+	lea.Get("/projets/nouveau")
+	_, page = lea.Post("/projets", map[string]string{"nom": "Cabane secrète", "prive": "1"})
+	prive := essai.Trouver(t, page, `action="/projets/(\d+)/etapes"`)
+	_, page = lea.Post("/projets/"+prive+"/etapes", map[string]string{"texte": "Planches"})
+	planches := essai.Trouver(t, page, `data-glisser-id="(\d+)"`)
+	marie.Get("/projets/" + id)
+	if code, _ := marie.Post("/projets/"+prive+"/etapes/ordre", map[string]string{"ordre": planches}); code != http.StatusNotFound {
+		t.Fatalf("projet privé d'un autre : %d", code)
+	}
+	for _, o := range []string{etape["Camion"] + "," + planches, etape["Camion"] + "," + etape["Camion"], "", "x"} {
+		if code, _ := marie.Post("/projets/"+id+"/etapes/ordre", map[string]string{"ordre": o}); code != http.StatusBadRequest {
+			t.Errorf("ordre %q : %d", o, code)
+		}
+	}
+	if got := ordre(marie); got != "Clés,Cartons,Camion,Peinture" {
+		t.Fatalf("ordre touché par un envoi refusé : %s", got)
 	}
 }

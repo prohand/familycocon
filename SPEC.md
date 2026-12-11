@@ -281,7 +281,7 @@ Les points laissés « à décider » par la revue sont traités :
   endroit), mais un oubli ne passe plus : une clé absente du `Catalogue` est
   refusée au démarrage, et un test vérifie que chaque module du `Catalogue` a
   sa page.
-- **Image de construction** épinglée par empreinte (`golang:1.27.4-bookworm@sha256:…`).
+- **Image de construction** épinglée par empreinte (`golang:1.27.x-bookworm@sha256:…`, 1.27.5 depuis le 11/12/2026).
 - **Accueil** : abonnements et anniversaires lus une seule fois par requête.
 
 ## 14. Revue des fonctions et de l'interface (v0.5.0)
@@ -1308,3 +1308,213 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   réel se rebranche avec ses nouveaux modules.
 - Le lien qui rend un appareil de confiance (§ 4) n'est pas fait : un parent
   se connecte une fois sur l'appareil.
+
+## Revue de sécurité (11/12/2026)
+Relecture du code ajouté depuis la revue du 28/11 (pièces jointes à la
+création, visionneuse, courriels .eml, missions « pas faites », modules
+cachés à un enfant) et `govulncheck`. Aucun accès aux données d'une autre
+famille, ni à une note privée ou « parents seulement » ; HTML des courriels
+jamais affiché ; PDF.js sans script ni `eval`. Corrigé, avec un test :
+- **Go 1.27.5** (au lieu de 1.27.4) : 6 failles de la bibliothèque standard
+  (HTTP/2, `net/http`, `mime/multipart`, `encoding/json`) touchaient le
+  serveur. `go.mod`, `Makefile`, CI et `Dockerfile` (empreinte de l'image).
+- **Courriel piégé** : `mail.ReadMessage` garde tous les en-têtes en
+  mémoire ; un .eml de 10 Mo fait d'en-têtes prenait plus de 130 Mo à
+  l'ouverture (conteneur tué, pour toutes les familles). En-têtes : 256 Kio
+  au plus (`ErrEntetes`) ; 500 parties parcourues au plus ; deux courriels
+  lus à la fois au plus pour tout le serveur.
+- **Formulaires de création avec fichiers** (note, tâche, projet) : les
+  noms des champs comptent dans la limite de 1 Mio (des champs vides au nom
+  de 9 Mo restaient en mémoire) ; 200 champs au plus.
+- **Visionneuse PDF** : 500 pages montrées au plus (un PDF de 100 000
+  pages minuscules figeait le téléphone) ; le reste se télécharge.
+- **Rappel « juste avant » de l'agenda** : n'est plus envoyé à un enfant à
+  qui l'agenda est caché (`RappelerDepuis`).
+
+## Design : contrastes et zones à toucher (11/12/2026)
+D'après des captures iPhone (clair et sombre) :
+- **Contrastes** : nouvelles variables `--corail-texte` (liens et textes
+  corail, 5:1), `--bouton` / `--sur-bouton` (boutons : blanc sur corail foncé
+  en clair, texte foncé sur corail clair en sombre, 4,6:1 et 7:1),
+  `--bordure-forte` (bord des cases rondes, 3:1 ; elles étaient presque
+  invisibles). Couleurs de membre 3, 4 et 6 un peu plus foncées (initiales
+  blanches lisibles). Bords visibles en sombre (« ＋ » de l'agenda, boutons
+  secondaires).
+- **Focus au clavier** : contour corail partout (`:focus-visible`).
+- **Zones à toucher de 44 px** sans changer le dessin : coches des tâches,
+  « ＋ » de l'agenda, liens « Tout voir › ».
+- **Pages** : programme du jour au-dessus des tuiles pour un nouveau membre
+  (réglable dans « Organiser l'accueil ») ; petites pilules qui passent à
+  la ligne (« Masquées » de l'agenda était coupée) ; barre de l'éditeur sur
+  deux lignes au lieu de boutons hors de l'écran ; nom court dans la barre
+  du bas (« Étoiles », « Cartes ») ; « Toutes catégories » / « 👀 Toutes »
+  dans les notes ; « 👪 » pour « Tout le monde » ; crayon aligné ;
+  étiquettes toutes en gras.
+- **CSS** : règles en double fusionnées (`.legende`, `.case-a-cocher`,
+  `.rangee > .champ`, `.barre-mois`, `.graphique`, `.carte-fidelite`).
+Non fait : thème sombre écrit une seule fois avec `light-dark()` (iPhone
+avec Safari 17.5 au moins : trop récent) ; échelle unique des tailles de
+police (gros changement, à faire seul).
+
+## Courses habituels, dupliquer une note, recherche (11/12/2026)
+- Courses, « ⭐ Les habituels » : en haut de la liste, une rangée qui défile
+  de 10 produits au plus, les plus souvent achetés (`produits_connus.compte`
+  ≥ 2) qui ne sont pas à prendre sur la liste (un produit coché revient).
+  Un toucher l'ajoute par le même chemin que le champ (`POST …/produits`,
+  temps réel comme d'habitude). Repliable ; l'état est gardé par l'appareil
+  (même mémoire que les rayons). Remplace « Souvent achetés » en bas.
+- Courses : texte d'aide du champ raccourci (« Ajouter un produit… ») ;
+  l'exemple passe dans la bulle (`title`).
+- Notes, « 📄 Dupliquer » (`POST /notes/{id}/dupliquer`) : copie
+  « Titre (copie) » (80 caractères au plus ; sans titre, la première ligne),
+  cases décochées, même catégorie, couleur et « cochés en bas », non
+  épinglée, sans rappel. La copie est à celui qui duplique ; seul celui qui
+  voit la note peut la dupliquer (404 sinon). Privée → copie privée (au même
+  auteur, seul à la voir) ; « parents seulement » gardé. Photos (repères
+  retirés du texte) et pièces jointes non copiées, dit sous le bouton.
+  Plafond de notes de la famille vérifié dans la transaction. Pas de
+  notification (une copie n'apporte rien de nouveau), seulement le temps réel.
+- Recherche globale : Abonnements (nom et notes ; parents seulement, privés
+  de l'autre parent exclus, comme le module) et Espace enfants (missions et
+  récompenses en cours ; un enfant ne trouve que ses missions, liens vers son
+  espace ; un parent, toutes, liens vers leur fiche). Listes courtes :
+  filtrées en Go (`texte.Contient`), pas de nouvelle requête.
+- Recherche : une seule lettre → « Tapez au moins 2 lettres » (aucun module
+  interrogé), au lieu de « Rien trouvé ».
+
+## Budget : catégories devinées, export CSV (11/12/2026)
+- **Catégorie devinée** pour un libellé **nouveau** (jamais vu dans ce
+  budget) : petite table de mots par catégorie (`internal/budget/deviner.go`,
+  `DevinerCategorie`) : essence, carburant, station, Total, péage → Transport ;
+  cantine, école, fournitures → École ; pharmacie, médecin, docteur,
+  dentiste → Santé ; loyer, EDF, eau, box, assurance, restaurant, cinéma…
+  Majuscules, accents et pluriel en -s / -x à part ; le premier mot qui
+  fait deviner l'emporte, à la même place le plus long (« Uber Eats » →
+  Restaurants). Le formulaire porte les mots de ses catégories (`data-mots`)
+  et app.js fait la même recherche pendant la frappe (« 🚗 Transport :
+  d'après le libellé »). Un libellé déjà vu garde la catégorie de la
+  dernière fois (prioritaire) ; rien de deviné : « Courses » (ou la
+  catégorie de départ) revient ; jamais après un choix à la main.
+- **Export CSV** : bouton « ⬇️ CSV » dans « Toutes les opérations du mois »
+  (le mois affiché, filtre par catégorie compris : `/budget/csv`) et sur
+  Chercher (texte, catégorie, période : `/budget/chercher/csv`, sans la
+  limite des 300 lignes). Parents seulement ; le budget perso n'est que le
+  sien (comme les pages). Colonnes : Date (JJ/MM/AAAA), Libellé, Catégorie,
+  Montant (négatif pour une dépense, virgule décimale), Qui, Compte (Commun
+  ou Perso). Format pour Excel et LibreOffice en français : « ; », UTF-8
+  avec BOM, fins de ligne CRLF. Texte commençant par = + - @ précédé d'une
+  apostrophe (pas de formule). 10 000 lignes au plus (les plus récentes,
+  une dernière ligne le dit). `attachment`, `nosniff`, `no-store`.
+- **Nouvelle opération** : le libellé juste sous le montant, puis les
+  catégories, puis date et « Qui ? ». « Jusqu'au » et « Date variable »
+  cachés (CSS `:has`) tant que « Une seule fois » est choisi.
+- **Vues du budget** (Le mois, Les prochains mois, L'année, Chercher) :
+  passent à la ligne sur petit écran (390 px) au lieu de sortir de l'écran.
+
+## Courses sans réseau, glisser-déposer (11/12/2026)
+- **Cocher sans réseau** (app.js, bloc « Courses sans réseau ») : hors ligne,
+  un produit touché se coche tout de suite (compteurs à jour) et l'action
+  attend dans une file (`localStorage` `fc-courses-file`, une action par
+  produit, la dernière compte, rangée avec le membre). Bande « Hors ligne :
+  3 changements à envoyer ». Au retour du réseau (`online`) ou au prochain
+  chargement : envoi dans l'ordre (`X-Jeton`), puis la liste est rechargée.
+  `POST /courses/produit/{id}/cocher` reçoit l'état voulu (`pris` = 1 ou 0),
+  pas « inverser » : renvoyer une action déjà faite ne change rien. Produit
+  retiré entre-temps : action oubliée ; session terminée (401) : la file
+  attend la reconnexion ; jeton refusé (403, page gardée d'une ancienne
+  session) : la page est rechargée une fois. En ligne, l'état envoyé est
+  celui de la case (`htmx:configRequest`), plus celui écrit dans la page.
+- **Copie hors ligne à jour** (sw.js) : la liste ouverte par un lien htmx
+  (`HX-Boosted`) est aussi gardée ; app.js la relit quand l'appli passe en
+  arrière-plan (`X-Hors-Ligne: garder`).
+- **Glisser-déposer** (app.js, Pointer Events, souris et doigt, sans
+  bibliothèque) : poignée ⠿ de 44 px (`touch-action: none` sur elle seule :
+  ailleurs la page défile). Un élément ne bouge que parmi ses voisins qui se
+  suivent. Hors ligne ou refus : chacun reprend sa place, avec un message.
+  Les flèches ↑ ↓ restent (clavier, lecteurs d'écran).
+  - Notes (mode « Ranger ») : `POST /notes/elements/{id}/ordre` (`ordre` =
+    numéros de ligne, `avant` = chaque ligne telle qu'affichée) ; lignes qui
+    se suivent, toutes des cases, sinon refus (409 si la note a changé).
+  - Étapes d'un projet (à faire seulement) : `POST /projets/{id}/etapes/ordre`
+    (`ordre` = id, 200 au plus, de ce projet seulement ; tous ceux qui voient
+    le projet). Colonne `projet_etapes.rang` (migration 0061) : tri « à faire
+    d'abord, rang, date » ; 0 pour toutes au départ (ordre d'avant) ; une
+    étape ajoutée après un rangement va à la fin.
+  - Mon accueil : la route existante `POST /moi/accueil` (tout le
+    formulaire, `action=glisser` : enregistré sans message).
+
+## Agenda : « Qui emmène ? » (11/12/2026)
+- Chaque événement peut avoir un conducteur : un **parent** de la famille,
+  facultatif (liste « 🚗 Qui emmène ? » du formulaire ; un enfant ou un
+  inconnu est refusé). Colonne `evenements.conducteur_id` (migration 0059).
+- Montré sur chaque ligne d'événement (semaine, jour du mois, « Aujourd'hui »
+  de l'accueil, tableau de cuisine) : « 🚗 Paul emmène ».
+- Rappel juste avant (si l'événement en a un) : le conducteur reçoit sa
+  version, « 🚗 C'est toi qui emmènes · Dans 15 min : Judo à 17 h 00 » ; les
+  autres la version commune, suivie de « · 🚗 Paul ». Mêmes règles que les
+  autres rappels (notifications « Rappels » du membre).
+- Un membre qui quitte la famille n'emmène plus personne (`AjouterDepart` :
+  le champ est vidé).
+
+## Résumé de la semaine (11/12/2026)
+- Le dimanche à 18 h (fuseau de la famille), une notification pour la
+  semaine qui vient (lundi à dimanche) : « 📅 Ta semaine : 4 événements dont
+  1 où tu emmènes, 3 repas à prévoir », puis une ligne par échéance
+  (« 🎂 Mercredi : Anniversaire de Paul », 4 au plus, puis « … et 2 autres »).
+  Toucher ouvre l'agenda à cette semaine.
+- Construit comme le rappel du matin : les échéances (`Echeances`) plus la
+  phrase de chaque module qui en fournit une (`AjouterSemaine` : agenda,
+  menus). Une notification par membre, calculée avec ses droits : modules
+  réservés aux parents, échéances privées, modules cachés à un enfant.
+- Rien d'urgent : elle se tait pendant les heures calmes du membre (elle
+  n'est pas renvoyée ensuite), mais part même si l'appli est ouverte.
+- Jour envoyé noté dans la table `serveur` (`semaine:<famille>`) : un
+  serveur arrêté à 18 h rattrape jusqu'à 21 h, jamais deux fois.
+- Moi › Notifications : « 📅 Résumé de la semaine » (clé `semaine` de
+  `membres.push_modules`). Par défaut : oui pour les parents (nouveaux
+  parents ; migration 0059 pour ceux qui avaient gardé les rappels), non
+  pour les enfants.
+
+## Fiche urgence / baby-sitter (11/12/2026)
+- Page `/urgence` (paquet `internal/urgence`), du **socle** : pas un module
+  qu'on désactive ou qu'on cache à un enfant (on en a besoin le jour où rien
+  d'autre ne compte). Lien dans Moi ; aussi sur la page « hors ligne ».
+- Contenu : numéros nationaux écrits dans la page (15, 18, 17, 112, 114), le
+  centre antipoison de la région (à noter : il n'y a pas de numéro national),
+  adresse du domicile, « pour nous joindre », médecin, école (avec 📞),
+  santé de chaque enfant (allergies, traitement), consignes libres.
+- Droits : tous les membres lisent ; seuls les parents modifient
+  (`/urgence/modifier`, `POST /urgence`). Santé : un champ par enfant actif
+  de la famille (les autres identifiants envoyés sont ignorés), effacée
+  quand l'enfant quitte la famille (`AjouterDepart`).
+- Plafonds : adresse 200, « pour nous joindre » 300, médecin et école 80,
+  téléphones 30 (chiffres, espaces, + . - ( ) seulement), santé 500 par
+  enfant, consignes 2000 caractères. Tables `urgence` et `urgence_sante`
+  (migration 0060), comprises dans l'export JSON.
+- Imprimable : bouton « 🖨️ Imprimer » (`data-imprimer`, app.js) et règles
+  `@media print` (sans barres ni boutons, noir sur blanc).
+- Hors ligne : le service worker garde la dernière fiche ouverte (cache
+  `familycocon-pages`, vidé à la déconnexion, comme la liste de courses).
+  Le lien de Moi et l'enregistrement chargent la page en entier (pas
+  htmx) : c'est ce chargement que le service worker garde.
+
+## Tableau de cuisine (11/12/2026)
+- Page `/tableau` : plein écran pour une tablette posée (gros caractères,
+  ni en-tête ni barre du bas, bouton « ⛶ Plein écran », l'écran reste
+  allumé par Wake Lock si le navigateur le permet). Liens dans Moi et
+  « Mon accueil ».
+- Contenu : l'heure (avancée par app.js, fuseau de la famille) et la date,
+  puis les blocs des modules (`AjouterTableau`) : événements du jour (avec
+  « 🚗 qui emmène »), repas de midi et du soir, tâches du jour pas faites
+  (12 au plus), produits à prendre de chaque liste de courses (4 listes,
+  40 produits). Lecture seule.
+- Sécurité : **pas de nouveau type de session**. La tablette est connectée
+  avec un compte normal (un enfant, par exemple : un compte de parent
+  laissé ouvert dans la cuisine ouvre tout le reste de l'appli) ; le
+  tableau ne montre que ce que ce membre
+  voit (modules réservés aux parents ou cachés à un enfant, tâches privées
+  ou « parents seulement »), avec les mêmes requêtes que l'accueil. La
+  session expire comme les autres (`FC_SESSION_MAX_JOURS`).
+- Mise à jour : comme l'accueil (temps réel : événement `maj`, `maj-tout`
+  à la reconnexion), et toutes les 5 minutes (le jour qui change, le
+  repas qui suit).

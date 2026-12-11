@@ -227,9 +227,10 @@ func TestAdditionner(t *testing.T) {
 	}
 }
 
-// « Souvent achetés » : les produits ajoutés deux fois ou plus, pas déjà
-// sur la liste ; un parent peut oublier une suggestion.
-func TestSouventAchetes(t *testing.T) {
+// « Les habituels » : les produits ajoutés deux fois ou plus, pas déjà
+// sur la liste, en haut du bloc ; un toucher les ajoute ; un parent peut
+// oublier une suggestion.
+func TestHabituels(t *testing.T) {
 	_, n, id := nouvelleFamille(t)
 	n.Htmx = true
 	for i := 0; i < 2; i++ {
@@ -238,12 +239,22 @@ func TestSouventAchetes(t *testing.T) {
 		n.Post("/courses/produit/"+pid+"/supprimer", nil)
 	}
 	_, frag := n.Get("/courses/liste/" + id + "/contenu")
-	if !strings.Contains(frag, "Souvent achetés") || !strings.Contains(frag, `aria-label="Ajouter Beurre"`) {
-		t.Fatalf("souvent achetés absent :\n%s", frag)
+	if !strings.Contains(frag, "Les habituels") || !strings.Contains(frag, `aria-label="Ajouter Beurre"`) {
+		t.Fatalf("habituels absents :\n%s", frag)
 	}
-	// Sur la liste : plus proposé.
-	if _, frag = n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "beurre"}); strings.Contains(frag, `aria-label="Ajouter Beurre"`) {
-		t.Fatal("produit déjà sur la liste proposé")
+	// Repliable (état gardé par l'appareil, comme les rayons).
+	if !strings.Contains(frag, `<details class="habituels" data-rayon="habituels" open>`) {
+		t.Fatal("habituels non repliables")
+	}
+	// Un toucher : le même chemin que l'ajout ; sur la liste, plus proposé.
+	if _, frag = n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "Beurre"}); strings.Contains(frag, `aria-label="Ajouter Beurre"`) ||
+		!strings.Contains(frag, `aria-label="Beurre"`) {
+		t.Fatal("produit déjà sur la liste proposé, ou pas ajouté")
+	}
+	// Pris (coché) : il revient dans les habituels.
+	pid := essai.Trouver(t, frag, `/courses/produit/(\d+)/cocher`)
+	if _, frag = n.Post("/courses/produit/"+pid+"/cocher", map[string]string{"pris": "1"}); !strings.Contains(frag, `aria-label="Ajouter Beurre"`) {
+		t.Fatal("produit pris absent des habituels")
 	}
 	n.Htmx = false
 	if code, _ := n.Post("/courses/oublier", map[string]string{"nom": "BEURRE"}); code != 200 {
@@ -251,6 +262,33 @@ func TestSouventAchetes(t *testing.T) {
 	}
 	if _, page := n.Get("/courses/liste/" + id); strings.Contains(page, `<option value="Beurre">`) {
 		t.Fatal("suggestion oubliée toujours proposée")
+	}
+}
+
+// « Les habituels » : 10 au plus, les plus achetés d'abord.
+func TestHabituelsPlafond(t *testing.T) {
+	_, n, id := nouvelleFamille(t)
+	n.Htmx = true
+	noms := []string{"Pain", "Lait", "Oeufs", "Riz", "Pates", "Sucre", "Sel", "Huile", "Farine", "Cafe", "The", "Miel"}
+	for k, nom := range noms {
+		fois := 2
+		if k == len(noms)-1 {
+			fois = 4 // le miel : le plus acheté
+		}
+		for i := 0; i < fois; i++ {
+			_, frag := n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": nom})
+			pid := essai.Trouver(t, frag, `/courses/produit/(\d+)/cocher`)
+			n.Post("/courses/produit/"+pid+"/supprimer", nil)
+		}
+	}
+	_, frag := n.Get("/courses/liste/" + id + "/contenu")
+	if c := strings.Count(frag, `aria-label="Ajouter `); c != souventMax {
+		t.Fatalf("%d habituels, attendu %d", c, souventMax)
+	}
+	// Le miel est le premier bouton (les autres, achetés deux fois, suivent ;
+	// lesquels restent dépend de la seconde où ils ont été vus).
+	if i := strings.Index(frag, `aria-label="Ajouter `); i < 0 || !strings.HasPrefix(frag[i:], `aria-label="Ajouter Miel"`) {
+		t.Fatal("le plus acheté n'est pas en tête")
 	}
 }
 

@@ -137,6 +137,21 @@ func TestMonAccueil(t *testing.T) {
 	if _, accueil = n.get("/"); strings.Index(accueil, `class="tuile courses"`) > strings.Index(accueil, `class="tuile agenda"`) {
 		t.Fatal("ordre de départ non remis")
 	}
+	// Glisser-déposer (app.js) : tout le formulaire, avec le nouvel ordre et
+	// « action=glisser » : enregistré sans message (l'écran ne change pas).
+	champs = map[string]string{"ordre": "agenda,courses", "action": "glisser"}
+	for _, cle := range strings.Split(ordre[1], ",") {
+		champs["affiche_"+cle] = "1"
+	}
+	if code, page := n.post("/moi/accueil", champs); code != 200 || strings.Contains(page, "Accueil enregistré") {
+		t.Fatalf("glisser : %d", code)
+	}
+	if _, accueil = n.get("/"); strings.Index(accueil, `class="tuile agenda"`) > strings.Index(accueil, `class="tuile courses"`) {
+		t.Fatal("ordre glissé non enregistré")
+	}
+	if _, page = n.get("/moi/accueil"); !strings.Contains(page, `data-glisser-id="courses"`) || !strings.Contains(page, `class="poignee"`) {
+		t.Fatal("poignées absentes de Mon accueil")
+	}
 }
 
 // Mon accueil : programme du jour en haut et tuiles compactes.

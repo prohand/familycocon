@@ -14,12 +14,16 @@ SELECT count(*) FROM evenements WHERE famille_id = ?;
 SELECT * FROM evenements WHERE id = ? AND famille_id = ?;
 
 -- name: CreerEvenement :one
-INSERT INTO evenements (famille_id, titre, lieu, note, debut, fin, journee, repetition, repetition_fin, rappel, rappel_avant, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO evenements (famille_id, titre, lieu, note, debut, fin, journee, repetition, repetition_fin, rappel, rappel_avant, conducteur_id, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierEvenement :exec
-UPDATE evenements SET titre = ?, lieu = ?, note = ?, debut = ?, fin = ?, journee = ?, repetition = ?, repetition_fin = ?, rappel = ?, rappel_avant = ?
+UPDATE evenements SET titre = ?, lieu = ?, note = ?, debut = ?, fin = ?, journee = ?, repetition = ?, repetition_fin = ?, rappel = ?, rappel_avant = ?, conducteur_id = ?
 WHERE id = ? AND famille_id = ?;
+
+-- Un membre quitte la famille : il n'emmene plus personne.
+-- name: LibererConducteur :exec
+UPDATE evenements SET conducteur_id = NULL WHERE famille_id = ? AND conducteur_id = ?;
 
 -- name: SupprimerEvenement :exec
 DELETE FROM evenements WHERE id = ? AND famille_id = ?;

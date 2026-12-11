@@ -23,6 +23,16 @@
   --texte-doux: #6E6A67;
   --bordure: #F0E6DD;
 
+  /* Contrastes lisibles (au moins 4,5:1 pour le texte, 3:1 pour un bord) :
+     le corail vif reste pour les dessins, ces nuances pour le texte et les
+     boutons. */
+  --corail-texte: #B4462F;   /* texte et liens corail sur le fond */
+  --corail-inverse: #F0826A; /* texte corail sur une bulle foncée (toast) */
+  --bouton: #C4513A;         /* fond des boutons (texte blanc : 4,6:1) */
+  --bouton-fonce: #A9432F;
+  --sur-bouton: #FFFFFF;
+  --bordure-forte: #978B83;  /* bord des cases à cocher (3:1) */
+
   /* Une couleur pastel par module (fond) + une couleur plus soutenue (texte) */
   --courses: #D3F1E1;  --courses-t: #2F7A57;
   --agenda: #D7E6FB;   --agenda-t: #3A66B0;
@@ -45,10 +55,10 @@
   /* Une couleur par membre de la famille */
   --membre-1: #5B8DEF;
   --membre-2: #E86A92;
-  --membre-3: #34B387;
-  --membre-4: #F2A23A;
+  --membre-3: #23906A;
+  --membre-4: #B86E0E;
   --membre-5: #9B6BDF;
-  --membre-6: #19A7B8;
+  --membre-6: #11899A;
   --membre-7: #E5534B;
   --membre-8: #7A8B3A;
   --rouge: #D9483B;
@@ -79,6 +89,13 @@
     --texte: #F2EDE9;
     --texte-doux: #B3AAA4;
     --bordure: #352F2C;
+
+    --corail-texte: #F0826A;
+    --corail-inverse: #B4462F;
+    --bouton: #F0826A;
+    --bouton-fonce: #F59680;
+    --sur-bouton: #1A1110; /* texte foncé sur corail clair : 7:1 */
+    --bordure-forte: #8C817A;
 
     --courses: #1E3A2D;  --courses-t: #8FDDB5;
     --agenda: #1D2C44;   --agenda-t: #9DBFF5;
@@ -113,6 +130,13 @@
     --texte-doux: #B3AAA4;
     --bordure: #352F2C;
 
+    --corail-texte: #F0826A;
+    --corail-inverse: #B4462F;
+    --bouton: #F0826A;
+    --bouton-fonce: #F59680;
+    --sur-bouton: #1A1110; /* texte foncé sur corail clair : 7:1 */
+    --bordure-forte: #8C817A;
+
     --courses: #1E3A2D;  --courses-t: #8FDDB5;
     --agenda: #1D2C44;   --agenda-t: #9DBFF5;
     --taches: #2C2546;   --taches-t: #C3B2F5;
@@ -137,6 +161,10 @@
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
+
+/* Focus au clavier : le même contour corail partout (au lieu du rectangle
+   du navigateur). Rien au toucher ni à la souris (:focus-visible). */
+:focus-visible { outline: 3px solid var(--corail); outline-offset: 2px; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -203,7 +231,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: .85rem;
   border: 2.5px solid var(--fond);
 }
-.avatar.petit { width: 24px; height: 24px; font-size: .65rem; border-width: 2px; border-color: var(--carte); }
+.avatar.petit { width: 24px; height: 24px; font-size: .72rem; border-width: 2px; border-color: var(--carte); }
 
 /* ---------- Titres de page ---------- */
 .salut { padding: 14px 0 18px; }
@@ -347,7 +375,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   margin: 28px 0 12px;
 }
 .section-titre h2 { font-size: 1.2rem; }
-.section-titre a { color: var(--corail); font-weight: 800; font-size: .9rem; }
+.section-titre a { padding: 12px 6px; margin: -12px -6px; color: var(--corail-texte); font-weight: 800; font-size: .9rem; }
 
 .duo { display: grid; gap: 14px; }
 @media (min-width: 900px) { .duo { grid-template-columns: 1fr 1fr; gap: 20px; } }
@@ -437,12 +465,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-radius: 999px;
   padding: 11px 20px;
   font-weight: 800;
-  background: var(--corail);
-  color: #fff;
+  background: var(--bouton);
+  color: var(--sur-bouton);
   cursor: pointer;
   transition: background .15s, transform .1s;
 }
-.bouton:hover { background: var(--corail-fonce); }
+.bouton:hover { background: var(--bouton-fonce); }
 .bouton:active { transform: scale(.96); }
 .bouton.discret { background: transparent; color: var(--texte-doux); border: 1.5px dashed var(--bordure); }
 
@@ -536,7 +564,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   height: 28px;
   flex: none;
   border-radius: 50%;
-  border: 2.5px solid var(--bordure);
+  border: 2.5px solid var(--bordure-forte);
   display: grid;
   place-items: center;
   transition: background .2s, border-color .2s;
@@ -596,7 +624,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   color: var(--texte-doux);
 }
 .nav-bas a .ico { font-size: 1.35rem; line-height: 1; filter: grayscale(1); opacity: .7; transition: filter .2s, opacity .2s; }
-.nav-bas a.actif { color: var(--corail); }
+.nav-bas a.actif { color: var(--corail-texte); }
 .nav-bas a.actif .ico { filter: none; opacity: 1; }
 
 .nav-bas .plus {
@@ -604,8 +632,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   height: 62px;
   margin: -34px auto 0;
   border-radius: 50%;
-  background: var(--corail);
-  color: #fff;
+  background: var(--bouton);
+  color: var(--sur-bouton);
   display: grid;
   place-items: center;
   font-size: 2.2rem;
@@ -666,7 +694,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .toast-action {
   border: 0;
   background: transparent;
-  color: var(--corail);
+  color: var(--corail-inverse);
   font: inherit;
   font-weight: 900;
   padding: 8px 4px 8px 10px;
@@ -689,6 +717,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .c5 { --c: var(--membre-5); } .c6 { --c: var(--membre-6); }
 .c7 { --c: var(--membre-7); } .c8 { --c: var(--membre-8); }
 .ctous { --c: var(--corail); }
+.avatar.ctous { --c: var(--bouton); color: var(--sur-bouton); }
 .avatar.grand { width: 72px; height: 72px; font-size: 1.8rem; border-width: 4px; }
 
 /* ---------- En-tête : liens ---------- */
@@ -700,7 +729,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bloc h2 { font-size: 1.15rem; margin-bottom: 4px; }
 .bloc > p.aide, .aide { color: var(--texte-doux); font-weight: 600; font-size: .9rem; margin: 2px 0 12px; }
 .champ { display: block; margin: 12px 0; }
-.champ > span { display: block; font-weight: 800; font-size: .9rem; margin-bottom: 6px; }
+.champ > span, .champ > label > span { display: block; font-weight: 800; font-size: .9rem; margin-bottom: 6px; }
 .champ input, .champ select, .champ textarea {
   width: 100%;
   padding: 12px 14px;
@@ -719,16 +748,15 @@ input[type=date], input[type=time], input[type=datetime-local], input[type=month
   min-width: 0; max-width: 100%; min-height: 48px; text-align: left; line-height: 1.3; }
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value,
 input[type=datetime-local]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.3em; }
-.rangee > .champ { min-width: 0; }
 .champ input:focus, .champ select:focus, .champ textarea:focus {
   border-color: var(--corail);
   box-shadow: 0 0 0 4px var(--corail-doux);
 }
 .mdp-court { width: 9.5rem; padding: 8px 10px; border-radius: var(--rayon-petit); border: 1.5px solid var(--bordure); background: var(--fond); font-weight: 700; }
 .rangee { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
-.rangee > .champ { flex: 1 1 160px; margin: 6px 0; }
+.rangee > .champ { flex: 1 1 160px; margin: 6px 0; min-width: 0; }
 .boutons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-.bouton.secondaire { background: var(--fond); color: var(--texte); border: 1.5px solid var(--bordure); }
+.bouton.secondaire { background: var(--fond); color: var(--texte); border: 1.5px solid color-mix(in srgb, var(--bordure-forte) 50%, var(--bordure)); }
 .bouton.secondaire:hover { background: var(--bordure); }
 .bouton.danger { background: transparent; color: var(--rouge); border: 1.5px solid currentColor; }
 .bouton.danger:hover { background: var(--rouge); color: #fff; }
@@ -920,7 +948,7 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
   list-style: none;
   cursor: pointer;
   display: inline-block;
-  color: var(--corail);
+  color: var(--corail-texte);
   font-weight: 800;
   font-size: .9rem;
   padding: 4px 2px;
@@ -946,6 +974,7 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
   width: 44px;
   height: 44px;
   flex: none;
+  display: inline-grid; place-items: center; /* lien ou bouton : le crayon au milieu, aligné sur l'avatar */
   border-radius: 50%;
   cursor: pointer;
   opacity: .65;
@@ -966,7 +995,9 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
 .liste-taches { padding-top: 6px; padding-bottom: 6px; }
 .liste-taches.discret { opacity: .75; }
 .ligne.tache .quoi small { font-size: .8rem; }
-button.coche { background: transparent; cursor: pointer; padding: 0; }
+button.coche { background: transparent; cursor: pointer; padding: 0; position: relative; }
+/* Zone touchée de 44 px autour de la coche de 28 px (le dessin ne change pas). */
+button.coche::before { content: ""; position: absolute; inset: -9px; }
 button.coche:hover { border-color: var(--taches-t); }
 .coche.cochee { background: var(--taches-t); border-color: var(--taches-t); animation: pop .3s ease; }
 .coche.cochee::after { transform: rotate(45deg) scale(1); }
@@ -1017,7 +1048,8 @@ button.coche:hover { border-color: var(--taches-t); }
 /* Jour sans rien : une ligne fine. */
 .jour-semaine.vide { padding: 8px 18px; }
 .jour-semaine.vide h3 { font-size: .92rem; color: var(--texte-doux); }
-.jour-semaine.vide .ajout-jour { width: 26px; height: 26px; font-size: .85rem; }
+.jour-semaine.vide .ajout-jour { width: 26px; height: 26px; font-size: .85rem; position: relative; }
+.jour-semaine.vide .ajout-jour::before { content: ""; position: absolute; inset: -9px; }
 .rien-jour { margin-left: auto; margin-right: 10px; font-size: .8rem; font-weight: 600; color: var(--texte-doux); }
 .pilules.petites .aide { white-space: nowrap; }
 /* Grand écran : la semaine en 7 colonnes, comme un agenda papier. */
@@ -1042,7 +1074,11 @@ button.coche:hover { border-color: var(--taches-t); }
   width: 32px; height: 32px; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--agenda); color: var(--agenda-t); font-weight: 800;
+  /* Bord visible aussi en sombre (le fond seul se confondait avec la carte). */
+  border: 1.5px solid color-mix(in srgb, var(--agenda-t) 45%, transparent);
+  position: relative;
 }
+.ajout-jour::before { content: ""; position: absolute; inset: -6px; } /* zone touchée de 44 px */
 .rien { margin: 6px 0 0; color: var(--texte-doux); font-weight: 600; }
 .ligne.evt .heure { width: 52px; }
 .ligne.evt .heure small { display: block; font-weight: 600; font-size: .75rem; }
@@ -1080,7 +1116,7 @@ button.coche:hover { border-color: var(--taches-t); }
   background: var(--c);
   font-size: 0; overflow: hidden;
 }
-.plus-evt { font-size: .65rem; font-weight: 800; color: var(--texte-doux); }
+.plus-evt { font-size: .72rem; font-weight: 800; color: var(--texte-doux); }
 @media (min-width: 700px) {
   .case { min-height: 92px; align-items: stretch; }
   .case .num { align-self: flex-start; }
@@ -1193,7 +1229,7 @@ details.attente + details.attente { border-top: 1px solid var(--bordure); }
 .m-ligne.passe .quoi, .m-ligne.passe .montant { opacity: .6; }
 .titre-liste { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
 .titre-liste h3 { margin: 0; }
-.titre-liste a { font-size: .85rem; font-weight: 800; color: var(--corail); white-space: nowrap; }
+.titre-liste a { padding: 12px 6px; margin: -12px -6px; font-size: .85rem; font-weight: 800; color: var(--corail-texte); white-space: nowrap; }
 .toutes-ops > summary { cursor: pointer; margin-bottom: 10px; }
 /* Budget : les prochains mois. Téléphone : une ligne par mois ; grand
    écran : barres et tableau. */
@@ -1216,7 +1252,7 @@ details.attente + details.attente { border-top: 1px solid var(--bordure); }
   .mois-prevu { grid-template-columns: 5rem minmax(0, 1fr) 6.6rem; gap: 4px 8px; padding: 12px; }
   .reste-mois { font-size: .92rem; }
 }
-.mois-prevu.charge .reste-mois { color: var(--corail); }
+.mois-prevu.charge .reste-mois { color: var(--corail-texte); }
 .note-mois { grid-column: 1 / -1; font-size: .75rem; font-weight: 600; color: var(--texte-doux); }
 .tableau-prevu { display: none; }
 .graphe-prevu { width: 100%; height: auto; max-height: 240px; display: block; }
@@ -1242,7 +1278,7 @@ details.attente + details.attente { border-top: 1px solid var(--bordure); }
 .courbe .actuel { fill: none; stroke: var(--budget-t); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
 .courbe .surface { fill: var(--budget-t); opacity: .12; }
 .courbe .point { fill: var(--budget-t); stroke: var(--carte); stroke-width: 3; }
-.legende { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .8rem; font-weight: 700; color: var(--texte-doux); margin: 8px 0 0; }
+.legende { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: .8rem; font-weight: 700; color: var(--texte-doux); margin: 8px 0 0; }
 .legende .trait { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--budget-t); margin-left: 8px; }
 .legende .trait.precedent { border-top: 2px dashed var(--texte-doux); }
 .barre-cat { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; font-weight: 700; }
@@ -1263,10 +1299,9 @@ progress.jauge.alerte::-moz-progress-bar { background: var(--rouge); }
 progress.jauge.depense::-webkit-progress-value { background: var(--corail); }
 progress.jauge.depense::-moz-progress-bar { background: var(--corail); }
 .chiffres .revenu { color: var(--budget-t); }
-.barre-mois { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; font-weight: 700; }
+.barre-mois { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; font-weight: 700; align-items: center; }
 .barre-mois + .barre-mois { border-top: 1px solid var(--bordure); }
 .barre-mois progress { grid-column: 1 / -1; height: 8px; }
-.barre-mois { align-items: center; }
 .montants-mois { display: flex; align-items: center; gap: 10px; font-size: .85rem; }
 .montants-mois .revenu { color: var(--budget-t); }
 .operations { padding-top: 4px; padding-bottom: 4px; }
@@ -1477,7 +1512,7 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 /* ---------- Anniversaires, adresses, rappels ---------- */
 .date-ronde { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center;
   background: var(--anniversaires); color: var(--anniversaires-t); font-size: 1.05rem; }
-.ligne.proche .quoi small { color: var(--corail); font-weight: 800; }
+.ligne.proche .quoi small { color: var(--corail-texte); font-weight: 800; }
 .age { font-size: .8rem; font-weight: 800; color: var(--anniversaires-t); background: var(--anniversaires); padding: 1px 8px; border-radius: 999px; }
 .actions-contact { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .actions-contact .action { align-items: center; padding: 12px 6px; font-size: .85rem; }
@@ -1499,7 +1534,7 @@ input[type=file] { max-width: 100%; min-width: 0; }
   aspect-ratio: 1.586; border-radius: 16px; padding: 14px; color: #fff;
   background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 60%, #000));
   display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--ombre);
-  transition: transform .15s;
+  transition: transform .15s; min-width: 0;
 }
 .carte-fidelite:hover { transform: translateY(-2px); }
 /* Aux couleurs de l'enseigne (--c, --c2, --t : /fidelite/enseignes.css) :
@@ -1508,7 +1543,6 @@ input[type=file] { max-width: 100%; min-width: 0; }
   background: linear-gradient(135deg, var(--c) 0 64%, var(--c2) 64% 72%, color-mix(in srgb, var(--c) 80%, #000) 72%); }
 .entete-caisse.marque { color: var(--t, #fff); background: linear-gradient(100deg, var(--c) 0 82%, var(--c2) 82% 88%, var(--c) 88%); }
 .carte-fidelite b { font-size: 1.05rem; overflow-wrap: anywhere; }
-.carte-fidelite { min-width: 0; }
 .carte-fidelite small { font-weight: 700; opacity: .85; letter-spacing: .05em; }
 .carte-caisse { border-radius: 22px; overflow: hidden; box-shadow: var(--ombre-forte); background: #fff; }
 .entete-caisse { padding: 14px 18px; color: #fff; background: var(--c); display: flex; justify-content: space-between; align-items: baseline; }
@@ -1527,11 +1561,11 @@ input[type=file] { max-width: 100%; min-width: 0; }
 .echeance { padding: 6px 0; }
 .echeance + .echeance { border-top: 1px solid var(--bordure); }
 .echeance.retard .quoi small { color: var(--rouge); font-weight: 800; }
-.echeance.proche .quoi small { color: var(--corail); font-weight: 800; }
+.echeance.proche .quoi small { color: var(--corail-texte); font-weight: 800; }
 details.fait > summary, details.ajout-echeance > summary { list-style: none; cursor: pointer; display: inline-block; }
 details.fait > summary::-webkit-details-marker, details.ajout-echeance > summary::-webkit-details-marker { display: none; }
 details.fait[open] > summary { margin-bottom: 4px; }
-.lien-ajout { color: var(--corail); font-weight: 800; margin-top: 10px; }
+.lien-ajout { color: var(--corail-texte); font-weight: 800; margin-top: 10px; }
 .ligne .heure small { display: block; font-weight: 600; font-size: .72rem; }
 .fiche-tete { display: flex; align-items: center; gap: 14px; }
 .fiche-tete .grand-emoji { font-size: 3rem; }
@@ -1567,13 +1601,13 @@ details.termines > summary { cursor: pointer; }
 .ligne.prevue { opacity: .6; }
 .ligne.terminee { opacity: .5; }
 .case-a-cocher { display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 700; color: var(--texte-doux); margin-bottom: 8px; }
-.case-a-cocher input { width: 18px; height: 18px; accent-color: var(--corail); }
 .negatif { color: var(--rouge); }
 .pastille-abo { font-size: .7rem; font-weight: 800; padding: 1px 8px; border-radius: 10px; background: var(--abonnements); color: var(--abonnements-t); vertical-align: middle; }
 
 /* ---------- Agenda : tâches du jour, en petit ---------- */
-.pilules.petites { justify-content: center; align-items: center; margin-bottom: 10px; }
-.pilules.petites .pilule { padding: 4px 12px; font-size: .8rem; }
+/* Petites pilules : passent à la ligne (centrées et défilantes, celles du
+   début étaient coupées sans pouvoir y revenir : « Masquées » de l'agenda). */
+.pilules.petites { justify-content: center; align-items: center; margin-bottom: 10px; flex-wrap: wrap; overflow: visible; row-gap: 6px; }
 .elements-jour { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--bordure); }
 .elements-jour li { display: flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 700; color: var(--texte-doux); padding: 2px 0; }
 .elements-jour li a { flex: 1; display: flex; align-items: center; gap: 6px; color: inherit; }
@@ -1619,7 +1653,7 @@ details.fois-seule[open] > summary { margin-bottom: 8px; }
 details.fois-seule form + form { margin-top: 10px; }
 /* Nouveau montant prévu (opération qui revient, abonnement). */
 details.nouveau-montant { margin: 4px 0 12px; }
-details.nouveau-montant > summary { cursor: pointer; color: var(--corail); font-weight: 800; margin-bottom: 8px; }
+details.nouveau-montant > summary { cursor: pointer; color: var(--corail-texte); font-weight: 800; margin-bottom: 8px; }
 
 /* ---------- Accessibilité : moins d'animations si demandé ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -1731,7 +1765,7 @@ button.lien-ajout { background: none; border: 0; padding: 6px 0; cursor: pointer
 .chiffres b { font-size: 1.05rem; }
 .graphe h3 { margin: 0 0 6px; font-size: 1rem; }
 .graphe h3 small { display: block; font-weight: 600; color: var(--texte-doux); font-size: .75rem; }
-.graphique { display: block; width: 100%; height: auto; overflow: visible; }
+.graphique { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: crosshair; }
 /* Grand écran : deux graphiques par ligne (sinon un graphique de 340×170
    agrandi sur toute la largeur devient énorme, textes compris). */
 .graphes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 0 16px; }
@@ -1747,7 +1781,6 @@ button.lien-ajout { background: none; border: 0; padding: 6px 0; cursor: pointer
 .graphique .g-moyenne { stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 4 3; }
 .graphique .g-s0, .legende .g-s0 { fill: var(--corail); background: var(--corail); }
 .graphique .g-s1, .legende .g-s1 { fill: var(--agenda-t); background: var(--agenda-t); }
-.legende { font-size: .8rem; color: var(--texte-doux); margin: 6px 0 0; display: flex; align-items: center; gap: 6px; }
 .legende .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 .legende .pastille + * { margin-right: 10px; }
 .choix-plein { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
@@ -1794,7 +1827,7 @@ dialog.fenetre form { padding: 14px 16px 18px; }
 .tete-fenetre { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tete-fenetre h2 { margin: 0; }
 .tete-fenetre .fermer { border: 0; background: var(--fond); color: var(--texte); width: 40px; height: 40px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; }
-.autres-vehicules a { font-weight: 800; color: var(--corail-fonce); }
+.autres-vehicules a { font-weight: 800; color: var(--corail-texte); }
 .scan-grand { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 14px; margin-top: 10px;
   border: 2px dashed var(--corail); border-radius: var(--rayon-petit); background: var(--corail-doux); color: var(--texte); font: inherit; cursor: pointer; }
 .scan-grand b { font-size: 1.1rem; }
@@ -1823,16 +1856,16 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
   background: rgba(0, 0, 0, .6); color: #fff; font-size: 1rem; font-weight: 800; cursor: pointer; }
 .editeur-note figure.photo-texte img { -webkit-user-drag: none; user-select: none; }
 .photo-attente { color: var(--texte-doux); font-style: italic; }
-.piece .placer { display: block; margin-top: 4px; border: 0; background: none; color: var(--corail-fonce); font: inherit; font-weight: 800; font-size: .8rem; cursor: pointer; }
+.piece .placer { display: block; margin-top: 4px; border: 0; background: none; color: var(--corail-texte); font: inherit; font-weight: 800; font-size: .8rem; cursor: pointer; }
 .piece .placer[hidden] { display: none; }
 .cases-note .texte-note { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cases-note .ligne-vide { height: .6em; }
 
 /* Notes : barre d'outils de l'éditeur (fixe sous l'en-tête) et mise en
    forme (titres, listes, citations, liens, cases). */
-.barre-note { position: sticky; top: 64px; z-index: 5; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; align-items: center;
+.barre-note { position: sticky; top: 64px; z-index: 5; display: flex; flex-wrap: wrap; gap: 2px; align-items: center;
   padding: 4px; margin-bottom: 8px; background: var(--carte); border: 1.5px solid var(--bordure); border-radius: var(--rayon-petit); box-shadow: var(--ombre); }
-.barre-note button { flex: none; min-width: 36px; height: 36px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--texte);
+.barre-note button { flex: none; min-width: 40px; height: 40px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--texte);
   font-size: .95rem; font-weight: 700; cursor: pointer; }
 .barre-note button:hover, .barre-note button:focus-visible { background: var(--fond); }
 .barre-note .sep { width: 1px; height: 22px; background: var(--bordure); margin: 0 2px; }
@@ -1842,7 +1875,7 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .editeur-note ul, .editeur-note ol, .contenu-note ul, .contenu-note ol { margin: 4px 0; padding-left: 1.4em; }
 .editeur-note blockquote, .contenu-note blockquote { margin: 6px 0; padding: 2px 12px; border-left: 4px solid var(--corail); color: var(--texte-doux); }
 .editeur-note hr, .contenu-note hr { border: 0; border-top: 2px solid var(--bordure); margin: 12px 0; }
-.editeur-note a, .contenu-note a, .note-texte a { color: var(--corail-fonce); text-decoration: underline; overflow-wrap: anywhere; }
+.editeur-note a, .contenu-note a, .note-texte a { color: var(--corail-texte); text-decoration: underline; overflow-wrap: anywhere; }
 .editeur-note code, .contenu-note code { background: var(--bordure); border-radius: 6px; padding: 0 4px; font-size: .9em; }
 .editeur-note .case-note { position: relative; padding-left: 30px; margin: 4px 0; min-height: 1.5em; }
 .editeur-note .case-note::before { content: ""; position: absolute; left: 2px; top: .2em; width: 18px; height: 18px; box-sizing: border-box;
@@ -1870,7 +1903,6 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .graphe.annee .g-p1 { fill: color-mix(in srgb, var(--corail) 40%, var(--carte)); background: color-mix(in srgb, var(--corail) 40%, var(--carte)); }
 .barre-mois .nom-cat small { color: var(--texte-doux); font-weight: 600; font-size: .75rem; }
 .graphe.annee .graphique { margin-bottom: 4px; }
-.graphique { touch-action: pan-y; cursor: crosshair; }
 .graphique .g-point.cache { display: none; }
 .graphique .g-repere { stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
 .graphique .g-actif { fill: var(--corail); stroke: var(--carte); stroke-width: 2; pointer-events: none; }
@@ -1921,7 +1953,7 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .rangee-element .crayon { width: 34px; height: 34px; flex: none; font-weight: 800; }
 .rappel-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .rappel-note .champ { margin: 0; flex: 1; min-width: 180px; }
-.note-rappel { font-weight: 800; color: var(--corail-fonce); }
+.note-rappel { font-weight: 800; color: var(--corail-texte); }
 .rangee-element.cochee input[name=texte] { text-decoration: line-through; color: var(--texte-doux); }
 .liste-objets.anciens .objet { opacity: .7; filter: grayscale(.6); }
 
@@ -2036,7 +2068,7 @@ details.partie[open] { padding-bottom: 16px; }
 .ligne-accueil .fleches { display: flex; gap: 4px; }
 .ligne-accueil .fleches .bouton { padding: 6px 10px; }
 @media (max-width: 360px) { .ligne-accueil .fleches .bouton { padding: 5px 7px; } .ligne-accueil .interrupteur .emoji { display: none; } }
-.lien-organiser { display: inline-block; margin-top: 14px; font-weight: 800; color: var(--corail); }
+.lien-organiser { display: inline-block; margin-top: 14px; font-weight: 800; color: var(--corail-texte); }
 .ligne-accueil .fleches .bouton:disabled { opacity: .3; cursor: default; }
 /* Budget : catégorie choisie d'après le libellé. */
 .cat-auto { display: block; margin: 4px 0 0; }
@@ -2073,3 +2105,82 @@ details.partie[open] { padding-bottom: 16px; }
 .texte-courriel { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; border-top: 1px solid var(--bordure); padding-top: 12px; }
 .images-courriel { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 .images-courriel img { display: block; max-width: 100%; height: auto; border-radius: var(--rayon-petit); }
+
+/* Courses, notes, recherche (11/12/2026) */
+/* Courses : « Les habituels », une rangée qui défile (un toucher ajoute),
+   repliable (état gardé par l'appareil, comme les rayons). */
+.habituels { margin: 0 0 12px; }
+.habituels > summary { cursor: pointer; font-weight: 800; font-size: .9rem; color: var(--texte-doux); padding: 4px 0; }
+.habituels .pilules-souvent { flex-wrap: nowrap; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.habituels .pilule { white-space: nowrap; }
+/* Notes : « Dupliquer » et son petit texte d'aide. */
+.dupliquer-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dupliquer-note .aide { margin: 0; flex: 1 1 180px; }
+
+/* Budget (11/12/2026) */
+/* Vues du budget (Le mois, Les prochains mois, L'année, Chercher) : sur
+   petit écran, elles passent à la ligne au lieu de sortir de l'écran. */
+.pilules.vues-budget { flex-wrap: wrap; overflow: visible; gap: 6px; }
+/* Nouvelle opération : « Jusqu'au » et « Date variable » seulement pour
+   une opération qui revient (cachés quand « Une seule fois » est choisi). */
+.revient-op:has(select[name=frequence] option[value=""]:checked) .si-revient { display: none; }
+/* Bouton « ⬇️ CSV » (mois affiché, recherche). */
+.export-csv { margin: 8px 0; text-align: right; }
+.reste .export-csv { text-align: center; margin-bottom: 0; }
+
+/* Hors ligne, glisser-déposer (11/12/2026) */
+/* Courses cochées sans réseau : la bande « Hors ligne : 3 changements à envoyer ». */
+.bande-hors-ligne { position: sticky; top: 0; z-index: 5; margin: 0 0 10px; padding: 8px 14px; border-radius: var(--rayon-petit);
+  background: var(--corail-doux); color: var(--texte); font-weight: 800; font-size: .9rem; text-align: center; }
+/* Poignée ⠿ (44 px) : seul endroit qui lance un glisser ; ailleurs le doigt fait défiler la page. */
+.poignee { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  margin: -4px 0; font-size: 1.3rem; line-height: 1; color: var(--texte-doux); cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.poignee:active { cursor: grabbing; }
+.en-glisse { position: relative; z-index: 2; background: var(--carte); border-radius: var(--rayon-petit); box-shadow: var(--ombre-forte); opacity: .95; }
+.ligne.etape .poignee, .ligne-accueil .poignee { margin-right: -8px; }
+.rangee-element .poignee { margin-left: -8px; }
+
+/* Agenda, urgence, tableau (11/12/2026) */
+/* Agenda : « Qui emmène ? » sur la ligne d'un événement. */
+.ligne.evt .conducteur { font-weight: 700; }
+/* Fiche urgence (pages/urgence/fiche.html) : gros numéros à toucher. */
+.urgence-numero b { flex-shrink: 0; min-width: 3.2rem; padding: 6px 8px; border-radius: var(--rayon-petit);
+  background: var(--corail-doux); color: var(--corail-fonce); font-size: 1.3rem; text-align: center; }
+.urgence-adresse { font-size: 1.15rem; font-weight: 700; margin: 0; }
+.urgence-enfant .quoi small { white-space: pre-wrap; }
+/* Impression : la fiche seule, sans barres ni boutons, en noir sur blanc. */
+@media print {
+  body { background: #fff; color: #000; }
+  .entete, .nav-bas, .toasts, .non-imprime, .titre-page .retour { display: none !important; }
+  main.conteneur { padding: 0; max-width: none; }
+  .urgence .carte { box-shadow: none; border: 1px solid #999; break-inside: avoid; }
+  .urgence-numero b { background: none; border: 1px solid #000; color: #000; }
+  .urgence a { color: #000; text-decoration: none; }
+  .urgence .appel { display: none; }
+}
+/* Tableau de cuisine (pages/tableau.html) : plein écran pour une tablette
+   posée, gros caractères ; ni en-tête ni barre du bas. */
+body:has(.tableau) { padding-bottom: 16px; }
+body:has(.tableau) .entete, body:has(.tableau) .nav-bas { display: none; }
+body:has(.tableau) main.conteneur { max-width: none; }
+.tableau { padding: 12px 8px; font-size: clamp(1.1rem, 1.6vw + .6rem, 1.7rem); }
+.tableau-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 1rem; }
+.tableau-sortir { color: var(--texte-doux); font-weight: 700; }
+.tableau-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; margin: 8px 0 20px; }
+.tableau-heure { font-size: 3.2em; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--corail-fonce); }
+.tableau-jour { font-size: 1.6em; font-weight: 800; }
+.tableau-blocs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr)); gap: 16px; }
+.tableau-bloc { background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 16px 20px; }
+.tableau-bloc h2 { font-size: 1.2em; margin-bottom: 10px; }
+.tableau-bloc h3 { font-size: 1em; margin: 10px 0 4px; color: var(--texte-doux); }
+.tableau-large { grid-column: 1 / -1; }
+.tableau-ligne { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--bordure); }
+.tableau-ligne:first-of-type { border-top: 0; }
+.tableau-ligne .quoi { flex: 1; min-width: 0; font-weight: 700; }
+.tableau-ligne .quoi small { display: block; font-size: .75em; font-weight: 600; color: var(--texte-doux); }
+.tableau-quand { flex-shrink: 0; min-width: 4.2em; font-weight: 800; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.tableau-ligne .pastille { font-size: .7em; }
+.tableau-produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
+.tableau-produits small { color: var(--texte-doux); font-weight: 600; }
+.tableau-rien, .tableau-vide { color: var(--texte-doux); font-weight: 600; margin: 4px 0; }

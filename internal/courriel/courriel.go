@@ -38,7 +38,9 @@ const (
 	texteMax      = 100_000  // caractères de texte montrés
 	profondeurMax = 6        // parties imbriquées
 	piecesMax     = 50
-	imageMin      = 16 // pixels : plus petit, une image est un « espaceur » ou un mouchard
+	partiesMax    = 500       // parties parcourues : au-delà, le reste est ignoré
+	entetesMax    = 256 << 10 // octets d'en-têtes du message
+	imageMin      = 16        // pixels : plus petit, une image est un « espaceur » ou un mouchard
 )
 
 // Piece : un fichier joint au message (ou une image placée dans son texte).
@@ -68,11 +70,23 @@ func EstImage(typ string) bool { return typesImages[typ] != "" }
 // ErrIntrouvable : pas de pièce à ce rang.
 var ErrIntrouvable = errors.New("pièce introuvable")
 
+// places : deux messages lus à la fois au plus, pour tout le serveur
+// (comme photo.Decoder) : des ouvertures en même temps ne s'additionnent
+// pas en mémoire. Extraire envoie la pièce en gardant sa place : c'est
+// borné par le délai d'écriture du serveur (60 s).
+var places = make(chan struct{}, 2)
+
+func prendrePlace() func() {
+	places <- struct{}{}
+	return func() { <-places }
+}
+
 // Lire : le message, depuis le fichier .eml.
 func Lire(r io.Reader) (Message, error) {
+	defer prendrePlace()()
 	var m Message
 	lr := &io.LimitedReader{R: r, N: lectureMax}
-	msg, err := mail.ReadMessage(lr)
+	msg, err := lireEntetes(lr)
 	if err != nil {
 		return m, err
 	}
@@ -123,7 +137,8 @@ func Lire(r io.Reader) (Message, error) {
 
 // Extraire : la pièce de rang num, décodée, passée à f (lue en flux).
 func Extraire(r io.Reader, num int, f func(p Piece, corps io.Reader) error) error {
-	msg, err := mail.ReadMessage(&io.LimitedReader{R: r, N: lectureMax})
+	defer prendrePlace()()
+	msg, err := lireEntetes(&io.LimitedReader{R: r, N: lectureMax})
 	if err != nil {
 		return err
 	}
@@ -145,6 +160,23 @@ func Extraire(r io.Reader, num int, f func(p Piece, corps io.Reader) error) erro
 	return errF
 }
 
+// ErrEntetes : en-têtes du message trop longs (fichier piégé).
+var ErrEntetes = errors.New("en-têtes du message trop longs")
+
+// lireEntetes : comme mail.ReadMessage, mais avec 256 Kio d'en-têtes au
+// plus. mail.ReadMessage les garde tous en mémoire, sans limite : un
+// fichier de 10 Mo fait d'en-têtes prenait plus de 130 Mo (conteneur tué).
+func lireEntetes(r io.Reader) (*mail.Message, error) {
+	br := bufio.NewReaderSize(r, entetesMax)
+	debut, _ := br.Peek(entetesMax)
+	// La ligne vide qui sépare les en-têtes du texte doit être dans les
+	// 256 premiers Kio.
+	if len(debut) == entetesMax && !bytes.Contains(debut, []byte("\n\n")) && !bytes.Contains(debut, []byte("\n\r\n")) {
+		return nil, ErrEntetes
+	}
+	return mail.ReadMessage(br)
+}
+
 // assezGrande : une image de plus de 16 × 16 pixels (WebP : on ne sait
 // pas lire sa taille, gardée).
 func assezGrande(r io.Reader) bool {
@@ -159,6 +191,7 @@ type lecteur struct {
 	texte, html     string
 	vuTexte, vuHTML bool
 	num             int
+	parties         int // parties parcourues (partiesMax au plus)
 	fini            bool
 	// piece : appelée pour chaque pièce (corps décodé) ; true : arrêter.
 	piece func(p Piece, corps io.Reader) bool
@@ -168,6 +201,13 @@ type lecteur struct {
 // joint, ou plusieurs parties (multipart/...).
 func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int) {
 	if l.fini {
+		return
+	}
+	// Un message à des milliers de parties coûtait du processeur et de la
+	// mémoire à chaque ouverture : le reste est ignoré (même ordre pour
+	// Lire et Extraire, les rangs ne changent pas).
+	if l.parties++; l.parties > partiesMax {
+		l.fini = true
 		return
 	}
 	get := func(k string) string {

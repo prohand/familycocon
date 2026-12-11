@@ -81,6 +81,8 @@ var sectionsExport = []sectionExport{
 		return q.ExportNotes(ctx, donnees.ExportNotesParams{FamilleID: famille, AuteurID: sql.NullInt64{Int64: membre, Valid: true}})
 	}},
 	s("contacts", (*donnees.Queries).ExportContacts),
+	s("urgence", (*donnees.Queries).ExportUrgence),
+	s("urgence_sante", (*donnees.Queries).ExportUrgenceSante),
 	s("cartes_fidelite", (*donnees.Queries).ExportCartes),
 	s("vehicules", (*donnees.Queries).ExportVehicules),
 	s("animaux", (*donnees.Queries).ExportAnimaux),

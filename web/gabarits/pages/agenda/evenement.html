@@ -41,6 +41,15 @@
     </div>
   </fieldset>
 
+  {{/* « Qui emmène ? » : un parent, facultatif. */}}
+  {{if .Adultes}}
+  <label class="champ"><span>🚗 Qui emmène ? (facultatif)</span>
+    <select name="conducteur">
+      <option value="">Personne de choisi</option>
+      {{- range .Adultes}}<option value="{{.ID}}"{{if and $.Donnees.Evt.ConducteurID.Valid (eq .ID $.Donnees.Evt.ConducteurID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}
+    </select></label>
+  {{end}}
+
   {{if .Contacts}}
   <label class="champ"><span>👤 Avec (contacts du carnet, plusieurs possibles)</span>
     <select name="contacts" multiple size="4">
@@ -70,7 +79,7 @@
     <select name="rappel_avant">
       {{- range .ChoixAvant}}<option value="{{.Cle}}"{{if eq .Cle $.Donnees.Evt.RappelAvant}} selected{{end}}>{{.Nom}}</option>{{end}}
     </select></label>
-  <p class="aide">Une notification à tous (« Rappels »). Sans heure (toute la journée) : la veille à 18 h seulement.</p>
+  <p class="aide">Une notification à tous (« Rappels ») ; celui qui emmène reçoit la sienne. Sans heure (toute la journée) : la veille à 18 h seulement.</p>
   <label class="champ"><span>Où ? (facultatif)</span><input name="lieu" value="{{.Evt.Lieu}}" maxlength="80"></label>
   <label class="champ"><span>Note (facultatif)</span><textarea name="note" rows="3" maxlength="500" data-riche>{{.Evt.Note}}</textarea><template data-editeur-contenu>{{richeEdition .Evt.Note}}</template></label>
   {{if .Modifiable}}<div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button></div>{{end}}

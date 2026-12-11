@@ -151,8 +151,8 @@ func (q *Queries) ContactsDesEvenements(ctx context.Context, evenements []int64)
 }
 
 const creerEvenement = `-- name: CreerEvenement :one
-INSERT INTO evenements (famille_id, titre, lieu, note, debut, fin, journee, repetition, repetition_fin, rappel, rappel_avant, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant
+INSERT INTO evenements (famille_id, titre, lieu, note, debut, fin, journee, repetition, repetition_fin, rappel, rappel_avant, conducteur_id, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id
 `
 
 type CreerEvenementParams struct {
@@ -167,6 +167,7 @@ type CreerEvenementParams struct {
 	RepetitionFin string
 	Rappel        int64
 	RappelAvant   string
+	ConducteurID  sql.NullInt64
 	CreePar       sql.NullInt64
 	CreeLe        int64
 }
@@ -184,6 +185,7 @@ func (q *Queries) CreerEvenement(ctx context.Context, arg CreerEvenementParams) 
 		arg.RepetitionFin,
 		arg.Rappel,
 		arg.RappelAvant,
+		arg.ConducteurID,
 		arg.CreePar,
 		arg.CreeLe,
 	)
@@ -203,12 +205,13 @@ func (q *Queries) CreerEvenement(ctx context.Context, arg CreerEvenementParams) 
 		&i.RepetitionFin,
 		&i.Rappel,
 		&i.RappelAvant,
+		&i.ConducteurID,
 	)
 	return i, err
 }
 
 const evenementParID = `-- name: EvenementParID :one
-SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant FROM evenements WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id FROM evenements WHERE id = ? AND famille_id = ?
 `
 
 type EvenementParIDParams struct {
@@ -234,13 +237,14 @@ func (q *Queries) EvenementParID(ctx context.Context, arg EvenementParIDParams) 
 		&i.RepetitionFin,
 		&i.Rappel,
 		&i.RappelAvant,
+		&i.ConducteurID,
 	)
 	return i, err
 }
 
 const evenementsPeriode = `-- name: EvenementsPeriode :many
 
-SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant FROM evenements
+SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id FROM evenements
 WHERE famille_id = ?1 AND debut < ?2
   AND (fin >= ?3
        OR (repetition <> '' AND (repetition_fin = '' OR repetition_fin >= ?4)))
@@ -284,6 +288,7 @@ func (q *Queries) EvenementsPeriode(ctx context.Context, arg EvenementsPeriodePa
 			&i.RepetitionFin,
 			&i.Rappel,
 			&i.RappelAvant,
+			&i.ConducteurID,
 		); err != nil {
 			return nil, err
 		}
@@ -299,7 +304,7 @@ func (q *Queries) EvenementsPeriode(ctx context.Context, arg EvenementsPeriodePa
 }
 
 const evenementsRappelAvant = `-- name: EvenementsRappelAvant :many
-SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant FROM evenements
+SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id FROM evenements
 WHERE famille_id = ?1 AND rappel_avant <> '' AND debut < ?2
   AND (fin >= ?3
        OR (repetition <> '' AND (repetition_fin = '' OR repetition_fin >= ?4)))
@@ -343,6 +348,7 @@ func (q *Queries) EvenementsRappelAvant(ctx context.Context, arg EvenementsRappe
 			&i.RepetitionFin,
 			&i.Rappel,
 			&i.RappelAvant,
+			&i.ConducteurID,
 		); err != nil {
 			return nil, err
 		}
@@ -486,7 +492,7 @@ func (q *Queries) FamillesRappelAvant(ctx context.Context) ([]FamillesRappelAvan
 }
 
 const foisModifieesPeriode = `-- name: FoisModifieesPeriode :many
-SELECT evenements.id, evenements.famille_id, evenements.titre, evenements.lieu, evenements.note, evenements.debut, evenements.fin, evenements.journee, evenements.repetition, evenements.cree_par, evenements.cree_le, evenements.repetition_fin, evenements.rappel, evenements.rappel_avant, x.jour, x.nouveau_debut, x.nouveau_fin, x.nouvelle_journee, x.nouveau_titre, x.nouveau_lieu
+SELECT evenements.id, evenements.famille_id, evenements.titre, evenements.lieu, evenements.note, evenements.debut, evenements.fin, evenements.journee, evenements.repetition, evenements.cree_par, evenements.cree_le, evenements.repetition_fin, evenements.rappel, evenements.rappel_avant, evenements.conducteur_id, x.jour, x.nouveau_debut, x.nouveau_fin, x.nouvelle_journee, x.nouveau_titre, x.nouveau_lieu
 FROM evenements_exceptions x JOIN evenements ON evenements.id = x.evenement_id
 WHERE evenements.famille_id = ?1 AND evenements.repetition <> '' AND x.modifiee = 1
   AND x.nouveau_debut < ?2 AND x.nouveau_fin >= ?3
@@ -535,6 +541,7 @@ func (q *Queries) FoisModifieesPeriode(ctx context.Context, arg FoisModifieesPer
 			&i.Evenement.RepetitionFin,
 			&i.Evenement.Rappel,
 			&i.Evenement.RappelAvant,
+			&i.Evenement.ConducteurID,
 			&i.Jour,
 			&i.NouveauDebut,
 			&i.NouveauFin,
@@ -590,6 +597,21 @@ func (q *Queries) IcalParEmpreinte(ctx context.Context, empreinte []byte) (IcalP
 	return i, err
 }
 
+const libererConducteur = `-- name: LibererConducteur :exec
+UPDATE evenements SET conducteur_id = NULL WHERE famille_id = ? AND conducteur_id = ?
+`
+
+type LibererConducteurParams struct {
+	FamilleID    int64
+	ConducteurID sql.NullInt64
+}
+
+// Un membre quitte la famille : il n'emmene plus personne.
+func (q *Queries) LibererConducteur(ctx context.Context, arg LibererConducteurParams) error {
+	_, err := q.db.ExecContext(ctx, libererConducteur, arg.FamilleID, arg.ConducteurID)
+	return err
+}
+
 const marquerRappelAvant = `-- name: MarquerRappelAvant :execrows
 INSERT INTO evenements_rappels (evenement_id, debut, envoye_le) VALUES (?, ?, ?)
 ON CONFLICT (evenement_id, debut) DO NOTHING
@@ -611,7 +633,7 @@ func (q *Queries) MarquerRappelAvant(ctx context.Context, arg MarquerRappelAvant
 }
 
 const modifierEvenement = `-- name: ModifierEvenement :exec
-UPDATE evenements SET titre = ?, lieu = ?, note = ?, debut = ?, fin = ?, journee = ?, repetition = ?, repetition_fin = ?, rappel = ?, rappel_avant = ?
+UPDATE evenements SET titre = ?, lieu = ?, note = ?, debut = ?, fin = ?, journee = ?, repetition = ?, repetition_fin = ?, rappel = ?, rappel_avant = ?, conducteur_id = ?
 WHERE id = ? AND famille_id = ?
 `
 
@@ -626,6 +648,7 @@ type ModifierEvenementParams struct {
 	RepetitionFin string
 	Rappel        int64
 	RappelAvant   string
+	ConducteurID  sql.NullInt64
 	ID            int64
 	FamilleID     int64
 }
@@ -642,6 +665,7 @@ func (q *Queries) ModifierEvenement(ctx context.Context, arg ModifierEvenementPa
 		arg.RepetitionFin,
 		arg.Rappel,
 		arg.RappelAvant,
+		arg.ConducteurID,
 		arg.ID,
 		arg.FamilleID,
 	)

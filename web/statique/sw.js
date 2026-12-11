@@ -3,8 +3,11 @@
 //     changent jamais à adresse égale ;
 //   - pages : toujours le réseau (données à jour) ; sans réseau, une page
 //     « hors ligne » ;
-//   - liste de courses : la dernière ouverte est gardée, pour la lire au
-//     magasin sans réseau (cache vidé à la déconnexion, par app.js) ;
+//   - liste de courses : la dernière ouverte est gardée, pour la lire et la
+//     cocher au magasin sans réseau (cache vidé à la déconnexion, par
+//     app.js ; les produits cochés hors ligne attendent dans app.js) ;
+//   - fiche urgence (/urgence) : gardée de la même façon, pour la lire
+//     sans réseau (la baby-sitter, une coupure) ;
 //   - notifications push : affichées, et un toucher ouvre la bonne page.
 "use strict";
 // Le serveur remplace ce nom par la version des fichiers : à chaque mise à
@@ -13,6 +16,7 @@ const CACHE = "familycocon-1";
 // Pages gardées pour une lecture sans réseau (la liste de courses).
 const PAGES = "familycocon-pages";
 const LISTE = /^\/courses\/liste\/\d+$/;
+const URGENCE = "/urgence";
 // Adresse (jamais demandée au serveur) où la page visée par une notification
 // est gardée pour app.js.
 const CIBLE = "/__cible-notification";
@@ -58,25 +62,44 @@ self.addEventListener("fetch", function (e) {
     }));
     return;
   }
+  // Liste ouverte par un lien htmx (hx-boost : page complète) ou relue par
+  // app.js pour garder une copie à jour (« X-Hors-Ligne: garder ») : gardée
+  // comme une page ouverte directement.
+  if (LISTE.test(url.pathname) && (req.headers.get("HX-Boosted") === "true" || req.headers.get("X-Hors-Ligne") === "garder")) {
+    e.respondWith(fetch(req).then(function (rep) {
+      if (rep.ok && !rep.redirected) garderListe(url.pathname, rep);
+      return rep;
+    }));
+    return;
+  }
   if (req.mode === "navigate") {
     const courses = LISTE.test(url.pathname) || url.pathname === "/courses";
+    const urgence = url.pathname === URGENCE;
     e.respondWith(fetch(req).then(function (rep) {
       // Liste de courses ouverte : une copie est gardée (aussi sous /courses,
       // l'adresse de la barre du bas).
-      if (rep.ok && !rep.redirected && LISTE.test(url.pathname)) {
-        const copie = rep.clone(), copie2 = rep.clone();
-        caches.open(PAGES).then(function (c) {
-          c.put(url.pathname, copie);
-          c.put("/courses", copie2);
-        });
+      if (rep.ok && !rep.redirected && LISTE.test(url.pathname)) garderListe(url.pathname, rep);
+      // Fiche urgence ouverte : une copie est gardée.
+      if (rep.ok && !rep.redirected && urgence) {
+        const copieUrgence = rep.clone();
+        caches.open(PAGES).then(function (c) { c.put(URGENCE, copieUrgence); });
       }
       return rep;
     }).catch(function () {
-      const secours = courses ? caches.open(PAGES).then(function (c) { return c.match(url.pathname); }) : Promise.resolve(null);
+      const secours = (courses || urgence) ? caches.open(PAGES).then(function (c) { return c.match(url.pathname); }) : Promise.resolve(null);
       return secours.then(function (r) { return r || caches.match("/hors-ligne"); });
     }));
   }
 });
+
+// Une copie de la liste de courses, sous son adresse et sous /courses.
+function garderListe(chemin, rep) {
+  const copie = rep.clone(), copie2 = rep.clone();
+  caches.open(PAGES).then(function (c) {
+    c.put(chemin, copie);
+    c.put("/courses", copie2);
+  });
+}
 
 self.addEventListener("push", function (e) {
   let d = {};

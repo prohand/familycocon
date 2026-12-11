@@ -54,6 +54,12 @@
 | Visionneuse des pièces jointes (PDF.js, images, « ✕ Fermer ») ; courriels .eml acceptés et lisibles (SPEC « Visionneuse des pièces jointes », v0.9.32) | **fait** (PDF essayé sur iPhone par l'utilisateur) |
 | Courriels .eml : images montrées, fichiers du message téléchargeables (SPEC « Courriels .eml : images ») | **fait** (tests ; essai Chromium en iPhone simulé ; à essayer sur iPhone) |
 | Modules choisis pour chaque enfant (page Famille ; SPEC « Modules choisis pour chaque enfant ») | **fait** (tests ; essai Chromium) |
+| Revue de sécurité du 11/12/2026 : Go 1.27.5, courriels .eml piégés, formulaires de création, PDF de trop de pages (SPEC « Revue de sécurité (11/12/2026) ») | **fait** (tests) |
+| Design : contrastes, focus clavier, zones à toucher, pilules, CSS dédoublonné (SPEC « Design : contrastes et zones à toucher ») | **fait** (captures Chromium, clair et sombre) |
+| Courses « Les habituels », dupliquer une note, recherche (abonnements, enfants) | **fait** (tests) |
+| Budget : catégorie devinée, export CSV, formulaire réordonné | **fait** (tests ; à essayer dans le navigateur) |
+| Courses cochées sans réseau ; glisser-déposer (listes, étapes, accueil) | **fait** (tests ; essai Chromium, doigt simulé) |
+| Agenda « Qui emmène ? », résumé de la semaine, fiche urgence, tableau de cuisine | **fait** (tests ; essai Chromium) |
 
 ## Mesures
 
@@ -70,6 +76,7 @@
 | 24/11/2026 | v0.9.12+ (catégories, pièces jointes, tâches privées, rappels) | 19,6 Mo (amd64, `-s -w`) | non remesurée (pas de Docker ici) | 40 Mio (RSS) au démarrage sur une base neuve, contre 33 pour v0.7.0 (plus de gabarits et de requêtes) | 42 Mio après 200 pages de connexion ; un envoi de pièce jointe est écrit sur le disque au fil de la lecture (jamais gardé en mémoire) |
 | 28/11/2026 | revue de sécurité (v0.9.26+) | 21,6 Mo (amd64, `-s -w`) | non remesurée (pas de Docker ici) | 43 Mio (RSS) au démarrage sur une base neuve, contre 40 pour v0.9.12 (modules ajoutés depuis) | 44 Mio après 100 pages de connexion ; une image refusée ne prend plus de mémoire (en-tête lu seulement) |
 | 01/12/2026 | visionneuse PDF.js, courriels .eml (v0.9.32) | 22,4 Mo (amd64, `-s -w`), +0,7 Mo : PDF.js compressé, servi depuis le binaire sans être chargé en mémoire | non remesurée (pas de Docker ici) | 45 Mio (RSS) après 50 pages, base neuve | PDF de 3 pages affiché en ~1 s dans Chromium (iPhone simulé) |
+| 11/12/2026 | revue du 11/12 + 10 fonctions (v0.10) | 22,7 Mo (amd64, `-s -w`), +0,3 Mo | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, base neuve | 50 Mio après 4 parcours de toutes les pages |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -98,6 +105,7 @@ réussis à chaque étape (le build multi-arch passe sans émulation).
 
 ## Idées pour la suite
 
-- Glisser-déposer pour réordonner les listes ; listes de courses « modèles ».
-- Export du budget (CSV) (l'export JSON de toute la famille existe).
+- Listes de courses « modèles ».
 - Sauvegardes distantes (rclone, SFTP) comme dans mirador-stack.
+- Abonnement à un agenda externe (.ics de l'école) ; import d'un relevé bancaire CSV.
+- Échelle unique des tailles de police ; un conducteur différent pour une seule fois d'un événement.

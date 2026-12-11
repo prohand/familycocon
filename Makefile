@@ -7,7 +7,7 @@
 #   make binaires  binaires statiques linux/amd64 et linux/arm64 dans dist/
 #   make image     image Docker locale (architecture de la machine)
 
-export GOTOOLCHAIN := go1.27.4
+export GOTOOLCHAIN := go1.27.5
 # sqlc : surchargeable (make verif SQLC=~/outils/sqlc), comme le fait la CI.
 SQLC ?= go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 VERSION ?= dev

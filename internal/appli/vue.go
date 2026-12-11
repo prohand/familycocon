@@ -20,6 +20,17 @@ type ModuleDef struct {
 	// Notifie : le module envoie des notifications (Publier avec un texte) ;
 	// seuls ceux-là ont un interrupteur dans Moi › Notifications.
 	Notifie bool
+	// Court : nom court pour la barre du bas (une seule ligne sur un
+	// téléphone) ; vide : Nom.
+	Court string
+}
+
+// NomCourt : le nom montré dans la barre du bas.
+func (m ModuleDef) NomCourt() string {
+	if m.Court != "" {
+		return m.Court
+	}
+	return m.Nom
 }
 
 // Catalogue : tous les modules, dans l'ordre de l'accueil.
@@ -30,12 +41,12 @@ var Catalogue = []ModuleDef{
 	{Cle: "menus", Nom: "Menus", Emoji: "🍽️", URL: "/menus", Notifie: true},
 	{Cle: "budget", Nom: "Budget", Emoji: "💶", URL: "/budget", Parents: true},
 	{Cle: "abonnements", Nom: "Abonnements", Emoji: "📺", URL: "/abonnements", Parents: true},
-	{Cle: "enfants", Nom: "Espace enfants", Emoji: "⭐", URL: "/enfants", Notifie: true},
+	{Cle: "enfants", Nom: "Espace enfants", Court: "Étoiles", Emoji: "⭐", URL: "/enfants", Notifie: true},
 	{Cle: "notes", Nom: "Notes", Emoji: "📝", URL: "/notes", Notifie: true},
 	{Cle: "contacts", Nom: "Contacts", Emoji: "👥", URL: "/contacts"},
 	{Cle: "anniversaires", Nom: "Anniversaires", Emoji: "🎂", URL: "/anniversaires"},
 	{Cle: "adresses", Nom: "Adresses", Emoji: "📇", URL: "/adresses"},
-	{Cle: "fidelite", Nom: "Cartes de fidélité", Emoji: EmojiFidelite, URL: "/fidelite"},
+	{Cle: "fidelite", Nom: "Cartes de fidélité", Court: "Cartes", Emoji: EmojiFidelite, URL: "/fidelite"},
 	{Cle: "vehicules", Nom: "Véhicules", Emoji: "🚗", URL: "/vehicules", Parents: true},
 	{Cle: "animaux", Nom: "Animaux", Emoji: "🐾", URL: "/animaux"},
 	{Cle: "prestataires", Nom: "Prestataires", Emoji: "🧰", URL: "/prestataires"},
@@ -68,6 +79,15 @@ type Raccourci struct {
 	Nom   string
 	Emoji string
 	URL   string
+}
+
+// NomCourt : le nom montré dans la barre du bas (nom court du module s'il
+// en a un : « Étoiles » plutôt que « Espace enfants » sur deux lignes).
+func (r Raccourci) NomCourt() string {
+	if m, ok := ModuleParCle(r.Cle); ok {
+		return m.NomCourt()
+	}
+	return r.Nom
 }
 
 // raccourcisFixes : pages qui ne sont pas des modules.
