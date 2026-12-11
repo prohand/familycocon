@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/boombuler/barcode v1.1.1
 	golang.org/x/crypto v0.59.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 	rsc.io/qr v0.2.0
 )
 
