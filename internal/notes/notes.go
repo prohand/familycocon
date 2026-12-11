@@ -49,6 +49,7 @@ func Brancher(a *appli.App) {
 	a.Route("GET /notes/photos/{id}", mod, appli.Membre, m.photo)
 	a.Route("POST /notes/photos/{id}/supprimer", mod, appli.Membre, m.supprimerPhoto)
 	a.Route("POST /notes/{id}/supprimer", mod, appli.Membre, m.supprimer)
+	a.Route("POST /notes/{id}/dupliquer", mod, appli.Membre, m.dupliquer)
 	m.routesRangement()
 	// Pièces jointes : vues par ceux qui voient la note, ajoutées par ceux
 	// qui peuvent la modifier.

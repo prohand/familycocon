@@ -9,7 +9,9 @@
   <input type="search" name="q" value="{{.Q}}" placeholder="Ex. : dentiste, pain, Léo…" maxlength="60" aria-label="Texte à chercher" autofocus>
   <button class="bouton">Chercher</button>
 </form>
-{{if .Q}}
+{{if .Court}}
+<div class="carte vide bloc"><span class="emoji">✍️</span>Tapez au moins 2 lettres.</div>
+{{else if .Q}}
 {{- range .Groupes}}
 <section class="bloc">
   <div class="section-titre"><h2>{{emoji .Module.Emoji}} {{.Module.Nom}}</h2><a href="{{.Module.URL}}">Ouvrir ›</a></div>

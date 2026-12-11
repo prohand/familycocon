@@ -241,3 +241,33 @@ func TestAbonnementCommunJamaisPrive(t *testing.T) {
 		t.Fatal("abonnement privé revenu au commun : Marie ne le voit pas")
 	}
 }
+
+// Recherche globale : les abonnements que ce parent voit (pas les privés
+// de l'autre parent) ; rien pour un enfant.
+func TestChercherAbonnements(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	paul := essai.Parent(t, srv, marie, "Paul")
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	jour := essai.Maintenant().AddDate(0, 0, 5).Format("2006-01-02")
+	marie.Get("/abonnements/nouveau")
+	marie.Post("/abonnements", map[string]string{"nom": "Netflix", "emoji": "📺", "montant": "13,49", "frequence": "mois", "prochain": jour, "categorie": "abonnements"})
+	marie.Post("/abonnements", map[string]string{"nom": "Assurance", "montant": "120", "frequence": "annee", "prochain": jour, "notes": "contrat n° 42, Télé-assistance"})
+	paul.Get("/abonnements/nouveau")
+	paul.Post("/abonnements", map[string]string{"nom": "Télé foot", "montant": "20", "frequence": "mois", "prochain": jour, "categorie": "abonnements", "prive": "1"})
+
+	// « tele » : sans accent ni majuscule, dans le nom ou les notes.
+	_, p := marie.Get("/chercher?q=tele")
+	if !strings.Contains(p, "Assurance") || strings.Contains(p, "Télé foot") {
+		t.Fatalf("recherche de Marie :\n%s", p)
+	}
+	if _, p = paul.Get("/chercher?q=tele"); !strings.Contains(p, "Télé foot") || !strings.Contains(p, "Assurance") || !strings.Contains(p, "privé") {
+		t.Fatalf("recherche de Paul :\n%s", p)
+	}
+	if _, p = marie.Get("/chercher?q=netflix"); !strings.Contains(p, `href="/abonnements/`) || !strings.Contains(p, "13,49") {
+		t.Fatalf("Netflix introuvable :\n%s", p)
+	}
+	if _, p = lea.Get("/chercher?q=netflix"); strings.Contains(p, "Netflix") || strings.Contains(p, `href="/abonnements/`) {
+		t.Fatalf("abonnement trouvé par un enfant :\n%s", p)
+	}
+}
