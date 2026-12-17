@@ -195,3 +195,22 @@ func TestVCardPiege(t *testing.T) {
 		t.Fatalf("injection :\n%q", v)
 	}
 }
+
+// Fichiers venus d'autres logiciels : BOM UTF-8 en tête (Windows), types
+// entre guillemets (vCard 4), carte sans FN avec un N d'un seul morceau.
+func TestVCardVariantes(t *testing.T) {
+	vcf := "\ufeffBEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jean Martin\r\nTEL;TYPE=\"work,voice\":01 02 03 04 05\r\n" +
+		"TEL;TYPE=\"home\":02 00 00 00 00\r\nTEL;TYPE=\"cell\":06 00 00 00 00\r\nEND:VCARD\r\n" +
+		"BEGIN:VCARD\r\nVERSION:3.0\r\nN:Dupont\r\nEND:VCARD\r\n"
+	cartes, err := lireVCards(context.Background(), strings.NewReader(vcf))
+	if err != nil || len(cartes) != 2 {
+		t.Fatalf("%d cartes, %v : %+v", len(cartes), err, cartes)
+	}
+	j := cartes[0]
+	if j.nom != "Jean Martin" || j.travail != "01 02 03 04 05" || j.fixe != "02 00 00 00 00" || j.tel != "06 00 00 00 00" {
+		t.Errorf("vCard 4 : %+v", j)
+	}
+	if cartes[1].nom != "Dupont" {
+		t.Errorf("N seul : %+v", cartes[1])
+	}
+}

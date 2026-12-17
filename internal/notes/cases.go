@@ -40,6 +40,19 @@ func Cases(texte string) []CaseNote {
 	return out
 }
 
+// memeCase : vrai si la ligne i du texte est la case « avant » (même retrait,
+// même texte). L'état coché n'est pas comparé : deux personnes qui cochent
+// la même case en même temps ne se gênent pas.
+func memeCase(texte string, i int, avant string) bool {
+	lignes := strings.Split(texte, "\n")
+	if i < 0 || i >= len(lignes) {
+		return false
+	}
+	p1, t1, _, ok1 := lireCase(strings.TrimRight(lignes[i], "\r"))
+	p2, t2, _, ok2 := lireCase(strings.TrimRight(avant, "\r"))
+	return ok1 && ok2 && p1 == p2 && t1 == t2
+}
+
 // basculer : le texte avec la case de la ligne i dans l'état voulu (ok =
 // faux si la ligne n'est pas une case).
 func basculer(texte string, i int, cochee bool) (string, bool) {
@@ -222,6 +235,13 @@ func (m *Module) cocher(w http.ResponseWriter, r *http.Request, c *appli.Context
 	i, err := strconv.Atoi(r.PostFormValue("ligne"))
 	if err != nil {
 		m.a.Echec(w, r, http.StatusBadRequest, "Case inconnue.")
+		return
+	}
+	// « avant » : la ligne telle qu'elle était à l'écran. Si quelqu'un a
+	// retiré ou changé une ligne entre-temps, le numéro ne désigne plus la
+	// même case : on prévient au lieu de cocher la mauvaise.
+	if avant, fourni := r.PostForm["avant"]; fourni && !memeCase(n.Texte, i, avant[0]) {
+		m.a.Echec(w, r, http.StatusConflict, "La note vient de changer : rechargez la page.")
 		return
 	}
 	nouveau, ok := basculer(n.Texte, i, r.PostFormValue("cochee") == "1")

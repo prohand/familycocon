@@ -125,3 +125,44 @@ func TestOrdreEtapes(t *testing.T) {
 		t.Fatalf("ordre touché par un envoi refusé : %s", got)
 	}
 }
+
+// Rangement avec une étape faite (qu'on ne glisse pas) : chaque rang reste
+// unique ; décochée, l'étape ne revient pas en tête.
+func TestOrdreEtapesAvecFaite(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/projets/nouveau")
+	_, page := marie.Post("/projets", map[string]string{"nom": "Jardin"})
+	id := essai.Trouver(t, page, `action="/projets/(\d+)/etapes"`)
+	for _, x := range []string{"Bêcher", "Semer", "Arroser"} {
+		marie.Post("/projets/"+id+"/etapes", map[string]string{"texte": x})
+	}
+	ids := map[string]string{}
+	rows, err := a.DB.Query(`SELECT id, texte FROM projet_etapes WHERE projet_id = ?`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var i, x string
+		_ = rows.Scan(&i, &x)
+		ids[x] = i
+	}
+	_ = rows.Close()
+	// Bêcher est faite ; on range les deux autres (Arroser avant Semer).
+	marie.Post("/projets/etapes/"+ids["Bêcher"]+"/cocher", map[string]string{"faite": "1"})
+	if code, _ := marie.Post("/projets/"+id+"/etapes/ordre", map[string]string{"ordre": ids["Arroser"] + "," + ids["Semer"]}); code != 200 {
+		t.Fatalf("ordre : %d", code)
+	}
+	var doublons, rangFaite int
+	_ = a.DB.QueryRow(`SELECT count(*) - count(DISTINCT rang) FROM projet_etapes WHERE projet_id = ?`, id).Scan(&doublons)
+	_ = a.DB.QueryRow(`SELECT rang FROM projet_etapes WHERE id = ?`, ids["Bêcher"]).Scan(&rangFaite)
+	if doublons != 0 || rangFaite != 3 {
+		t.Fatalf("rangs en double : %d, rang de l'étape faite : %d", doublons, rangFaite)
+	}
+	// Décochée, elle va après les autres.
+	marie.Post("/projets/etapes/"+ids["Bêcher"]+"/cocher", map[string]string{"faite": "0"})
+	_, p := marie.Get("/projets/" + id)
+	if !(strings.Index(p, "Fait : Arroser") < strings.Index(p, "Fait : Semer") && strings.Index(p, "Fait : Semer") < strings.Index(p, "Fait : Bêcher")) {
+		t.Fatalf("ordre après décochage :\n%s", p)
+	}
+}

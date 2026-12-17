@@ -72,8 +72,17 @@ func TestNotesPartageesEtPrivees(t *testing.T) {
 	// Épingler / désépingler (htmx).
 	marie.Get("/notes")
 	marie.Htmx = true
-	if _, frag := marie.Post("/notes/"+idWifi+"/epingler", nil); strings.Contains(frag, "Épinglées") {
+	if _, frag := marie.Post("/notes/"+idWifi+"/epingler", map[string]string{"epinglee": "0"}); strings.Contains(frag, "Épinglées") {
 		t.Fatal("désépinglage sans effet")
+	}
+	// Double toucher : l'état voulu est envoyé, la note reste désépinglée.
+	if _, frag := marie.Post("/notes/"+idWifi+"/epingler", map[string]string{"epinglee": "0"}); strings.Contains(frag, "Épinglées") {
+		t.Fatal("double toucher : la note est revenue épinglée")
+	}
+	// Épingler deux fois : elle reste épinglée ; le bouton demande ensuite de désépingler.
+	marie.Post("/notes/"+idWifi+"/epingler", map[string]string{"epinglee": "1"})
+	if _, frag := marie.Post("/notes/"+idWifi+"/epingler", map[string]string{"epinglee": "1"}); !strings.Contains(frag, "Épinglées") || !strings.Contains(frag, `{"epinglee": "0"}`) {
+		t.Fatalf("double épinglage :\n%s", frag)
 	}
 	marie.Htmx = false
 	// Suppression par un parent.
@@ -196,5 +205,37 @@ func TestCasesEtConflit(t *testing.T) {
 	}
 	if code, _ := marie.Post("/notes/"+id, map[string]string{"titre": "Valise", "texte": "à jour", "version": version}); code != 204 {
 		t.Fatalf("modification à jour : %d", code)
+	}
+}
+
+// Cocher une case désignée par son numéro de ligne : si la ligne a changé
+// (un autre membre a retiré une ligne), on refuse au lieu de cocher la
+// mauvaise case.
+func TestCocherLigneDecalee(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/notes/nouvelle")
+	marie.Post("/notes", map[string]string{"titre": "Valise", "texte": "[ ] Pyjama\n[ ] Brosse"})
+	var id string
+	if err := a.DB.QueryRow(`SELECT id FROM notes WHERE titre = 'Valise'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	marie.Get("/notes/" + id)
+	marie.Htmx = true
+	// Quelqu'un retire « Pyjama » : la ligne 0 est maintenant « Brosse ».
+	if _, err := a.DB.Exec(`UPDATE notes SET texte = '[ ] Brosse' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := marie.Post("/notes/"+id+"/cocher", map[string]string{"ligne": "0", "cochee": "1", "avant": "[ ] Pyjama"}); code != 409 {
+		t.Fatalf("mauvaise case cochée sans avertissement : %d", code)
+	}
+	// La bonne ligne (même si un autre l'a déjà cochée) : acceptée.
+	if code, _ := marie.Post("/notes/"+id+"/cocher", map[string]string{"ligne": "0", "cochee": "1", "avant": "[x] Brosse"}); code != 200 {
+		t.Fatalf("bonne case refusée : %d", code)
+	}
+	var texte string
+	_ = a.DB.QueryRow(`SELECT texte FROM notes WHERE id = ?`, id).Scan(&texte)
+	if texte != "[x] Brosse" {
+		t.Fatalf("texte : %q", texte)
 	}
 }

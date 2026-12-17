@@ -569,7 +569,13 @@ func (m *Module) epingler(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusForbidden, "Note introuvable ou non modifiable.")
 		return
 	}
-	if err := m.a.Q.EpinglerNote(r.Context(), donnees.EpinglerNoteParams{Epinglee: 1 - n.Epinglee, ID: n.ID, FamilleID: c.Famille.ID}); err != nil {
+	// L'état voulu est envoyé (« 1 » : épinglée) : un double toucher ne
+	// remet pas la note dans l'état d'avant.
+	var voulu int64
+	if r.PostFormValue("epinglee") == "1" {
+		voulu = 1
+	}
+	if err := m.a.Q.EpinglerNote(r.Context(), donnees.EpinglerNoteParams{Epinglee: voulu, ID: n.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
