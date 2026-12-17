@@ -5,7 +5,9 @@
 // objet, texte, et les fichiers joints au message (images montrées, les
 // autres à télécharger). Bibliothèque standard seulement. Le texte rendu
 // est du texte brut (une version HTML est réduite à son texte) : la page
-// l'échappe, aucun HTML du message n'est jamais affiché tel quel.
+// l'échappe, aucun HTML du message n'est jamais affiché tel quel. Les
+// images prises sur Internet (logo, QR code d'un billet…) sont repérées
+// à leur place dans le texte ; la page ne les charge qu'à la demande.
 package courriel
 
 import (
@@ -24,6 +26,7 @@ import (
 	"mime/quotedprintable"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -41,6 +44,8 @@ const (
 	partiesMax    = 500       // parties parcourues : au-delà, le reste est ignoré
 	entetesMax    = 256 << 10 // octets d'en-têtes du message
 	imageMin      = 16        // pixels : plus petit, une image est un « espaceur » ou un mouchard
+	distantesMax  = 40        // images d'Internet repérées dans le texte
+	adresseMax    = 2048      // longueur d'une adresse d'image d'Internet
 )
 
 // Piece : un fichier joint au message (ou une image placée dans son texte).
@@ -55,10 +60,21 @@ type Piece struct {
 type Message struct {
 	De, A, Cc, Objet string
 	Date             time.Time
-	Texte            string  // texte brut
+	Texte            string // texte brut (sans les images d'Internet)
+	Morceaux         []Morceau
+	Distantes        int     // images d'Internet dans Morceaux
 	Images           []Piece // images à montrer
 	Pieces           []Piece // autres fichiers (à télécharger)
 	Coupe            bool    // texte trop long (ou message trop gros) : coupé
+}
+
+// Morceau : un bout du texte, ou une image prise sur Internet à cet
+// endroit du message (Adresse non vide). Le texte est la suite des
+// morceaux.
+type Morceau struct {
+	Texte   string
+	Adresse string // https://… (image d'Internet)
+	Nom     string // texte de remplacement de l'image (« QR code »)
 }
 
 // typesImages : les images que le navigateur affiche.
@@ -118,20 +134,25 @@ func Lire(r io.Reader) (Message, error) {
 		return false
 	}
 	l.partie(msg.Header, msg.Body, 0)
-	switch {
-	case l.texte != "":
-		m.Texte = l.texte
-	case l.html != "":
-		m.Texte = TexteDeHTML(l.html)
+	// Le texte brut d'abord ; la version HTML si c'est la seule, ou si elle
+	// a des images d'Internet (un billet et son QR code) : elles sont
+	// gardées à leur place.
+	texte := l.texte
+	var distantes []Morceau
+	if l.html != "" {
+		if h, d := marquerHTML(l.html); len(d) > 0 || texte == "" {
+			texte, distantes = h, d
+		}
 	}
-	if utf8.RuneCountInString(m.Texte) > texteMax {
-		m.Texte = string([]rune(m.Texte)[:texteMax])
+	if utf8.RuneCountInString(texte) > texteMax {
+		texte = string([]rune(texte)[:texteMax])
 		m.Coupe = true
 	}
 	if lr.N <= 0 {
 		m.Coupe = true
 	}
-	m.Texte = strings.TrimSpace(m.Texte)
+	m.Morceaux, m.Distantes = decouper(texte, distantes)
+	m.Texte = texteSeul(m.Morceaux)
 	return m, nil
 }
 
@@ -373,12 +394,34 @@ var (
 	reBalise      = regexp.MustCompile(`(?s)<[^>]*>`)
 	reBlancs      = regexp.MustCompile(`[ \t\x{00A0}]+`)
 	reLignesVides = regexp.MustCompile(`\n{3,}`)
+	reImage       = regexp.MustCompile(`(?is)<img\b[^>]*>`)
+	reAttribut    = regexp.MustCompile(`(?is)(?:^|[\s"'/])(src|alt|width|height|style)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
 )
 
-// TexteDeHTML : le texte d'un courriel HTML (sans mise en forme).
+// TexteDeHTML : le texte d'un courriel HTML (sans mise en forme ni image).
 func TexteDeHTML(h string) string {
+	t, _ := marquerHTML(h)
+	m, _ := decouper(t, nil)
+	return texteSeul(m)
+}
+
+// marquerHTML : le texte d'un courriel HTML ; chaque image d'Internet
+// gardée y est remplacée par une ligne « \x00n\x00 » (n : son rang dans
+// la liste rendue). Le caractère \x00 est d'abord retiré du message : il
+// ne peut pas imiter une marque.
+func marquerHTML(h string) (string, []Morceau) {
+	h = strings.ReplaceAll(h, "\x00", "")
 	h = reBlocsCaches.ReplaceAllString(h, "")
 	h = reCommentaire.ReplaceAllString(h, "")
+	var d []Morceau
+	h = reImage.ReplaceAllStringFunc(h, func(balise string) string {
+		mo, ok := imageDistante(balise)
+		if !ok || len(d) >= distantesMax {
+			return ""
+		}
+		d = append(d, mo)
+		return "<br>\x00" + strconv.Itoa(len(d)-1) + "\x00<br>"
+	})
 	h = strings.ReplaceAll(h, "\r", "")
 	h = strings.ReplaceAll(h, "\n", " ")
 	h = rePuce.ReplaceAllString(h, "\n• ")
@@ -389,7 +432,107 @@ func TexteDeHTML(h string) string {
 	for i, l := range lignes {
 		lignes[i] = strings.TrimSpace(reBlancs.ReplaceAllString(l, " "))
 	}
-	return strings.TrimSpace(reLignesVides.ReplaceAllString(strings.Join(lignes, "\n"), "\n\n"))
+	return strings.TrimSpace(reLignesVides.ReplaceAllString(strings.Join(lignes, "\n"), "\n\n")), d
+}
+
+// decouper : le texte en morceaux (texte, image d'Internet, texte…). Une
+// ligne « \x00n\x00 » est l'image n de d (ligne retirée si d ne l'a pas).
+func decouper(texte string, d []Morceau) ([]Morceau, int) {
+	var (
+		m       []Morceau
+		courant []string
+		n       int
+	)
+	vider := func() {
+		if t := strings.TrimSpace(strings.Join(courant, "\n")); t != "" {
+			m = append(m, Morceau{Texte: t})
+		}
+		courant = courant[:0]
+	}
+	for _, ligne := range strings.Split(texte, "\n") {
+		if len(ligne) >= 3 && ligne[0] == 0 && ligne[len(ligne)-1] == 0 {
+			if i, err := strconv.Atoi(ligne[1 : len(ligne)-1]); err == nil && i >= 0 && i < len(d) {
+				vider()
+				m = append(m, d[i])
+				n++
+			}
+			continue
+		}
+		// Texte brut (ou marque coupée par la limite de longueur).
+		courant = append(courant, strings.ReplaceAll(ligne, "\x00", ""))
+	}
+	vider()
+	return m, n
+}
+
+// texteSeul : le texte des morceaux, sans les images.
+func texteSeul(m []Morceau) string {
+	var t []string
+	for _, mo := range m {
+		if mo.Adresse == "" {
+			t = append(t, mo.Texte)
+		}
+	}
+	return strings.Join(t, "\n")
+}
+
+// imageDistante : une balise <img> d'une image prise sur Internet, à
+// montrer à la demande. Ignorée : autre adresse (cid:, data:…), image
+// cachée, ou de moins de 16 pixels (mouchard, petite icône).
+func imageDistante(balise string) (Morceau, bool) {
+	at := map[string]string{}
+	for _, a := range reAttribut.FindAllStringSubmatch(balise, -1) {
+		k := strings.ToLower(a[1])
+		if _, vu := at[k]; !vu {
+			at[k] = html.UnescapeString(a[2] + a[3] + a[4])
+		}
+	}
+	src := strings.TrimSpace(at["src"])
+	switch bas := strings.ToLower(src); {
+	case strings.HasPrefix(bas, "https://"):
+	case strings.HasPrefix(bas, "http://"):
+		// La page est en HTTPS : l'image est demandée en HTTPS.
+		src = "https://" + src[len("http://"):]
+	default:
+		return Morceau{}, false
+	}
+	if len(src) > adresseMax || strings.ContainsAny(src, " \t\r\n\"'<>\\") {
+		return Morceau{}, false
+	}
+	if u, err := url.Parse(src); err != nil || u.Host == "" || u.User != nil {
+		return Morceau{}, false
+	}
+	style := strings.ToLower(strings.Join(strings.Fields(at["style"]), ""))
+	if strings.Contains(style, "display:none") || strings.Contains(style, "visibility:hidden") ||
+		petite(at["width"]) || petite(at["height"]) || petite(valeurStyle(style, "width")) || petite(valeurStyle(style, "height")) {
+		return Morceau{}, false
+	}
+	nom := entete(at["alt"])
+	if utf8.RuneCountInString(nom) > 100 {
+		nom = string([]rune(nom)[:100]) + "…"
+	}
+	if nom == "" {
+		nom = "Image"
+	}
+	return Morceau{Adresse: src, Nom: nom}, true
+}
+
+// valeurStyle : la valeur d'une propriété d'un style (sans espaces), la
+// dernière si elle est répétée (« max-width » n'est pas « width »).
+func valeurStyle(style, nom string) string {
+	v := ""
+	for _, decl := range strings.Split(style, ";") {
+		if k, val, ok := strings.Cut(decl, ":"); ok && k == nom {
+			v = strings.TrimSuffix(val, "!important")
+		}
+	}
+	return v
+}
+
+// petite : une taille en pixels (« 1 », « 15px ») sous 16 pixels.
+func petite(v string) bool {
+	n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimSpace(strings.ToLower(v)), "px"))
+	return err == nil && n < imageMin
 }
 
 // reEntete : une ligne d'en-tête (« Nom: valeur »).

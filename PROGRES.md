@@ -60,6 +60,7 @@
 | Budget : catégorie devinée, export CSV, formulaire réordonné | **fait** (tests ; à essayer dans le navigateur) |
 | Courses cochées sans réseau ; glisser-déposer (listes, étapes, accueil) | **fait** (tests ; essai Chromium, doigt simulé) |
 | Agenda « Qui emmène ? », résumé de la semaine, fiche urgence, tableau de cuisine | **fait** (tests ; essai Chromium) |
+| Courriels .eml : images d'Internet (logo, QR code d'un billet) à leur place, sur demande (SPEC « Courriels .eml : images d'Internet ») | **fait** (tests ; essai Chromium en iPhone simulé avec le vrai courriel ; à essayer sur iPhone) |
 
 ## Mesures
 

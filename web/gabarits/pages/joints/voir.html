@@ -15,7 +15,7 @@
 {{else if eq .Genre "image"}}
 <div class="carte visionneuse-image"><img src="{{.Fichier}}" alt="{{.Nom}}"></div>
 {{else if eq .Genre "courriel"}}
-  {{- $date := .Date}}{{$id := .ID}}
+  {{- $date := .Date}}{{$id := .ID}}{{$v := .}}
   {{- with .Courriel}}
 <article class="carte courriel">
   <h2 class="sous-titre">{{if .Objet}}{{.Objet}}{{else}}(sans objet){{end}}</h2>
@@ -25,7 +25,28 @@
     {{- if .Cc}}<dt>Copie</dt><dd>{{.Cc}}</dd>{{end}}
     {{- if $date}}<dt>Date</dt><dd>{{$date}}</dd>{{end}}
   </dl>
-  <div class="texte-courriel">{{if .Texte}}{{.Texte}}{{else if not .Images}}<em>Message sans texte.</em>{{end}}</div>
+  {{- /* Images prises sur Internet (logo, QR code d'un billet) : à leur
+         place dans le texte, chargées seulement à la demande (lien sans
+         hx-boost : page chargée en entier, avec sa politique de sécurité). */}}
+  {{- if .Distantes}}
+  <p class="images-internet">
+    {{- if $v.ImagesInternet}}
+    <a class="bouton petit secondaire" href="{{$v.SansImages}}" hx-boost="false">🚫 Masquer les images d'Internet</a>
+    {{- else}}
+    <a class="bouton petit secondaire" href="{{$v.AvecImages}}" hx-boost="false">🖼️ Afficher les images d'Internet ({{.Distantes}})</a>
+    <small class="aide">Prises sur Internet : l'expéditeur peut savoir que le message a été ouvert.</small>
+    {{- end}}
+  </p>
+  {{- end}}
+  <div class="texte-courriel"{{if $v.ImagesInternet}} hx-history="false"{{end}}>
+    {{- range .Morceaux}}
+      {{- if not .Adresse}}<div class="morceau-courriel">{{.Texte}}</div>
+      {{- else if $v.ImagesInternet}}<img class="image-internet" src="{{.Adresse}}" alt="{{.Nom}}" loading="lazy" referrerpolicy="no-referrer">
+      {{- else}}<span class="image-masquee">🖼️ {{.Nom}}</span>
+      {{- end}}
+    {{- else}}{{if not .Images}}<em>Message sans texte.</em>{{end}}
+    {{- end}}
+  </div>
   {{- if .Coupe}}<p class="aide">Message long : la suite est dans le fichier téléchargé.</p>{{end}}
   {{- /* Images du message (placées dans le texte ou jointes) : lues dans le
          message par le serveur ; jamais d'image prise sur Internet. */}}

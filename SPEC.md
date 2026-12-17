@@ -1284,7 +1284,8 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
 - La visionneuse montre maintenant, sous le texte, les images du message :
   celles placées dans le texte (`cid:`) et celles jointes (JPEG, PNG, GIF,
   WebP). Les images de moins de 16 × 16 pixels (espaceurs, mouchards) sont
-  ignorées ; une image prise sur Internet n'est jamais chargée.
+  ignorées ; une image prise sur Internet n'est pas chargée d'office (voir
+  « Courriels .eml : images d'Internet »).
 - Les autres fichiers du message (PDF, Word…) sont listés et se
   téléchargent un par un.
 - `GET /joints/{id}/courriel/{num}` : la pièce n° num, lue en flux dans le
@@ -1292,6 +1293,31 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   au type annoncé : affichée ; tout le reste : `application/octet-stream`
   en pièce jointe, `nosniff` (une page web jointe ne s'exécute pas).
   Mêmes droits que la pièce jointe.
+
+## Courriels .eml : images d'Internet (17/12/2026)
+- Constat : un billet reçu par courriel (HTML seul) montrait son texte,
+  mais ni le logo ni le QR code : ces images sont sur Internet (pas dans
+  le fichier), et la visionneuse n'en charge jamais.
+- Choix de l'utilisateur : un bouton « 🖼️ Afficher les images d'Internet
+  (n) », et les images apparaissent **à leur place** dans le texte. Avant,
+  un cadre avec leur nom (« 🖼️ QR code »). « 🚫 Masquer » revient sans.
+- `internal/courriel` : chaque `<img>` d'une adresse `https://` (une
+  adresse `http://` est demandée en HTTPS) est repérée à sa place
+  (`Message.Morceaux`, 40 au plus). Ignorées : `cid:`, `data:`, autres
+  adresses, images cachées (`display:none`), de moins de 16 pixels
+  (mouchards, petites icônes). La version HTML est préférée au texte brut
+  quand elle a de telles images. Toujours aucun HTML du message affiché :
+  seulement du texte échappé et des `<img>` faites par l'appli.
+- Le bouton est un lien sans hx-boost (`?images=1`) : page chargée en
+  entier, avec sa propre politique de sécurité (`img-src` + `https:`,
+  scripts et styles inchangés). Avec htmx, la politique de la page d'avant
+  resterait et bloquerait les images : une requête htmx n'a donc jamais
+  les images. `hx-history="false"` : cette page n'est pas gardée dans
+  l'historique de htmx. `referrerpolicy="no-referrer"`.
+- Le téléphone charge lui-même les images (le serveur ne sort pas sur
+  Internet) : l'expéditeur peut savoir que le message est ouvert (dit sous
+  le bouton). Si le lien du QR code expire chez l'expéditeur, l'image ne
+  s'affiche plus.
 
 ## Modules choisis pour chaque enfant (05/12/2026)
 - Page Famille › un enfant › « 🧩 Ce que Léa voit » : un interrupteur par

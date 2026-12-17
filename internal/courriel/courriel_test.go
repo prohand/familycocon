@@ -188,3 +188,40 @@ func TestPartiesBornees(t *testing.T) {
 		t.Fatalf("pièce %d : %v", partiesMax+10, err)
 	}
 }
+
+// Images d'Internet (billet et son QR code) : repérées à leur place dans
+// le texte ; mouchards, images cachées, petites icônes, cid: et data:
+// ignorés. Préférées au texte brut quand le HTML en a.
+func TestImagesInternet(t *testing.T) {
+	eml := "From: billets@exemple.fr\r\nSubject: Billet\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain\r\n\r\nVotre billet (texte)\r\n" +
+		"--b\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+		`<p>Votre billet</p><img src="https://exemple.fr/qr.png?t=1&amp;x=2" alt="QR code" width="100%">` +
+		`<p>Imprimer <img src="https://exemple.fr/icone.png" style="max-width: 100%; width: 15px"></p>` +
+		`<img src='http://exemple.fr/logo.png'>` +
+		`<img src="https://pisteur.exemple/o.gif" width="1" height="1">` +
+		`<img src="https://pisteur.exemple/p.gif" style="display: none">` +
+		`<img src="cid:abc"><img src="data:image/png;base64,AAAA"><img data-src="https://x.fr/y.png">` +
+		`<img src="javascript:alert(1)"><img src="https://exemple.fr/a b.png">` +
+		"<p>\x00 0 \x00 Fin</p>\r\n--b--\r\n"
+	m, err := Lire(strings.NewReader(eml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Distantes != 2 || len(m.Morceaux) != 5 {
+		t.Fatalf("morceaux : %+v", m.Morceaux)
+	}
+	if m.Morceaux[0].Texte != "Votre billet" || m.Morceaux[1].Adresse != "https://exemple.fr/qr.png?t=1&x=2" || m.Morceaux[1].Nom != "QR code" ||
+		m.Morceaux[2].Texte != "Imprimer" || m.Morceaux[3].Adresse != "https://exemple.fr/logo.png" || m.Morceaux[3].Nom != "Image" ||
+		m.Morceaux[4].Texte != "0 Fin" {
+		t.Fatalf("morceaux : %+v", m.Morceaux)
+	}
+	if m.Texte != "Votre billet\nImprimer\n0 Fin" {
+		t.Fatalf("texte : %q", m.Texte)
+	}
+	// Sans image d'Internet : le texte brut reste préféré.
+	m, _ = Lire(strings.NewReader(strings.Replace(eml, "<img", "<x", -1)))
+	if m.Texte != "Votre billet (texte)" || m.Distantes != 0 {
+		t.Fatalf("texte brut : %q %+v", m.Texte, m.Morceaux)
+	}
+}

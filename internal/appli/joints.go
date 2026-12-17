@@ -511,7 +511,16 @@ type VueVisionneuse struct {
 	Retour   string // « ✕ Fermer »
 	Courriel *courriel.Message
 	Date     string // date du courriel (« Mardi 1 décembre 2026 à 10:30 »)
+	// Images d'Internet du courriel (logo, QR code d'un billet) : montrées
+	// seulement après « Afficher les images » (ImagesInternet).
+	ImagesInternet bool
+	AvecImages     string // adresse de la page avec les images
+	SansImages     string // adresse de la page sans les images
 }
+
+// cspImagesInternet : la politique de la page, avec les images prises
+// sur Internet (HTTPS) permises. Scripts et styles : inchangés.
+var cspImagesInternet = strings.Replace(csp, "img-src 'self' data:", "img-src 'self' data: https:", 1)
 
 // voirJoint : GET /joints/{id}/voir : la pièce dans une page de l'appli,
 // avec « ✕ Fermer » et « Télécharger ». Ouvert dans un nouvel onglet, un
@@ -542,6 +551,22 @@ func (a *App) voirJoint(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		_ = f.Close()
 		if err == nil {
 			v.Courriel = &m
+			// Images d'Internet : seulement sur demande (l'expéditeur peut
+			// savoir que le message est ouvert), et dans une page chargée
+			// en entier (lien sans hx-boost) : avec htmx, la politique de
+			// sécurité resterait celle de la page d'avant et les
+			// bloquerait.
+			if m.Distantes > 0 {
+				q := r.URL.Query()
+				q.Del("images")
+				v.SansImages = "/joints/" + strconv.FormatInt(p.ID, 10) + "/voir?" + q.Encode()
+				q.Set("images", "1")
+				v.AvecImages = "/joints/" + strconv.FormatInt(p.ID, 10) + "/voir?" + q.Encode()
+				if r.URL.Query().Get("images") == "1" && !EstHtmx(r) {
+					v.ImagesInternet = true
+					w.Header().Set("Content-Security-Policy", cspImagesInternet)
+				}
+			}
 			if !m.Date.IsZero() {
 				d := m.Date.In(c.Lieu)
 				v.Date = DateLongue(d) + " " + strconv.Itoa(d.Year()) + " à " + d.Format("15:04")
