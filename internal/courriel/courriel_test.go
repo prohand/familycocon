@@ -4,12 +4,14 @@ package courriel
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"image"
 	"image/png"
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Un message courant : multipart (texte + HTML) et un PDF joint, en-têtes
@@ -38,7 +40,7 @@ const multi = "From: =?UTF-8?Q?L=C3=A9a_Martin?= <lea@exemple.fr>\r\n" +
 	"--ext--\r\n"
 
 func TestMultipart(t *testing.T) {
-	m, err := Lire(strings.NewReader(multi))
+	m, err := Lire(context.Background(), strings.NewReader(multi))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,7 @@ func TestHTMLLatin1(t *testing.T) {
 		"<html><head><style>p{color:red}</style></head><body><script>alert(1)</script>" +
 		"<p>Votre relev\xe9 est disponible&nbsp;: 12&nbsp;\x80</p><ul><li>un</li><li>deux</li></ul>" +
 		"<a href=\"https://exemple.fr\">Voir</a></body></html>\n"
-	m, err := Lire(strings.NewReader(src))
+	m, err := Lire(context.Background(), strings.NewReader(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +79,7 @@ func TestHTMLLatin1(t *testing.T) {
 
 // Message simple, sans MIME : le corps tel quel.
 func TestSimple(t *testing.T) {
-	m, err := Lire(strings.NewReader("From: a@b.fr\nSubject: Coucou\n\nÀ demain !\n"))
+	m, err := Lire(context.Background(), strings.NewReader("From: a@b.fr\nSubject: Coucou\n\nÀ demain !\n"))
 	if err != nil || m.Texte != "À demain !" || m.Objet != "Coucou" {
 		t.Fatalf("%+v %v", m, err)
 	}
@@ -121,7 +123,7 @@ func TestImages(t *testing.T) {
 		"--rel\r\nContent-Type: image/gif\r\nContent-Transfer-Encoding: base64\r\n\r\nR0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==\r\n" +
 		"--rel\r\nContent-Type: image/png; name=\"vacances.png\"\r\nContent-Disposition: attachment; filename=\"vacances.png\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" + pngDe(t, 64, 48) + "\r\n" +
 		"--rel--\r\n"
-	m, err := Lire(strings.NewReader(src))
+	m, err := Lire(context.Background(), strings.NewReader(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +133,7 @@ func TestImages(t *testing.T) {
 	if m.Texte != "Regarde" {
 		t.Fatalf("texte : %q", m.Texte)
 	}
-	err = Extraire(strings.NewReader(src), 3, func(p Piece, corps io.Reader) error {
+	err = Extraire(context.Background(), strings.NewReader(src), 3, func(p Piece, corps io.Reader) error {
 		c, _, err := image.DecodeConfig(corps)
 		if err != nil || c.Width != 64 || p.Type != "image/png" {
 			t.Fatalf("image extraite : %+v %v %+v", c, err, p)
@@ -141,7 +143,7 @@ func TestImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Extraire(strings.NewReader(src), 9, func(Piece, io.Reader) error { return nil }); err != ErrIntrouvable {
+	if err := Extraire(context.Background(), strings.NewReader(src), 9, func(Piece, io.Reader) error { return nil }); err != ErrIntrouvable {
 		t.Fatalf("rang inconnu : %v", err)
 	}
 }
@@ -155,14 +157,14 @@ func TestEntetesTropLongs(t *testing.T) {
 		b.WriteString("X-" + strings.Repeat("a", 10) + ": b\n")
 	}
 	b.WriteString("\nTexte")
-	if _, err := Lire(strings.NewReader(b.String())); err != ErrEntetes {
+	if _, err := Lire(context.Background(), strings.NewReader(b.String())); err != ErrEntetes {
 		t.Fatalf("Lire : %v, voulu ErrEntetes", err)
 	}
-	if err := Extraire(strings.NewReader(b.String()), 1, func(Piece, io.Reader) error { return nil }); err != ErrEntetes {
+	if err := Extraire(context.Background(), strings.NewReader(b.String()), 1, func(Piece, io.Reader) error { return nil }); err != ErrEntetes {
 		t.Fatalf("Extraire : %v, voulu ErrEntetes", err)
 	}
 	// Un message normal (en-têtes courts) est toujours lu.
-	if m, err := Lire(strings.NewReader(multi)); err != nil || m.Objet == "" {
+	if m, err := Lire(context.Background(), strings.NewReader(multi)); err != nil || m.Objet == "" {
 		t.Fatalf("message normal : %v %q", err, m.Objet)
 	}
 }
@@ -175,7 +177,7 @@ func TestPartiesBornees(t *testing.T) {
 		b.WriteString("--x\nContent-Type: application/octet-stream\nContent-Disposition: attachment; filename=f.bin\n\nabc\n")
 	}
 	b.WriteString("--x--\n")
-	m, err := Lire(strings.NewReader(b.String()))
+	m, err := Lire(context.Background(), strings.NewReader(b.String()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +185,7 @@ func TestPartiesBornees(t *testing.T) {
 		t.Fatalf("%d pièces", len(m.Pieces))
 	}
 	// Au-delà de partiesMax : introuvable.
-	err = Extraire(strings.NewReader(b.String()), partiesMax+10, func(Piece, io.Reader) error { return nil })
+	err = Extraire(context.Background(), strings.NewReader(b.String()), partiesMax+10, func(Piece, io.Reader) error { return nil })
 	if err != ErrIntrouvable {
 		t.Fatalf("pièce %d : %v", partiesMax+10, err)
 	}
@@ -204,7 +206,7 @@ func TestImagesInternet(t *testing.T) {
 		`<img src="cid:abc"><img src="data:image/png;base64,AAAA"><img data-src="https://x.fr/y.png">` +
 		`<img src="javascript:alert(1)"><img src="https://exemple.fr/a b.png">` +
 		"<p>\x00 0 \x00 Fin</p>\r\n--b--\r\n"
-	m, err := Lire(strings.NewReader(eml))
+	m, err := Lire(context.Background(), strings.NewReader(eml))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,8 +222,51 @@ func TestImagesInternet(t *testing.T) {
 		t.Fatalf("texte : %q", m.Texte)
 	}
 	// Sans image d'Internet : le texte brut reste préféré.
-	m, _ = Lire(strings.NewReader(strings.Replace(eml, "<img", "<x", -1)))
+	m, _ = Lire(context.Background(), strings.NewReader(strings.Replace(eml, "<img", "<x", -1)))
 	if m.Texte != "Votre billet (texte)" || m.Distantes != 0 {
 		t.Fatalf("texte brut : %q %+v", m.Texte, m.Morceaux)
+	}
+}
+
+// Places : l'attente d'une place s'arrête avec la requête, et Extraire rend
+// la sienne avant l'envoi de la pièce au navigateur.
+func TestPlaces(t *testing.T) {
+	// Toutes les places prises : une requête abandonnée n'attend pas.
+	var rendre []func()
+	for range cap(places) {
+		l, err := prendrePlace(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		rendre = append(rendre, l)
+	}
+	ctx, annuler := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer annuler()
+	debut := time.Now()
+	if _, err := Lire(ctx, strings.NewReader(multi)); err == nil || time.Since(debut) > 5*time.Second {
+		t.Fatalf("attente sans fin : %v", err)
+	}
+	for _, l := range rendre {
+		l()
+		l() // deux fois : sans effet
+	}
+	if len(places) != 0 {
+		t.Fatalf("%d places encore prises", len(places))
+	}
+	// Pendant f (copie vers le navigateur), toutes les places sont libres.
+	src := "From: a@b.fr\r\nSubject: P\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain\r\n\r\nSalut\r\n" +
+		"--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\n\r\n%PDF-1.4\r\n--b--\r\n"
+	err := Extraire(context.Background(), strings.NewReader(src), 1, func(Piece, io.Reader) error {
+		if len(places) != 0 {
+			t.Errorf("place gardée pendant l'envoi (%d prises)", len(places))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(places) != 0 {
+		t.Fatalf("%d places encore prises après Extraire", len(places))
 	}
 }

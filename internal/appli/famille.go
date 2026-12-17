@@ -350,10 +350,20 @@ func (a *App) changerPin(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		a.Echec(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := a.Q.ModifierPin(r.Context(), donnees.ModifierPinParams{Pin: sql.NullString{String: pin, Valid: true}, ID: m.ID, FamilleID: c.Famille.ID}); err != nil {
+	// Nouveau code : ses sessions ouvertes sont fermées (code connu d'un
+	// autre, appareil perdu…), comme après un changement de mot de passe.
+	ctx := r.Context()
+	err = a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := q.ModifierPin(ctx, donnees.ModifierPinParams{Pin: sql.NullString{String: pin, Valid: true}, ID: m.ID, FamilleID: c.Famille.ID}); err != nil {
+			return err
+		}
+		return q.SupprimerSessionsMembre(ctx, m.ID)
+	})
+	if err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}
+	a.Direct.FermerMembre(c.Famille.ID, m.ID)
 	a.Limiteur.Effacer("pin|" + strconv.FormatInt(m.ID, 10)) // un nouveau code lève le verrou
 	a.Flash(w, "Nouveau code de "+m.Nom+" enregistré ✓")
 	a.Rediriger(w, r, "/famille")

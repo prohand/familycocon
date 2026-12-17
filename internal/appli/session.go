@@ -218,11 +218,17 @@ func ModulesCaches(m donnees.Membre) map[string]bool {
 // envoi de fichiers sans l'en-tête n'est donc lu que s'il est petit (taille
 // annoncée de 8 Mio au plus : l'import vCard sans JavaScript) ; les gros
 // (pièces jointes) passent par htmx ou app.js, qui posent l'en-tête.
+//
+// Même règle pour un formulaire simple (urlencoded) : Go le garde en entier
+// en mémoire (plusieurs fois sa taille), sans plafond quand le corps est
+// déjà borné par le serveur (jusqu'à 51 Mio sous /joints/). Il n'est lu que
+// si sa taille annoncée tient dans TailleMaxCorps (1 Mio, largement assez
+// pour un formulaire) ; sinon, refus sans rien lire.
 func jetonCSRFValide(r *http.Request, attendu string) bool {
 	recu := r.Header.Get("X-Jeton")
 	if recu == "" {
 		ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if ct == "application/x-www-form-urlencoded" ||
+		if (ct == "application/x-www-form-urlencoded" && r.ContentLength > 0 && r.ContentLength <= TailleMaxCorps) ||
 			(ct == "multipart/form-data" && r.ContentLength > 0 && r.ContentLength <= TailleMaxImport) {
 			recu = r.PostFormValue("_jeton")
 		}

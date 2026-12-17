@@ -94,3 +94,29 @@ func TestLigneDeSignes(t *testing.T) {
 		}
 	}
 }
+
+// Une fermeture trouvée mais un lien refusé (« [[[[…](x) ») ne fait plus
+// relire toute la ligne à chaque « [ » : 60 000 « [ » prenaient 1,5 s.
+func TestLienRefuseLineaire(t *testing.T) {
+	for _, ligne := range []string{
+		strings.Repeat("[", 60000) + "](x)",
+		strings.Repeat("[", 30000) + "](" + strings.Repeat("x", 30000) + ")",
+		strings.Repeat("**a", 20000) + "**",
+	} {
+		debut := time.Now()
+		h := string(HTML(ligne, Options{}))
+		if d := time.Since(debut); d > 300*time.Millisecond {
+			t.Errorf("%q… : %v", ligne[:10], d)
+		}
+		if strings.Contains(h, "<a ") {
+			t.Errorf("lien refusé rendu : %q…", h[:40])
+		}
+	}
+	// Les liens et le gras ordinaires marchent toujours, plusieurs par ligne.
+	h := string(HTML("[a](https://a.fr) [b](x) [c](https://c.fr) **g** \\[d](https://d.fr)", Options{}))
+	for _, attendu := range []string{`href="https://a.fr"`, `href="https://c.fr"`, "[b](x)", "<strong>g</strong>", "[d]("} {
+		if !strings.Contains(h, attendu) {
+			t.Errorf("sans %q : %s", attendu, h)
+		}
+	}
+}

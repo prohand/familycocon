@@ -13,6 +13,7 @@ package courriel
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"html"
@@ -88,19 +89,36 @@ var ErrIntrouvable = errors.New("pièce introuvable")
 
 // places : deux messages lus à la fois au plus, pour tout le serveur
 // (comme photo.Decoder) : des ouvertures en même temps ne s'additionnent
-// pas en mémoire. Extraire envoie la pièce en gardant sa place : c'est
-// borné par le délai d'écriture du serveur (60 s).
+// pas en mémoire. Extraire rend sa place dès que la pièce est trouvée :
+// l'envoi au navigateur (lent sur un téléphone) ne bloque pas les autres.
 var places = make(chan struct{}, 2)
 
-func prendrePlace() func() {
-	places <- struct{}{}
-	return func() { <-places }
+// prendrePlace : attend une place, ou l'abandon de la requête (navigateur
+// fermé, page quittée) : une requête abandonnée n'attend pas pour rien.
+// liberer rend la place ; l'appeler deux fois ne fait rien de plus.
+func prendrePlace(ctx context.Context) (liberer func(), err error) {
+	select {
+	case places <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	rendue := false
+	return func() {
+		if !rendue {
+			rendue = true
+			<-places
+		}
+	}, nil
 }
 
 // Lire : le message, depuis le fichier .eml.
-func Lire(r io.Reader) (Message, error) {
-	defer prendrePlace()()
+func Lire(ctx context.Context, r io.Reader) (Message, error) {
 	var m Message
+	liberer, err := prendrePlace(ctx)
+	if err != nil {
+		return m, err
+	}
+	defer liberer()
 	lr := &io.LimitedReader{R: r, N: lectureMax}
 	msg, err := lireEntetes(lr)
 	if err != nil {
@@ -156,9 +174,15 @@ func Lire(r io.Reader) (Message, error) {
 	return m, nil
 }
 
-// Extraire : la pièce de rang num, décodée, passée à f (lue en flux).
-func Extraire(r io.Reader, num int, f func(p Piece, corps io.Reader) error) error {
-	defer prendrePlace()()
+// Extraire : la pièce de rang num, décodée, passée à f (lue en flux). La
+// place est rendue avant d'appeler f : il ne reste alors que de petits
+// tampons de lecture (quelques centaines de Kio) pendant l'envoi.
+func Extraire(ctx context.Context, r io.Reader, num int, f func(p Piece, corps io.Reader) error) error {
+	liberer, err := prendrePlace(ctx)
+	if err != nil {
+		return err
+	}
+	defer liberer()
 	msg, err := lireEntetes(&io.LimitedReader{R: r, N: lectureMax})
 	if err != nil {
 		return err
@@ -171,6 +195,7 @@ func Extraire(r io.Reader, num int, f func(p Piece, corps io.Reader) error) erro
 			return false
 		}
 		trouve = true
+		liberer()
 		errF = f(p, corps)
 		return true
 	}

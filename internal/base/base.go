@@ -160,11 +160,31 @@ func garderDernieres(dossier, prefixe string, garder int) {
 			noms = append(noms, e.Name())
 		}
 	}
-	sort.Strings(noms)
+	// Tri sur la date du nom, pas sur le nom entier : « v100-… » passait
+	// avant « v98-… » et la copie la plus récente était effacée.
+	sort.Slice(noms, func(i, j int) bool {
+		di, dj := partieDate(noms[i], prefixe), partieDate(noms[j], prefixe)
+		if di != dj {
+			return di < dj
+		}
+		return noms[i] < noms[j]
+	})
 	for len(noms) > garder {
 		_ = os.Remove(filepath.Join(dossier, noms[0]))
 		noms = noms[1:]
 	}
+}
+
+// partieDate : le nom sans le préfixe ni la version du schéma
+// (« avant-migration-v98-20260102-150405.db » → « 20260102-150405.db »).
+func partieDate(nom, prefixe string) string {
+	reste := strings.TrimPrefix(nom, prefixe)
+	if v, apres, ok := strings.Cut(reste, "-"); ok && len(v) > 1 && v[0] == 'v' {
+		if _, err := strconv.Atoi(v[1:]); err == nil {
+			return apres
+		}
+	}
+	return reste
 }
 
 // Migrer applique les migrations manquantes. Si la base contient déjà des

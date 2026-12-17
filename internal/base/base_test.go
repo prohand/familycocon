@@ -391,3 +391,24 @@ func TestGarderDernieres(t *testing.T) {
 		t.Fatalf("fichiers gardés : %v", noms)
 	}
 }
+
+// Copies « avant-migration » : triées sur leur date, pas sur leur nom
+// (« v100 » passait avant « v98 » : la plus récente était effacée).
+func TestGarderDernieresVersions(t *testing.T) {
+	dossier := t.TempDir()
+	for _, nom := range []string{"avant-migration-v98-20260101-000000.db", "avant-migration-v99-20260102-000000.db",
+		"avant-migration-v100-20260103-000000.db"} {
+		if err := os.WriteFile(filepath.Join(dossier, nom), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	garderDernieres(dossier, "avant-migration-", 2)
+	entrees, _ := os.ReadDir(dossier)
+	var noms []string
+	for _, e := range entrees {
+		noms = append(noms, e.Name())
+	}
+	if strings.Join(noms, " ") != "avant-migration-v100-20260103-000000.db avant-migration-v99-20260102-000000.db" {
+		t.Fatalf("copies gardées : %v", noms)
+	}
+}

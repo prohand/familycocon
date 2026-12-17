@@ -343,30 +343,37 @@ func enLigne(s string, html bool) string {
 			b.WriteString(enLigne(dedans, false))
 		}
 	}
-	// Recherches qui ont déjà échoué : un signe sans fermeture plus loin
-	// n'en a pas non plus à partir d'une position suivante. Sans cela, une
-	// ligne de milliers de « [ » ou de « ** » coûtait un temps énorme (chaque
-	// signe relisait toute la fin de la ligne).
-	sansFin := map[string]bool{}
-	ferme := func(reste string, debut int, signe string) int {
-		if sansFin[signe] {
-			return -1
+	// Recherches déjà faites, par signe : d'où partait la dernière
+	// (position dans s) et où elle a trouvé le signe (-1 : nulle part).
+	// Une recherche qui part entre les deux trouve le même signe : inutile
+	// de relire. Sans cela, une ligne de milliers de « [ » (ou de « ** »)
+	// coûtait un temps énorme : chaque signe relisait toute la fin de la
+	// ligne, même quand la fermeture était trouvée mais le lien refusé
+	// (« [[[[…](x) »).
+	type trouve struct{ depuis, pos int }
+	deja := map[string]trouve{}
+	memo := func(reste string, debut int, signe string, f func(string) int) int {
+		decalage := len(s) - len(reste) // reste est toujours une fin de s
+		depuis := decalage + debut
+		if t, ok := deja[signe]; ok && depuis >= t.depuis && (t.pos < 0 || depuis <= t.pos) {
+			if t.pos < 0 {
+				return -1
+			}
+			return t.pos - decalage
 		}
-		j := fermeture(reste, debut, signe)
-		if j < 0 {
-			sansFin[signe] = true
+		j := f(reste)
+		t := trouve{depuis: depuis, pos: -1}
+		if j >= 0 {
+			t.pos = decalage + j
 		}
+		deja[signe] = t
 		return j
 	}
+	ferme := func(reste string, debut int, signe string) int {
+		return memo(reste, debut, signe, func(r string) int { return fermeture(r, debut, signe) })
+	}
 	chercher := func(reste string, c byte) int {
-		if sansFin[string(c)] {
-			return -1
-		}
-		j := strings.IndexByte(reste, c)
-		if j < 0 {
-			sansFin[string(c)] = true
-		}
-		return j
+		return memo(reste, 0, string(c), func(r string) int { return strings.IndexByte(r, c) })
 	}
 	prochainEspace := -1 // position (dans s) du prochain blanc, ou len(s)
 	for i := 0; i < len(s); {
