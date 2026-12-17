@@ -64,11 +64,13 @@
 {{end}}
 {{end}}
 
-{{/* Bloc rechargé par htmx : progression + rayons. */}}
+{{/* Bloc rechargé par htmx : progression + rayons. Pendant la modification
+     d'un produit, pas de rechargement automatique (le serveur ne met pas
+     hx-get ; data-maj-prudent : app.js le bloque aussi, saisie gardée). */}}
 {{define "liste"}}
 {{$c := .C}}
 {{with .Donnees}}
-<div id="liste-courses"
+<div id="liste-courses" data-maj-prudent=".edition-produit"
   {{- if .Rafraichir}} hx-get="/courses/liste/{{.Liste.ID}}/contenu" hx-trigger="maj-courses from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML"{{end}}>
   {{- /* Les habituels : les produits les plus souvent achetés qui ne sont pas
          sur la liste ; un toucher l'ajoute (même chemin que le champ d'ajout).
