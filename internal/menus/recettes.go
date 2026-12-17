@@ -303,8 +303,8 @@ func (m *Module) prevoirRecette(w http.ResponseWriter, r *http.Request, c *appli
 
 // modifierRecette : nom, ingrédients et préparation d'une recette retenue.
 // Renommée, sa clé suit le nouveau nom (le repas tapé sous ce nom retrouve
-// ses ingrédients) ; si ce nom est déjà une autre recette, les deux
-// fusionnent. Les repas déjà prévus gardent leur texte.
+// ses ingrédients) ; un nom déjà pris par une autre recette est refusé. Les
+// repas déjà prévus gardent leur texte.
 func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	cle := r.PostFormValue("cle")
 	nom, ingr, prep, message := saisieRecette(r)
@@ -325,6 +325,10 @@ func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appl
 		m.a.Echec(w, r, http.StatusNotFound, "Recette introuvable.")
 		return
 	}
+	if errors.Is(err, errRecetteExiste) {
+		m.a.Echec(w, r, http.StatusConflict, "Une recette porte déjà ce nom.")
+		return
+	}
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -334,23 +338,19 @@ func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appl
 }
 
 // renommerRecette : nom et ingrédients de la recette cle ; nouvelle : la clé
-// du nouveau nom (fusion avec la recette qui l'a déjà, s'il y en a une).
+// du nouveau nom. Ce nom est déjà celui d'une autre recette : refusé
+// (errRecetteExiste), pour ne jamais écraser ses ingrédients ni sa préparation.
 func renommerRecette(ctx context.Context, q *donnees.Queries, c *appli.Contexte, cle, nouvelle, nom, ingr string) error {
 	if nouvelle == cle {
 		return q.ModifierRecette(ctx, donnees.ModifierRecetteParams{Nom: nom, Ingredients: ingr, FamilleID: c.Famille.ID, Cle: cle})
 	}
 	if _, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: nouvelle}); err == nil {
-		ancienne, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle})
-		if err != nil {
-			return err
-		}
-		if err := q.FusionnerRecette(ctx, donnees.FusionnerRecetteParams{Nom: nom, Ingredients: ingr, Compte: ancienne.Compte,
-			FamilleID: c.Famille.ID, Cle: nouvelle}); err != nil {
-			return err
-		}
-		return q.OublierRecette(ctx, donnees.OublierRecetteParams{FamilleID: c.Famille.ID, Cle: cle})
+		return errRecetteExiste
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	if _, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle}); err != nil {
+		return err // recette introuvable (sql.ErrNoRows)
 	}
 	return q.RenommerRecette(ctx, donnees.RenommerRecetteParams{Nouvelle: nouvelle, Nom: nom, Ingredients: ingr,
 		FamilleID: c.Famille.ID, Cle: cle})

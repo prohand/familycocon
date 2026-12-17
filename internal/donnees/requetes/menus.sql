@@ -18,8 +18,10 @@ RETURNING *;
 DELETE FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?;
 
 -- Une seule fois : 0 ligne si le repas est deja aux courses (double envoi).
+-- envoyes : les ingredients au moment de l'envoi (un renvoi apres
+-- modification n'ajoute que les lignes nouvelles).
 -- name: MarquerDansCourses :execrows
-UPDATE repas SET dans_courses = 1 WHERE id = ? AND famille_id = ? AND dans_courses = 0;
+UPDATE repas SET dans_courses = 1, envoyes = ? WHERE id = ? AND famille_id = ? AND dans_courses = 0;
 
 -- name: RecetteParCle :one
 SELECT * FROM recettes WHERE famille_id = ? AND cle = ?;
@@ -49,10 +51,6 @@ UPDATE recettes SET nom = ?, ingredients = ? WHERE famille_id = ? AND cle = ?;
 -- name: RenommerRecette :exec
 UPDATE recettes SET cle = sqlc.arg(nouvelle), nom = sqlc.arg(nom), ingredients = sqlc.arg(ingredients)
 WHERE famille_id = sqlc.arg(famille_id) AND cle = sqlc.arg(cle);
-
--- Renommee comme une recette deja connue : les deux n'en font qu'une.
--- name: FusionnerRecette :exec
-UPDATE recettes SET nom = ?, ingredients = ?, compte = compte + ? WHERE famille_id = ? AND cle = ?;
 
 -- name: OublierRecette :exec
 DELETE FROM recettes WHERE famille_id = ? AND cle = ?;

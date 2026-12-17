@@ -76,8 +76,9 @@ func SaisieValide(saisie string) bool {
 // AjouterProduits : ajoute des produits à la première liste de la famille
 // (utilisé par les menus : « ajouter les ingrédients aux courses »).
 // q : les requêtes de la transaction de l'appelant (tout ou rien). Une
-// ligne qui ne peut pas devenir un produit (trop longue) est ignorée, et
-// l'ajout s'arrête sans erreur quand la liste est pleine.
+// ligne qui ne peut pas devenir un produit (trop longue) est ignorée ; liste
+// pleine : ErrListePleine (l'appelant annule sa transaction, rien n'est perdu
+// en silence).
 func AjouterProduits(ctx context.Context, q *donnees.Queries, c *appli.Contexte, saisies []string) (int, error) {
 	return AjouterProduitsDans(ctx, q, c, 0, saisies)
 }
@@ -95,16 +96,20 @@ func AjouterProduitsDans(ctx context.Context, q *donnees.Queries, c *appli.Conte
 	if err != nil {
 		return 0, err
 	}
-	n := 0
+	n, lignes := 0, deja // lignes : produits sur la liste (un produit déjà là n'en ajoute pas)
 	for _, s := range saisies {
 		if !SaisieValide(s) {
 			continue
 		}
-		if deja+int64(n) >= produitsMax {
-			break
+		if lignes >= produitsMax {
+			return n, ErrListePleine
 		}
-		if _, _, err := ajouterProduit(ctx, q, c, liste.ID, s, ""); err != nil {
+		_, complete, err := ajouterProduit(ctx, q, c, liste.ID, s, "")
+		if err != nil {
 			return n, err
+		}
+		if !complete {
+			lignes++
 		}
 		n++
 	}
@@ -439,8 +444,9 @@ func nombreEtUnite(s string) (int, string, bool) {
 }
 
 var (
-	errSaisie      = errors.New("saisie invalide")
-	errListePleine = errors.New("liste pleine")
+	errSaisie = errors.New("saisie invalide")
+	// ErrListePleine : la liste a déjà produitsMax produits.
+	ErrListePleine = errors.New("liste pleine")
 )
 
 func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -462,7 +468,7 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 			return err
 		}
 		if n >= produitsMax {
-			return errListePleine
+			return ErrListePleine
 		}
 		p, deja, err = ajouterProduit(r.Context(), q, c, liste.ID, saisie, r.PostFormValue("rayon"))
 		return err
@@ -471,7 +477,7 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Nom du produit (%d caractères au plus) ou quantité (%d) trop long.", longueurMax, quantiteMax))
 		return
 	}
-	if errors.Is(err, errListePleine) {
+	if errors.Is(err, ErrListePleine) {
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Cette liste est pleine (%d produits) : rangez les produits pris.", produitsMax))
 		return
 	}
@@ -590,7 +596,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		fusionne, err = deplacer(ctx, q, p.ID, nom, quantite, vers.ID)
 		return err
 	})
-	if errors.Is(err, errListePleine) {
+	if errors.Is(err, ErrListePleine) {
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("La liste « %s » est pleine (%d produits).", vers.Nom, produitsMax))
 		return
 	}
@@ -638,7 +644,7 @@ func deplacer(ctx context.Context, q *donnees.Queries, id int64, nom, quantite s
 		return true, q.SupprimerProduit(ctx, id)
 	}
 	if int64(len(existants)) >= produitsMax {
-		return false, errListePleine
+		return false, ErrListePleine
 	}
 	return false, q.DeplacerProduit(ctx, donnees.DeplacerProduitParams{ListeID: vers, ID: id})
 }
@@ -673,6 +679,10 @@ func (m *Module) partage(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		n, err = AjouterProduits(r.Context(), q, c, lignes)
 		return err
 	})
+	if errors.Is(err, ErrListePleine) {
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("La liste est pleine (%d produits) : rangez les produits pris.", produitsMax))
+		return
+	}
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -728,18 +738,24 @@ func (m *Module) vider(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	// Les produits pris sont lus avant d'être retirés : « Annuler » les remet.
-	tous, err := m.a.Q.ProduitsDeListe(r.Context(), liste.ID)
-	if err != nil {
-		m.a.ErreurInterne(w, r, err)
-		return
-	}
+	// Lecture et suppression dans une transaction : un produit coché entre
+	// les deux serait retiré sans pouvoir être remis.
 	var pris []donnees.Produit
-	for _, p := range tous {
-		if p.Pris == 1 {
-			pris = append(pris, p)
+	var n int64
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		tous, err := q.ProduitsDeListe(r.Context(), liste.ID)
+		if err != nil {
+			return err
 		}
-	}
-	n, err := m.a.Q.ViderPris(r.Context(), liste.ID)
+		pris = nil
+		for _, p := range tous {
+			if p.Pris == 1 {
+				pris = append(pris, p)
+			}
+		}
+		n, err = q.ViderPris(r.Context(), liste.ID)
+		return err
+	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -778,12 +794,12 @@ func (m *Module) creerListe(w http.ResponseWriter, r *http.Request, c *appli.Con
 			return err
 		}
 		if n >= listesMax {
-			return errListePleine
+			return ErrListePleine
 		}
 		l, err = q.CreerListe(r.Context(), donnees.CreerListeParams{FamilleID: c.Famille.ID, Nom: nom, CreeLe: time.Now().Unix()})
 		return err
 	})
-	if errors.Is(err, errListePleine) {
+	if errors.Is(err, ErrListePleine) {
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("%d listes au plus : demandez à un parent d'en supprimer une.", listesMax))
 		return
 	}

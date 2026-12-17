@@ -57,6 +57,9 @@ func Brancher(a *appli.App) {
 	a.Route("POST /enfants/recompenses/{id}/demander", mod, appli.Membre, m.demander)
 	a.Route("POST /enfants/echanges/{id}/{decision}", mod, appli.Parent, m.deciderEchange)
 
+	// Un enfant qui quitte la famille : plus rien de lui « à valider ».
+	a.AjouterDepart(depart)
+
 	a.AjouterResume(mod, m.resume)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "⭐", Texte: "Une mission pour un enfant", URL: "/enfants/missions/nouvelle"})
@@ -184,16 +187,21 @@ type Solde struct {
 }
 
 func (m *Module) solde(ctx context.Context, enfant int64) (Solde, error) {
-	g, err := m.a.Q.EtoilesGagnees(ctx, enfant)
+	return soldeAvec(ctx, m.a.Q, enfant)
+}
+
+// soldeAvec : comme solde, avec les requêtes q (celles d'une transaction).
+func soldeAvec(ctx context.Context, q *donnees.Queries, enfant int64) (Solde, error) {
+	g, err := q.EtoilesGagnees(ctx, enfant)
 	if err != nil {
 		return Solde{}, err
 	}
-	e, err := m.a.Q.EtoilesEchangees(ctx, enfant)
+	e, err := q.EtoilesEchangees(ctx, enfant)
 	if err != nil {
 		return Solde{}, err
 	}
 	// Étoiles données ou retirées par un parent (bonus).
-	b, err := m.a.Q.EtoilesBonus(ctx, enfant)
+	b, err := q.EtoilesBonus(ctx, enfant)
 	if err != nil {
 		return Solde{}, err
 	}
@@ -311,12 +319,13 @@ func (m *Module) vueEnfant(ctx context.Context, c *appli.Contexte, enfant donnee
 
 // lignesAValider : missions cochées et demandes de récompense, pour les parents.
 type ligneAValider struct {
-	ID      int64
-	Emoji   string
-	Titre   string
-	Etoiles int64
-	Enfant  *donnees.Membre
-	Echange bool
+	ID        int64
+	MissionID int64 // mission cochée : le bouton « Valider » la vise aussi
+	Emoji     string
+	Titre     string
+	Etoiles   int64
+	Enfant    *donnees.Membre
+	Echange   bool
 }
 
 type resumeEnfant struct {
@@ -348,7 +357,7 @@ func (m *Module) vueParent(ctx context.Context, c *appli.Contexte) (*vueParent, 
 		return nil, err
 	}
 	for _, mi := range missions {
-		v.AValider = append(v.AValider, ligneAValider{ID: mi.ID, Emoji: mi.Emoji, Titre: mi.Titre, Etoiles: mi.Etoiles, Enfant: parID[mi.EnfantID]})
+		v.AValider = append(v.AValider, ligneAValider{ID: mi.ID, MissionID: mi.MissionID, Emoji: mi.Emoji, Titre: mi.Titre, Etoiles: mi.Etoiles, Enfant: parID[mi.EnfantID]})
 	}
 	v.NbMissions = len(missions)
 	echanges, err := m.a.Q.EchangesEnAttente(ctx, c.Famille.ID)

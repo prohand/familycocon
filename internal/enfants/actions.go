@@ -246,6 +246,12 @@ func (m *Module) decider(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		m.a.Echec(w, r, http.StatusNotFound, "Mission introuvable.")
 		return
 	}
+	// Le bouton vise aussi la mission affichée : une coche annulée puis
+	// remplacée par celle d'une autre mission peut reprendre le même numéro.
+	if mission, err := strconv.ParseInt(r.FormValue("mission"), 10, 64); err != nil || mission != f.MissionID {
+		m.a.Echec(w, r, http.StatusConflict, "Cette mission a changé : regardez de nouveau la liste.")
+		return
+	}
 	etat := map[string]string{"valider": Validee, "refuser": Refusee}[r.PathValue("decision")]
 	if etat == "" {
 		m.a.Echec(w, r, http.StatusNotFound, "Décision inconnue.")
@@ -272,18 +278,29 @@ func (m *Module) decider(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	m.renvoyer(w, r, c, f.EnfantID)
 }
 
-// toutValider : un parent valide d'un coup toutes les missions en attente.
+// toutValider : un parent valide d'un coup les missions en attente qu'il a
+// vues (champs « id » : « coche-mission » de chaque coche affichée). Une
+// mission cochée après l'affichage attend sa propre validation.
 func (m *Module) toutValider(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
-	missions, err := m.a.Q.MissionsEnAttente(ctx, c.Famille.ID)
-	if err != nil {
-		m.a.ErreurInterne(w, r, err)
-		return
+	vues := map[string]bool{}
+	_ = r.ParseForm() // formulaire illisible : aucun id, rien n'est validé
+	for _, v := range r.PostForm["id"] {
+		vues[v] = true
 	}
 	n, etoiles := 0, int64(0)
 	parEnfant := map[int64]int64{}
-	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		n, etoiles = 0, 0
+		clear(parEnfant)
+		missions, err := q.MissionsEnAttente(ctx, c.Famille.ID)
+		if err != nil {
+			return err
+		}
 		for _, mi := range missions {
+			if !vues[fmt.Sprintf("%d-%d", mi.ID, mi.MissionID)] {
+				continue
+			}
 			k, err := q.DeciderMission(ctx, donnees.DeciderMissionParams{Etat: Validee, DecidePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true},
 				DecideLe: sql.NullInt64{Int64: time.Now().Unix(), Valid: true}, ID: mi.ID, FamilleID: c.Famille.ID})
 			if err != nil {
@@ -334,25 +351,37 @@ func (m *Module) bonus(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, "Écrivez pourquoi (80 caractères au plus).")
 		return
 	}
-	if n < 0 {
-		sol, err := m.solde(ctx, e.ID)
-		if err != nil {
-			m.a.ErreurInterne(w, r, err)
-			return
+	// Solde, double envoi et ajout dans une transaction : deux envois en même
+	// temps ne donnent pas deux fois le bonus, et un retrait pendant une
+	// demande de récompense ne fait pas passer le solde sous zéro.
+	var deja int64
+	pasAssez, dispo := false, int64(0)
+	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if n < 0 {
+			sol, err := soldeAvec(ctx, q, e.ID)
+			if err != nil {
+				return err
+			}
+			if sol.Disponible+n < 0 {
+				pasAssez, dispo = true, sol.Disponible
+				return nil
+			}
 		}
-		if sol.Disponible+n < 0 {
-			m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("%s n'a que %d ⭐.", e.Nom, sol.Disponible))
-			return
+		// Double envoi : le même bonus à l'instant n'est pas répété.
+		var err error
+		deja, err = q.BonusIdentiqueRecent(ctx, donnees.BonusIdentiqueRecentParams{EnfantID: e.ID, Etoiles: n, Motif: motif, Le: time.Now().Unix() - 10})
+		if err != nil || deja > 0 {
+			return err
 		}
-	}
-	// Double envoi : le même bonus à l'instant n'est pas répété.
-	deja, err := m.a.Q.BonusIdentiqueRecent(ctx, donnees.BonusIdentiqueRecentParams{EnfantID: e.ID, Etoiles: n, Motif: motif, Le: time.Now().Unix() - 10})
-	if err == nil && deja == 0 {
-		err = m.a.Q.AjouterBonus(ctx, donnees.AjouterBonusParams{FamilleID: c.Famille.ID, EnfantID: e.ID, Etoiles: n, Motif: motif,
+		return q.AjouterBonus(ctx, donnees.AjouterBonusParams{FamilleID: c.Famille.ID, EnfantID: e.ID, Etoiles: n, Motif: motif,
 			Par: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Le: time.Now().Unix()})
-	}
+	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if pasAssez {
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("%s n'a que %d ⭐.", e.Nom, dispo))
 		return
 	}
 	if deja == 0 {

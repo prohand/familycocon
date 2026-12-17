@@ -50,7 +50,7 @@ UPDATE missions_faites SET etat = ?, decide_par = ?, decide_le = ? WHERE mission
   AND mission_id IN (SELECT m.id FROM missions m WHERE m.famille_id = ?);
 
 -- name: MissionsEnAttente :many
-SELECT missions_faites.id, missions_faites.etoiles, missions_faites.coche_le, missions.titre, missions.emoji, missions.enfant_id
+SELECT missions_faites.id, missions_faites.mission_id, missions_faites.etoiles, missions_faites.coche_le, missions.titre, missions.emoji, missions.enfant_id
 FROM missions_faites JOIN missions ON missions.id = missions_faites.mission_id
 WHERE missions.famille_id = ? AND missions_faites.etat = 'attente'
 ORDER BY missions_faites.coche_le;
@@ -159,3 +159,17 @@ FROM missions m WHERE m.id = sqlc.arg(mission_id) AND m.famille_id = sqlc.arg(fa
 ON CONFLICT (mission_id, occurrence) DO UPDATE SET
   etat = 'validee', etoiles = excluded.etoiles, coche_le = excluded.coche_le, decide_par = excluded.decide_par, decide_le = excluded.decide_le
 WHERE missions_faites.etat IN ('refusee', 'attente');
+
+-- Un enfant quitte la famille : ses missions cochees ne sont plus a valider,
+-- ses demandes de recompense sont refusees (etoiles rendues), ses missions
+-- sont retirees.
+-- name: RetirerCochesEnfant :exec
+DELETE FROM missions_faites WHERE etat = 'attente'
+  AND mission_id IN (SELECT m.id FROM missions m WHERE m.famille_id = ? AND m.enfant_id = ?);
+
+-- name: RefuserEchangesEnfant :exec
+UPDATE echanges SET etat = 'refuse', decide_le = ? WHERE enfant_id = ? AND etat = 'attente'
+  AND recompense_id IN (SELECT r.id FROM recompenses r WHERE r.famille_id = ?);
+
+-- name: RetirerMissionsEnfant :exec
+UPDATE missions SET active = 0 WHERE famille_id = ? AND enfant_id = ?;

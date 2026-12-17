@@ -1076,7 +1076,7 @@ func (q *Queries) ExportRecurrences(ctx context.Context, arg ExportRecurrencesPa
 }
 
 const exportRepas = `-- name: ExportRepas :many
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le FROM repas WHERE famille_id = ?
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ?
 `
 
 func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, error) {
@@ -1098,6 +1098,7 @@ func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, er
 			&i.DansCourses,
 			&i.CreePar,
 			&i.CreeLe,
+			&i.Envoyes,
 		); err != nil {
 			return nil, err
 		}
