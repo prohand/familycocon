@@ -1024,7 +1024,7 @@ func (q *Queries) ExportRecompenses(ctx context.Context, familleID int64) ([]Rec
 }
 
 const exportRecurrences = `-- name: ExportRecurrences :many
-SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer FROM recurrences WHERE famille_id = ? AND perso_de IN (0, ?2)
+SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere FROM recurrences WHERE famille_id = ? AND perso_de IN (0, ?2)
 `
 
 type ExportRecurrencesParams struct {
@@ -1060,6 +1060,7 @@ func (q *Queries) ExportRecurrences(ctx context.Context, arg ExportRecurrencesPa
 			&i.NouveauMontant,
 			&i.NouveauLe,
 			&i.AConfirmer,
+			&i.Derniere,
 		); err != nil {
 			return nil, err
 		}
@@ -1075,7 +1076,7 @@ func (q *Queries) ExportRecurrences(ctx context.Context, arg ExportRecurrencesPa
 }
 
 const exportRepas = `-- name: ExportRepas :many
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le FROM repas WHERE famille_id = ?
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ?
 `
 
 func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, error) {
@@ -1097,6 +1098,7 @@ func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, er
 			&i.DansCourses,
 			&i.CreePar,
 			&i.CreeLe,
+			&i.Envoyes,
 		); err != nil {
 			return nil, err
 		}

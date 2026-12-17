@@ -116,3 +116,39 @@ func TestFicheUrgenceAutreFamille(t *testing.T) {
 		t.Fatal("fiche d'une autre famille lue")
 	}
 }
+
+// Deux enregistrements croisés : le second (formulaire ouvert avant le
+// premier) est refusé ; un enfant absent du formulaire garde sa santé.
+func TestFicheUrgenceVersion(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	_, form := marie.Get("/urgence/modifier")
+	v0 := essai.Trouver(t, form, `name="version" value="(\d+)"`)
+	if code, _ := marie.Post("/urgence", map[string]string{"consignes": "Premier", "version": v0}); code != 200 {
+		t.Fatalf("premier enregistrement : %d", code)
+	}
+	// Formulaire ouvert avant le premier enregistrement : refusé.
+	if code, _ := marie.Post("/urgence", map[string]string{"consignes": "Écrasé", "version": v0}); code != http.StatusConflict {
+		t.Fatalf("enregistrement croisé accepté : %d", code)
+	}
+	if _, page := marie.Get("/urgence"); !strings.Contains(page, "Premier") || strings.Contains(page, "Écrasé") {
+		t.Fatal("fiche écrasée")
+	}
+	// Formulaire ouvert, puis Léo arrive et sa santé est notée.
+	_, form = marie.Get("/urgence/modifier")
+	v1 := essai.Trouver(t, form, `name="version" value="(\d+)"`)
+	essai.Enfant(t, srv, marie, "Léo")
+	_, fam := marie.Get("/famille")
+	idLeo := essai.Trouver(t, fam, `/famille/membres/(\d+)/pin`)
+	if _, err := a.DB.Exec(`INSERT INTO urgence_sante (membre_id, famille_id, sante) SELECT id, famille_id, 'Asthme' FROM membres WHERE id = ?`, idLeo); err != nil {
+		t.Fatal(err)
+	}
+	// L'ancien formulaire (sans champ pour Léo) n'efface pas sa santé.
+	if code, _ := marie.Post("/urgence", map[string]string{"consignes": "Deuxième", "version": v1}); code != 200 {
+		t.Fatalf("deuxième enregistrement : %d", code)
+	}
+	var n int
+	if err := a.DB.QueryRow(`SELECT count(*) FROM urgence_sante WHERE sante = 'Asthme'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("santé d'un enfant absent du formulaire effacée : %d %v", n, err)
+	}
+}

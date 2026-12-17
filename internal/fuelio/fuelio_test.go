@@ -205,7 +205,7 @@ func TestSauvegardeComplete(t *testing.T) {
 		if v.Nom != "Clio" || len(v.Lignes) != 5 || v.Lignes[0].Litres != 4000 || v.Lignes[0].Guid != "aaaa-log-1" || len(v.Photos) != 7 {
 			t.Fatalf("véhicule : %q, %d lignes, %d photos, %+v", v.Nom, len(v.Lignes), len(v.Photos), v.Lignes[0])
 		}
-		liens, sans := Rattacher(v, s.Images)
+		liens, sans := Rattacher(s.Vehicules, 1, s.Images)
 		obtenu := map[string]string{}
 		for _, l := range liens {
 			obtenu[l.Image.Nom] = v.Lignes[l.Ligne].Jour + " " + v.Lignes[l.Ligne].Libelle
@@ -276,5 +276,123 @@ func TestZipTropDeFichiers(t *testing.T) {
 			}
 			t.Errorf("%s : ZIP de %d fichiers accepté (%v)", nom, fichiersZipMax+11, err)
 		}
+	}
+}
+
+// zipInterne : un ZIP de synchro (vehicle-N-sync.csv rangé sans
+// compression) pour le véhicule nommé, avec du remplissage dans les notes.
+func zipInterne(t *testing.T, nom string, remplissage int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	w, _ := z.CreateHeader(&zip.FileHeader{Name: "vehicle-sync.csv", Method: zip.Store})
+	csv := strings.Replace(csvEssai, "\"Clio\"", "\""+nom+"\"", 1)
+	csv = strings.Replace(csv, "\"autoroute\"", "\""+strings.Repeat("x", remplissage)+"\"", 1)
+	_, _ = w.Write([]byte(csv))
+	_ = z.Close()
+	return b.Bytes()
+}
+
+// fichierInternes : un .fuelio dont chaque ZIP interne est compressé (donc
+// décompressé sur le disque à la lecture).
+func fichierInternes(t *testing.T, internes ...[]byte) string {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for i, contenu := range internes {
+		w, _ := z.Create(fmt.Sprintf("v%d.zip", i))
+		_, _ = w.Write(contenu)
+	}
+	_ = z.Close()
+	chemin := filepath.Join(t.TempDir(), "piege.fuelio")
+	_ = os.WriteFile(chemin, b.Bytes(), 0o600)
+	return chemin
+}
+
+// Des centaines de ZIP rangés dans le ZIP : deux au plus sont ouverts
+// (pictures.data et un ZIP de synchro), les autres ignorés.
+func TestZipInternesBornes(t *testing.T) {
+	var internes [][]byte
+	for _, nom := range []string{"Clio", "Kangoo", "Zoe", "Twingo"} {
+		internes = append(internes, zipInterne(t, nom, 10))
+	}
+	s, err := Ouvrir(fichierInternes(t, internes...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fermer()
+	if len(s.Vehicules) != internesMax || s.internes != internesMax {
+		t.Fatalf("%d véhicules lus, %d ZIP internes ouverts", len(s.Vehicules), s.internes)
+	}
+}
+
+// Les fichiers provisoires de toute une reprise ne dépassent pas disqueMax.
+func TestZipInternesDisque(t *testing.T) {
+	avant := disqueMax
+	defer func() { disqueMax = avant }()
+	a, b := zipInterne(t, "Clio", 3000), zipInterne(t, "Kangoo", 3000)
+	disqueMax = int64(len(a)) + int64(len(b)) - 1 // les deux ne tiennent pas ensemble
+	s, err := Ouvrir(fichierInternes(t, a, b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fermer()
+	if len(s.Vehicules) != 1 || s.Vehicules[0].Nom != "Clio" || s.ecrits > disqueMax {
+		t.Fatalf("%d véhicules, %d octets écrits (au plus %d)", len(s.Vehicules), s.ecrits, disqueMax)
+	}
+}
+
+// Nombres démesurés, négatifs ou illisibles : ignorés (0), jamais convertis
+// en un entier qui déborde (montant négatif géant).
+func TestNombresDemesures(t *testing.T) {
+	csv := "\"## Vehicle\"\n\"Name\",\"DistUnit\",\"FuelUnit\"\n\"Clio\",\"1\",\"1\"\n" +
+		"\"## Log\"\n\"Date\",\"Odo (mi)\",\"Fuel (gal)\",\"Full\",\"Price\",\"UniqueId\"\n" +
+		"\"2024-03-15\",\"1e300\",\"9.3e18\",\"1\",\"1e19\",\"1\"\n" +
+		"\"2024-03-16\",\"-5\",\"-1\",\"1\",\"-70\",\"2\"\n" +
+		"\"2024-03-17\",\"NaN\",\"Inf\",\"1\",\"-Inf\",\"3\"\n" +
+		"\"2024-03-18\",\"1000\",\"10\",\"1\",\"50\",\"4\"\n" +
+		"\"## Costs\"\n\"CostTitle\",\"Date\",\"Odo\",\"CostTypeID\",\"Notes\",\"Cost\",\"isTemplate\",\"isIncome\",\"UniqueId\"\n" +
+		"\"Vidange\",\"2024-03-20\",\"9223372036854775808\",\"1\",\"\",\"92233720368547758.08\",\"0\",\"0\",\"5\"\n" +
+		"\"Péage\",\"2024-03-21\",\"0\",\"1\",\"\",\"-2.40\",\"0\",\"0\",\"6\"\n"
+	v, err := LireCSV(strings.NewReader(csv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Lignes) != 6 {
+		t.Fatalf("%d lignes", len(v.Lignes))
+	}
+	for i, l := range v.Lignes[:3] {
+		if l.Km != 0 || l.Litres != 0 || l.Montant != 0 {
+			t.Errorf("plein %d : %+v", i, l)
+		}
+	}
+	if l := v.Lignes[3]; l.Km != 1609 || l.Litres != 3785 || l.Montant != 5000 {
+		t.Errorf("plein normal : %+v", l)
+	}
+	for _, l := range v.Lignes[4:] {
+		if l.Km != 0 || l.Montant != 0 {
+			t.Errorf("dépense : %+v", l)
+		}
+	}
+}
+
+// Un véhicule sans partie « ## Pictures » ne prend pas les photos d'un
+// autre véhicule ; s'il n'est pas le seul dans ce cas, il n'en prend aucune.
+func TestRattacherSansPictures(t *testing.T) {
+	images := []Image{{Nom: "pictures/IMG_20250110.jpg"}, {Nom: "pictures/IMG_20250120.jpg"}}
+	a := Vehicule{Nom: "A", Photos: []Photo{{Fichier: "img_20250110.JPG", Type: "1", Cible: "99"}}}
+	b := Vehicule{Nom: "B", Lignes: []Ligne{{Jour: "2025-01-10", Libelle: "Plein", Plein: true}, {Jour: "2025-01-20", Libelle: "Vidange"}}}
+	liens, sans := Rattacher([]Vehicule{a, b}, 1, images)
+	if len(liens) != 1 || liens[0].Image.Nom != "pictures/IMG_20250120.jpg" || liens[0].Ligne != 1 || sans != 0 {
+		t.Fatalf("photo d'un autre véhicule prise : %+v, %d", liens, sans)
+	}
+	// Seul véhicule : rapproché par la date, comme avant.
+	if liens, _ := Rattacher([]Vehicule{b}, 0, images); len(liens) != 2 {
+		t.Fatalf("seul véhicule : %+v", liens)
+	}
+	// Deux véhicules sans partie Pictures : à qui sont les photos ? Aucune.
+	c := Vehicule{Nom: "C", Lignes: b.Lignes}
+	if liens, sans := Rattacher([]Vehicule{c, b}, 1, images); len(liens) != 0 || sans != 2 {
+		t.Fatalf("deux véhicules sans Pictures : %+v, %d", liens, sans)
 	}
 }

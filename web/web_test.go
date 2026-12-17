@@ -34,3 +34,29 @@ func TestHxSelectSansHeritage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Garde-fous du navigateur (relecture du 17/12/2026) : si un de ces morceaux
+// disparaît, un bogue déjà corrigé revient.
+func TestNavigateurGardeFous(t *testing.T) {
+	cas := []struct{ fichier, morceau, pourquoi string }{
+		{"statique/sw.js", "rep.status === 200", "copie hors ligne : seulement une vraie page (pas un 204 de session expirée)"},
+		{"statique/sw.js", "ignoreSearch: true", "hors ligne : version actuelle d'un fichier cité avec un ancien ?v="},
+		{"statique/sw.js", `"/statique/js/app.js"`, "app.js gardé à l'installation (secours hors ligne)"},
+		{"statique/js/app.js", "htmx:historyCacheMiss", "retour arrière vers un courriel avec images : rechargement complet"},
+		{"statique/js/app.js", `t.setAttribute("data-retrait"`, "notification retirée une seule fois, avec la bonne durée"},
+		{"statique/js/app.js", "o.tache.destroy()", "PDF libéré quand on quitte la visionneuse"},
+		{"statique/js/app.js", "htmx:beforeHistorySave\", eteindre", "caméra du scanner éteinte quand on quitte la page"},
+		{"statique/js/app.js", "geste.d !== d", "rayon : seul un toucher change la mémoire (pas un rechargement)"},
+		{"statique/js/app.js", `document.addEventListener("htmx:afterSettle", function () { appliquer(); bande(); });`, "courses : cases suivant la file après un rechargement"},
+		{"gabarits/pages/courses/liste.html", `data-maj-prudent=".edition-produit"`, "liste : pas de rechargement pendant une modification"},
+	}
+	for _, c := range cas {
+		b, err := fs.ReadFile(Fichiers, c.fichier)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), c.morceau) {
+			t.Errorf("%s : %q absent (%s)", c.fichier, c.morceau, c.pourquoi)
+		}
+	}
+}

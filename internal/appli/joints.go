@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"net/url"
@@ -238,6 +239,9 @@ var (
 	errJointType   = errors.New("type refusé")
 	errJointTaille = errors.New("trop gros")
 	errJointPlace  = errors.New("plus de place")
+	// errJointDisparu : l'objet a été supprimé (ou n'est plus modifiable)
+	// pendant l'envoi.
+	errJointDisparu = errors.New("objet disparu")
 )
 
 // garderJoint : écrit le fichier sur le disque (nom aléatoire), en
@@ -294,9 +298,17 @@ var verrouJoints sync.Mutex
 
 // enregistrerJoint : la pièce (fichier déjà écrit) entre dans la base si
 // la place le permet encore ; sinon errJointPlace.
-func (a *App) enregistrerJoint(ctx context.Context, p donnees.AjouterJointParams) error {
+//
+// Les droits sur l'objet sont revérifiés ici : l'objet a pu être supprimé
+// pendant l'envoi (qui peut durer des minutes), et SQLite redonne l'id d'une
+// ligne supprimée à la suivante : la pièce serait arrivée sur un autre objet
+// (la note d'un autre membre…). Sinon errJointDisparu.
+func (a *App) enregistrerJoint(ctx context.Context, c *Contexte, p donnees.AjouterJointParams) error {
 	verrouJoints.Lock()
 	defer verrouJoints.Unlock()
+	if _, modifier := a.droitsJoint(ctx, c, p.Module, p.ObjetID); !modifier {
+		return errJointDisparu
+	}
 	if k, err := a.Q.CompterJointsObjet(ctx, donnees.CompterJointsObjetParams{FamilleID: p.FamilleID, Module: p.Module, ObjetID: p.ObjetID}); err != nil {
 		return err
 	} else if k >= JointsParObjet {
@@ -390,7 +402,7 @@ func (a *App) ajouterJoint(ctx context.Context, c *Contexte, module string, obje
 	if err != nil {
 		return err
 	}
-	if err := a.enregistrerJoint(ctx, donnees.AjouterJointParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet, Nom: nom,
+	if err := a.enregistrerJoint(ctx, c, donnees.AjouterJointParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet, Nom: nom,
 		Type: t.mime, Taille: taille, Fichier: fichier, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()}); err != nil {
 		a.effacerFichierJoint(donnees.PiecesJointe{FamilleID: c.Famille.ID, Fichier: fichier})
 		return err
@@ -409,6 +421,8 @@ func messageJoint(err error) (int, string) {
 		return http.StatusRequestEntityTooLarge, fmt.Sprintf("Fichier trop gros : %d Mo au plus par fichier, 50 Mo par envoi.", JointMax>>20)
 	case errors.Is(err, errJointPlace):
 		return http.StatusBadRequest, fmt.Sprintf("Plus de place : %d pièces au plus ici, 2 Go pour la famille.", JointsParObjet)
+	case errors.Is(err, errJointDisparu):
+		return http.StatusNotFound, "Cet élément a été supprimé pendant l'envoi : pièce non enregistrée."
 	}
 	return http.StatusInternalServerError, "Pièce jointe non enregistrée (erreur du serveur)."
 }
@@ -511,7 +525,16 @@ type VueVisionneuse struct {
 	Retour   string // « ✕ Fermer »
 	Courriel *courriel.Message
 	Date     string // date du courriel (« Mardi 1 décembre 2026 à 10:30 »)
+	// Images d'Internet du courriel (logo, QR code d'un billet) : montrées
+	// seulement après « Afficher les images » (ImagesInternet).
+	ImagesInternet bool
+	AvecImages     string // adresse de la page avec les images
+	SansImages     string // adresse de la page sans les images
 }
+
+// cspImagesInternet : la politique de la page, avec les images prises
+// sur Internet (HTTPS) permises. Scripts et styles : inchangés.
+var cspImagesInternet = strings.Replace(csp, "img-src 'self' data:", "img-src 'self' data: https:", 1)
 
 // voirJoint : GET /joints/{id}/voir : la pièce dans une page de l'appli,
 // avec « ✕ Fermer » et « Télécharger ». Ouvert dans un nouvel onglet, un
@@ -534,14 +557,36 @@ func (a *App) voirJoint(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	case ext == ".eml":
 		v.Genre = "courriel"
 		f, err := os.Open(filepath.Join(a.DossierPieces(), strconv.FormatInt(p.FamilleID, 10), filepath.Base(p.Fichier)))
+		if errors.Is(err, fs.ErrNotExist) {
+			// Fichier absent (base restaurée d'une sauvegarde, fichier pas
+			// encore remis) : une page « introuvable », pas une erreur 500.
+			a.Echec(w, r, http.StatusNotFound, "Pièce jointe introuvable : le fichier n'est plus là.")
+			return
+		}
 		if err != nil {
 			a.ErreurInterne(w, r, err)
 			return
 		}
-		m, err := courriel.Lire(f)
+		m, err := courriel.Lire(r.Context(), f)
 		_ = f.Close()
 		if err == nil {
 			v.Courriel = &m
+			// Images d'Internet : seulement sur demande (l'expéditeur peut
+			// savoir que le message est ouvert), et dans une page chargée
+			// en entier (lien sans hx-boost) : avec htmx, la politique de
+			// sécurité resterait celle de la page d'avant et les
+			// bloquerait.
+			if m.Distantes > 0 {
+				q := r.URL.Query()
+				q.Del("images")
+				v.SansImages = "/joints/" + strconv.FormatInt(p.ID, 10) + "/voir?" + q.Encode()
+				q.Set("images", "1")
+				v.AvecImages = "/joints/" + strconv.FormatInt(p.ID, 10) + "/voir?" + q.Encode()
+				if r.URL.Query().Get("images") == "1" && !EstHtmx(r) {
+					v.ImagesInternet = true
+					w.Header().Set("Content-Security-Policy", cspImagesInternet)
+				}
+			}
 			if !m.Date.IsZero() {
 				d := m.Date.In(c.Lieu)
 				v.Date = DateLongue(d) + " " + strconv.Itoa(d.Year()) + " à " + d.Format("15:04")
@@ -573,7 +618,7 @@ func (a *App) pieceCourriel(w http.ResponseWriter, r *http.Request, c *Contexte)
 		return
 	}
 	defer f.Close()
-	err = courriel.Extraire(f, num, func(pc courriel.Piece, corps io.Reader) error {
+	err = courriel.Extraire(r.Context(), f, num, func(pc courriel.Piece, corps io.Reader) error {
 		br := bufio.NewReaderSize(corps, debutVerifieJoint)
 		debut, _ := br.Peek(debutVerifieJoint)
 		nom := nomJoint(pc.Nom)
@@ -595,7 +640,7 @@ func (a *App) pieceCourriel(w http.ResponseWriter, r *http.Request, c *Contexte)
 	})
 	if errors.Is(err, courriel.ErrIntrouvable) {
 		http.NotFound(w, r)
-	} else if err != nil {
+	} else if err != nil && r.Context().Err() == nil {
 		a.Journal.Warn("pièce d'un courriel", "joint", p.ID, "num", num, "erreur", err)
 	}
 }

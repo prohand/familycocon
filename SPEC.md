@@ -1284,7 +1284,8 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
 - La visionneuse montre maintenant, sous le texte, les images du message :
   celles placées dans le texte (`cid:`) et celles jointes (JPEG, PNG, GIF,
   WebP). Les images de moins de 16 × 16 pixels (espaceurs, mouchards) sont
-  ignorées ; une image prise sur Internet n'est jamais chargée.
+  ignorées ; une image prise sur Internet n'est pas chargée d'office (voir
+  « Courriels .eml : images d'Internet »).
 - Les autres fichiers du message (PDF, Word…) sont listés et se
   téléchargent un par un.
 - `GET /joints/{id}/courriel/{num}` : la pièce n° num, lue en flux dans le
@@ -1292,6 +1293,31 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   au type annoncé : affichée ; tout le reste : `application/octet-stream`
   en pièce jointe, `nosniff` (une page web jointe ne s'exécute pas).
   Mêmes droits que la pièce jointe.
+
+## Courriels .eml : images d'Internet (17/12/2026)
+- Constat : un billet reçu par courriel (HTML seul) montrait son texte,
+  mais ni le logo ni le QR code : ces images sont sur Internet (pas dans
+  le fichier), et la visionneuse n'en charge jamais.
+- Choix de l'utilisateur : un bouton « 🖼️ Afficher les images d'Internet
+  (n) », et les images apparaissent **à leur place** dans le texte. Avant,
+  un cadre avec leur nom (« 🖼️ QR code »). « 🚫 Masquer » revient sans.
+- `internal/courriel` : chaque `<img>` d'une adresse `https://` (une
+  adresse `http://` est demandée en HTTPS) est repérée à sa place
+  (`Message.Morceaux`, 40 au plus). Ignorées : `cid:`, `data:`, autres
+  adresses, images cachées (`display:none`), de moins de 16 pixels
+  (mouchards, petites icônes). La version HTML est préférée au texte brut
+  quand elle a de telles images. Toujours aucun HTML du message affiché :
+  seulement du texte échappé et des `<img>` faites par l'appli.
+- Le bouton est un lien sans hx-boost (`?images=1`) : page chargée en
+  entier, avec sa propre politique de sécurité (`img-src` + `https:`,
+  scripts et styles inchangés). Avec htmx, la politique de la page d'avant
+  resterait et bloquerait les images : une requête htmx n'a donc jamais
+  les images. `hx-history="false"` : cette page n'est pas gardée dans
+  l'historique de htmx. `referrerpolicy="no-referrer"`.
+- Le téléphone charge lui-même les images (le serveur ne sort pas sur
+  Internet) : l'expéditeur peut savoir que le message est ouvert (dit sous
+  le bouton). Si le lien du QR code expire chez l'expéditeur, l'image ne
+  s'affiche plus.
 
 ## Modules choisis pour chaque enfant (05/12/2026)
 - Page Famille › un enfant › « 🧩 Ce que Léa voit » : un interrupteur par
@@ -1518,3 +1544,76 @@ police (gros changement, à faire seul).
 - Mise à jour : comme l'accueil (temps réel : événement `maj`, `maj-tout`
   à la reconnexion), et toutes les 5 minutes (le jour qui change, le
   repas qui suit).
+
+## Revue des bugs (17/12/2026)
+Relecture de tout le code en 8 zones, puis correction de tous les bugs
+trouvés (un test par correction quand c'est possible). Aucun accès aux
+données d'une autre famille trouvé. Choix faits :
+
+**Socle**
+- Un formulaire simple (urlencoded) ne dépasse jamais 1 Mio, même sur les
+  chemins d'envoi de fichiers ; sans `X-Jeton`, il n'est lu que si sa taille
+  annoncée tient dans 1 Mio (avant : 51 Mio lus en mémoire, conteneur tué).
+- Envois lents (pièces jointes, créations avec fichiers, import vCard) :
+  délai d'écriture = délai de lecture + 1 min (la réponse ne se perd plus).
+- Pièce jointe : l'objet est revérifié juste avant l'enregistrement (supprimé
+  pendant l'envoi : 404, fichier effacé).
+- Courriels .eml : 2 lectures à la fois ; l'attente s'arrête avec la requête,
+  et la place est rendue avant l'envoi de la pièce au navigateur.
+- Nouveau PIN d'un enfant : ses sessions sont fermées. Passkeys : origine en
+  minuscules. Défi passkey pris et effacé sous un seul verrou.
+- Abonnements push : `cree_le` = date du dernier (ré)abonnement ; on garde
+  les 10 plus récents selon cette date.
+- Après une restauration, le démarrage remet les fichiers manquants depuis
+  `sauvegardes/` ; le ménage horaire efface les fichiers de `pieces/` que la
+  base ne cite plus depuis plus de 24 h. Les tables qui citent un fichier
+  sont dans la requête `FichiersConnus` (**à compléter si une nouvelle table
+  range un fichier dans `pieces/`**).
+- Copies « avant-migration » triées sur la date de leur nom.
+- Éditeur riche : rendu linéaire des liens refusés.
+
+**Modules**
+- Notes : cocher une case envoie la ligne attendue (`avant`) ; si elle a
+  changé, 409 au lieu de cocher la mauvaise. Épingler envoie l'état voulu.
+- Contacts : vCard avec BOM, paramètres entre guillemets (vCard 4), `N`
+  réduit au nom.
+- Projets : réorganiser renumérote toutes les étapes (rangs uniques).
+- Fiche urgence : champ `version` (409 si la fiche a changé) ; un enfant
+  absent du formulaire garde sa santé.
+- Agenda : « cette fois seulement » garde l'écart de jours ; une fin plus tôt
+  que le début est le lendemain. « Certains jours » : notification, retour et
+  recherche donnent la première vraie fois.
+- Tâches : pas de rappel si le module est retiré, ni pour une tâche « une
+  fois » faite ; compteurs et recherche sans les tâches faites ; l'auteur
+  d'une tâche privée peut la supprimer.
+- Budget : colonne `recurrences.derniere` (migration 0062) ; la prochaine
+  date doit toujours la suivre. `debut` peut porter un jour absent de son mois
+  (« 2027-02-31 » = le 31, ou le dernier jour) pour garder « le 31 ».
+  Catégories `virement` refusées dans les formulaires. Rappel de
+  renouvellement avec le bon montant.
+- Menus : `repas.envoyes` (migration 0063) ; le renvoi aux courses n'ajoute
+  que les lignes nouvelles. Liste pleine : erreur affichée, rien perdu.
+  Renommer une recette vers un nom pris : refusé.
+- Enfants : « Tout valider » ne valide que les coches affichées ; Valider /
+  À refaire visent aussi la mission ; bonus en une transaction ; au départ
+  d'un enfant, coches et demandes retirées.
+- Fuelio : 2 ZIP internes au plus, 1,5 Gio écrits sur le disque au plus ;
+  valeur négative, illisible ou au-dessus du plafond : ignorée. Doublons
+  comparés aux lignes d'avant la reprise. Photos d'un véhicule sans
+  « ## Pictures » : seulement celles qu'aucun autre ne cite.
+- Scan du ticket : 8 Kio, 200 nombres par rôle ; nombre collé à son unité lu.
+
+**Navigateur**
+- Courses hors ligne : file renvoyée aussi après chaque échange htmx réussi,
+  au retour à l'écran et toutes les 20 s ; les cases suivent la file.
+- `data-maj-prudent="sélecteur"` : bloque le rechargement seulement si ce
+  sélecteur est dans le bloc (liste de courses : `.edition-produit`).
+- Rayons repliés : seul un clic sur le titre change la mémoire.
+- Service worker : sans réseau, un fichier `?v=` absent reçoit la version
+  actuelle ; copie hors ligne gardée seulement pour un 200 HTML.
+- PDF.js et caméra libérés quand on quitte la page. Notifications : durée
+  correcte. Courriel `?images=1` : retour arrière = rechargement complet.
+
+**Non fait** : la consommation calculée par `statsKm` (onglet Entretien)
+n'est affichée nulle part (gabarit sans onglets jamais utilisé) ; calcul
+aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.

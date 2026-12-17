@@ -561,3 +561,98 @@ func TestJointsCreationTache(t *testing.T) {
 		t.Fatal("champ de création sur la modification")
 	}
 }
+
+// Une tâche privée d'un enfant : lui seul la voit, il peut donc la
+// supprimer ; ses autres tâches restent supprimées par les parents seuls.
+func TestSupprimerTachePrivee(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	lea.Get("/taches/nouvelle")
+	lea.Post("/taches", map[string]string{"titre": "Cahier secret", "repetition": "jour", "privee": "1"})
+	lea.Post("/taches", map[string]string{"titre": "Arroser", "repetition": "jour"})
+	_, p := lea.Get("/taches")
+	secret := essai.Trouver(t, p, `href="/taches/(\d+)/modifier" aria-label="Modifier Cahier secret"`)
+	arroser := essai.Trouver(t, p, `href="/taches/(\d+)/modifier" aria-label="Modifier Arroser"`)
+	if _, f := lea.Get("/taches/" + secret + "/modifier"); !strings.Contains(f, "Supprimer la tâche") {
+		t.Fatal("bouton Supprimer absent pour sa tâche privée")
+	}
+	if _, f := lea.Get("/taches/" + arroser + "/modifier"); strings.Contains(f, "Supprimer la tâche") {
+		t.Fatal("bouton Supprimer proposé à un enfant")
+	}
+	if code, _ := lea.Post("/taches/"+arroser+"/supprimer", nil); code != http.StatusForbidden {
+		t.Fatalf("tâche non privée supprimée par un enfant : %d", code)
+	}
+	// Marie ne voit pas la tâche privée de Léa : introuvable pour elle.
+	marie.Get("/taches")
+	if code, _ := marie.Post("/taches/"+secret+"/supprimer", nil); code != http.StatusNotFound {
+		t.Fatalf("tâche privée de Léa supprimée par Marie : %d", code)
+	}
+	if code, page := lea.Post("/taches/"+secret+"/supprimer", nil); code != 200 || !strings.Contains(page, "supprimée") {
+		t.Fatalf("suppression de sa tâche privée : %d", code)
+	}
+	if _, p = lea.Get("/taches"); strings.Contains(p, "Cahier secret") {
+		t.Fatal("tâche privée encore montrée")
+	}
+}
+
+// Rappels : pas pour une tâche « une fois » déjà faite, ni pour une famille
+// qui a retiré le module Tâches ; les plus récentes d'abord (plafond).
+func TestRappelsModuleEtFaites(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/taches/nouvelle")
+	marie.Post("/taches", map[string]string{"titre": "Garage", "repetition": "unique", "rappel": "09:30"})
+	marie.Post("/taches", map[string]string{"titre": "Poubelles", "repetition": "jour", "rappel": "18:00"})
+	_, p := marie.Get("/taches")
+	garage := essai.Trouver(t, p, `/taches/(\d+)/faire"[^>]*Garage`)
+	marie.Htmx = true
+	marie.Post("/taches/"+garage+"/faire", nil)
+	marie.Htmx = false
+	l, err := a.Q.TachesAvecRappel(t.Context())
+	if err != nil || len(l) != 1 || l[0].Titre != "Poubelles" {
+		t.Fatalf("tâche « une fois » faite encore rappelée : %v %v", l, err)
+	}
+	// Une tâche plus récente passe devant.
+	marie.Post("/taches", map[string]string{"titre": "Vaisselle", "repetition": "jour", "rappel": "20:00"})
+	if l, err = a.Q.TachesAvecRappel(t.Context()); err != nil || len(l) != 2 || l[0].Titre != "Vaisselle" {
+		t.Fatalf("ordre des rappels : %v %v", l, err)
+	}
+	// Module Tâches retiré : plus aucun rappel.
+	if _, err := a.DB.Exec(`UPDATE familles SET modules = 'courses,agenda'`); err != nil {
+		t.Fatal(err)
+	}
+	if l, err = a.Q.TachesAvecRappel(t.Context()); err != nil || len(l) != 0 {
+		t.Fatalf("rappels avec le module Tâches retiré : %v %v", l, err)
+	}
+}
+
+// Une tâche « une fois » faite avant aujourd'hui n'est plus montrée : ni
+// comptée dans sa catégorie, ni trouvée par la recherche.
+func TestTacheFaiteHorsCompteEtRecherche(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Post("/taches/categories", map[string]string{"nom": "Bricolage", "emoji": "🔨"})
+	_, p := marie.Get("/taches/categories")
+	cat := essai.Trouver(t, p, `name="id" value="(\d+)"><input type="hidden" name="action" value="modifier">`)
+	marie.Get("/taches/nouvelle")
+	marie.Post("/taches", map[string]string{"titre": "Reparer la porte", "repetition": "unique", "categorie": cat})
+	_, p = marie.Get("/taches")
+	id := essai.Trouver(t, p, `/taches/(\d+)/faire"[^>]*Reparer la porte`)
+	marie.Htmx = true
+	marie.Post("/taches/"+id+"/faire", nil)
+	marie.Htmx = false
+	if _, err := a.DB.Exec(`UPDATE taches_faites SET fait_le = ? WHERE tache_id = ?`, time.Now().AddDate(0, 0, -30).Unix(), id); err != nil {
+		t.Fatal(err)
+	}
+	moi := sql.NullInt64{Int64: 1, Valid: true}
+	depuis := time.Now().Add(-12 * time.Hour).Unix()
+	cats, err := a.Q.CategoriesTaches(t.Context(), donnees.CategoriesTachesParams{FamilleID: 1, MembreID: moi, Parent: 1, Depuis: depuis})
+	if err != nil || len(cats) != 1 || cats[0].Nombre != 0 {
+		t.Fatalf("tâche faite encore comptée : %v %v", cats, err)
+	}
+	trouvees, err := a.Q.ChercherTaches(t.Context(), donnees.ChercherTachesParams{FamilleID: 1, Motif: "porte", MembreID: moi, Parent: 1, Depuis: depuis})
+	if err != nil || len(trouvees) != 0 {
+		t.Fatalf("tâche faite encore trouvée : %v %v", trouvees, err)
+	}
+}

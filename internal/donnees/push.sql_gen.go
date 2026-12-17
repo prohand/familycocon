@@ -71,7 +71,8 @@ func (q *Queries) AbonnementsFamille(ctx context.Context, arg AbonnementsFamille
 
 const abonner = `-- name: Abonner :exec
 INSERT INTO abonnements_push (membre_id, adresse, p256dh, auth, cree_le) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (adresse) DO UPDATE SET membre_id = excluded.membre_id, p256dh = excluded.p256dh, auth = excluded.auth
+ON CONFLICT (adresse) DO UPDATE SET membre_id = excluded.membre_id, p256dh = excluded.p256dh, auth = excluded.auth,
+  cree_le = excluded.cree_le
 `
 
 type AbonnerParams struct {
@@ -82,6 +83,9 @@ type AbonnerParams struct {
 	CreeLe   int64
 }
 
+// Un reabonnement garde la ligne (et son id) mais remet cree_le a la date
+// du jour : cree_le est la date du dernier abonnement de l'appareil, qui
+// sert a garder les appareils les plus recents (GarderDerniersAbonnements).
 func (q *Queries) Abonner(ctx context.Context, arg AbonnerParams) error {
 	_, err := q.db.ExecContext(ctx, abonner,
 		arg.MembreID,
@@ -134,7 +138,7 @@ func (q *Queries) EcrireServeur(ctx context.Context, arg EcrireServeurParams) er
 
 const garderDerniersAbonnements = `-- name: GarderDerniersAbonnements :exec
 DELETE FROM abonnements_push WHERE abonnements_push.membre_id = ?1 AND abonnements_push.id NOT IN (
-  SELECT r.id FROM abonnements_push r WHERE r.membre_id = ?1 ORDER BY r.id DESC LIMIT ?2
+  SELECT r.id FROM abonnements_push r WHERE r.membre_id = ?1 ORDER BY r.cree_le DESC, r.id DESC LIMIT ?2
 )
 `
 
@@ -143,6 +147,8 @@ type GarderDerniersAbonnementsParams struct {
 	Garder int64
 }
 
+// Les appareils abonnes (ou reabonnes) le plus recemment sont gardes :
+// tri sur la date, pas sur l'id (un reabonnement garde son ancien id).
 func (q *Queries) GarderDerniersAbonnements(ctx context.Context, arg GarderDerniersAbonnementsParams) error {
 	_, err := q.db.ExecContext(ctx, garderDerniersAbonnements, arg.Membre, arg.Garder)
 	return err

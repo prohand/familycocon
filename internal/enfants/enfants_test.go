@@ -57,17 +57,19 @@ func TestParcoursComplet(t *testing.T) {
 		t.Fatal("rien à valider chez le parent")
 	}
 	idFaite := essai.Trouver(t, page, `/enfants/validations/(\d+)/valider`)
-	if code, _ := lea.Post("/enfants/validations/"+idFaite+"/valider", nil); code != http.StatusForbidden {
+	// Le bouton vise la coche et la mission.
+	viser := "?mission=" + idMission
+	if code, _ := lea.Post("/enfants/validations/"+idFaite+"/valider"+viser, nil); code != http.StatusForbidden {
 		t.Fatalf("auto-validation : %d", code)
 	}
 	// Refus, puis Léa recommence, puis validation.
 	marie.Htmx = true
-	marie.Post("/enfants/validations/"+idFaite+"/refuser", nil)
+	marie.Post("/enfants/validations/"+idFaite+"/refuser"+viser, nil)
 	if _, frag := lea.Get("/enfants/contenu"); !strings.Contains(frag, "À refaire") {
 		t.Fatal("refus non visible")
 	}
 	lea.Post("/enfants/missions/"+idMission+"/faire", nil)
-	if _, frag := marie.Post("/enfants/validations/"+idFaite+"/valider", nil); strings.Contains(frag, "À valider") {
+	if _, frag := marie.Post("/enfants/validations/"+idFaite+"/valider"+viser, nil); strings.Contains(frag, "À valider") {
 		t.Fatal("toujours à valider après validation")
 	}
 	_, frag := lea.Get("/enfants/contenu")
@@ -75,7 +77,7 @@ func TestParcoursComplet(t *testing.T) {
 		t.Fatalf("étoiles non gagnées :\n%s", frag)
 	}
 	// Valider deux fois ne donne pas deux fois les étoiles.
-	marie.Post("/enfants/validations/"+idFaite+"/valider", nil)
+	marie.Post("/enfants/validations/"+idFaite+"/valider"+viser, nil)
 	if _, frag := lea.Get("/enfants/contenu"); !strings.Contains(frag, "<b>3</b>") {
 		t.Fatal("double validation")
 	}
@@ -94,7 +96,7 @@ func TestParcoursComplet(t *testing.T) {
 	lea.Post("/enfants/missions/"+id2+"/faire", nil)
 	_, page = marie.Get("/enfants")
 	marie.Htmx = true
-	marie.Post("/enfants/validations/"+essai.Trouver(t, page, `/enfants/validations/(\d+)/valider`)+"/valider", nil)
+	marie.Post(essai.Trouver(t, page, `(/enfants/validations/\d+/valider\?mission=\d+)`), nil)
 
 	// Deux demandes en même temps : une seule est enregistrée (5 étoiles pour
 	// un prix de 5) ; l'autre est sans effet (double envoi) ou refusée.
@@ -179,7 +181,7 @@ func TestReattribuerMission(t *testing.T) {
 	lea.Post("/enfants/missions/"+idMission+"/faire", nil)
 	lea.Htmx = false
 	_, page = marie.Get("/enfants")
-	marie.Post("/enfants/validations/"+essai.Trouver(t, page, `/enfants/validations/(\d+)/valider`)+"/valider", nil)
+	marie.Post(essai.Trouver(t, page, `(/enfants/validations/\d+/valider\?mission=\d+)`), nil)
 
 	marie.Get("/enfants/missions/" + idMission + "/modifier")
 	marie.Post("/enfants/missions/"+idMission, map[string]string{"enfant": ids["Tom"], "titre": "Vaisselle", "etoiles": "5", "categorie": "menage", "repetition": "jour"})

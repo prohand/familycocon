@@ -60,6 +60,8 @@
 | Budget : catégorie devinée, export CSV, formulaire réordonné | **fait** (tests ; à essayer dans le navigateur) |
 | Courses cochées sans réseau ; glisser-déposer (listes, étapes, accueil) | **fait** (tests ; essai Chromium, doigt simulé) |
 | Agenda « Qui emmène ? », résumé de la semaine, fiche urgence, tableau de cuisine | **fait** (tests ; essai Chromium) |
+| Courriels .eml : images d'Internet (logo, QR code d'un billet) à leur place, sur demande (SPEC « Courriels .eml : images d'Internet ») | **fait** (tests ; essai Chromium en iPhone simulé avec le vrai courriel ; à essayer sur iPhone) |
+| Revue des bugs du 17/12/2026 : tout le code relu, ~55 bugs corrigés (2 graves : formulaire lu en mémoire, ZIP Fuelio piégé) (SPEC « Revue des bugs (17/12/2026) ») | **fait** (make verif, make test -race ; essais Chromium : courses hors ligne, rayons, service worker, cases des notes, courriel) |
 
 ## Mesures
 
@@ -77,6 +79,7 @@
 | 28/11/2026 | revue de sécurité (v0.9.26+) | 21,6 Mo (amd64, `-s -w`) | non remesurée (pas de Docker ici) | 43 Mio (RSS) au démarrage sur une base neuve, contre 40 pour v0.9.12 (modules ajoutés depuis) | 44 Mio après 100 pages de connexion ; une image refusée ne prend plus de mémoire (en-tête lu seulement) |
 | 01/12/2026 | visionneuse PDF.js, courriels .eml (v0.9.32) | 22,4 Mo (amd64, `-s -w`), +0,7 Mo : PDF.js compressé, servi depuis le binaire sans être chargé en mémoire | non remesurée (pas de Docker ici) | 45 Mio (RSS) après 50 pages, base neuve | PDF de 3 pages affiché en ~1 s dans Chromium (iPhone simulé) |
 | 11/12/2026 | revue du 11/12 + 10 fonctions (v0.10) | 22,7 Mo (amd64, `-s -w`), +0,3 Mo | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, base neuve | 50 Mio après 4 parcours de toutes les pages |
+| 17/12/2026 | revue des bugs du 17/12 (v0.10.1) | 22,8 Mo (amd64, `-s -w`), +0,1 Mo | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, base neuve | 46 Mio après 50 pages ; base existante migrée de 61 à 63 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

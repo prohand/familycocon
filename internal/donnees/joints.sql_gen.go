@@ -134,6 +134,44 @@ func (q *Queries) ExportJoints(ctx context.Context, arg ExportJointsParams) ([]E
 	return items, nil
 }
 
+const fichiersConnus = `-- name: FichiersConnus :many
+SELECT famille_id, fichier FROM pieces
+UNION ALL SELECT famille_id, fichier FROM photos_notes
+UNION ALL SELECT famille_id, fichier FROM pieces_jointes
+`
+
+type FichiersConnusRow struct {
+	FamilleID int64
+	Fichier   string
+}
+
+// Tous les fichiers du dossier pieces cites par la base (pieces du carnet,
+// photos des notes, pieces jointes) : remise des fichiers apres une
+// restauration et menage des fichiers qui ne sont plus cites.
+// Une nouvelle table qui garde un fichier dans pieces doit etre ajoutee ici.
+func (q *Queries) FichiersConnus(ctx context.Context) ([]FichiersConnusRow, error) {
+	rows, err := q.db.QueryContext(ctx, fichiersConnus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FichiersConnusRow{}
+	for rows.Next() {
+		var i FichiersConnusRow
+		if err := rows.Scan(&i.FamilleID, &i.Fichier); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const jointParID = `-- name: JointParID :one
 SELECT id, famille_id, module, objet_id, nom, type, taille, fichier, cree_par, cree_le FROM pieces_jointes WHERE id = ? AND famille_id = ?
 `

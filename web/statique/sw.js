@@ -22,8 +22,11 @@ const URGENCE = "/urgence";
 const CIBLE = "/__cible-notification";
 
 self.addEventListener("install", function (e) {
+  // Les deux scripts des pages, sans version : copie de secours pour une page
+  // gardée hors ligne qui cite des versions plus anciennes (voir « fetch »).
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.addAll(["/hors-ligne", "/statique/app.css", "/statique/img/logo.svg", "/statique/fonts/nunito.woff2"]);
+    return c.addAll(["/hors-ligne", "/statique/app.css", "/statique/img/logo.svg", "/statique/fonts/nunito.woff2",
+      "/statique/js/htmx.min.js", "/statique/js/app.js"]);
   }));
   self.skipWaiting();
 });
@@ -58,6 +61,14 @@ self.addEventListener("fetch", function (e) {
           caches.open(CACHE).then(function (c) { c.put(req, copie); });
         }
         return rep;
+      }).catch(function () {
+        // Sans réseau, et cette version du fichier n'est pas gardée : la
+        // liste gardée avant une mise à jour cite les anciennes adresses
+        // (« ?v=… », dont le cache a été supprimé). On donne la version
+        // actuelle du même fichier (même chemin, « ?v= » ignoré).
+        return caches.open(CACHE).then(function (c) {
+          return c.match(req, { ignoreSearch: true });
+        }).then(function (r2) { return r2 || Response.error(); });
       });
     }));
     return;
@@ -67,7 +78,7 @@ self.addEventListener("fetch", function (e) {
   // comme une page ouverte directement.
   if (LISTE.test(url.pathname) && (req.headers.get("HX-Boosted") === "true" || req.headers.get("X-Hors-Ligne") === "garder")) {
     e.respondWith(fetch(req).then(function (rep) {
-      if (rep.ok && !rep.redirected) garderListe(url.pathname, rep);
+      if (aGarder(rep)) garderListe(url.pathname, rep);
       return rep;
     }));
     return;
@@ -78,9 +89,9 @@ self.addEventListener("fetch", function (e) {
     e.respondWith(fetch(req).then(function (rep) {
       // Liste de courses ouverte : une copie est gardée (aussi sous /courses,
       // l'adresse de la barre du bas).
-      if (rep.ok && !rep.redirected && LISTE.test(url.pathname)) garderListe(url.pathname, rep);
+      if (aGarder(rep) && LISTE.test(url.pathname)) garderListe(url.pathname, rep);
       // Fiche urgence ouverte : une copie est gardée.
-      if (rep.ok && !rep.redirected && urgence) {
+      if (aGarder(rep) && urgence) {
         const copieUrgence = rep.clone();
         caches.open(PAGES).then(function (c) { c.put(URGENCE, copieUrgence); });
       }
@@ -91,6 +102,13 @@ self.addEventListener("fetch", function (e) {
     }));
   }
 });
+
+// Réponse à garder comme copie hors ligne : une vraie page (200, HTML).
+// Pas une session expirée (204 + HX-Redirect, ou redirection vers la
+// connexion) : elle remplacerait la bonne copie par du vide.
+function aGarder(rep) {
+  return rep.status === 200 && !rep.redirected && (rep.headers.get("Content-Type") || "").indexOf("text/html") === 0;
+}
 
 // Une copie de la liste de courses, sous son adresse et sous /courses.
 function garderListe(chemin, rep) {

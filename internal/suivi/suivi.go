@@ -273,8 +273,9 @@ func (s *Suivi) piecesParLigne(ctx context.Context, c *appli.Contexte, module st
 }
 
 // statsKm : coût au kilomètre (tout le carnet, sur les kilomètres notés) et
-// consommation (pleins notés avec litres et kilométrage : les litres de
-// tous les pleins sauf le premier, sur la distance parcourue entre eux).
+// consommation : le même calcul que l'onglet Chiffres sur toute la période
+// (à chaque plein complet, les litres mis depuis le plein complet d'avant,
+// pleins partiels compris, sur la distance parcourue ; voir consommations).
 func (s *Suivi) statsKm(ctx context.Context, c *appli.Contexte, b *Bloc) error {
 	km, err := s.a.Q.KmCarnetObjet(ctx, donnees.KmCarnetObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID})
 	if err != nil {
@@ -284,22 +285,27 @@ func (s *Suivi) statsKm(ctx context.Context, c *appli.Contexte, b *Bloc) error {
 	if d := km.Maxi - km.Mini; d >= 100 && b.Total > 0 {
 		b.CoutKm = appli.Montant(b.Total*100/d, c.Famille.Devise) + " pour 100 km"
 	}
-	pleins, err := s.a.Q.PleinsObjet(ctx, donnees.PleinsObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID})
+	pleins, err := s.a.Q.PleinsPeriodeObjet(ctx, donnees.PleinsPeriodeObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID,
+		Du: "0000-00-00", Au: "9999-99-99"})
 	if err != nil {
 		return err
 	}
-	if len(pleins) >= 2 {
-		var litres int64
-		for _, p := range pleins[1:] {
-			litres += p.Litres
-		}
-		if d := pleins[len(pleins)-1].Km - pleins[0].Km; d > 0 {
-			// centilitres / km × 100 km → dixièmes de litre aux 100 km
-			dixiemes := litres * 100 / d / 10
-			b.Conso = strconv.FormatInt(dixiemes/10, 10) + "," + strconv.FormatInt(dixiemes%10, 10) + " L / 100 km"
-		}
-	}
+	b.Conso = consoTotale(consommations(pleins))
 	return nil
+}
+
+// consoTotale : « 6,2 L / 100 km » pour l'ensemble des pleins complets
+// (litres sur distance, comme l'onglet Chiffres) ; « » sans plein complet.
+func consoTotale(l []consoPlein) string {
+	var litres, distance float64
+	for _, p := range l {
+		litres += p.litres
+		distance += p.distance
+	}
+	if distance <= 0 {
+		return ""
+	}
+	return virgule(litres/distance*100, 1) + " L / 100 km"
 }
 
 // quand : « Dans 12 jours », « En retard (…) » pour une échéance ; proche =

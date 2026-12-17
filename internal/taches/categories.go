@@ -56,7 +56,7 @@ func (c Categorie) Etiquette() string { return strings.TrimSpace(c.Emoji + " " +
 
 // categories : celles de la famille, dans l'ordre alphabétique.
 func (m *Module) categories(ctx context.Context, c *appli.Contexte) ([]Categorie, error) {
-	l, err := m.a.Q.CategoriesTaches(ctx, donnees.CategoriesTachesParams{FamilleID: c.Famille.ID, MembreID: moi(c), Parent: estParent(c)})
+	l, err := m.a.Q.CategoriesTaches(ctx, donnees.CategoriesTachesParams{FamilleID: c.Famille.ID, MembreID: moi(c), Parent: estParent(c), Depuis: debutDuJour(c)})
 	if err != nil {
 		return nil, err
 	}

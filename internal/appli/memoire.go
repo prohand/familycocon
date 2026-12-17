@@ -86,10 +86,17 @@ func (m *MemoireCourte) Lire(cle string) (any, bool) {
 }
 
 // Prendre lit et efface (usage unique : un défi ne sert qu'une fois).
+// Les deux sous le même verrou : deux requêtes en même temps ne peuvent
+// pas lire toutes les deux la valeur avant qu'elle soit effacée.
 func (m *MemoireCourte) Prendre(cle string) (any, bool) {
-	v, ok := m.Lire(cle)
-	m.Effacer(cle)
-	return v, ok
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.entrees[cle]
+	delete(m.entrees, cle)
+	if !ok || time.Now().After(e.expire) {
+		return nil, false
+	}
+	return e.valeur, true
 }
 
 // Effacer oublie une entrée.

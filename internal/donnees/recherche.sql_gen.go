@@ -12,7 +12,7 @@ import (
 
 const chercherEvenements = `-- name: ChercherEvenements :many
 
-SELECT id, titre, lieu, debut, repetition FROM evenements
+SELECT id, titre, lieu, debut, fin, journee, repetition, repetition_fin FROM evenements
 WHERE famille_id = ?1
   AND (instr(plier(titre), plier(?2)) > 0 OR instr(plier(lieu), plier(?2)) > 0
        OR instr(plier(note), plier(?2)) > 0)
@@ -25,11 +25,14 @@ type ChercherEvenementsParams struct {
 }
 
 type ChercherEvenementsRow struct {
-	ID         int64
-	Titre      string
-	Lieu       string
-	Debut      int64
-	Repetition string
+	ID            int64
+	Titre         string
+	Lieu          string
+	Debut         int64
+	Fin           int64
+	Journee       int64
+	Repetition    string
+	RepetitionFin string
 }
 
 // Recherche globale (page Chercher) : quelques resultats par module, sans
@@ -48,7 +51,10 @@ func (q *Queries) ChercherEvenements(ctx context.Context, arg ChercherEvenements
 			&i.Titre,
 			&i.Lieu,
 			&i.Debut,
+			&i.Fin,
+			&i.Journee,
 			&i.Repetition,
+			&i.RepetitionFin,
 		); err != nil {
 			return nil, err
 		}
@@ -208,6 +214,9 @@ const chercherTaches = `-- name: ChercherTaches :many
 SELECT id, titre, emoji FROM taches
 WHERE taches.famille_id = ?1 AND taches.active = 1 AND (instr(plier(taches.titre), plier(?2)) > 0 OR instr(plier(taches.description), plier(?2)) > 0)
   AND (taches.cree_par = ?3 OR (taches.privee = 0 AND (taches.assigne_a = ?3 OR instr(',' || taches.tour || ',', ',' || ?3 || ',') > 0 OR CAST(?4 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
+  AND NOT (taches.repetition = '' AND EXISTS (
+    SELECT 1 FROM taches_faites f
+    WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < ?5))
 ORDER BY id DESC LIMIT 8
 `
 
@@ -216,6 +225,7 @@ type ChercherTachesParams struct {
 	Motif     interface{}
 	MembreID  sql.NullInt64
 	Parent    int64
+	Depuis    int64
 }
 
 type ChercherTachesRow struct {
@@ -224,12 +234,15 @@ type ChercherTachesRow struct {
 	Emoji string
 }
 
+// Comme TachesActives : sans les taches " une fois " faites avant
+// aujourd'hui (depuis = minuit, heure de la famille).
 func (q *Queries) ChercherTaches(ctx context.Context, arg ChercherTachesParams) ([]ChercherTachesRow, error) {
 	rows, err := q.db.QueryContext(ctx, chercherTaches,
 		arg.FamilleID,
 		arg.Motif,
 		arg.MembreID,
 		arg.Parent,
+		arg.Depuis,
 	)
 	if err != nil {
 		return nil, err

@@ -542,6 +542,7 @@ func (m *Module) supprimerEtape(w http.ResponseWriter, r *http.Request, c *appli
 // étapes dans le nouvel ordre (« 12,9,15 »), après un glisser-déposer
 // (app.js). Tous ceux qui voient le projet (comme pour modifier une étape).
 // Seules les étapes de ce projet comptent ; leur rang devient 1, 2, 3…
+// (les autres étapes du projet suivent).
 func (m *Module) ordreEtapes(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	p, ok := m.projet(r, c, idDe(r))
 	if !ok {
@@ -574,6 +575,19 @@ func (m *Module) ordreEtapes(w http.ResponseWriter, r *http.Request, c *appli.Co
 	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
 		for k, id := range ids {
 			if err := q.RangerEtape(r.Context(), donnees.RangerEtapeParams{Rang: int64(k + 1), ID: id, ProjetID: p.ID, FamilleID: c.Famille.ID}); err != nil {
+				return err
+			}
+		}
+		// Les étapes absentes de l'envoi (les faites, qu'on ne glisse pas)
+		// passent après, dans leur ordre actuel : chaque rang reste unique,
+		// et une étape décochée ne revient pas en tête avec un rang 0.
+		rang := int64(len(ids))
+		for _, e := range etapes {
+			if slices.Contains(ids, e.ID) {
+				continue
+			}
+			rang++
+			if err := q.RangerEtape(r.Context(), donnees.RangerEtapeParams{Rang: rang, ID: e.ID, ProjetID: p.ID, FamilleID: c.Famille.ID}); err != nil {
 				return err
 			}
 		}

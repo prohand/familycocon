@@ -40,14 +40,21 @@ const (
 	LignesMax    = 20000    // lignes lues par véhicule
 	ImagesMax    = 2000     // photos lues dans le ZIP (chacune est décodée : ~0,5 s)
 	csvMax       = 16 << 20 // taille d'un CSV une fois décompressé
-	interneMax   = 2 << 30  // ZIP dans le ZIP (pictures.data), une fois décompressé
 	VehiculesMax = 50
+	// ZIP rangés dans le ZIP : pictures.data (sauvegarde complète) et un
+	// ZIP de synchro (vehicle-N-sync.csv.zip). Les suivants sont ignorés.
+	internesMax = 2
 	// Fichiers d'un ZIP : le répertoire est chargé en mémoire en entier par
 	// Go (un ZIP « bombe » de 300 000 fichiers vides prend 56 Mio).
 	fichiersZipMax = 20000
 	// CSV décompressés pour y chercher « ## Log » (16 Mio chacun au plus).
 	csvNombreMax = 100
 )
+
+// disqueMax : octets écrits au plus sur le disque pour toute une reprise
+// (ZIP internes décompressés dans des fichiers provisoires). Une variable
+// pour que les tests puissent la baisser.
+var disqueMax int64 = 3 << 29 // 1,5 Gio
 
 // ErrFormat : le fichier n'est pas une sauvegarde Fuelio lisible.
 var ErrFormat = errors.New("fichier Fuelio illisible")
@@ -107,6 +114,8 @@ type Sauvegarde struct {
 	fermer    []func() error // fichiers ouverts et provisoires
 	dossier   string         // où écrire un fichier provisoire
 	csvLus    int            // CSV décompressés (borné : csvNombreMax)
+	internes  int            // ZIP internes ouverts (borné : internesMax)
+	ecrits    int64          // octets écrits dans les fichiers provisoires (borné : disqueMax)
 }
 
 // Fermer : ferme les fichiers (les images ne sont plus lisibles ensuite)
@@ -193,7 +202,10 @@ func (s *Sauvegarde) parcourir(z *zip.Reader, base io.ReaderAt, niveau int) erro
 			if v, err := LireCSV(bytes.NewReader(b)); err == nil {
 				s.Vehicules = append(s.Vehicules, v)
 			}
-		case niveau == 0 && estZip(f):
+		case niveau == 0 && s.internes < internesMax && estZip(f):
+			// Compté même s'il est illisible : un fichier piégé ne doit pas
+			// pouvoir en faire décompresser des centaines.
+			s.internes++
 			interne, err := s.ouvrirInterne(f, base)
 			if err != nil {
 				continue // photos illisibles : les pleins sont repris quand même
@@ -223,7 +235,8 @@ func estZip(f *zip.File) bool {
 
 // ouvrirInterne : un ZIP rangé dans le ZIP. Sans compression, il est lu en
 // place ; sinon il est d'abord décompressé dans un fichier provisoire (il
-// peut peser des centaines de Mo : jamais en mémoire).
+// peut peser des centaines de Mo : jamais en mémoire). Les fichiers
+// provisoires d'une reprise ne dépassent pas disqueMax à eux tous.
 func (s *Sauvegarde) ouvrirInterne(f *zip.File, base io.ReaderAt) (*zip.Reader, error) {
 	if f.Method == zip.Store && base != nil && f.UncompressedSize64 == f.CompressedSize64 {
 		debut, err := f.DataOffset()
@@ -232,7 +245,8 @@ func (s *Sauvegarde) ouvrirInterne(f *zip.File, base io.ReaderAt) (*zip.Reader, 
 			return lireZip(io.NewSectionReader(base, debut, taille), taille)
 		}
 	}
-	if f.UncompressedSize64 > interneMax {
+	reste := disqueMax - s.ecrits // place encore permise sur le disque
+	if reste <= 0 || f.UncompressedSize64 > uint64(reste) {
 		return nil, ErrFormat
 	}
 	tmp, err := os.CreateTemp(s.dossier, "fuelio-*.tmp")
@@ -244,12 +258,14 @@ func (s *Sauvegarde) ouvrirInterne(f *zip.File, base io.ReaderAt) (*zip.Reader, 
 	if err != nil {
 		return nil, err
 	}
-	n, err := io.Copy(tmp, io.LimitReader(r, interneMax+1))
+	// La taille annoncée peut mentir : la copie s'arrête juste après reste.
+	n, err := io.Copy(tmp, io.LimitReader(r, reste+1))
 	_ = r.Close()
+	s.ecrits += n
 	if err != nil {
 		return nil, err
 	}
-	if n > interneMax {
+	if n > reste {
 		return nil, ErrFormat
 	}
 	return lireZip(tmp, n)
@@ -452,13 +468,13 @@ func LireCSV(r io.Reader) (Vehicule, error) {
 	}
 	km := func(s string) int64 {
 		f, ok := nombre(s)
-		if !ok || f <= 0 {
+		if !ok {
 			return 0
 		}
 		if enMiles {
 			f *= 1.609344
 		}
-		return min(int64(math.Round(f)), 5_000_000)
+		return entier(f, 5_000_000)
 	}
 
 	for _, l := range log.lignes {
@@ -474,13 +490,13 @@ func LireCSV(r io.Reader) (Vehicule, error) {
 		if f := log.col(l, "Full"); f == "0" || f == "2" {
 			x.Libelle = "Plein partiel"
 		}
-		if f, ok := nombre(log.col(l, "Fuel")); ok && f > 0 {
+		if f, ok := nombre(log.col(l, "Fuel")); ok {
 			if gallon > 0 {
 				f *= gallon
 			}
-			x.Litres = min(int64(math.Round(f*100)), 1_000_000)
+			x.Litres = entier(f*100, 1_000_000) // centilitres : 10 000 L au plus
 		}
-		if f, ok := nombre(log.col(l, "Price")); ok && f > 0 {
+		if f, ok := nombre(log.col(l, "Price")); ok {
 			x.Montant = centimes(f)
 		}
 		x.Note = joindre(log.col(l, "City"), log.col(l, "Notes"))
@@ -522,7 +538,7 @@ func LireCSV(r io.Reader) (Vehicule, error) {
 			if x.Libelle == "" {
 				x.Libelle = "Dépense"
 			}
-			if f, ok := nombre(cp.col(l, "Cost")); ok && f > 0 {
+			if f, ok := nombre(cp.col(l, "Cost")); ok {
 				x.Montant = centimes(f)
 			}
 			v.Lignes = append(v.Lignes, x)
@@ -578,8 +594,18 @@ func nombre(s string) (float64, bool) {
 	return f, true
 }
 
-// centimes : un prix en euros (plafonné à 1 million d'euros).
-func centimes(f float64) int64 { return min(int64(math.Round(f*100)), 100_000_000) }
+// centimes : un prix en euros (1 million d'euros au plus, sinon 0).
+func centimes(f float64) int64 { return entier(f*100, 100_000_000) }
+
+// entier : f arrondi, s'il est entre 0 (exclu) et plafond ; sinon 0 (valeur
+// absente). Vérifié AVANT la conversion : un nombre trop grand converti en
+// int64 donne n'importe quoi (un montant négatif géant sur amd64).
+func entier(f, plafond float64) int64 {
+	if math.IsNaN(f) || f <= 0 || f > plafond {
+		return 0
+	}
+	return int64(math.Round(f))
+}
 
 func joindre(a, b string) string {
 	switch {
@@ -688,14 +714,36 @@ type Lien struct {
 //     sans doute possible (un seul plein ou une seule dépense porte cet
 //     identifiant), et un type n'est retenu que s'il désigne nettement une
 //     seule sorte de ligne.
-//   - Sinon : le nom du fichier (voir Rapprocher).
+//   - Sinon : le nom du fichier (voir Rapprocher), parmi les photos
+//     qu'aucun autre véhicule ne cite dans sa partie « ## Pictures ». Si un
+//     autre véhicule de la sauvegarde n'a pas non plus de partie Pictures,
+//     impossible de savoir à qui est une photo : aucune n'est rattachée.
 //
+// tous : les véhicules de la sauvegarde ; n : la place du véhicule repris.
 // sansLigne : photos du véhicule laissées de côté (fichier absent, ligne
 // introuvable ou douteuse). Dans le doute, une photo n'est jamais rattachée.
-func Rattacher(v Vehicule, images []Image) (liens []Lien, sansLigne int) {
+func Rattacher(tous []Vehicule, n int, images []Image) (liens []Lien, sansLigne int) {
+	v := tous[n]
 	if len(v.Photos) == 0 {
+		// Les photos citées par un autre véhicule ne sont pas à celui-ci.
+		prises := map[string]bool{}
+		doute := false
+		for i, a := range tous {
+			if i == n {
+				continue
+			}
+			if len(a.Photos) == 0 {
+				doute = true
+			}
+			for _, p := range a.Photos {
+				prises[nomPhoto(p.Fichier)] = true
+			}
+		}
 		for _, img := range images {
-			if i := Rapprocher(img.Nom, v.Lignes); i >= 0 {
+			if prises[strings.ToLower(path.Base(img.Nom))] {
+				continue
+			}
+			if i := Rapprocher(img.Nom, v.Lignes); i >= 0 && !doute {
 				liens = append(liens, Lien{Image: img, Ligne: i})
 			} else {
 				sansLigne++
@@ -753,7 +801,7 @@ func Rattacher(v Vehicule, images []Image) (liens []Lien, sansLigne int) {
 		}
 	}
 	for _, p := range v.Photos {
-		img, ok := parNom[strings.ToLower(path.Base(strings.ReplaceAll(p.Fichier, `\`, "/")))]
+		img, ok := parNom[nomPhoto(p.Fichier)]
 		sorte := -1
 		for s := 0; s < 2; s++ {
 			if score[s] > 0 && meilleur[s] == p.Type {
@@ -773,4 +821,10 @@ func Rattacher(v Vehicule, images []Image) (liens []Lien, sansLigne int) {
 		liens = append(liens, Lien{Image: img, Ligne: garde[0]})
 	}
 	return liens, sansLigne
+}
+
+// nomPhoto : le nom du fichier d'une photo de « ## Pictures », en
+// minuscules, sans dossier (comparé au nom des images du ZIP).
+func nomPhoto(fichier string) string {
+	return strings.ToLower(path.Base(strings.ReplaceAll(fichier, `\`, "/")))
 }

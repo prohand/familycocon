@@ -313,17 +313,14 @@ func (s *Suivi) ChargerChiffres(ctx context.Context, c *appli.Contexte, b *Bloc,
 	// Consommation à chaque plein complet de la période (le plein complet
 	// d'avant peut être plus ancien).
 	var conso []graphique.Point
-	var litresConso, kmConso float64
+	var retenues []consoPlein
 	for _, p := range consommations(pleins) {
 		if dans(p.jour, v.Du, v.Au) {
 			conso = append(conso, graphique.Point{Date: jour(p.jour), Valeur: p.l100})
-			litresConso += p.litres
-			kmConso += p.distance
+			retenues = append(retenues, p)
 		}
 	}
-	if kmConso > 0 {
-		v.Conso = virgule(litresConso/kmConso*100, 1) + " L / 100 km"
-	}
+	v.Conso = consoTotale(retenues)
 	v.GConso = graphique.Courbe("Consommation à chaque plein (L / 100 km)", conso, func(f float64) string { return virgule(f, 1) }, dateCourte)
 
 	// Prix du litre et litres achetés.

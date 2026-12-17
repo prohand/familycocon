@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,9 @@ import (
 // appareils périmés (toutes les heures).
 func (a *App) Demarrer(ctx context.Context) {
 	a.EffacerProvisoires()
+	// Avant le premier ménage : après une restauration, les fichiers que
+	// la base cite à nouveau sont remis avant qu'on cherche les orphelins.
+	a.RemettrePieces(ctx)
 	if err := a.DemarrerPush(ctx); err != nil {
 		a.Journal.Error("notifications push indisponibles", "erreur", err)
 	}
@@ -66,6 +70,126 @@ func (a *App) Menage(ctx context.Context) {
 	}
 	if s+i+ap > 0 {
 		a.Journal.Debug("ménage", "sessions", s, "invitations", i, "appareils", ap)
+	}
+	a.EffacerFichiersOrphelins(ctx, t)
+}
+
+// fichiersCites : les fichiers du dossier pieces que la base cite, en
+// chemins relatifs « famille/nom ».
+func (a *App) fichiersCites(ctx context.Context) (map[string]bool, error) {
+	l, err := a.Q.FichiersConnus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(l))
+	for _, f := range l {
+		out[filepath.Join(strconv.FormatInt(f.FamilleID, 10), filepath.Base(f.Fichier))] = true
+	}
+	return out, nil
+}
+
+// RemettrePieces : les fichiers cités par la base mais absents du dossier
+// pieces (base restaurée d'une sauvegarde, pièce supprimée depuis) sont
+// recopiés depuis la sauvegarde : sauvegardes/pieces, sinon
+// sauvegardes/pieces-effacees (le jour le plus récent d'abord). Appelée au
+// démarrage (une restauration se fait serveur arrêté).
+func (a *App) RemettrePieces(ctx context.Context) {
+	defer a.rattraper("remise des fichiers")
+	cites, err := a.fichiersCites(ctx)
+	if err != nil {
+		a.Journal.Error("remise des fichiers : liste", "erreur", err)
+		return
+	}
+	sauvegardes := filepath.Join(a.Config.Donnees, "sauvegardes")
+	sources := []string{filepath.Join(sauvegardes, "pieces")}
+	if jours, err := os.ReadDir(filepath.Join(sauvegardes, "pieces-effacees")); err == nil {
+		for i := len(jours) - 1; i >= 0; i-- { // ReadDir trie par nom : AAAA-MM-JJ
+			if jours[i].IsDir() {
+				sources = append(sources, filepath.Join(sauvegardes, "pieces-effacees", jours[i].Name()))
+			}
+		}
+	}
+	remis, perdus := 0, 0
+	for rel := range cites {
+		cible := filepath.Join(a.DossierPieces(), rel)
+		if _, err := os.Stat(cible); !errors.Is(err, fs.ErrNotExist) {
+			continue // présent (ou erreur du disque : rien à faire ici)
+		}
+		ok := false
+		for _, src := range sources {
+			if _, err := os.Stat(filepath.Join(src, rel)); err != nil {
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(cible), 0o750); err == nil && copierUn(filepath.Join(src, rel), cible) == nil {
+				ok = true
+				break
+			}
+		}
+		if ok {
+			remis++
+		} else {
+			perdus++
+		}
+	}
+	if remis > 0 {
+		a.Journal.Info("fichiers remis depuis la sauvegarde", "nombre", remis)
+	}
+	if perdus > 0 {
+		a.Journal.Warn("fichiers cités par la base introuvables, même dans la sauvegarde", "nombre", perdus)
+	}
+}
+
+// orphelinApres : un fichier que la base ne cite pas est effacé s'il a plus
+// de 24 h. Un fichier tout juste écrit attend encore sa ligne dans la base
+// (envoi en cours, reprise Fuelio dans une longue transaction).
+const orphelinApres = 24 * time.Hour
+
+// EffacerFichiersOrphelins : les fichiers du dossier pieces que la base ne
+// cite plus (base restaurée d'une sauvegarde plus ancienne, arrêt brutal
+// entre l'écriture du fichier et celle de la ligne) et vieux de plus de
+// 24 h sont effacés. Une copie reste dans la sauvegarde (rangée dans
+// pieces-effacees à la sauvegarde suivante).
+func (a *App) EffacerFichiersOrphelins(ctx context.Context, maintenant time.Time) {
+	defer a.rattraper("ménage des fichiers")
+	cites, err := a.fichiersCites(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			a.Journal.Error("ménage des fichiers : liste", "erreur", err)
+		}
+		return
+	}
+	limite := maintenant.Add(-orphelinApres)
+	familles, err := os.ReadDir(a.DossierPieces())
+	if err != nil {
+		return // pas encore de dossier
+	}
+	n := 0
+	for _, fam := range familles {
+		if _, err := strconv.ParseInt(fam.Name(), 10, 64); err != nil || !fam.IsDir() {
+			continue // seulement pieces/<famille>/
+		}
+		fichiers, err := os.ReadDir(filepath.Join(a.DossierPieces(), fam.Name()))
+		if err != nil {
+			continue
+		}
+		for _, f := range fichiers {
+			rel := filepath.Join(fam.Name(), f.Name())
+			if !f.Type().IsRegular() || strings.HasSuffix(f.Name(), ".tmp") || cites[rel] {
+				continue
+			}
+			info, err := f.Info()
+			if err != nil || info.ModTime().After(limite) {
+				continue
+			}
+			if err := os.Remove(filepath.Join(a.DossierPieces(), rel)); err != nil {
+				a.Journal.Warn("fichier orphelin non effacé", "fichier", rel, "erreur", err)
+				continue
+			}
+			n++
+		}
+	}
+	if n > 0 {
+		a.Journal.Info("fichiers que la base ne cite plus effacés", "nombre", n)
 	}
 }
 
@@ -232,26 +356,34 @@ func CopierNouveaux(src, dst string) (int, error) {
 		if err := os.MkdirAll(filepath.Dir(cible), 0o750); err != nil {
 			return err
 		}
-		entree, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		defer entree.Close()
-		sortie, err := os.OpenFile(cible+".tmp", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(sortie, entree); err != nil {
-			sortie.Close()
-			return err
-		}
-		if err := sortie.Close(); err != nil {
-			return err
-		}
 		n++
-		return os.Rename(cible+".tmp", cible)
+		return copierUn(p, cible)
 	})
 	return n, err
+}
+
+// copierUn : copie un fichier, écrit sous un nom provisoire (.tmp) puis
+// renommé : jamais de fichier coupé à sa place.
+func copierUn(src, cible string) error {
+	entree, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer entree.Close()
+	sortie, err := os.OpenFile(cible+".tmp", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(sortie, entree); err != nil {
+		sortie.Close()
+		_ = os.Remove(cible + ".tmp")
+		return err
+	}
+	if err := sortie.Close(); err != nil {
+		_ = os.Remove(cible + ".tmp")
+		return err
+	}
+	return os.Rename(cible+".tmp", cible)
 }
 
 // DossierPieces : le dossier des photos gardées (tickets du carnet, photos

@@ -64,10 +64,12 @@ func (at *attenteConnexion) poserDefi(d string) {
 
 // domaineWebAuthn : domaine (rpId) et origine, tirés de FC_URL_PUBLIQUE.
 // Faux pour une adresse IP (les navigateurs refusent les passkeys).
+// L'origine est en minuscules, comme celle qu'envoie le navigateur : une
+// majuscule dans FC_URL_PUBLIQUE faisait refuser toutes les passkeys.
 func (a *App) domaineWebAuthn() (domaine, origine string, possible bool) {
 	u := a.Config.URLPublique
 	domaine = strings.ToLower(u.Hostname())
-	return domaine, u.Scheme + "://" + u.Host, mfa.PasskeyPossible(domaine)
+	return domaine, strings.ToLower(u.Scheme + "://" + u.Host), mfa.PasskeyPossible(domaine)
 }
 
 func cleMemoire(prefixe, jeton string) string {

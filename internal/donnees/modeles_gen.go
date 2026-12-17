@@ -485,6 +485,7 @@ type Recurrence struct {
 	NouveauMontant int64
 	NouveauLe      string
 	AConfirmer     int64
+	Derniere       string
 }
 
 type Repas struct {
@@ -497,6 +498,7 @@ type Repas struct {
 	DansCourses int64
 	CreePar     sql.NullInt64
 	CreeLe      int64
+	Envoyes     string
 }
 
 type Serveur struct {

@@ -71,11 +71,6 @@ UPDATE carnet SET jour = ?, libelle = ?, montant = ?, km = ?, litres = ?, carbur
 -- name: ModifierEcheance :exec
 UPDATE echeances SET libelle = ?, jour = ?, repetition_mois = ? WHERE id = ? AND famille_id = ?;
 
--- Pleins notes (litres et kilometrage) : consommation du vehicule.
--- name: PleinsObjet :many
-SELECT km, litres FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? AND litres > 0 AND km > 0
-ORDER BY km;
-
 -- Kilometrages notes au carnet (cout au kilometre).
 -- name: KmCarnetObjet :one
 SELECT CAST(coalesce(min(km), 0) AS INTEGER) AS mini, CAST(coalesce(max(km), 0) AS INTEGER) AS maxi

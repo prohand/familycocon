@@ -108,3 +108,29 @@ func TestNouvelleRecetteEtPrevoir(t *testing.T) {
 		t.Fatalf("recette d'un enfant : %d", code)
 	}
 }
+
+// Renommer une recette avec le nom d'une autre : refusé (rien n'est écrasé
+// ni supprimé), pour un parent comme pour un enfant.
+func TestRenommerVersNomPris(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	marie.Get("/menus/recettes")
+	marie.Post("/menus/recettes", map[string]string{"nom": "Gratin", "ingredients": "Pommes de terre", "preparation": "Au four"})
+	marie.Post("/menus/recettes", map[string]string{"nom": "Soupe", "ingredients": "Poireaux"})
+	for _, n := range []*essai.Navigateur{lea, marie} {
+		n.Get("/menus/recettes")
+		code, page := n.Post("/menus/recettes/modifier", map[string]string{"cle": "soupe", "nom": "GRATIN", "ingredients": "Eau"})
+		if code != http.StatusConflict || !strings.Contains(page, "Une recette porte déjà ce nom") {
+			t.Fatalf("renommage vers un nom pris : %d", code)
+		}
+	}
+	var ingr, prep string
+	if err := a.DB.QueryRow(`SELECT ingredients, preparation FROM recettes WHERE cle = 'gratin'`).Scan(&ingr, &prep); err != nil || ingr != "Pommes de terre" || prep != "Au four" {
+		t.Fatalf("gratin écrasé : %q %q %v", ingr, prep, err)
+	}
+	var n int
+	if err := a.DB.QueryRow(`SELECT count(*) FROM recettes WHERE cle = 'soupe'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("soupe supprimée : %d %v", n, err)
+	}
+}

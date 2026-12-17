@@ -92,7 +92,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (famille_id, jour, moment) DO UPDATE SET
   nom = excluded.nom, ingredients = excluded.ingredients,
   dans_courses = CASE WHEN repas.ingredients = excluded.ingredients THEN repas.dans_courses ELSE 0 END
-RETURNING id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le
+RETURNING id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes
 `
 
 type EnregistrerRepasParams struct {
@@ -126,46 +126,26 @@ func (q *Queries) EnregistrerRepas(ctx context.Context, arg EnregistrerRepasPara
 		&i.DansCourses,
 		&i.CreePar,
 		&i.CreeLe,
+		&i.Envoyes,
 	)
 	return i, err
 }
 
-const fusionnerRecette = `-- name: FusionnerRecette :exec
-UPDATE recettes SET nom = ?, ingredients = ?, compte = compte + ? WHERE famille_id = ? AND cle = ?
-`
-
-type FusionnerRecetteParams struct {
-	Nom         string
-	Ingredients string
-	Compte      int64
-	FamilleID   int64
-	Cle         string
-}
-
-// Renommee comme une recette deja connue : les deux n'en font qu'une.
-func (q *Queries) FusionnerRecette(ctx context.Context, arg FusionnerRecetteParams) error {
-	_, err := q.db.ExecContext(ctx, fusionnerRecette,
-		arg.Nom,
-		arg.Ingredients,
-		arg.Compte,
-		arg.FamilleID,
-		arg.Cle,
-	)
-	return err
-}
-
 const marquerDansCourses = `-- name: MarquerDansCourses :execrows
-UPDATE repas SET dans_courses = 1 WHERE id = ? AND famille_id = ? AND dans_courses = 0
+UPDATE repas SET dans_courses = 1, envoyes = ? WHERE id = ? AND famille_id = ? AND dans_courses = 0
 `
 
 type MarquerDansCoursesParams struct {
+	Envoyes   string
 	ID        int64
 	FamilleID int64
 }
 
 // Une seule fois : 0 ligne si le repas est deja aux courses (double envoi).
+// envoyes : les ingredients au moment de l'envoi (un renvoi apres
+// modification n'ajoute que les lignes nouvelles).
 func (q *Queries) MarquerDansCourses(ctx context.Context, arg MarquerDansCoursesParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, marquerDansCourses, arg.ID, arg.FamilleID)
+	result, err := q.db.ExecContext(ctx, marquerDansCourses, arg.Envoyes, arg.ID, arg.FamilleID)
 	if err != nil {
 		return 0, err
 	}
@@ -300,7 +280,7 @@ func (q *Queries) RenommerRecette(ctx context.Context, arg RenommerRecetteParams
 }
 
 const repasDuCreneau = `-- name: RepasDuCreneau :one
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?
 `
 
 type RepasDuCreneauParams struct {
@@ -322,13 +302,14 @@ func (q *Queries) RepasDuCreneau(ctx context.Context, arg RepasDuCreneauParams) 
 		&i.DansCourses,
 		&i.CreePar,
 		&i.CreeLe,
+		&i.Envoyes,
 	)
 	return i, err
 }
 
 const repasPeriode = `-- name: RepasPeriode :many
 
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le FROM repas WHERE famille_id = ? AND jour >= ?2 AND jour <= ?3 ORDER BY jour, moment
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ? AND jour >= ?2 AND jour <= ?3 ORDER BY jour, moment
 `
 
 type RepasPeriodeParams struct {
@@ -357,6 +338,7 @@ func (q *Queries) RepasPeriode(ctx context.Context, arg RepasPeriodeParams) ([]R
 			&i.DansCourses,
 			&i.CreePar,
 			&i.CreeLe,
+			&i.Envoyes,
 		); err != nil {
 			return nil, err
 		}

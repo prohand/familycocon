@@ -1035,46 +1035,6 @@ func (q *Queries) PleinsListeObjet(ctx context.Context, arg PleinsListeObjetPara
 	return items, nil
 }
 
-const pleinsObjet = `-- name: PleinsObjet :many
-SELECT km, litres FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? AND litres > 0 AND km > 0
-ORDER BY km
-`
-
-type PleinsObjetParams struct {
-	FamilleID int64
-	Module    string
-	ObjetID   int64
-}
-
-type PleinsObjetRow struct {
-	Km     int64
-	Litres int64
-}
-
-// Pleins notes (litres et kilometrage) : consommation du vehicule.
-func (q *Queries) PleinsObjet(ctx context.Context, arg PleinsObjetParams) ([]PleinsObjetRow, error) {
-	rows, err := q.db.QueryContext(ctx, pleinsObjet, arg.FamilleID, arg.Module, arg.ObjetID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []PleinsObjetRow{}
-	for rows.Next() {
-		var i PleinsObjetRow
-		if err := rows.Scan(&i.Km, &i.Litres); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const pleinsPeriodeObjet = `-- name: PleinsPeriodeObjet :many
 SELECT id, jour, libelle, km, litres, montant FROM carnet
 WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3

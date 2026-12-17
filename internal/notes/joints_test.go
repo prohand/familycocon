@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"image"
 	"image/png"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"strings"
@@ -345,5 +346,58 @@ func TestCourrielImages(t *testing.T) {
 	}
 	if rep := lire("9"); rep.StatusCode != http.StatusNotFound {
 		t.Fatalf("rang inconnu : %d", rep.StatusCode)
+	}
+}
+
+// Images d'Internet d'un courriel (QR code d'un billet) : à leur place,
+// montrées seulement après « Afficher les images », dans une page chargée
+// en entier dont la politique de sécurité permet les images HTTPS (et
+// rien d'autre).
+func TestCourrielImagesInternet(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Post("/notes", map[string]string{"titre": "Sortie", "texte": "x"})
+	_, p := marie.Get("/notes")
+	note := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Sortie</h3>`)
+	eml := "From: billets@exemple.fr\r\nSubject: Billet\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +
+		`<p>Votre billet</p><img src="https://exemple.fr/qr.png?t=1&amp;x=2" alt="QR code"><p>Fin</p>` + "\r\n"
+	if code, _ := marie.PostFichiers("/joints/notes/"+note, nil, essai.Fichier{Champ: "fichier", Nom: "billet.eml", Contenu: []byte(eml)}); code != 200 {
+		t.Fatalf("envoi : %d", code)
+	}
+	_, p = marie.Get("/notes/" + note)
+	id := essai.Trouver(t, p, `href="/joints/(\d+)/voir`)
+	lire := func(chemin string, htmx bool) (*http.Response, string) {
+		req, _ := http.NewRequest("GET", srv.URL+chemin, nil)
+		if htmx {
+			req.Header.Set("HX-Request", "true")
+			req.Header.Set("HX-Boosted", "true")
+		}
+		rep, err := marie.C.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rep.Body)
+		rep.Body.Close()
+		return rep, string(b)
+	}
+	// Sans demande : le nom de l'image à sa place, aucune image d'Internet.
+	rep, v := lire("/joints/"+id+"/voir?retour=/notes/"+note, false)
+	if !strings.Contains(v, `<span class="image-masquee">🖼️ QR code</span>`) || strings.Contains(v, "https://exemple.fr") ||
+		!strings.Contains(v, `href="/joints/`+id+`/voir?images=1&amp;retour=%2Fnotes%2F`+note+`" hx-boost="false">🖼️ Afficher les images d'Internet (1)`) ||
+		strings.Contains(rep.Header.Get("Content-Security-Policy"), "https:") {
+		t.Fatalf("sans images :\n%s", v)
+	}
+	// Demandées : l'image à sa place, politique avec les images HTTPS.
+	rep, v = lire("/joints/"+id+"/voir?images=1&retour=/notes/"+note, false)
+	csp := rep.Header.Get("Content-Security-Policy")
+	if !strings.Contains(v, `<div class="morceau-courriel">Votre billet</div><img class="image-internet" src="https://exemple.fr/qr.png?t=1&amp;x=2" alt="QR code"`) ||
+		!strings.Contains(v, `hx-history="false"`) || !strings.Contains(v, `>🚫 Masquer les images d'Internet`) ||
+		!strings.Contains(csp, "img-src 'self' data: https:;") || !strings.Contains(csp, "script-src 'self';") {
+		t.Fatalf("avec images (%s) :\n%s", csp, v)
+	}
+	// Par htmx (la politique de la page d'avant resterait) : pas d'image.
+	rep, v = lire("/joints/"+id+"/voir?images=1", true)
+	if strings.Contains(v, "https://exemple.fr") || strings.Contains(rep.Header.Get("Content-Security-Policy"), "https:") {
+		t.Fatalf("htmx :\n%s", v)
 	}
 }

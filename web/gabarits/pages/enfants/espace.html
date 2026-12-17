@@ -39,8 +39,8 @@
         <p class="etat">⏳ Un parent vérifie</p>
           {{- if $.Donnees.ParParent}}
           <div class="boutons-decision">
-            <button class="bouton petit" hx-post="/enfants/validations/{{.FaiteID}}/valider" hx-target="#espace" hx-swap="outerHTML">✓ Valider</button>
-            <button class="bouton petit secondaire" hx-post="/enfants/validations/{{.FaiteID}}/refuser" hx-target="#espace" hx-swap="outerHTML">✗ À refaire</button>
+            <button class="bouton petit" hx-post="/enfants/validations/{{.FaiteID}}/valider?mission={{.ID}}" hx-target="#espace" hx-swap="outerHTML">✓ Valider</button>
+            <button class="bouton petit secondaire" hx-post="/enfants/validations/{{.FaiteID}}/refuser?mission={{.ID}}" hx-target="#espace" hx-swap="outerHTML">✗ À refaire</button>
           </div>
           {{- else}}
           <button class="lien-discret bouton-texte" hx-post="/enfants/missions/{{.ID}}/annuler" hx-target="#espace" hx-swap="outerHTML">Oups, pas encore fini</button>

@@ -8,7 +8,10 @@
 #   2. le binaire vérifie la sauvegarde (intégrité, version) et la met en
 #      place ; l'ancienne base est gardée dans le volume
 #      (familycocon.db.avant-restauration-…) ;
-#   3. redémarrage.
+#   3. redémarrage. Au démarrage, les fichiers des pièces que la base cite
+#      mais qui manquent sont remis depuis sauvegardes/pieces (ou
+#      sauvegardes/pieces-effacees) ; ceux que la base ne cite plus sont
+#      effacés par le ménage (après 24 h ; une copie reste dans la sauvegarde).
 set -eu
 
 FICHIER=${1:?usage : restauration.sh FICHIER.db}
