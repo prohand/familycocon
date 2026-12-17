@@ -10,10 +10,12 @@
   <label class="champ"><span>Quoi ?</span>
     <input name="titre" value="{{.Tache.Titre}}" placeholder="Ex. : Sortir les poubelles" maxlength="80" required{{if .Nouvelle}} autofocus{{end}}></label>
   <label class="champ"><span>Description <small class="aide">(facultatif)</small></span><textarea name="description" rows="2" maxlength="2000" data-riche>{{.Tache.Description}}</textarea><template data-editeur-contenu>{{richeEdition .Tache.Description}}</template></label>
-  <label class="champ"><span>Pour qui ?</span>
+  {{/* « Pour qui ? » : qui la fait. Caché pour « Moi seul » (CSS :has) :
+       une tâche privée revient à son créateur. */}}
+  <label class="champ pour-qui"><span>Pour qui ? <small class="aide">(qui la fait)</small></span>
     <select name="assigne">
       <option value="0">Tout le monde</option>
-      <option value="parents"{{if eq .Tache.PourParents 1}} selected{{end}}>👥 Parents</option>
+      <option value="parents"{{if eq .Tache.PourParents 1}} selected{{end}}>Les parents (l'un ou l'autre)</option>
       <option value="tour"{{if .Tache.Tour}} selected{{end}}>🔄 À tour de rôle…</option>
       {{- range .Membres}}<option value="{{.ID}}"{{if and $.Donnees.Tache.AssigneA.Valid (eq .ID $.Donnees.Tache.AssigneA.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}
     </select></label>
@@ -47,18 +49,7 @@
     </div>
     <p class="aide">Envoyé à celui qui doit la faire (à tour de rôle : celui dont c'est le tour). Chaque semaine ou chaque mois : le premier jour.</p>
   </fieldset>
-  {{if .PeutPriver}}
-  <label class="interrupteur">
-    <span class="emoji">🔒</span><span class="nom">Privée <small class="aide">(vous seul la voyez ; elle vous revient)</small></span>
-    <input type="checkbox" name="privee" value="1"{{if eq .Tache.Privee 1}} checked{{end}}><span class="glissiere"></span>
-  </label>
-  {{end}}
-  {{if .PeutCacher}}
-  <label class="interrupteur">
-    <span class="emoji">👥</span><span class="nom">Parents seulement <small class="aide">({{if .CacheeParCategorie}}déjà cachée aux enfants par sa catégorie{{else}}les enfants ne la voient pas, sauf celui qui doit la faire{{end}})</small></span>
-    <input type="checkbox" name="parents" value="1"{{if eq .Tache.Parents 1}} checked{{end}}><span class="glissiere"></span>
-  </label>
-  {{end}}
+  {{if or .PeutPriver .PeutCacher}}{{template "choix-visibilite" dict "Privee" .Tache.Privee "Parents" .Tache.Parents "PeutPriver" .PeutPriver "PeutCacher" .PeutCacher "CacheeParCategorie" .CacheeParCategorie "AideParents" "les enfants ne la voient pas, sauf celui qui doit la faire" "AidePrivee" "vous seul la voyez, et c'est vous qui la faites"}}{{end}}
   {{if .Nouvelle}}{{template "joints-creation"}}{{end}}
   <div class="boutons"><button class="bouton">{{if .Nouvelle}}Ajouter la tâche{{else}}Enregistrer{{end}}</button></div>
 </form>

@@ -338,12 +338,12 @@ func TestTachesPriveesEtParents(t *testing.T) {
 	lea := essai.Enfant(t, srv, marie, "Léa")
 	_, p := marie.Get("/taches/nouvelle")
 	idLea := essai.Trouver(t, p, `<option value="(\d+)">Léa</option>`)
-	if !strings.Contains(p, `name="privee"`) || !strings.Contains(p, `name="parents"`) {
-		t.Fatal("cases Privée / Parents seulement absentes")
+	if !strings.Contains(p, `name="visibilite" value="privee"`) || !strings.Contains(p, `name="visibilite" value="parents"`) {
+		t.Fatal("choix « Moi seul » / « Parents seulement » absents")
 	}
-	marie.Post("/taches", map[string]string{"titre": "Cadeau surprise", "repetition": "jour", "privee": "1", "assigne": idLea})
-	marie.Post("/taches", map[string]string{"titre": "Declarer les impots", "repetition": "jour", "parents": "1"})
-	marie.Post("/taches", map[string]string{"titre": "Ranger la chambre", "repetition": "jour", "parents": "1", "assigne": idLea})
+	marie.Post("/taches", map[string]string{"titre": "Cadeau surprise", "repetition": "jour", "visibilite": "privee", "assigne": idLea})
+	marie.Post("/taches", map[string]string{"titre": "Declarer les impots", "repetition": "jour", "visibilite": "parents"})
+	marie.Post("/taches", map[string]string{"titre": "Ranger la chambre", "repetition": "jour", "visibilite": "parents", "assigne": idLea})
 	marie.Post("/taches", map[string]string{"titre": "Mettre la table", "repetition": "jour"})
 	marie.Post("/taches/categories", map[string]string{"nom": "Papiers", "emoji": "📄", "parents": "1"})
 	_, p = marie.Get("/taches/categories")
@@ -377,7 +377,7 @@ func TestTachesPriveesEtParents(t *testing.T) {
 		t.Fatalf("réglage changé par un enfant : %d", code)
 	}
 	// Léa ne peut pas cacher sa propre tâche aux enfants (case ignorée).
-	lea.Post("/taches", map[string]string{"titre": "Mon dessin", "repetition": "jour", "parents": "1"})
+	lea.Post("/taches", map[string]string{"titre": "Mon dessin", "repetition": "jour", "visibilite": "parents"})
 	if _, p = marie.Get("/taches?voir=enfants"); !strings.Contains(p, "Mon dessin") {
 		t.Fatal("« parents seulement » posé par un enfant")
 	}
@@ -440,7 +440,7 @@ func TestTachePourParents(t *testing.T) {
 	marie := essai.Famille(t, srv)
 	lea := essai.Enfant(t, srv, marie, "Léa")
 	_, p := marie.Get("/taches/nouvelle")
-	if !strings.Contains(p, `<option value="parents">👥 Parents</option>`) {
+	if !strings.Contains(p, `<option value="parents">Les parents (l'un ou l'autre)</option>`) {
 		t.Fatal("choix « Parents » absent")
 	}
 	idMarie := essai.Trouver(t, p, `<option value="(\d+)">Marie</option>`)
@@ -454,7 +454,7 @@ func TestTachePourParents(t *testing.T) {
 		t.Fatal("tâche des parents montrée dans le filtre de Léa")
 	}
 	id := essai.Trouver(t, p+mustGet(t, marie, "/taches"), `href="/taches/(\d+)/modifier" aria-label="Modifier Payer la cantine"`)
-	if _, p = marie.Get("/taches/" + id + "/modifier"); !strings.Contains(p, `<option value="parents" selected>👥 Parents</option>`) {
+	if _, p = marie.Get("/taches/" + id + "/modifier"); !strings.Contains(p, `<option value="parents" selected>Les parents (l'un ou l'autre)</option>`) {
 		t.Fatal("choix « Parents » non gardé")
 	}
 }
@@ -509,8 +509,8 @@ func TestScoresVisibles(t *testing.T) {
 	lea := essai.Enfant(t, srv, marie, "Léa")
 	marie.Get("/taches/nouvelle")
 	marie.Post("/taches", map[string]string{"titre": "Vaisselle", "repetition": "jour"})
-	marie.Post("/taches", map[string]string{"titre": "Impôts", "repetition": "jour", "privee": "1"})
-	marie.Post("/taches", map[string]string{"titre": "Banque", "repetition": "jour", "parents": "1"})
+	marie.Post("/taches", map[string]string{"titre": "Impôts", "repetition": "jour", "visibilite": "privee"})
+	marie.Post("/taches", map[string]string{"titre": "Banque", "repetition": "jour", "visibilite": "parents"})
 	var ids []int64
 	rows, err := a.DB.Query(`SELECT id FROM taches ORDER BY id`)
 	if err != nil {
@@ -569,7 +569,7 @@ func TestSupprimerTachePrivee(t *testing.T) {
 	marie := essai.Famille(t, srv)
 	lea := essai.Enfant(t, srv, marie, "Léa")
 	lea.Get("/taches/nouvelle")
-	lea.Post("/taches", map[string]string{"titre": "Cahier secret", "repetition": "jour", "privee": "1"})
+	lea.Post("/taches", map[string]string{"titre": "Cahier secret", "repetition": "jour", "visibilite": "privee"})
 	lea.Post("/taches", map[string]string{"titre": "Arroser", "repetition": "jour"})
 	_, p := lea.Get("/taches")
 	secret := essai.Trouver(t, p, `href="/taches/(\d+)/modifier" aria-label="Modifier Cahier secret"`)

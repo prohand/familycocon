@@ -1617,3 +1617,19 @@ données d'une autre famille trouvé. Choix faits :
 **Non fait** : la consommation calculée par `statsKm` (onglet Entretien)
 n'est affichée nulle part (gabarit sans onglets jamais utilisé) ; calcul
 aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
+
+## « Qui la voit ? » : un seul choix (tâches, notes) (17/12/2026)
+- Les deux interrupteurs « 🔒 Privée » et « 👥 Parents seulement » faisaient
+  doublon (les deux cochés : « Privée » l'emportait). Remplacés par un seul
+  choix en pilules : 👪 Toute la famille · 👥 Parents seulement · 🔒 Moi
+  seul (champ `visibilite` : `famille`, `parents`, `privee` ; lu par
+  `appli.LireVisibilite`). Mêmes colonnes en base (`privee`, `parents`).
+- Mêmes droits qu'avant : « Parents seulement » proposé aux parents ;
+  « Moi seul » à la création, puis à son créateur (notes : règle
+  `peutPriver`). Un enfant voit « Parents seulement » quand un parent l'a
+  choisi, sans pouvoir le changer.
+- Tâches : « Pour qui ? » (qui la fait) est caché pour « Moi seul » (CSS
+  `:has`, la tâche revient à son créateur) ; son choix « 👥 Parents »
+  devient « Les parents (l'un ou l'autre) », pour ne plus le confondre
+  avec « Parents seulement » (qui la voit).
+- Gabarit commun `choix-visibilite` (partiels/communs.html).

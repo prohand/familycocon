@@ -98,7 +98,7 @@ func TestDupliquer(t *testing.T) {
 
 	// Note privée de Marie : Léa ne peut pas la dupliquer ; Marie obtient
 	// une copie privée, à elle.
-	marie.Post("/notes", map[string]string{"titre": "Cadeaux Lea", "texte": "[x] Velo", "privee": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Cadeaux Lea", "texte": "[x] Velo", "visibilite": "privee"})
 	_, p = marie.Get("/notes?voir=privees&q=Cadeaux")
 	cadeaux := essai.Trouver(t, p, `href="/notes/(\d+)"`)
 	if code, _ := lea.Post("/notes/"+cadeaux+"/dupliquer", nil); code != http.StatusNotFound {
@@ -114,7 +114,7 @@ func TestDupliquer(t *testing.T) {
 
 	// Note « parents seulement » : Léa ne la voit pas, donc ne la duplique
 	// pas ; la copie de Marie reste réservée aux parents.
-	marie.Post("/notes", map[string]string{"titre": "Noel", "texte": "[ ] Lego", "parents": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Noel", "texte": "[ ] Lego", "visibilite": "parents"})
 	_, p = marie.Get("/notes?q=Noel")
 	noel := essai.Trouver(t, p, `href="/notes/(\d+)"`)
 	if code, _ := lea.Post("/notes/"+noel+"/dupliquer", nil); code != http.StatusNotFound {

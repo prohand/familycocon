@@ -24,7 +24,7 @@ func TestJointsNotes(t *testing.T) {
 	marie := essai.Famille(t, srv)
 	lea := essai.Enfant(t, srv, marie, "Léa")
 	marie.Post("/notes", map[string]string{"titre": "Assurance", "texte": "contrat"})
-	marie.Post("/notes", map[string]string{"titre": "Secret", "texte": "x", "privee": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Secret", "texte": "x", "visibilite": "privee"})
 	_, p := marie.Get("/notes")
 	assurance := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Assurance</h3>`)
 	secret := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Secret</h3>`)
@@ -224,7 +224,7 @@ func TestVisionneuse(t *testing.T) {
 	_, srv := essai.NouvelleApp(t, Brancher)
 	marie := essai.Famille(t, srv)
 	lea := essai.Enfant(t, srv, marie, "Léa")
-	marie.Post("/notes", map[string]string{"titre": "Maison", "texte": "x", "privee": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Maison", "texte": "x", "visibilite": "privee"})
 	_, p := marie.Get("/notes")
 	note := essai.Trouver(t, p, `href="/notes/(\d+)">\s*<h3>Maison</h3>`)
 	eml := "From: Banque <b@exemple.fr>\r\nSubject: =?UTF-8?Q?Relev=C3=A9?=\r\nContent-Type: text/html; charset=utf-8\r\n\r\n" +

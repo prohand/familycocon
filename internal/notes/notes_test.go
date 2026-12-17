@@ -23,7 +23,7 @@ func TestNotesPartageesEtPrivees(t *testing.T) {
 		t.Fatalf("note vide acceptée : %d", code)
 	}
 	marie.Post("/notes", map[string]string{"titre": "Code du wifi", "texte": "cocon-2026", "couleur": "4", "epinglee": "1"})
-	marie.Post("/notes", map[string]string{"titre": "Idées cadeaux Léa", "texte": "vélo, livres", "privee": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Idées cadeaux Léa", "texte": "vélo, livres", "visibilite": "privee"})
 
 	// Léa voit la note partagée, pas la note privée de Marie.
 	_, page := lea.Get("/notes")
@@ -48,12 +48,12 @@ func TestNotesPartageesEtPrivees(t *testing.T) {
 	}
 	// Léa écrit sa propre note privée ; Marie (parent) ne la voit pas.
 	lea.Get("/notes/nouvelle")
-	lea.Post("/notes", map[string]string{"titre": "Journal secret", "texte": "…", "privee": "1"})
+	lea.Post("/notes", map[string]string{"titre": "Journal secret", "texte": "…", "visibilite": "privee"})
 	if _, p := marie.Get("/notes"); strings.Contains(p, "Journal secret") {
 		t.Fatal("note privée d'un enfant visible par un parent")
 	}
 	// Recherche sans majuscules ni accents.
-	lea.Post("/notes", map[string]string{"titre": "ÉCOLE", "texte": "Sortie de Noël", "privee": "1"})
+	lea.Post("/notes", map[string]string{"titre": "ÉCOLE", "texte": "Sortie de Noël", "visibilite": "privee"})
 	if _, p := lea.Get("/notes?q=noel"); !strings.Contains(p, "ÉCOLE") {
 		t.Fatal("« noel » ne trouve pas « Noël »")
 	}
@@ -132,10 +132,10 @@ func TestRevueNotes(t *testing.T) {
 	if err := a.DB.QueryRow(`SELECT id FROM notes WHERE titre = 'Liste au Père Noël'`).Scan(&idLea); err != nil {
 		t.Fatal(err)
 	}
-	if _, p := lea.Get("/notes/" + idLea); strings.Contains(p, `name="privee"`) {
-		t.Fatal("case « Privée » proposée à un enfant sur une note partagée")
+	if _, p := lea.Get("/notes/" + idLea); strings.Contains(p, `value="privee"`) {
+		t.Fatal("choix « Moi seul » proposé à un enfant sur une note partagée")
 	}
-	lea.Post("/notes/"+idLea, map[string]string{"titre": "Liste au Père Noël", "texte": "un vélo", "privee": "1"})
+	lea.Post("/notes/"+idLea, map[string]string{"titre": "Liste au Père Noël", "texte": "un vélo", "visibilite": "privee"})
 	if _, p := marie.Get("/notes"); !strings.Contains(p, "Liste au Père Noël") {
 		t.Fatal("un enfant a fait disparaître sa note partagée")
 	}
@@ -144,13 +144,13 @@ func TestRevueNotes(t *testing.T) {
 	if err := a.DB.QueryRow(`SELECT id FROM notes WHERE titre = 'Soldes'`).Scan(&idSoldes); err != nil {
 		t.Fatal(err)
 	}
-	marie.Post("/notes/"+idSoldes, map[string]string{"titre": "Soldes", "texte": "x", "privee": "1"})
+	marie.Post("/notes/"+idSoldes, map[string]string{"titre": "Soldes", "texte": "x", "visibilite": "privee"})
 	if _, p := lea.Get("/notes"); strings.Contains(p, "Soldes") {
 		t.Fatal("note rendue privée par son auteur parent encore visible")
 	}
 
 	// Membre retiré : ses notes privées sont effacées, les partagées restent.
-	lea.Post("/notes", map[string]string{"titre": "Journal secret", "texte": "…", "privee": "1"})
+	lea.Post("/notes", map[string]string{"titre": "Journal secret", "texte": "…", "visibilite": "privee"})
 	if err := a.Q.SupprimerNotesPriveesMembre(ctx, donnees.SupprimerNotesPriveesMembreParams{FamilleID: 1, AuteurID: sql.NullInt64{Int64: 2, Valid: true}}); err != nil {
 		t.Fatal(err)
 	}

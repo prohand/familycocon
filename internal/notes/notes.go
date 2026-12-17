@@ -324,13 +324,13 @@ type formNote struct {
 	// Rappel : valeur du champ (« 2026-11-28T18:00 ») et texte
 	// (« vendredi 28/11 à 18:00 ») ; vides : aucun rappel à venir.
 	RappelValeur, RappelTexte string
-	// PeutPriver : la case « Privée » est proposée (toujours à la création
-	// et pour une note déjà privée ; pour une note partagée, seulement à un
-	// parent qui en est l'auteur).
+	// PeutPriver : « Moi seul » est proposé dans « Qui la voit ? » (toujours
+	// à la création et pour une note déjà privée ; pour une note partagée,
+	// seulement à un parent qui en est l'auteur).
 	PeutPriver bool
 	// Joints : les pièces jointes (documents).
 	Joints appli.VueJoints
-	// PeutCacher : la case « Parents seulement » est proposée (parents).
+	// PeutCacher : « Parents seulement » est proposé (parents).
 	PeutCacher bool
 	// Cachee : la note est cachée aux enfants par sa catégorie.
 	CacheeParCategorie bool
@@ -427,9 +427,6 @@ func lire(r *http.Request) (saisie, string) {
 	if s.couleur < 1 || s.couleur > 6 {
 		s.couleur = 1
 	}
-	if r.PostFormValue("privee") == "1" {
-		s.privee = 1
-	}
 	if r.PostFormValue("epinglee") == "1" {
 		s.epinglee = 1
 	}
@@ -461,6 +458,8 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
+	// « Qui la voit ? » : toute la famille, parents seulement ou moi seul.
+	s.privee, s.parents = appli.LireVisibilite(r, c)
 	if nb, err := m.a.Q.CompterNotesFamille(r.Context(), c.Famille.ID); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -472,7 +471,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	t := time.Now().Unix()
 	n, err := m.a.Q.CreerNote(r.Context(), donnees.CreerNoteParams{
 		FamilleID: c.Famille.ID, AuteurID: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Titre: s.titre, Texte: s.texte,
-		Couleur: s.couleur, Epinglee: s.epinglee, Privee: s.privee, Parents: lireParents(r, c), CreeLe: t, ModifieLe: t,
+		Couleur: s.couleur, Epinglee: s.epinglee, Privee: s.privee, Parents: s.parents, CreeLe: t, ModifieLe: t,
 	})
 	if err == nil {
 		n.CategorieID = sqlNul(m.lireCategorie(r, c))
@@ -514,6 +513,8 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
+	// « Qui la voit ? » : toute la famille, parents seulement ou moi seul.
+	s.privee, s.parents = appli.LireVisibilite(r, c)
 	// Rendre privée une note partagée la fait disparaître pour les autres :
 	// réservé à un parent qui en est l'auteur. Et seul l'auteur change ce
 	// réglage (sinon la note disparaîtrait pour lui).
@@ -521,9 +522,8 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		s.privee = n.Privee
 	}
 	// « Parents seulement » : choisi par un parent ; un enfant ne le change pas.
-	s.parents = n.Parents
-	if c.EstParent() {
-		s.parents = lireParents(r, c)
+	if !c.EstParent() {
+		s.parents = n.Parents
 	}
 	// Catégorie : un enfant ne voit pas les catégories des parents ; une note
 	// qu'un parent y a rangée y reste.

@@ -1012,6 +1012,7 @@ button.coche:hover { border-color: var(--taches-t); }
 
 /* Choix de la répétition */
 .repetition { border: 0; padding: 0; margin: 14px 0; }
+.visibilite .aide { margin: 8px 0 0; }
 .repetition legend { font-weight: 800; font-size: .9rem; margin-bottom: 8px; padding: 0; }
 .pilules-choix, .jours-semaine { display: flex; flex-wrap: wrap; gap: 8px; }
 .pilules-choix label, .jours-semaine label { position: relative; cursor: pointer; }
@@ -1692,6 +1693,9 @@ form:has(input[name=repetition][value="unique"]:checked) .rappel-tache .date-rap
 .filtre-categories { margin: -4px 0 10px; }
 .tache .etiquette-categorie { margin: 0 0 0 4px; vertical-align: 1px; }
 form:has(option[value="tour"]:checked) .tour-membres { display: block; }
+/* « Qui la voit ? » : « Moi seul » → la tâche revient à son créateur,
+   « Pour qui ? » et le tour de rôle ne servent plus. */
+form:has(input[name=visibilite][value="privee"]:checked) :is(.pour-qui, .tour-membres) { display: none; }
 
 /* Suivi : boutons d'une échéance (fait, reporter, modifier), case budget. */
 .actions-echeance { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
