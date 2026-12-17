@@ -53,18 +53,7 @@
     <span class="emoji">📌</span><span class="nom">Épinglée en haut</span>
     <input type="checkbox" name="epinglee" value="1"{{if eq .Note.Epinglee 1}} checked{{end}}><span class="glissiere"></span>
   </label>
-  {{if .PeutPriver}}
-  <label class="interrupteur">
-    <span class="emoji">🔒</span><span class="nom">Privée <small class="aide">(vous seul la voyez)</small></span>
-    <input type="checkbox" name="privee" value="1"{{if eq .Note.Privee 1}} checked{{end}}><span class="glissiere"></span>
-  </label>
-  {{end}}
-  {{if .PeutCacher}}
-  <label class="interrupteur">
-    <span class="emoji">👥</span><span class="nom">Parents seulement <small class="aide">({{if .CacheeParCategorie}}déjà cachée aux enfants par sa catégorie{{else}}les enfants ne la voient pas{{end}})</small></span>
-    <input type="checkbox" name="parents" value="1"{{if eq .Note.Parents 1}} checked{{end}}><span class="glissiere"></span>
-  </label>
-  {{end}}
+  {{if or .PeutPriver .PeutCacher}}{{template "choix-visibilite" dict "Privee" .Note.Privee "Parents" .Note.Parents "PeutPriver" .PeutPriver "PeutCacher" .PeutCacher "CacheeParCategorie" .CacheeParCategorie "AideParents" "les enfants ne la voient pas" "AidePrivee" "vous seul la voyez"}}{{end}}
   {{if .Nouvelle}}{{template "joints-creation"}}{{end}}
   {{if .Modifiable}}<div class="boutons">
     <button class="bouton">Enregistrer</button>

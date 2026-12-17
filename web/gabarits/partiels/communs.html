@@ -105,6 +105,35 @@
 </fieldset>
 {{end}}
 
+{{/* « Qui la voit ? » (tâches, notes) : un seul choix au lieu de deux cases,
+     pour ne pas cocher deux réglages contraires. Reçoit un dict :
+     Privee, Parents (0/1 : réglage actuel), PeutPriver (« Moi seul »
+     proposé), PeutCacher (« Parents seulement » proposé : parents),
+     CacheeParCategorie, AideParents et AidePrivee (textes d'aide).
+     Un enfant voit « Parents seulement » quand un parent l'a choisi (il ne
+     peut pas le changer). */}}
+{{define "choix-visibilite"}}
+{{$voir := "famille"}}{{if eq .Privee 1}}{{$voir = "privee"}}{{else if eq .Parents 1}}{{$voir = "parents"}}{{end}}
+<fieldset class="repetition visibilite">
+  <legend>Qui la voit ?</legend>
+  <div class="pilules-choix">
+    {{- if or .PeutCacher (ne .Parents 1)}}
+    <label><input type="radio" name="visibilite" value="famille"{{if eq $voir "famille"}} checked{{end}}><span>👪 Toute la famille</span></label>
+    {{- end}}
+    {{- if or .PeutCacher (eq .Parents 1)}}
+    <label><input type="radio" name="visibilite" value="parents"{{if eq $voir "parents"}} checked{{end}}><span>👥 Parents seulement</span></label>
+    {{- end}}
+    {{- if .PeutPriver}}
+    <label><input type="radio" name="visibilite" value="privee"{{if eq $voir "privee"}} checked{{end}}><span>🔒 Moi seul</span></label>
+    {{- end}}
+  </div>
+  <p class="aide">
+    {{- if or .PeutCacher (eq .Parents 1)}}👥 {{.AideParents}}{{if not .PeutCacher}} (choisi par un parent){{end}}.{{end}}
+    {{- if .PeutPriver}} 🔒 {{.AidePrivee}}.{{end}}
+    {{- if .CacheeParCategorie}} Sa catégorie la cache déjà aux enfants.{{end}}</p>
+</fieldset>
+{{end}}
+
 {{/* Avatar d'un membre (ou « tout le monde » si nil). */}}
 {{define "avatar-petit"}}{{if .}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{else}}<span class="avatar petit ctous" title="Tout le monde">👪</span>{{end}}{{end}}
 

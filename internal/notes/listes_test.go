@@ -85,7 +85,7 @@ func TestPhotosNotes(t *testing.T) {
 	marie.Get("/notes/nouvelle")
 	_, page := marie.Post("/notes", map[string]string{"titre": "Plan du camping", "texte": "allée B", "suite": "ouvrir"})
 	id := essai.Trouver(t, page, `data-editeur="(\d+)"`)
-	marie.Post("/notes", map[string]string{"titre": "Secret", "texte": "x", "privee": "1", "suite": "ouvrir"})
+	marie.Post("/notes", map[string]string{"titre": "Secret", "texte": "x", "visibilite": "privee", "suite": "ouvrir"})
 	_, page = marie.Get("/notes?voir=privees")
 	idPrivee := essai.Trouver(t, page, `href="/notes/(\d+)"`)
 
@@ -329,7 +329,7 @@ func TestParentsSeulement(t *testing.T) {
 
 	// Une note des parents : Léa ne la voit ni dans la liste, ni par la
 	// recherche, ni par son adresse.
-	marie.Post("/notes", map[string]string{"titre": "Cadeaux de Noel", "texte": "velo", "parents": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Cadeaux de Noel", "texte": "velo", "visibilite": "parents"})
 	marie.Post("/notes", map[string]string{"titre": "Wifi", "texte": "code"})
 	_, p := marie.Get("/notes")
 	cadeaux := idNote(p, "Cadeaux de Noel")
@@ -346,10 +346,10 @@ func TestParentsSeulement(t *testing.T) {
 		t.Fatalf("ouverte par un enfant : %d", code)
 	}
 	// Un enfant n'a pas la case et ne peut pas l'imposer.
-	if _, p = lea.Get("/notes/nouvelle"); strings.Contains(p, `name="parents"`) {
+	if _, p = lea.Get("/notes/nouvelle"); strings.Contains(p, `value="parents"`) {
 		t.Fatal("case « Parents seulement » proposée à un enfant")
 	}
-	lea.Post("/notes", map[string]string{"titre": "Mon dessin", "texte": "x", "parents": "1"})
+	lea.Post("/notes", map[string]string{"titre": "Mon dessin", "texte": "x", "visibilite": "parents"})
 	if _, p = marie.Get("/notes"); !strings.Contains(p, "Mon dessin") {
 		t.Fatal("note d'un enfant cachée")
 	}
@@ -415,7 +415,7 @@ func TestPartageesPriveesEtAgenda(t *testing.T) {
 	_, p := marie.Get("/notes/categories")
 	maison := essai.Trouver(t, p, `name="id" value="(\d+)"><input type="hidden" name="action" value="modifier">`)
 	marie.Post("/notes", map[string]string{"titre": "Wifi", "texte": "code", "categorie": maison})
-	marie.Post("/notes", map[string]string{"titre": "Journal", "texte": "secret", "privee": "1", "categorie": maison})
+	marie.Post("/notes", map[string]string{"titre": "Journal", "texte": "secret", "visibilite": "privee", "categorie": maison})
 	marie.Post("/notes", map[string]string{"titre": "Idees", "texte": "x"})
 	if _, p = marie.Get("/notes?voir=partagees"); !strings.Contains(p, "Wifi") || !strings.Contains(p, "Idees") || strings.Contains(p, "Journal") {
 		t.Fatalf("filtre Partagées :\n%s", p)
@@ -424,7 +424,7 @@ func TestPartageesPriveesEtAgenda(t *testing.T) {
 		t.Fatal("filtre Privées + catégorie")
 	}
 	// « Vues des enfants » (parents seulement) : ni privées, ni réservées aux parents.
-	marie.Post("/notes", map[string]string{"titre": "Surprise", "texte": "x", "parents": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Surprise", "texte": "x", "visibilite": "parents"})
 	if _, q := marie.Get("/notes?voir=enfants"); !strings.Contains(q, "Wifi") || !strings.Contains(q, "Idees") || strings.Contains(q, "Journal") || strings.Contains(q, "Surprise") {
 		t.Fatalf("filtre « Vues des enfants » :\n%s", q)
 	}

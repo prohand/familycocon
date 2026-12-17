@@ -652,8 +652,9 @@ type formTache struct {
 	Nouvelle   bool
 	DansTour   map[int64]bool // membres du tour de rôle
 	Joints     appli.VueJoints
-	// PeutPriver : case « Privée » (à la création, puis pour son créateur) ;
-	// PeutCacher : case « Parents seulement » (parents).
+	// Choix « Qui la voit ? » : PeutPriver propose « Moi seul » (à la
+	// création, puis pour son créateur) ; PeutCacher, « Parents seulement »
+	// (parents).
 	PeutPriver, PeutCacher bool
 	CacheeParCategorie     bool // déjà cachée aux enfants par sa catégorie
 	Supprimable            bool // bouton « Supprimer la tâche »
@@ -788,10 +789,8 @@ func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte) (s saisieTac
 		return s, msg
 	}
 	s.categorie = m.lireCategorie(r, c)
-	if r.PostForm.Get("privee") == "1" {
-		s.privee = 1
-	}
-	s.parents = lireParents(r, c)
+	// « Qui la voit ? » : toute la famille, parents seulement ou moi seul.
+	s.privee, s.parents = appli.LireVisibilite(r, c)
 	return s, ""
 }
 

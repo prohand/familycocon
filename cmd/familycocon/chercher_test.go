@@ -30,7 +30,7 @@ func TestRechercheGlobale(t *testing.T) {
 	if code, p := marie.Post("/notes", map[string]string{"titre": "Numéro d'Hélène", "texte": "06…"}); code != 200 {
 		t.Fatalf("note : %d %s", code, p)
 	}
-	marie.Post("/notes", map[string]string{"titre": "Cadeau Hélène", "texte": "secret", "privee": "1"})
+	marie.Post("/notes", map[string]string{"titre": "Cadeau Hélène", "texte": "secret", "visibilite": "privee"})
 	marie.Post("/budget", map[string]string{"montant": "40", "categorie": "sante", "libelle": "Hélène dentiste", "jour": auj})
 
 	_, page := marie.Get("/chercher?q=" + url.QueryEscape("helene"))
@@ -60,7 +60,7 @@ func TestExportFamille(t *testing.T) {
 	marie := essai.Famille(t, srv)
 	lea := essai.Enfant(t, srv, marie, "Léa")
 	lea.Get("/notes/nouvelle")
-	lea.Post("/notes", map[string]string{"titre": "Journal de Léa", "texte": "secret", "privee": "1"})
+	lea.Post("/notes", map[string]string{"titre": "Journal de Léa", "texte": "secret", "visibilite": "privee"})
 	marie.Get("/courses")
 	marie.Post("/notes", map[string]string{"titre": "Code wifi", "texte": "nid"})
 	if code, _ := lea.Get("/famille/export.json"); code != 403 {

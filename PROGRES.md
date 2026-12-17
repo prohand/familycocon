@@ -62,6 +62,7 @@
 | Agenda « Qui emmène ? », résumé de la semaine, fiche urgence, tableau de cuisine | **fait** (tests ; essai Chromium) |
 | Courriels .eml : images d'Internet (logo, QR code d'un billet) à leur place, sur demande (SPEC « Courriels .eml : images d'Internet ») | **fait** (tests ; essai Chromium en iPhone simulé avec le vrai courriel ; à essayer sur iPhone) |
 | Revue des bugs du 17/12/2026 : tout le code relu, ~55 bugs corrigés (2 graves : formulaire lu en mémoire, ZIP Fuelio piégé) (SPEC « Revue des bugs (17/12/2026) ») | **fait** (make verif, make test -race ; essais Chromium : courses hors ligne, rayons, service worker, cases des notes, courriel) |
+| « Qui la voit ? » : un seul choix à la place de « Privée » et « Parents seulement » (tâches, notes) (SPEC « Qui la voit ? ») | **fait** (make verif, make test -race ; essai Chromium) |
 
 ## Mesures
 
