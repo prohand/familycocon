@@ -164,14 +164,27 @@ func (a *App) blocReplie(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		a.Echec(w, r, http.StatusBadRequest, "Bloc inconnu.")
 		return
 	}
-	var l []string
-	for _, b := range BlocsRepliables {
-		if (b == bloc && r.PostFormValue("replie") == "1") || (b != bloc && c.Replie(b)) {
-			l = append(l, b)
+	replie := r.PostFormValue("replie") == "1"
+	// Liste relue dans la transaction (qui bloque les autres écritures) :
+	// deux blocs repliés coup sur coup, la seconde requête partait de
+	// l'état lu avant la première et effaçait son choix.
+	ctx := r.Context()
+	err := a.Transaction(ctx, func(q *donnees.Queries) error {
+		m, err := q.MembreParIDSeul(ctx, c.Membre.ID)
+		if err != nil {
+			return err
 		}
-	}
-	if err := a.Q.ModifierBlocsReplies(r.Context(), donnees.ModifierBlocsRepliesParams{AccueilReplies: strings.Join(l, ","),
-		ID: c.Membre.ID, FamilleID: c.Famille.ID}); err != nil {
+		actuels := strings.Split(m.AccueilReplies, ",")
+		var l []string
+		for _, b := range BlocsRepliables {
+			if (b == bloc && replie) || (b != bloc && slices.Contains(actuels, b)) {
+				l = append(l, b)
+			}
+		}
+		return q.ModifierBlocsReplies(ctx, donnees.ModifierBlocsRepliesParams{AccueilReplies: strings.Join(l, ","),
+			ID: c.Membre.ID, FamilleID: c.Famille.ID})
+	})
+	if err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}

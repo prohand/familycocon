@@ -218,6 +218,7 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 	}
 	n := 0
 	for _, f := range familles {
+		var ancienJour []byte                                   // jour des derniers rappels, avant celui-ci (seule9h)
 		local := maintenant.Add(time.Minute).In(lieuFamille(f)) // minuteur un peu en avance : arrondi
 		auj := minuitDe(local)
 		if seule9h {
@@ -225,9 +226,11 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 				continue
 			}
 			jour := auj.Format("2006-01-02")
-			if dernier, err := a.Q.LireServeur(ctx, cleRappels(f.ID)); err == nil && string(dernier) == jour {
+			dernier, err := a.Q.LireServeur(ctx, cleRappels(f.ID))
+			if err == nil && string(dernier) == jour {
 				continue // déjà envoyés aujourd'hui
 			}
+			ancienJour = dernier
 			if err := a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cleRappels(f.ID), Valeur: []byte(jour)}); err != nil {
 				a.Journal.Error("rappels : jour non noté", "erreur", err)
 				continue // plutôt aucun rappel que le même à chaque heure
@@ -243,6 +246,7 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 		// lignes comprises).
 		prives := map[int64][]Echeance{}
 		lignesPrives := map[int64][]string{}
+		nFamille := 0
 		for _, decalage := range []int{0, 7} {
 			jour := auj.AddDate(0, 0, decalage)
 			for _, e := range a.Echeances(ctx, f, jour, jour.AddDate(0, 0, 1)) {
@@ -251,7 +255,7 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 					quand = "Dans 7 jours"
 				}
 				ligne := fmt.Sprintf("%s %s : %s", e.Emoji, quand, e.Titre)
-				n++
+				nFamille++
 				if e.Pour != 0 {
 					prives[e.Pour], lignesPrives[e.Pour] = append(prives[e.Pour], e), append(lignesPrives[e.Pour], ligne)
 					continue
@@ -268,7 +272,18 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 		if len(tous) > 0 || len(prives) > 0 {
 			membres, err := a.Q.MembresDeFamille(ctx, f.ID)
 			if err != nil {
+				// Sans la liste, on ne sait pas quels modules sont cachés aux
+				// enfants : rien pour cette famille ce tour-ci (plutôt que des
+				// lignes de modules cachés). Le jour n'est pas gardé : un
+				// prochain tour réessaie.
 				a.Journal.Error("rappels : membres", "erreur", err)
+				if seule9h {
+					if len(ancienJour) == 0 {
+						ancienJour = []byte("aucun")
+					}
+					_ = a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cleRappels(f.ID), Valeur: ancienJour})
+				}
+				continue
 			}
 			for _, mb := range membres {
 				if mc := ModulesCaches(mb); mc != nil {
@@ -276,6 +291,7 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 				}
 			}
 		}
+		n += nFamille
 		// Les membres qui ont des échéances privées : leur notification à eux.
 		var avecPrives []int64
 		for membre, l := range prives {

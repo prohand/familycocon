@@ -49,3 +49,12 @@ WHERE j.famille_id = sqlc.arg(famille_id) AND j.objet_id <> 0
   AND NOT (j.module = 'carnet' AND EXISTS (SELECT 1 FROM carnet c JOIN projets p ON p.id = c.objet_id AND c.module = 'projets'
     WHERE c.id = j.objet_id AND p.perso_de <> 0 AND p.perso_de <> sqlc.arg(membre)))
 ORDER BY j.id;
+
+-- Tous les fichiers du dossier pieces cites par la base (pieces du carnet,
+-- photos des notes, pieces jointes) : remise des fichiers apres une
+-- restauration et menage des fichiers qui ne sont plus cites.
+-- Une nouvelle table qui garde un fichier dans pieces doit etre ajoutee ici.
+-- name: FichiersConnus :many
+SELECT famille_id, fichier FROM pieces
+UNION ALL SELECT famille_id, fichier FROM photos_notes
+UNION ALL SELECT famille_id, fichier FROM pieces_jointes;

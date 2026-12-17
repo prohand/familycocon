@@ -4,6 +4,7 @@ package appli
 
 import (
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -110,13 +111,13 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 		if r.URL.Path == "/contacts/import" {
 			taille = TailleMaxImport // carnet d'un téléphone (photos comprises)
 			// 8 Mio sur une connexion mobile lente : plus que les 30 s du serveur.
-			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(3 * time.Minute))
+			allongerDelais(w, 3*time.Minute)
 		}
 		// Pièces jointes, ou création d'un objet avec ses fichiers (note,
 		// tâche, projet : voir joints_creation.go).
 		if (r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/joints/")) || a.envoiCreationJoints(r) {
 			taille = TailleMaxJoints // pièces jointes (10 Mo chacune, plusieurs à la fois)
-			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Minute))
+			allongerDelais(w, 5*time.Minute)
 		}
 		if strings.HasPrefix(r.URL.Path, "/vehicules/") && strings.HasSuffix(r.URL.Path, "/fuelio") {
 			taille = TailleMaxFuelio
@@ -125,9 +126,27 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 			_ = rc.SetReadDeadline(time.Now().Add(30 * time.Minute))
 			_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Minute))
 		}
+		// Un formulaire simple (urlencoded) est gardé en entier en mémoire
+		// par Go : jamais plus de TailleMaxCorps, même sur un chemin d'envoi
+		// de fichiers (ceux-là arrivent en multipart ou en flux brut).
+		if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct == "application/x-www-form-urlencoded" {
+			taille = min(taille, TailleMaxCorps)
+		}
 		r.Body = http.MaxBytesReader(e, r.Body, taille)
 		interne.ServeHTTP(e, r)
 	})
+}
+
+// allongerDelais : un envoi lent (gros fichiers sur une connexion mobile)
+// dépasse les délais du serveur (lecture 30 s, écriture 60 s comptées dès
+// les en-têtes). Les deux sont allongés : sinon l'envoi est enregistré mais
+// la réponse est perdue, et le navigateur renvoie (doublons). L'écriture a
+// une minute de plus, pour répondre après une lecture qui a pris tout son
+// temps.
+func allongerDelais(w http.ResponseWriter, lecture time.Duration) {
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(lecture))
+	_ = rc.SetWriteDeadline(time.Now().Add(lecture + time.Minute))
 }
 
 // IPClient : adresse du navigateur. Derrière un reverse proxy déclaré dans

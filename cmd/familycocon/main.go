@@ -66,6 +66,9 @@ func main() {
 		if ancienne != "" {
 			fmt.Println("ancienne base gardée :", ancienne)
 		}
+		// Les fichiers (photos, pièces jointes) ne sont pas dans la base :
+		// ceux qui manquent sont remis depuis la sauvegarde au démarrage.
+		fmt.Println("fichiers des pièces : remis depuis sauvegardes/ au prochain démarrage")
 		return
 	case *sauvegarde != "":
 		if err := sauvegarder(cfg, *sauvegarde); err != nil {
