@@ -271,3 +271,81 @@ func TestChercherAbonnements(t *testing.T) {
 		t.Fatalf("abonnement trouvé par un enfant :\n%s", p)
 	}
 }
+
+// Revue du 17/12 : le rappel de renouvellement donne le nouveau montant
+// prévu (pas l'ancien) ; une catégorie de virement n'est pas acceptée ;
+// « Reprendre » garde le jour voulu (« le 31 »).
+func TestAbonnementsRevue1712(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	ctx := context.Background()
+	auj := essai.Maintenant()
+	jour := func(n int) string { return auj.AddDate(0, 0, n).Format("2006-01-02") }
+
+	// Assurance annuelle dans 5 jours ; 300 € à partir de dans 3 jours.
+	marie.Get("/abonnements/nouveau")
+	marie.Post("/abonnements", map[string]string{"nom": "Assurance auto", "montant": "240", "frequence": "annee", "prochain": jour(5)})
+	_, liste := marie.Get("/abonnements")
+	aid := essai.Trouver(t, liste, `href="/abonnements/(\d+)"`)
+	if code, p := marie.Post("/abonnements/"+aid, map[string]string{"nom": "Assurance auto", "montant": "240", "frequence": "annee",
+		"prochain": jour(5), "categorie": "assurances", "nouveau_montant": "300", "nouveau_le": jour(3)}); code != 200 {
+		t.Fatalf("nouveau montant : %d\n%s", code, p)
+	}
+	if _, page := marie.Get("/"); !strings.Contains(page, "Renouvellement : Assurance auto (300") {
+		i := strings.Index(page, "Renouvellement")
+		t.Fatalf("rappel de renouvellement avec l'ancien montant : %q", page[max(i, 0):min(len(page), max(i, 0)+80)])
+	}
+
+	// Catégorie de virement forgée : l'abonnement reste un abonnement.
+	marie.Post("/abonnements", map[string]string{"nom": "Faux virement", "montant": "10", "frequence": "mois",
+		"prochain": jour(2), "categorie": "virement"})
+	recs, err := a.Q.RecurrencesFamille(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range recs {
+		if r.Libelle == "Faux virement" && r.Categorie != "abonnements" {
+			t.Fatalf("catégorie de virement acceptée : %q", r.Categorie)
+		}
+	}
+
+	// Un abonnement le 31 de chaque mois, résilié, repris au dernier jour
+	// d'un mois plus court : il revient le 31 ensuite.
+	trente1 := time.Date(auj.Year(), auj.Month()+1, 31, 0, 0, 0, 0, time.UTC)
+	for trente1.Day() != 31 {
+		trente1 = time.Date(trente1.Year(), trente1.Month()+1, 31, 0, 0, 0, 0, time.UTC)
+	}
+	marie.Post("/abonnements", map[string]string{"nom": "Salle de sport", "montant": "30", "frequence": "mois",
+		"prochain": trente1.Format("2006-01-02")})
+	_, page := marie.Get("/abonnements")
+	id := essai.Trouver(t, page, `href="/abonnements/(\d+)"[^>]*>(?:[^<]|<[^/]|</[^a])*Salle de sport`)
+	marie.Post("/abonnements/"+id+"/resilier", nil)
+	// Le dernier jour du premier mois de 30 jours (ou février) après.
+	court := time.Date(trente1.Year(), trente1.Month()+2, 0, 0, 0, 0, 0, time.UTC)
+	for court.Day() == 31 {
+		court = time.Date(court.Year(), court.Month()+2, 0, 0, 0, 0, 0, time.UTC)
+	}
+	if code, p := marie.Post("/abonnements/"+id+"/reprendre", map[string]string{"prochain": court.Format("2006-01-02")}); code != 200 {
+		t.Fatalf("reprise : %d\n%s", code, p)
+	}
+	ab, err := a.Q.AbonnementParID(ctx, donnees.AbonnementParIDParams{ID: atoi(t, id), FamilleID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := a.Q.RecurrenceParID(ctx, donnees.RecurrenceParIDParams{ID: ab.RecurrenceID, FamilleID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j, err := budget.Occurrence(rec.Debut, rec.Frequence, 1); err != nil || j.Day() != 31 {
+		t.Fatalf("après la reprise : %v (%v), attendu un 31", j, err)
+	}
+}
+
+func atoi(t *testing.T, s string) int64 {
+	t.Helper()
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}

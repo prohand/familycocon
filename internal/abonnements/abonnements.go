@@ -101,7 +101,8 @@ type vueListe struct {
 }
 
 func recurrence(x donnees.ListeAbonnementsRow) donnees.Recurrence {
-	return donnees.Recurrence{Montant: x.Montant, Frequence: x.Frequence, Debut: x.Debut, Fin: x.Fin, Faites: x.Faites}
+	return donnees.Recurrence{Montant: x.Montant, Frequence: x.Frequence, Debut: x.Debut, Fin: x.Fin, Faites: x.Faites,
+		NouveauMontant: x.NouveauMontant, NouveauLe: x.NouveauLe}
 }
 
 func (m *Module) lignes(ctx context.Context, c *appli.Contexte) ([]Ligne, error) {
@@ -267,7 +268,8 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		}
 	}
 	site, siteOk := contacts.NormaliserSite(strings.TrimSpace(r.PostFormValue("site")))
-	cat, catOk := budget.CategorieParCle(r.PostFormValue("categorie"))
+	// Jamais une catégorie de virement (faux virement sans moitié liée).
+	cat, catOk := budget.CategorieFormulaire(r.PostFormValue("categorie"))
 	msg := ""
 	switch {
 	case utf8.RuneCountInString(nom) < 1 || utf8.RuneCountInString(nom) > 80:
@@ -437,7 +439,9 @@ func (m *Module) reprendre(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	}
 	ctx := r.Context()
 	n, err := m.a.Q.ModifierRecurrence(ctx, donnees.ModifierRecurrenceParams{Sens: rec.Sens, Montant: rec.Montant, Categorie: rec.Categorie,
-		Libelle: rec.Libelle, MembreID: rec.MembreID, Frequence: rec.Frequence, Debut: prochain, Fin: "", Faites: 0,
+		Libelle: rec.Libelle, MembreID: rec.MembreID, Frequence: rec.Frequence, Fin: "", Faites: 0,
+		// Le jour voulu reste (« le 31 » ne devient pas « le 28 »).
+		Debut:          budget.DebutGarde(rec.Debut, rec.Frequence, prochain, rec.Frequence),
 		NouveauMontant: rec.NouveauMontant, NouveauLe: rec.NouveauLe, AConfirmer: rec.AConfirmer, ID: rec.ID, FamilleID: c.Famille.ID, FaitesAvant: rec.Faites})
 	if err == nil && n == 0 {
 		m.a.Echec(w, r, http.StatusConflict, budget.MessageModifiee)
@@ -523,7 +527,7 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 			for k := 0; k < 5 && repetition.CleJour(j) < au; k++ {
 				if cle := repetition.CleJour(j); cle >= du {
 					out = append(out, appli.Echeance{Jour: time.Date(j.Year(), j.Month(), j.Day(), 0, 0, 0, 0, debut.Location()),
-						Titre: "Renouvellement : " + x.Libelle + " (" + appli.Montant(x.Montant, f.Devise) + ")", Emoji: x.Emoji,
+						Titre: "Renouvellement : " + x.Libelle + " (" + appli.Montant(budget.MontantDu(rec, cle), f.Devise) + ")", Emoji: x.Emoji,
 						URL: fmt.Sprintf("/abonnements/%d", x.ID), Module: mod, Pour: x.PersoDe})
 				}
 				rec.Faites++
