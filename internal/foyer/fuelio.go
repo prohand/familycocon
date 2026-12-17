@@ -153,14 +153,14 @@ func (m *Module) importerFuelio(w http.ResponseWriter, r *http.Request, c *appli
 	}
 	defer fin()
 	// Plusieurs véhicules dans la sauvegarde : celui qui porte le même nom.
-	v := sv.Vehicules[0]
+	n := 0
 	if len(sv.Vehicules) > 1 {
 		trouve := false
 		var noms []string
-		for _, y := range sv.Vehicules {
+		for i, y := range sv.Vehicules {
 			noms = append(noms, "« "+y.Nom+" »")
 			if !trouve && memeNom(y.Nom, x.Nom) {
-				v, trouve = y, true
+				n, trouve = i, true
 			}
 		}
 		if !trouve {
@@ -169,7 +169,7 @@ func (m *Module) importerFuelio(w http.ResponseWriter, r *http.Request, c *appli
 			return
 		}
 	}
-	ret, err := m.reprendre(r.Context(), c, x, v, sv.Images)
+	ret, err := m.reprendre(r.Context(), c, x, sv.Vehicules, n, sv.Images)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -204,18 +204,22 @@ func (m *Module) importerFuelioTous(w http.ResponseWriter, r *http.Request, c *a
 		return
 	}
 	var bilan []string
-	for _, v := range sv.Vehicules {
-		var x donnees.Vehicule
-		trouve := false
-		for _, e := range existants {
-			if memeNom(e.Nom, v.Nom) {
-				x, trouve = e, true
-				break
-			}
-		}
+	for n, v := range sv.Vehicules {
+		// Le nom donné au véhicule s'il est créé : cherché tel quel (sinon un
+		// nom vide ou de plus de 60 caractères ne serait jamais retrouvé, et
+		// le véhicule serait recréé, carnet compris, à chaque reprise).
 		nom := strings.TrimSpace(v.Nom)
 		if nom == "" {
 			nom = "Véhicule Fuelio"
+		}
+		nom = couper(nom, 60)
+		var x donnees.Vehicule
+		trouve := false
+		for _, e := range existants {
+			if memeNom(e.Nom, nom) {
+				x, trouve = e, true
+				break
+			}
 		}
 		cree := false
 		if !trouve {
@@ -223,7 +227,7 @@ func (m *Module) importerFuelioTous(w http.ResponseWriter, r *http.Request, c *a
 				bilan = append(bilan, nom+" : pas créé (trop de véhicules)")
 				continue
 			}
-			x, err = m.a.Q.CreerVehicule(ctx, donnees.CreerVehiculeParams{FamilleID: c.Famille.ID, Nom: couper(nom, 60), Genre: "voiture",
+			x, err = m.a.Q.CreerVehicule(ctx, donnees.CreerVehiculeParams{FamilleID: c.Famille.ID, Nom: nom, Genre: "voiture",
 				Immatriculation: strings.ToUpper(v.Plaque), Modele: v.Modele, CreeLe: time.Now().Unix()})
 			if err != nil {
 				m.a.ErreurInterne(w, r, err)
@@ -232,7 +236,7 @@ func (m *Module) importerFuelioTous(w http.ResponseWriter, r *http.Request, c *a
 			existants = append(existants, x)
 			cree = true
 		}
-		ret, err := m.reprendre(ctx, c, x, v, sv.Images)
+		ret, err := m.reprendre(ctx, c, x, sv.Vehicules, n, sv.Images)
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
@@ -282,11 +286,12 @@ func couper(s string, n int) string {
 	return s
 }
 
-// reprendre : les lignes d'un véhicule Fuelio dans le carnet du véhicule x
-// (sans doublon), puis leurs photos, puis le compteur.
-func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Vehicule, v fuelio.Vehicule, images []fuelio.Image) (fuelioRetour, error) {
+// reprendre : les lignes du véhicule Fuelio tous[n] dans le carnet du
+// véhicule x (sans doublon), puis leurs photos, puis le compteur.
+func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Vehicule, tous []fuelio.Vehicule, n int, images []fuelio.Image) (fuelioRetour, error) {
+	v := tous[n]
 	ret := fuelioRetour{ecart: v.Ecart}
-	n, err := m.a.Q.CompterCarnetObjet(ctx, donnees.CompterCarnetObjetParams{FamilleID: c.Famille.ID, Module: modVehicules, ObjetID: x.ID})
+	total, err := m.a.Q.CompterCarnetObjet(ctx, donnees.CompterCarnetObjetParams{FamilleID: c.Famille.ID, Module: modVehicules, ObjetID: x.ID})
 	if err != nil {
 		return ret, err
 	}
@@ -294,14 +299,25 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 	var kmMax int64
 	auteur := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
 	maintenant := time.Now().Unix()
+	// Doublons : une ligne n'est comparée qu'aux lignes qui étaient là
+	// AVANT la reprise. La n-ième ligne identique du fichier (deux péages
+	// de 2,40 € le même jour) est ajoutée si la base en avait moins de n.
+	type cle struct {
+		jour, libelle string
+		montant, km   int64
+	}
+	vues := map[cle]int64{}   // lignes identiques lues dans le fichier
+	ajouts := map[cle]int64{} // lignes identiques écrites par cette reprise
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		for i, l := range v.Lignes {
+			k := cle{l.Jour, l.Libelle, l.Montant, l.Km}
+			vues[k]++
 			deja, err := q.CarnetExiste(ctx, donnees.CarnetExisteParams{FamilleID: c.Famille.ID, Module: modVehicules, ObjetID: x.ID,
 				Jour: l.Jour, Libelle: l.Libelle, Montant: l.Montant, Km: l.Km})
 			if err != nil {
 				return err
 			}
-			if deja > 0 {
+			if deja-ajouts[k] >= vues[k] {
 				ret.deja++
 				continue
 			}
@@ -319,7 +335,7 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 					continue
 				}
 			}
-			if n >= suivi.CarnetMax {
+			if total >= suivi.CarnetMax {
 				ret.plein = true
 				break
 			}
@@ -329,7 +345,8 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 			if err != nil {
 				return err
 			}
-			n++
+			total++
+			ajouts[k]++
 			ids[i] = ligne.ID
 			ret.lignes = append(ret.lignes, ligne.ID)
 			kmMax = max(kmMax, l.Km)
@@ -352,7 +369,7 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 	// veille) : les lignes sont déjà écrites, leurs photos ne doivent pas
 	// manquer.
 	ctx = context.WithoutCancel(ctx)
-	liens, sansLigne := fuelio.Rattacher(v, images)
+	liens, sansLigne := fuelio.Rattacher(tous, n, images)
 	ret.sansLigne = sansLigne
 	for _, l := range liens {
 		if ids[l.Ligne] == 0 {

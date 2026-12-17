@@ -3,6 +3,8 @@
 package suivi
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -212,4 +214,41 @@ func TestStation(t *testing.T) {
 			t.Errorf("%q : %q", l, s)
 		}
 	}
+}
+
+// Nombre collé à son unité (« 41.52L », « 1.689EUR/L », « 70.13EUR »).
+func TestLireTicketUniteCollee(t *testing.T) {
+	auj := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
+	x := LireTicket("VOLUME 41.52L\nPU 1.689EUR/L\nTOTAL TTC 70.13EUR", auj)
+	if x.Litres != "41,52" || x.PrixLitre != "1,689" || x.Montant != "70,13" || !x.Complet {
+		t.Fatalf("%+v", x)
+	}
+	x = LireTicket("Quantite 20,30lit\nPrix 1,990€/lit\nTotal 40,40€", auj)
+	if x.Litres != "20,30" || x.PrixLitre != "1,990" || x.Montant != "40,40" || !x.Complet {
+		t.Fatalf("%+v", x)
+	}
+	// Suivi d'un autre chiffre : pas un nombre à virgule du ticket.
+	if x = LireTicket("Quantite 1234,5678", auj); x.Litres != "" {
+		t.Fatalf("nombre coupé lu : %+v", x)
+	}
+}
+
+// Un texte de 64 Kio rempli de nombres (le plus gros que /suivi/ticket
+// accepte) : lu en un instant, pas en des heures.
+func TestLireTicketGrosTexte(t *testing.T) {
+	auj := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
+	var b strings.Builder
+	for i := 0; b.Len() < 64<<10; i++ {
+		fmt.Fprintf(&b, "%d,%02d 1,%03d ", 10+i%190, i%100, 300+i%700)
+		if i%8 == 7 {
+			b.WriteString("\n")
+		}
+	}
+	debut := time.Now()
+	LireTicket(b.String(), auj)
+	if d := time.Since(debut); d > 10*time.Second {
+		t.Fatalf("lecture en %s", d)
+	}
+	// Coupé au milieu d'un caractère : le texte reste valide.
+	LireTicket(strings.Repeat("é", texteTicketMax), auj)
 }

@@ -373,3 +373,86 @@ func TestFuelioTousEtAnciens(t *testing.T) {
 		t.Error("Kia toujours dans les anciens")
 	}
 }
+
+// envoyerFuelio : POST du fichier (corps brut, comme app.js) ; le message
+// affiché ensuite sur la page.
+func envoyerFuelio(t *testing.T, n *essai.Navigateur, base, url, page string, corps []byte) string {
+	t.Helper()
+	req, _ := http.NewRequest("POST", base+url, bytes.NewReader(corps))
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("HX-Request", "true")
+	req.Header.Set("X-Jeton", n.Jeton)
+	rep, err := n.C.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep.Body.Close()
+	if rep.StatusCode != 204 {
+		t.Fatalf("reprise : %d", rep.StatusCode)
+	}
+	_, p := n.Get(page)
+	return p
+}
+
+// Deux lignes identiques le même jour (deux péages de 2,40 €) : les deux
+// sont reprises ; reprises une seconde fois, aucune n'est doublée.
+func TestFuelioLignesIdentiques(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, func(a *appli.App) {
+		s := suivi.Brancher(a)
+		Brancher(a, s)
+	})
+	marie := essai.Famille(t, srv)
+	_, page := marie.Post("/vehicules", map[string]string{"nom": "Clio", "genre": "voiture"})
+	id := essai.Trouver(t, page, `action="/vehicules/(\d+)/km"`)
+	csv := func(peages int) []byte {
+		s := "\"## Vehicle\"\n\"Name\"\n\"Clio\"\n" +
+			"\"## Log\"\n\"Date\",\"Odo (km)\",\"Fuel (L)\",\"Full\",\"Price\",\"UniqueId\"\n" +
+			"\"## Costs\"\n\"CostTitle\",\"Date\",\"Odo\",\"CostTypeID\",\"Notes\",\"Cost\",\"isTemplate\",\"isIncome\",\"UniqueId\"\n"
+		for i := range peages {
+			s += fmt.Sprintf("\"Péage\",\"2025-03-01\",\"0\",\"1\",\"\",\"2.40\",\"0\",\"0\",\"%d\"\n", i+1)
+		}
+		return []byte(s)
+	}
+	url, fiche := "/vehicules/"+id+"/fuelio", "/vehicules/"+id
+	// La base en a déjà un : seul le second du fichier est ajouté.
+	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(1)); !strings.Contains(p, "1 dépense repris") {
+		t.Fatal("premier péage non repris")
+	}
+	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(2)); !strings.Contains(p, "1 dépense repris · 1 déjà là") {
+		t.Fatal("second péage identique écarté")
+	}
+	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(2)); !strings.Contains(p, "rien de nouveau · 2 déjà là") {
+		t.Fatal("péages doublés à la reprise suivante")
+	}
+}
+
+// Véhicule Fuelio sans nom ou au nom trop long : créé une fois, retrouvé
+// aux reprises suivantes (pas recréé avec tout son carnet).
+func TestFuelioTousNomsCreesUneFois(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, func(a *appli.App) {
+		s := suivi.Brancher(a)
+		Brancher(a, s)
+	})
+	marie := essai.Famille(t, srv)
+	long := strings.Repeat("Voiture de mamie ", 5) // 85 caractères
+	vehicule := func(nom string) string {
+		return "\"## Vehicle\"\n\"Name\"\n\"" + nom + "\"\n" +
+			"\"## Log\"\n\"Date\",\"Odo (km)\",\"Fuel (L)\",\"Full\",\"Price\",\"UniqueId\"\n" +
+			"\"" + time.Now().AddDate(0, -1, 0).Format("2006-01-02") + "\",\"1000\",\"40\",\"1\",\"70\",\"1\"\n"
+	}
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for nom, contenu := range map[string]string{"vehicle-1-local.csv": vehicule(""), "vehicle-2-local.csv": vehicule(long)} {
+		w, _ := z.Create(nom)
+		_, _ = w.Write([]byte(contenu))
+	}
+	_ = z.Close()
+	if p := envoyerFuelio(t, marie, srv.URL, "/vehicules/fuelio", "/vehicules", b.Bytes()); strings.Count(p, "(ajouté)") != 2 {
+		t.Fatalf("première reprise : %d véhicules ajoutés", strings.Count(p, "(ajouté)"))
+	}
+	p := envoyerFuelio(t, marie, srv.URL, "/vehicules/fuelio", "/vehicules", b.Bytes())
+	if strings.Contains(p, "(ajouté") || !strings.Contains(p, "Véhicule Fuelio : rien de nouveau · 1 déjà là") ||
+		!strings.Contains(p, "Voiture d : rien de nouveau") {
+		t.Fatal("véhicules recréés à la deuxième reprise")
+	}
+}

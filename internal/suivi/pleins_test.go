@@ -66,3 +66,21 @@ func TestConsommations(t *testing.T) {
 		t.Errorf("stations : %v", s)
 	}
 }
+
+// Consommation d'ensemble (fiche du véhicule et onglet Chiffres) : pleins
+// complets seulement, un plein partiel en dernier ne compte pas encore.
+// L'ancien calcul de la fiche (tous les litres sauf le premier plein, sur
+// toute la distance) donnait 66 L sur 900 km = 7,3.
+func TestConsoTotale(t *testing.T) {
+	l := consommations([]donnees.PleinsPeriodeObjetRow{
+		{ID: 1, Jour: "2026-01-01", Libelle: "Plein", Km: 1000, Litres: 4000},
+		{ID: 2, Jour: "2026-01-10", Libelle: "Plein", Km: 1600, Litres: 3600},
+		{ID: 3, Jour: "2026-01-20", Libelle: "Plein partiel", Km: 1900, Litres: 3000},
+	})
+	if c := consoTotale(l); c != "6,0 L / 100 km" {
+		t.Fatalf("%q", c)
+	}
+	if c := consoTotale(nil); c != "" {
+		t.Fatalf("sans plein complet : %q", c)
+	}
+}
