@@ -36,8 +36,11 @@ DELETE FROM recurrences WHERE id = ? AND famille_id = ?;
 UPDATE recurrences SET montant = nouveau_montant, nouveau_montant = 0, nouveau_le = ''
 WHERE id = ? AND famille_id = ? AND nouveau_le <> '';
 
+-- " derniere " : la date prevue de la fois ecrite (ou passee), gardee
+-- meme quand " faites " repart de zero.
 -- name: AvancerRecurrence :execrows
-UPDATE recurrences SET faites = faites + 1 WHERE id = ? AND famille_id = ? AND faites = ?;
+UPDATE recurrences SET faites = faites + 1, derniere = max(derniere, CAST(sqlc.arg(prevu) AS TEXT))
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND faites = sqlc.arg(faites);
 
 -- name: CreerOccurrence :one
 INSERT INTO operations (famille_id, perso_de, sens, montant, categorie, libelle, jour, membre_id, recurrence_id, cree_par, cree_le)

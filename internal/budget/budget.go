@@ -10,6 +10,7 @@ package budget
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -81,6 +82,16 @@ func CategorieParCle(cle string) (Categorie, bool) {
 		}
 	}
 	return Categorie{}, false
+}
+
+// CategorieFormulaire : comme CategorieParCle, mais seulement les
+// catégories qu'on choisit dans un formulaire : jamais celles des
+// virements (une requête forgée écrirait un faux virement, sans moitié liée).
+func CategorieFormulaire(cle string) (Categorie, bool) {
+	if estVirement(cle) {
+		return Categorie{}, false
+	}
+	return CategorieParCle(cle)
 }
 
 // Brancher ajoute les routes du module.
@@ -281,7 +292,9 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, compte int64, ref t
 		v.Jours[len(v.Jours)-1].Ops = append(v.Jours[len(v.Jours)-1].Ops, l)
 		v.NbOps++
 	}
-	for _, cat := range Categories {
+	// Avec les catégories de virement : un virement ponctuel vers le commun
+	// compte dans le quotidien, il a sa ligne et sa pastille.
+	for _, cat := range append(Categories, CategoriesVirement...) {
 		if presentes[cat.Cle] {
 			v.Pilules = append(v.Pilules, cat)
 		}
@@ -586,13 +599,18 @@ type saisieOp struct {
 	aConfirmer                     int64  // date variable : à confirmer chaque fois
 }
 
-func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisieOp, string) {
+// lire : la saisie du formulaire. garder : la catégorie d'un virement
+// modifié (elle ne change pas), ou « » (catégorie choisie, jamais un virement).
+func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisieOp, string) {
 	var s saisieOp
 	var err error
 	if s.montant, err = LireMontant(r.PostFormValue("montant")); err != nil {
 		return s, err.Error()
 	}
-	cat, ok := CategorieParCle(r.PostFormValue("categorie"))
+	cat, ok := CategorieFormulaire(r.PostFormValue("categorie"))
+	if garder != "" {
+		cat, ok = CategorieParCle(garder)
+	}
 	if !ok {
 		return s, "Catégorie inconnue."
 	}
@@ -633,7 +651,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisieOp, string) {
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	s, msg := m.lire(r, c)
+	s, msg := m.lire(r, c, "")
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -695,12 +713,13 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if !ok {
 		return
 	}
-	// Un virement garde sa catégorie (le formulaire ne la propose pas).
+	// Un virement garde sa catégorie (le formulaire ne la propose pas) ;
+	// une autre opération ne devient jamais un virement.
+	garder := ""
 	if estVirement(o.Categorie) {
-		_ = r.ParseForm()
-		r.PostForm.Set("categorie", o.Categorie)
+		garder = o.Categorie
 	}
-	s, msg := m.lire(r, c)
+	s, msg := m.lire(r, c, garder)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -770,10 +789,16 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	// Même disponible que la page : le prévu du mois compris.
 	netCommun, errC := m.prevuNet(ctx, c, 0, premier, dernier)
 	netMoi, errM := m.prevuNet(ctx, c, c.Membre.ID, premier, dernier)
-	if errC != nil || errM != nil {
-		netCommun, netMoi = 0, 0
+	// Totaux ou prévu illisibles : on le dit au journal et on ne montre pas
+	// de disponible (il serait faux), seulement ce qui attend.
+	if err := errors.Join(err, errP, errC, errM); err != nil {
+		m.a.Journal.Error("budget : disponible du mois illisible", "erreur", err)
+		if attente != "" {
+			return appli.Resume{Info: attente, Badge: n}
+		}
+		return appli.Resume{}
 	}
-	if err != nil || errP != nil || (t.Revenus+t.Depenses+p.Revenus+p.Depenses == 0 && netCommun == 0 && netMoi == 0) {
+	if t.Revenus+t.Depenses+p.Revenus+p.Depenses == 0 && netCommun == 0 && netMoi == 0 {
 		if attente != "" {
 			return appli.Resume{Info: attente, Badge: n}
 		}

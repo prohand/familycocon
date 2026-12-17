@@ -485,6 +485,7 @@ type Recurrence struct {
 	NouveauMontant int64
 	NouveauLe      string
 	AConfirmer     int64
+	Derniere       string
 }
 
 type Repas struct {

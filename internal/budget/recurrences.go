@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"sort"
@@ -63,10 +64,27 @@ func FrequenceValide(cle string) bool { _, ok := frequence(cle); return ok }
 // NomFrequence : « Chaque mois »…
 func NomFrequence(cle string) string { f, _ := frequence(cle); return f.Nom }
 
+// lireDebut : le début d'une récurrence (« 2027-01-31 ») et le jour voulu
+// (31). Pour les mois, le début peut porter un jour qui n'existe pas dans
+// son mois (« 2027-02-31 » : le 31 de chaque mois, ou le dernier jour) ;
+// la date rendue est alors le dernier jour de ce mois (28 février).
+func lireDebut(debut string) (time.Time, int, error) {
+	if d, err := time.Parse("2006-01-02", debut); err == nil {
+		return d, d.Day(), nil
+	}
+	m, err := time.Parse("2006-01", debut[:min(7, len(debut))])
+	jour, errJ := strconv.Atoi(debut[min(8, len(debut)):])
+	if err != nil || errJ != nil || len(debut) != 10 || jour < 1 || jour > 31 {
+		return time.Time{}, 0, errors.New("date de début invalide")
+	}
+	dernierJour := m.AddDate(0, 1, -1).Day()
+	return m.AddDate(0, 0, min(jour, dernierJour)-1), jour, nil
+}
+
 // Occurrence : la date de l'occurrence n°k (k = 0 : debut). Pour les mois,
 // même jour du mois, ou le dernier jour du mois s'il n'existe pas (le 31).
 func Occurrence(debut, freq string, k int64) (time.Time, error) {
-	d, err := time.Parse("2006-01-02", debut)
+	d, jourVoulu, err := lireDebut(debut)
 	if err != nil {
 		return d, err
 	}
@@ -99,7 +117,26 @@ func Occurrence(debut, freq string, k int64) (time.Time, error) {
 		premier = time.Date(an, time.Month(permis[n%int64(len(permis))]), 1, 0, 0, 0, 0, time.UTC)
 	}
 	dernierJour := premier.AddDate(0, 1, -1).Day()
-	return premier.AddDate(0, 0, min(d.Day(), dernierJour)-1), nil
+	return premier.AddDate(0, 0, min(jourVoulu, dernierJour)-1), nil
+}
+
+// DebutGarde : le début à enregistrer quand une récurrence repart de la
+// date « prochaine ». Si cette date est le dernier jour de son mois, ramenée
+// là depuis un jour plus grand (le 31 affiché « 28 février »), le jour voulu
+// est gardé (« 2027-02-31 ») : sinon elle tomberait le 28 pour toujours.
+// Seulement pour les mois (ancienne et nouvelle fréquence).
+func DebutGarde(ancienDebut, ancienneFreq, prochaine, freq string) string {
+	fa, okA := frequence(ancienneFreq)
+	fn, okN := frequence(freq)
+	j, err := time.Parse("2006-01-02", prochaine)
+	_, voulu, errA := lireDebut(ancienDebut)
+	if !okA || !okN || fa.Mois == 0 || fn.Mois == 0 || err != nil || errA != nil {
+		return prochaine
+	}
+	if dernier := time.Date(j.Year(), j.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day(); j.Day() == dernier && voulu > dernier {
+		return fmt.Sprintf("%s-%02d", prochaine[:7], voulu)
+	}
+	return prochaine
 }
 
 // ParAn : le montant sur une année (exact, sans arrondi).
@@ -116,6 +153,9 @@ const RecurrencesMax = 300
 // écrites d'un coup), pas plus de 50 ans plus tard, et après la dernière
 // occurrence déjà écrite (sinon elle serait écrite deux fois). rec : la
 // récurrence modifiée (nil pour une nouvelle). « » si tout va bien.
+// La dernière écrite : rec.Derniere (gardée même quand « faites » est
+// revenu à zéro après un changement de date ou de fréquence), ou celle
+// que donne le compteur.
 func ValiderProchaine(prochaine string, rec *donnees.Recurrence, aujourdhui time.Time) string {
 	j, err := time.Parse("2006-01-02", prochaine)
 	switch {
@@ -126,10 +166,18 @@ func ValiderProchaine(prochaine string, rec *donnees.Recurrence, aujourdhui time
 	case j.After(aujourdhui.AddDate(50, 0, 0)):
 		return "Date trop lointaine."
 	}
-	if rec != nil && rec.Faites > 0 {
-		if derniere, err := Occurrence(rec.Debut, rec.Frequence, rec.Faites-1); err == nil && prochaine <= repetition.CleJour(derniere) {
-			return "La prochaine date doit suivre la dernière déjà passée (" + appli.DateLongue(derniere) + ")."
+	if rec == nil {
+		return ""
+	}
+	derniere := rec.Derniere
+	if rec.Faites > 0 {
+		if d, err := Occurrence(rec.Debut, rec.Frequence, rec.Faites-1); err == nil && repetition.CleJour(d) > derniere {
+			derniere = repetition.CleJour(d)
 		}
+	}
+	if derniere != "" && prochaine <= derniere {
+		d, _ := time.Parse("2006-01-02", derniere)
+		return "La prochaine date doit suivre la dernière déjà passée (" + appli.DateLongue(d) + ")."
 	}
 	return ""
 }
@@ -235,7 +283,8 @@ func Replanifier(rec donnees.Recurrence, prochaine, freq string, aujourdhui time
 	if msg := ValiderProchaine(prochaine, &rec, aujourdhui); msg != "" {
 		return "", 0, msg
 	}
-	return prochaine, 0, ""
+	// Le jour voulu reste (« le 31 » ne devient pas « le 28 »).
+	return DebutGarde(rec.Debut, rec.Frequence, prochaine, freq), 0, ""
 }
 
 // MessageModifiee : la récurrence a changé entre la lecture et l'écriture.
@@ -247,7 +296,7 @@ const MessageModifiee = "Cette opération vient de changer : rechargez la page e
 // transaction ; errDejaFaite si une autre requête l'a déjà écrite.
 func ecrireOccurrence(ctx context.Context, q *donnees.Queries, r donnees.Recurrence, prevu, jour string, montant int64, passer bool) error {
 	// Avancer d'abord : si une autre requête l'a déjà fait, rien n'est écrit deux fois.
-	n, err := q.AvancerRecurrence(ctx, donnees.AvancerRecurrenceParams{ID: r.ID, FamilleID: r.FamilleID, Faites: r.Faites})
+	n, err := q.AvancerRecurrence(ctx, donnees.AvancerRecurrenceParams{Prevu: prevu, ID: r.ID, FamilleID: r.FamilleID, Faites: r.Faites})
 	if err != nil {
 		return err // vraie erreur (base occupée…), pas un conflit
 	}
@@ -584,8 +633,10 @@ func (m *Module) modifierRecurrence(w http.ResponseWriter, r *http.Request, c *a
 		m.a.Echec(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
-	cat, ok := CategorieParCle(r.PostFormValue("categorie"))
-	if x.Virement == 1 || estVirement(x.Categorie) { // un virement le reste
+	// Les catégories de virement ne se choisissent pas (un faux virement,
+	// sans moitié liée) ; un virement le reste.
+	cat, ok := CategorieFormulaire(r.PostFormValue("categorie"))
+	if x.Virement == 1 || estVirement(x.Categorie) {
 		cat, ok = CategorieParCle(x.Categorie)
 	}
 	libelle := strings.TrimSpace(r.PostFormValue("libelle"))

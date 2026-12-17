@@ -94,17 +94,26 @@ func (q *Queries) ArreterRecurrence(ctx context.Context, arg ArreterRecurrencePa
 }
 
 const avancerRecurrence = `-- name: AvancerRecurrence :execrows
-UPDATE recurrences SET faites = faites + 1 WHERE id = ? AND famille_id = ? AND faites = ?
+UPDATE recurrences SET faites = faites + 1, derniere = max(derniere, CAST(?1 AS TEXT))
+WHERE id = ?2 AND famille_id = ?3 AND faites = ?4
 `
 
 type AvancerRecurrenceParams struct {
+	Prevu     string
 	ID        int64
 	FamilleID int64
 	Faites    int64
 }
 
+// " derniere " : la date prevue de la fois ecrite (ou passee), gardee
+// meme quand " faites " repart de zero.
 func (q *Queries) AvancerRecurrence(ctx context.Context, arg AvancerRecurrenceParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, avancerRecurrence, arg.ID, arg.FamilleID, arg.Faites)
+	result, err := q.db.ExecContext(ctx, avancerRecurrence,
+		arg.Prevu,
+		arg.ID,
+		arg.FamilleID,
+		arg.Faites,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -248,7 +257,7 @@ func (q *Queries) CreerOccurrence(ctx context.Context, arg CreerOccurrenceParams
 
 const creerRecurrence = `-- name: CreerRecurrence :one
 INSERT INTO recurrences (famille_id, perso_de, virement, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, cree_par, cree_le, a_confirmer)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere
 `
 
 type CreerRecurrenceParams struct {
@@ -305,6 +314,7 @@ func (q *Queries) CreerRecurrence(ctx context.Context, arg CreerRecurrenceParams
 		&i.NouveauMontant,
 		&i.NouveauLe,
 		&i.AConfirmer,
+		&i.Derniere,
 	)
 	return i, err
 }
@@ -463,7 +473,7 @@ func (q *Queries) ModifierRecurrence(ctx context.Context, arg ModifierRecurrence
 }
 
 const recurrenceParID = `-- name: RecurrenceParID :one
-SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer FROM recurrences WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere FROM recurrences WHERE id = ? AND famille_id = ?
 `
 
 type RecurrenceParIDParams struct {
@@ -493,6 +503,7 @@ func (q *Queries) RecurrenceParID(ctx context.Context, arg RecurrenceParIDParams
 		&i.NouveauMontant,
 		&i.NouveauLe,
 		&i.AConfirmer,
+		&i.Derniere,
 	)
 	return i, err
 }
@@ -527,7 +538,7 @@ func (q *Queries) RecurrencesAbonnees(ctx context.Context, familleID int64) ([]i
 
 const recurrencesFamille = `-- name: RecurrencesFamille :many
 
-SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer FROM recurrences WHERE famille_id = ? ORDER BY sens DESC, montant DESC
+SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere FROM recurrences WHERE famille_id = ? ORDER BY sens DESC, montant DESC
 `
 
 // Operations qui reviennent, et abonnements.
@@ -560,6 +571,7 @@ func (q *Queries) RecurrencesFamille(ctx context.Context, familleID int64) ([]Re
 			&i.NouveauMontant,
 			&i.NouveauLe,
 			&i.AConfirmer,
+			&i.Derniere,
 		); err != nil {
 			return nil, err
 		}
