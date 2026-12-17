@@ -5,6 +5,7 @@
 package riche
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"regexp"
@@ -257,8 +258,13 @@ func HTML(texte string, o Options) template.HTML {
 				if x.cochee {
 					classe, vers = "case-a-cocher cochee", "0"
 				}
-				b.WriteString(fmt.Sprintf(`<label class="%s"><input type="checkbox"%s hx-post="/notes/%d/cocher" hx-vals='{"ligne": "%d", "cochee": "%s"}' hx-trigger="change" hx-target="#cases-note" hx-swap="outerHTML"> %s</label>`,
-					classe, coche, note, x.ligne, vers, enLigne(x.texte, true)))
+				// « avant » : la ligne telle qu'elle est à l'écran. Si quelqu'un
+				// a retiré une ligne entre-temps, le serveur refuse au lieu de
+				// cocher la mauvaise case (notes/cases.go). JSON échappé pour
+				// l'attribut entre apostrophes (le navigateur le décode).
+				avant, _ := json.Marshal(strings.TrimRight(l, "\r"))
+				b.WriteString(fmt.Sprintf(`<label class="%s"><input type="checkbox"%s hx-post="/notes/%d/cocher" hx-vals='{"ligne": "%d", "cochee": "%s", "avant": %s}' hx-trigger="change" hx-target="#cases-note" hx-swap="outerHTML"> %s</label>`,
+					classe, coche, note, x.ligne, vers, template.HTMLEscapeString(string(avant)), enLigne(x.texte, true)))
 			}
 		}
 	}
