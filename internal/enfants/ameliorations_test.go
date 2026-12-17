@@ -4,6 +4,7 @@ package enfants
 
 import (
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -37,8 +38,16 @@ func TestMissionsGroupeesEtBonus(t *testing.T) {
 	if !strings.Contains(page, "Valider les 2 missions") || !strings.Contains(page, `aria-label="Valider « Mettre la table »"`) {
 		t.Fatalf("bouton « Tout valider » absent :\n%s", page)
 	}
+	// « Tout valider » envoie les coches affichées.
+	vues := url.Values{"id": {}}
+	for _, m := range regexp.MustCompile(`name="id" value="(\d+-\d+)"`).FindAllStringSubmatch(page, -1) {
+		vues["id"] = append(vues["id"], m[1])
+	}
+	if len(vues["id"]) != 2 {
+		t.Fatalf("coches affichées : %v", vues["id"])
+	}
 	marie.Htmx = true
-	if code, frag := marie.Post("/enfants/validations/tout", nil); code != 200 || strings.Contains(frag, "À valider") {
+	if code, frag := marie.PostValeurs("/enfants/validations/tout", vues); code != 200 || strings.Contains(frag, "À valider") {
 		t.Fatalf("tout valider : %d", code)
 	}
 	marie.Htmx = false

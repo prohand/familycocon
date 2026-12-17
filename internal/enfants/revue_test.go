@@ -77,7 +77,7 @@ func TestRevueEnfants(t *testing.T) {
 	// Validée : les étoiles sont gagnées. Le lendemain, la mission « une
 	// fois » est archivée (plus relue à chaque page) et les étoiles restent.
 	_, page := marie.Get("/enfants")
-	marie.Post("/enfants/validations/"+essai.Trouver(t, page, `/enfants/validations/(\d+)/valider`)+"/valider", nil)
+	marie.Post(essai.Trouver(t, page, `(/enfants/validations/\d+/valider\?mission=\d+)`), nil)
 	if actives, _ := a.Q.MissionsActives(ctx, 1); len(actives) != 1 {
 		t.Fatalf("%d missions actives juste après la validation", len(actives))
 	}

@@ -11,6 +11,7 @@ package menus
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -222,7 +223,8 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 	f := formRepas{Creneau: Creneau{Jour: repetition.CleJour(j), Moment: moment}, Courses: c.Actif("courses")}
 	if rp, err := m.a.Q.RepasDuCreneau(ctx, donnees.RepasDuCreneauParams{FamilleID: c.Famille.ID, Jour: f.Creneau.Jour, Moment: moment}); err == nil {
 		f.Creneau.Repas = &rp
-		f.Lignes, f.Ingredients = lignes(rp.Ingredients), rp.Ingredients
+		// À cocher : seulement les ingrédients pas encore envoyés aux courses.
+		f.Lignes, f.Ingredients = nouvelles(lignes(rp.Ingredients), rp.Envoyes), rp.Ingredients
 		f.Listes, f.Liste = m.listes(r, c)
 		// La préparation de la recette, sous la main pour cuisiner.
 		if rec, err := m.a.Q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(rp.Nom)}); err == nil {
@@ -310,15 +312,49 @@ func (m *Module) vider(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 // ajouterAuxCourses : les ingrédients d'un repas vont dans la liste de
 // courses, une seule fois. Le repas est d'abord marqué « aux courses » : si
 // aucune ligne ne change (double clic, deux membres en même temps), rien
-// n'est ajouté. q : les requêtes d'une transaction (tout ou rien).
+// n'est ajouté. q : les requêtes d'une transaction (tout ou rien : liste
+// pleine, le repas n'est pas marqué).
 // choisis : les ingrédients à ajouter (nil : tous) ; liste : la liste de
 // courses choisie (0 : la première).
+// Repas modifié après un envoi : seules les lignes nouvelles partent (les
+// autres sont déjà sur la liste, ou déjà achetées).
 func ajouterAuxCourses(ctx context.Context, q *donnees.Queries, c *appli.Contexte, rp donnees.Repas, choisis []string, liste int64) (int, error) {
-	marques, err := q.MarquerDansCourses(ctx, donnees.MarquerDansCoursesParams{ID: rp.ID, FamilleID: c.Famille.ID})
+	marques, err := q.MarquerDansCourses(ctx, donnees.MarquerDansCoursesParams{Envoyes: rp.Ingredients, ID: rp.ID, FamilleID: c.Famille.ID})
 	if err != nil || marques == 0 {
 		return 0, err
 	}
-	return courses.AjouterProduitsDans(ctx, q, c, liste, lignesChoisies(rp.Ingredients, choisis))
+	return courses.AjouterProduitsDans(ctx, q, c, liste, nouvelles(lignesChoisies(rp.Ingredients, choisis), rp.Envoyes))
+}
+
+// nouvelles : les lignes d'ingrédients qui n'étaient pas dans envoyes (les
+// ingrédients au dernier envoi aux courses). Même produit et même quantité
+// (« 2 oignons », « 2 Oignons ») : déjà envoyé.
+func nouvelles(lg []string, envoyes string) []string {
+	cle := func(l string) string {
+		nom, qte := courses.Analyser(l)
+		return courses.Cle(nom) + "|" + strings.ToLower(qte)
+	}
+	deja := map[string]bool{}
+	for _, l := range lignes(envoyes) {
+		deja[cle(l)] = true
+	}
+	var out []string
+	for _, l := range lg {
+		if !deja[cle(l)] {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// echecCourses : le message d'un envoi aux courses refusé (liste pleine),
+// ou l'erreur interne.
+func (m *Module) echecCourses(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, courses.ErrListePleine) {
+		m.a.Echec(w, r, http.StatusBadRequest, "La liste de courses est pleine : rangez les produits pris, puis recommencez.")
+		return
+	}
+	m.a.ErreurInterne(w, r, err)
 }
 
 func (m *Module) auxCourses(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -349,7 +385,7 @@ func (m *Module) auxCourses(w http.ResponseWriter, r *http.Request, c *appli.Con
 		return err
 	})
 	if err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.echecCourses(w, r, err)
 		return
 	}
 	if n > 0 {
@@ -390,7 +426,7 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 		return nil
 	})
 	if err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.echecCourses(w, r, err)
 		return
 	}
 	if total > 0 {

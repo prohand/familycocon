@@ -497,6 +497,7 @@ type Repas struct {
 	DansCourses int64
 	CreePar     sql.NullInt64
 	CreeLe      int64
+	Envoyes     string
 }
 
 type Serveur struct {

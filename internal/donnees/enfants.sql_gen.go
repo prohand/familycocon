@@ -698,19 +698,20 @@ func (q *Queries) MissionsActives(ctx context.Context, familleID int64) ([]Missi
 }
 
 const missionsEnAttente = `-- name: MissionsEnAttente :many
-SELECT missions_faites.id, missions_faites.etoiles, missions_faites.coche_le, missions.titre, missions.emoji, missions.enfant_id
+SELECT missions_faites.id, missions_faites.mission_id, missions_faites.etoiles, missions_faites.coche_le, missions.titre, missions.emoji, missions.enfant_id
 FROM missions_faites JOIN missions ON missions.id = missions_faites.mission_id
 WHERE missions.famille_id = ? AND missions_faites.etat = 'attente'
 ORDER BY missions_faites.coche_le
 `
 
 type MissionsEnAttenteRow struct {
-	ID       int64
-	Etoiles  int64
-	CocheLe  int64
-	Titre    string
-	Emoji    string
-	EnfantID int64
+	ID        int64
+	MissionID int64
+	Etoiles   int64
+	CocheLe   int64
+	Titre     string
+	Emoji     string
+	EnfantID  int64
 }
 
 func (q *Queries) MissionsEnAttente(ctx context.Context, familleID int64) ([]MissionsEnAttenteRow, error) {
@@ -724,6 +725,7 @@ func (q *Queries) MissionsEnAttente(ctx context.Context, familleID int64) ([]Mis
 		var i MissionsEnAttenteRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.MissionID,
 			&i.Etoiles,
 			&i.CocheLe,
 			&i.Titre,
@@ -1007,6 +1009,40 @@ func (q *Queries) RecompensesActives(ctx context.Context, familleID int64) ([]Re
 	return items, nil
 }
 
+const refuserEchangesEnfant = `-- name: RefuserEchangesEnfant :exec
+UPDATE echanges SET etat = 'refuse', decide_le = ? WHERE enfant_id = ? AND etat = 'attente'
+  AND recompense_id IN (SELECT r.id FROM recompenses r WHERE r.famille_id = ?)
+`
+
+type RefuserEchangesEnfantParams struct {
+	DecideLe  sql.NullInt64
+	EnfantID  int64
+	FamilleID int64
+}
+
+func (q *Queries) RefuserEchangesEnfant(ctx context.Context, arg RefuserEchangesEnfantParams) error {
+	_, err := q.db.ExecContext(ctx, refuserEchangesEnfant, arg.DecideLe, arg.EnfantID, arg.FamilleID)
+	return err
+}
+
+const retirerCochesEnfant = `-- name: RetirerCochesEnfant :exec
+DELETE FROM missions_faites WHERE etat = 'attente'
+  AND mission_id IN (SELECT m.id FROM missions m WHERE m.famille_id = ? AND m.enfant_id = ?)
+`
+
+type RetirerCochesEnfantParams struct {
+	FamilleID int64
+	EnfantID  int64
+}
+
+// Un enfant quitte la famille : ses missions cochees ne sont plus a valider,
+// ses demandes de recompense sont refusees (etoiles rendues), ses missions
+// sont retirees.
+func (q *Queries) RetirerCochesEnfant(ctx context.Context, arg RetirerCochesEnfantParams) error {
+	_, err := q.db.ExecContext(ctx, retirerCochesEnfant, arg.FamilleID, arg.EnfantID)
+	return err
+}
+
 const retirerMission = `-- name: RetirerMission :exec
 UPDATE missions SET active = 0 WHERE id = ? AND famille_id = ?
 `
@@ -1018,6 +1054,20 @@ type RetirerMissionParams struct {
 
 func (q *Queries) RetirerMission(ctx context.Context, arg RetirerMissionParams) error {
 	_, err := q.db.ExecContext(ctx, retirerMission, arg.ID, arg.FamilleID)
+	return err
+}
+
+const retirerMissionsEnfant = `-- name: RetirerMissionsEnfant :exec
+UPDATE missions SET active = 0 WHERE famille_id = ? AND enfant_id = ?
+`
+
+type RetirerMissionsEnfantParams struct {
+	FamilleID int64
+	EnfantID  int64
+}
+
+func (q *Queries) RetirerMissionsEnfant(ctx context.Context, arg RetirerMissionsEnfantParams) error {
+	_, err := q.db.ExecContext(ctx, retirerMissionsEnfant, arg.FamilleID, arg.EnfantID)
 	return err
 }
 
