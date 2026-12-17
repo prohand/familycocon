@@ -46,8 +46,22 @@ type nombreTicket struct {
 	ligne     string // ligne en majuscules, sans accents
 }
 
+// Garde-fous : le texte lu est réduit à texteTicketMax octets et seuls
+// nombresTicketMax nombres sont gardés pour chaque rôle (litres, prix au
+// litre, montant). Sans eux, les trois boucles imbriquées sur un texte de
+// 64 Kio rempli de nombres prendraient des heures. Un vrai ticket lu deux
+// fois fait 2 à 4 Kio et une cinquantaine de nombres.
+const (
+	texteTicketMax   = 8 << 10
+	nombresTicketMax = 200
+)
+
 var (
-	reNombre = regexp.MustCompile(`(\d{1,4}) ?[.,] ?(\d{1,3})\b`)
+	// Un nombre à virgule. Il peut être collé à son unité (« 41.52L »,
+	// « 70.13EUR ») mais pas suivi d'un autre chiffre (« 1234,5678 » n'est
+	// pas lu). Le caractère qui suit est pris avec le nombre : ce n'est
+	// jamais un chiffre, donc jamais le début du nombre suivant.
+	reNombre = regexp.MustCompile(`(\d{1,4}) ?[.,] ?(\d{1,3})(?:[^0-9]|$)`)
 	reDate   = regexp.MustCompile(`\b(\d{1,2}) ?[/.-] ?(\d{1,2}) ?[/.-] ?(\d{4}|\d{2})\b`)
 	// SP95, SP98 (lus parfois « SPS8 », « SPsB »), E10, E85, gazole…
 	reCarbu = regexp.MustCompile(`\b(SP ?[9S][58SB](?:[ -]?E ?10)?|E ?10|E ?85|GAZOLE|GASOIL|DIESEL|B ?7|GPL|SANS ?PLOMB ?9[58]|SUPER ?ETHANOL|ADBLUE)\b`)
@@ -56,6 +70,9 @@ var (
 // LireTicket : les informations du texte lu sur un ticket.
 func LireTicket(texte string, aujourdhui time.Time) Ticket {
 	var t Ticket
+	if len(texte) > texteTicketMax {
+		texte = strings.ToValidUTF8(texte[:texteTicketMax], "")
+	}
 	var lignes []string
 	for _, l := range strings.Split(texte, "\n") {
 		l = strings.ToUpper(txt.Plier(strings.TrimSpace(l)))
@@ -87,34 +104,45 @@ func LireTicket(texte string, aujourdhui time.Time) Ticket {
 
 	// Les trois nombres qui vont ensemble : litres × prix au litre = prix
 	// payé. Les mots de la ligne départagent (« Quantité », « Prix unit. »,
-	// « Montant »…).
-	meilleur, score := [3]float64{}, -1
-	for _, l := range nombres {
-		if l.v < 1 || l.v > 200 {
-			continue
-		}
-		for _, p := range nombres {
-			if p.v < 0.3 || p.v > 5 || p.decimales < 2 {
-				continue
+	// « Montant »…). Les candidats de chaque rôle sont triés avant (avec
+	// leur part du score), et bornés : la triple boucle ne fait plus que
+	// des calculs simples.
+	type candidat struct {
+		v float64
+		s int // part du score donnée par les mots de la ligne
+	}
+	var cl, cp, cm []candidat
+	for _, n := range nombres {
+		if n.v >= 1 && n.v <= 200 && len(cl) < nombresTicketMax {
+			s := 0
+			if contientMot(n.ligne, "QUANT", "VOLUME", "VOL", "LITRES", "LITRE", "QTE", "L") {
+				s = 2
 			}
-			for _, m := range nombres {
-				if m.v < 1 || m.v > 1000 || m.decimales != 2 {
-					continue
-				}
+			cl = append(cl, candidat{n.v, s})
+		}
+		if n.v >= 0.3 && n.v <= 5 && n.decimales >= 2 && len(cp) < nombresTicketMax {
+			s := 0
+			if contientMot(n.ligne, "PRIX", "UNIT", "P.U", "PU", "/L", "EUR/L") || n.decimales == 3 {
+				s = 2
+			}
+			cp = append(cp, candidat{n.v, s})
+		}
+		if n.v >= 1 && n.v <= 1000 && n.decimales == 2 && len(cm) < nombresTicketMax {
+			s := 0
+			if contientMot(n.ligne, "MONTANT", "TOTAL", "PAYER", "PAYE", "REEL", "EUR") {
+				s = 2
+			}
+			cm = append(cm, candidat{n.v, s})
+		}
+	}
+	meilleur, score := [3]float64{}, -1
+	for _, l := range cl {
+		for _, p := range cp {
+			for _, m := range cm {
 				if math.Abs(l.v*p.v-m.v) > math.Max(0.02, m.v*0.003) {
 					continue
 				}
-				s := 0
-				if contientMot(l.ligne, "QUANT", "VOLUME", "VOL", "LITRES", "LITRE", "QTE", "L") {
-					s += 2
-				}
-				if contientMot(p.ligne, "PRIX", "UNIT", "P.U", "PU", "/L", "EUR/L") || p.decimales == 3 {
-					s += 2
-				}
-				if contientMot(m.ligne, "MONTANT", "TOTAL", "PAYER", "PAYE", "REEL", "EUR") {
-					s += 2
-				}
-				if s > score {
+				if s := l.s + p.s + m.s; s > score {
 					meilleur, score = [3]float64{l.v, p.v, m.v}, s
 				}
 			}
