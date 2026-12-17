@@ -8,6 +8,8 @@
 </section>
 <form class="carte" method="post" action="/urgence">
   {{template "jeton" $c.CSRF}}
+  {{/* version : refus (409) si quelqu'un enregistre la fiche entre-temps. */}}
+  <input type="hidden" name="version" value="{{.Fiche.ModifieLe}}">
   <label class="champ"><span>🏠 Adresse de la maison (à donner aux secours)</span>
     <textarea name="adresse" rows="2" maxlength="{{index .Max "adresse"}}">{{.Fiche.Adresse}}</textarea></label>
   <label class="champ"><span>👨‍👩‍👧 Pour nous joindre</span>

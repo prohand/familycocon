@@ -222,7 +222,8 @@ func lirePropriete(l string) (propriete, bool) {
 		p.nom = p.nom[j+1:]
 	}
 	for _, x := range tete[1:] {
-		p.params = append(p.params, strings.ToUpper(x))
+		// vCard 4 met parfois la valeur entre guillemets : TYPE="work,voice".
+		p.params = append(p.params, strings.ToUpper(strings.ReplaceAll(x, `"`, "")))
 	}
 	if p.a("ENCODING=QUOTED-PRINTABLE") || p.a("QUOTED-PRINTABLE") {
 		p.valeur = decoderQP(p.valeur)
@@ -349,6 +350,10 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 	var prenomNom string
 	var notes []string
 	err := lignes(ctx, r, func(l string) error {
+		// Marque d'ordre des octets (BOM) en tête de fichier (Windows,
+		// Outlook) : sans ce retrait, « BEGIN » n'est pas reconnu et le
+		// premier contact est perdu.
+		l = strings.TrimPrefix(l, "\ufeff")
 		p, ok := lirePropriete(l)
 		if !ok {
 			return nil
@@ -382,9 +387,12 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 			s.nom = texteVCard(p.valeur)
 		case "N":
 			c := composants(p.valeur, ';') // nom;prénom;autres;civilité;suffixe
+			prenom := ""
 			if len(c) >= 2 {
-				prenomNom = strings.TrimSpace(strings.TrimSpace(c[1]) + " " + strings.TrimSpace(c[0]))
+				prenom = strings.TrimSpace(c[1])
 			}
+			// « N:Dupont » (nom seul) suffit aussi.
+			prenomNom = strings.TrimSpace(prenom + " " + strings.TrimSpace(c[0]))
 		case "TEL":
 			num := texteVCard(strings.TrimPrefix(p.valeur, "tel:"))
 			switch {

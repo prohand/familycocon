@@ -187,6 +187,9 @@ func lireChamps(r *http.Request) (map[string]string, string) {
 	return v, ""
 }
 
+// errFicheChangee : quelqu'un a enregistré la fiche depuis l'ouverture du formulaire.
+var errFicheChangee = errors.New("fiche urgence changée entre-temps")
+
 func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
 	if err := r.ParseForm(); err != nil {
@@ -210,18 +213,41 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		if mb.Role == appli.RoleParent {
 			continue
 		}
-		s := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("sante_"+strconv.FormatInt(mb.ID, 10)), "\r\n", "\n"))
+		nom := "sante_" + strconv.FormatInt(mb.ID, 10)
+		// Enfant absent du formulaire (arrivé après son ouverture) : sa
+		// santé n'est pas touchée (ni effacée).
+		if _, ok := r.PostForm[nom]; !ok {
+			continue
+		}
+		s := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue(nom), "\r\n", "\n"))
 		if utf8.RuneCountInString(s) > santeMax {
 			m.a.Echec(w, r, http.StatusBadRequest, "Santé de "+mb.Nom+" : "+strconv.Itoa(santeMax)+" caractères au plus.")
 			return
 		}
 		sante[mb.ID] = s
 	}
+	// version : la fiche telle qu'elle était à l'ouverture du formulaire
+	// (son modifie_le, 0 si jamais remplie). Absente : pas de vérification
+	// (vieille page gardée par le service worker).
+	version, avecVersion := int64(0), r.PostForm.Has("version")
+	if avecVersion {
+		version, _ = strconv.ParseInt(r.PostFormValue("version"), 10, 64)
+	}
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Lue dans la transaction (une seule écriture à la fois) : personne
+		// ne peut enregistrer entre la vérification et l'écriture.
+		f, err := q.LireUrgence(ctx, c.Famille.ID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if avecVersion && f.ModifieLe != version {
+			return errFicheChangee
+		}
+		// La version avance toujours, même pour deux envois dans la même seconde.
 		if err := q.EnregistrerUrgence(ctx, donnees.EnregistrerUrgenceParams{FamilleID: c.Famille.ID,
 			Adresse: v["adresse"], Joindre: v["joindre"], Medecin: v["medecin"], MedecinTel: v["medecin_tel"],
 			Ecole: v["ecole"], EcoleTel: v["ecole_tel"], Antipoison: v["antipoison"], Consignes: v["consignes"],
-			ModifieLe: time.Now().Unix(), ModifiePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}}); err != nil {
+			ModifieLe: max(time.Now().Unix(), f.ModifieLe+1), ModifiePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}}); err != nil {
 			return err
 		}
 		for id, s := range sante {
@@ -237,6 +263,10 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		}
 		return nil
 	})
+	if errors.Is(err, errFicheChangee) {
+		m.a.Echec(w, r, http.StatusConflict, "La fiche vient de changer : copiez vos ajouts, puis rechargez la page.")
+		return
+	}
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
