@@ -132,3 +132,51 @@ func TestAgendaDemesure(t *testing.T) {
 		t.Fatalf("%d occurrences", len(occ))
 	}
 }
+
+// premiereFois : « certains jours » commencé un jour non coché donne le
+// premier jour coché (la notification de création dit ce jour-là).
+func TestPremiereFois(t *testing.T) {
+	paris, _ := time.LoadLocation("Europe/Paris")
+	jour := func(s string) time.Time { d, _ := time.ParseInLocation("2006-01-02 15:04", s, paris); return d }
+	evt := func(debut, rep, fin string) donnees.Evenement {
+		d := jour(debut)
+		return donnees.Evenement{Debut: d.Unix(), Fin: d.Add(time.Hour).Unix(), Repetition: rep, RepetitionFin: fin}
+	}
+	cas := []struct {
+		nom     string
+		e       donnees.Evenement
+		attendu string
+	}{
+		{"lundi 14, mardi et jeudi", evt("2026-12-14 17:00", "jours:2,4", ""), "2026-12-15 17:00"},
+		{"lundi coché", evt("2026-12-14 17:00", "jours:1,4", ""), "2026-12-14 17:00"},
+		{"vendredi, seulement le mercredi", evt("2026-12-18 17:00", "jours:3", ""), "2026-12-23 17:00"},
+		{"chaque semaine", evt("2026-12-14 17:00", "semaine", ""), "2026-12-14 17:00"},
+		{"sans répétition", evt("2026-12-14 17:00", "", ""), "2026-12-14 17:00"},
+		{"aucune fois", evt("2026-12-14 17:00", "jours:4", "2026-12-15"), "2026-12-14 17:00"},
+	}
+	for _, c := range cas {
+		if got := premiereFois(c.e, paris); !got.Equal(jour(c.attendu)) {
+			t.Errorf("%s : %s, attendu %s", c.nom, got.Format("2006-01-02 15:04"), c.attendu)
+		}
+	}
+}
+
+// « Judo » créé le lundi 13 décembre, répété mardi et jeudi : après la
+// création, l'agenda (et la notification) vont au mardi 14, la première
+// vraie fois.
+func TestCreationCertainsJoursPremiereFois(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/agenda/nouveau")
+	marie.Htmx = true
+	marie.Post("/agenda", map[string]string{"titre": "Judo", "date": "2027-12-13", "heure_debut": "17:00", "heure_fin": "18:00",
+		"repetition": "jours", "rjour2": "1", "rjour4": "1"})
+	if l := marie.EnTetes.Get("HX-Location"); l != "/agenda?date=2027-12-14" {
+		t.Fatalf("après la création : %q, attendu le mardi 14", l)
+	}
+	// La recherche donne aussi cette date.
+	marie.Htmx = false
+	if _, p := marie.Get("/chercher?q=judo"); !strings.Contains(p, "Mardi 14 décembre 2027") {
+		t.Fatalf("recherche : date de la première fois absente :\n%s", p)
+	}
+}

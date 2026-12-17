@@ -57,14 +57,18 @@ func (q *Queries) CategorieTacheParents(ctx context.Context, id int64) (int64, e
 
 const categoriesTaches = `-- name: CategoriesTaches :many
 SELECT c.id, c.nom, c.emoji, c.parents,
-  (SELECT count(*) FROM taches WHERE taches.categorie_id = c.id AND taches.active = 1 AND (taches.cree_par = ?1 OR (taches.privee = 0 AND (taches.assigne_a = ?1 OR instr(',' || taches.tour || ',', ',' || ?1 || ',') > 0 OR CAST(?2 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))) AS nombre
-FROM categories_taches c WHERE c.famille_id = ?3 AND (CAST(?2 AS INTEGER) = 1 OR c.parents = 0)
+  (SELECT count(*) FROM taches WHERE taches.categorie_id = c.id AND taches.active = 1 AND (taches.cree_par = ?1 OR (taches.privee = 0 AND (taches.assigne_a = ?1 OR instr(',' || taches.tour || ',', ',' || ?1 || ',') > 0 OR CAST(?2 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
+    AND NOT (taches.repetition = '' AND EXISTS (
+      SELECT 1 FROM taches_faites f
+      WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < ?3))) AS nombre
+FROM categories_taches c WHERE c.famille_id = ?4 AND (CAST(?2 AS INTEGER) = 1 OR c.parents = 0)
 ORDER BY c.nom COLLATE NOCASE
 `
 
 type CategoriesTachesParams struct {
 	MembreID  sql.NullInt64
 	Parent    int64
+	Depuis    int64
 	FamilleID int64
 }
 
@@ -77,9 +81,15 @@ type CategoriesTachesRow struct {
 }
 
 // Categories des taches que ce membre voit (celles des parents : parents
-// seulement), avec le nombre de taches en cours qu'il y voit.
+// seulement), avec le nombre de taches en cours qu'il y voit (sans les
+// taches " une fois " faites avant aujourd'hui, comme TachesActives).
 func (q *Queries) CategoriesTaches(ctx context.Context, arg CategoriesTachesParams) ([]CategoriesTachesRow, error) {
-	rows, err := q.db.QueryContext(ctx, categoriesTaches, arg.MembreID, arg.Parent, arg.FamilleID)
+	rows, err := q.db.QueryContext(ctx, categoriesTaches,
+		arg.MembreID,
+		arg.Parent,
+		arg.Depuis,
+		arg.FamilleID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -769,7 +779,11 @@ SELECT t.id, t.famille_id, t.titre, t.emoji, t.assigne_a, t.tour, t.repetition, 
   t.privee, t.cree_par, t.pour_parents,
   CAST((t.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = t.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee
 FROM taches t JOIN familles f ON f.id = t.famille_id
-WHERE t.active = 1 AND t.rappel <> '' ORDER BY t.id LIMIT 5000
+WHERE t.active = 1 AND t.rappel <> ''
+  AND instr(',' || f.modules || ',', ',taches,') > 0
+  AND NOT (t.repetition = '' AND EXISTS (
+    SELECT 1 FROM taches_faites x WHERE x.tache_id = t.id AND x.occurrence = 'unique'))
+ORDER BY t.id DESC LIMIT 5000
 `
 
 type TachesAvecRappelRow struct {
@@ -791,7 +805,10 @@ type TachesAvecRappelRow struct {
 }
 
 // Rappels : les taches qui en ont un (toutes les familles), avec le fuseau
-// de leur famille.
+// de leur famille. Pas celles des familles qui ont retire le module Taches,
+// ni les taches " une fois " deja faites (plus rien a rappeler). Les plus
+// recentes d'abord : si le plafond est atteint, ce sont les plus vieilles
+// qui attendent.
 func (q *Queries) TachesAvecRappel(ctx context.Context) ([]TachesAvecRappelRow, error) {
 	rows, err := q.db.QueryContext(ctx, tachesAvecRappel)
 	if err != nil {

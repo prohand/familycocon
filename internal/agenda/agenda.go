@@ -771,13 +771,16 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	quand := strings.ToLower(appli.TitreJour(s.debut))
+	// Le jour de la première vraie fois (« certains jours » : la date choisie
+	// n'est peut-être pas un jour coché).
+	premiere := premiereFois(e, c.Lieu)
+	quand := strings.ToLower(appli.TitreJour(premiere))
 	// Pour certains membres seulement : eux seuls sont notifiés.
 	// Toucher la notification ouvre l'agenda au jour de l'événement.
 	m.a.PublierLien(c, mod, fmt.Sprintf("%s a ajouté « %s » (%s) 🗓️", c.Membre.Nom, e.Titre, quand),
-		"/agenda?date="+repetition.CleJour(s.debut), s.membres)
+		"/agenda?date="+repetition.CleJour(premiere), s.membres)
 	m.a.Flash(w, "Événement ajouté ✓")
-	m.a.Rediriger(w, r, "/agenda?date="+repetition.CleJour(s.debut))
+	m.a.Rediriger(w, r, "/agenda?date="+repetition.CleJour(premiere))
 }
 
 func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
