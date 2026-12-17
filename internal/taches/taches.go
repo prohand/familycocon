@@ -6,7 +6,8 @@
 // et l'historique dit qui a fait quoi.
 //
 // Droits : tout le monde crée et coche ; on ne décoche que ce qu'on a coché
-// soi-même (un parent peut tout décocher) ; seuls les parents suppriment.
+// soi-même (un parent peut tout décocher) ; seuls les parents suppriment
+// (et l'auteur d'une tâche privée, que personne d'autre ne voit).
 package taches
 
 import (
@@ -51,7 +52,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}/defaire", mod, appli.Membre, m.defaire)
 	a.Route("POST /taches/{id}/passer", mod, appli.Membre, m.passer)
 	a.Route("POST /taches/rapide", mod, appli.Membre, m.ajoutRapide)
-	a.Route("POST /taches/{id}/supprimer", mod, appli.Parent, m.supprimer)
+	a.Route("POST /taches/{id}/supprimer", mod, appli.Membre, m.supprimer) // voir supprimable
 	a.Route("GET /taches/categories", mod, appli.Membre, m.pageCategories)
 	a.Route("POST /taches/categories", mod, appli.Membre, m.categoriesPost)
 	a.AjouterMinute(m.envoyerRappels)
@@ -278,6 +279,12 @@ const (
 func debutDuJour(c *appli.Contexte) int64 {
 	t := c.Maintenant()
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, c.Lieu).Unix()
+}
+
+// supprimable : un parent supprime tout ; les autres, seulement leurs
+// tâches privées (personne d'autre ne les voit, ni ne pourrait les retirer).
+func supprimable(c *appli.Contexte, t donnees.Tache) bool {
+	return c.EstParent() || (t.Privee == 1 && t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID)
 }
 
 // modifiable : un parent modifie tout ; les autres, les tâches qu'ils ont créées.
@@ -649,6 +656,7 @@ type formTache struct {
 	// PeutCacher : case « Parents seulement » (parents).
 	PeutPriver, PeutCacher bool
 	CacheeParCategorie     bool // déjà cachée aux enfants par sa catégorie
+	Supprimable            bool // bouton « Supprimer la tâche »
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -671,6 +679,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		f.Tache, f.Regle = t, repetition.Lire(t.Repetition)
 		f.PeutPriver = t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID
 		f.CacheeParCategorie = m.categorieParents(r.Context(), t.CategorieID)
+		f.Supprimable = supprimable(c, t)
 		if f.Joints, err = m.a.Joints(r.Context(), c, mod, t.ID, true, "/taches/"+strconv.FormatInt(t.ID, 10)+"/modifier"); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
@@ -943,6 +952,10 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	t, err := m.tache(r, c)
 	if err != nil {
 		m.a.Echec(w, r, http.StatusNotFound, "Tâche introuvable.")
+		return
+	}
+	if !supprimable(c, t) {
+		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer cette tâche.")
 		return
 	}
 	if err := m.a.Q.RetirerTache(r.Context(), donnees.RetirerTacheParams{ID: t.ID, FamilleID: c.Famille.ID}); err != nil {

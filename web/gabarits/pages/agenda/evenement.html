@@ -97,7 +97,7 @@
       <label class="champ"><span>De</span><input type="time" name="heure_debut" value="{{.Fois.HeureDebut}}"></label>
       <label class="champ"><span>À</span><input type="time" name="heure_fin" value="{{.Fois.HeureFin}}"></label>
     </div>
-    <p class="aide">Sans heure : toute la journée.</p>
+    <p class="aide">Sans heure : toute la journée. La fin garde le même nombre de jours que les autres fois ; une fin avant le début est le lendemain.</p>
     <label class="champ"><span>Où ? (facultatif)</span><input name="lieu" value="{{.Fois.Lieu}}" maxlength="80"></label>
     <div class="boutons"><button class="bouton">Enregistrer cette fois</button></div>
   </form>

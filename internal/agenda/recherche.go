@@ -18,7 +18,10 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 	}
 	var out []appli.Resultat
 	for _, e := range l {
-		d := c.Heure(e.Debut)
+		// La première vraie fois (« certains jours » : la date choisie
+		// n'est peut-être pas un jour coché).
+		d := premiereFois(donnees.Evenement{Debut: e.Debut, Fin: e.Fin, Journee: e.Journee, Repetition: e.Repetition,
+			RepetitionFin: e.RepetitionFin}, c.Lieu)
 		detail := appli.DateLongue(d) + " " + strconv.Itoa(d.Year())
 		if e.Repetition != "" {
 			detail += " · 🔁"

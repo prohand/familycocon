@@ -209,11 +209,14 @@ func (m *Module) modifierFois(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Echec(w, r, http.StatusBadRequest, "Date invalide.")
 		return
 	}
-	// Une fois tient sur un seul jour (sans heure : toute la journée).
+	// La fois garde le même nombre de jours que les autres fois : un
+	// « Week-end » du vendredi 18:00 au dimanche 18:00 finit toujours deux
+	// jours après son début (sans heure : toute la journée, sur ces jours).
+	nbJours := int(numeroJour(origine[1]) - numeroJour(origine[0]))
 	var debut, fin time.Time
 	journee := f.Get("heure_debut") == ""
 	if journee {
-		debut, fin = jour, jour.AddDate(0, 0, 1).Add(-time.Second)
+		debut, fin = jour, jour.AddDate(0, 0, nbJours+1).Add(-time.Second)
 	} else {
 		hd, err1 := time.Parse("15:04", f.Get("heure_debut"))
 		debut = time.Date(jour.Year(), jour.Month(), jour.Day(), hd.Hour(), hd.Minute(), 0, 0, c.Lieu)
@@ -222,7 +225,12 @@ func (m *Module) modifierFois(w http.ResponseWriter, r *http.Request, c *appli.C
 		if f.Get("heure_fin") != "" {
 			var hf time.Time
 			hf, err2 = time.Parse("15:04", f.Get("heure_fin"))
-			fin = time.Date(jour.Year(), jour.Month(), jour.Day(), hf.Hour(), hf.Minute(), 0, 0, c.Lieu)
+			fin = time.Date(jour.Year(), jour.Month(), jour.Day()+nbJours, hf.Hour(), hf.Minute(), 0, 0, c.Lieu)
+			// Sur un seul jour, une fin avant le début est le lendemain
+			// (« Soirée » de 22:00 à 01:00).
+			if nbJours == 0 && fin.Before(debut) {
+				fin = fin.AddDate(0, 0, 1)
+			}
 		}
 		if err1 != nil || err2 != nil {
 			m.a.Echec(w, r, http.StatusBadRequest, "Heure invalide.")

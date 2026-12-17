@@ -64,8 +64,8 @@ func TestModifierUneFois(t *testing.T) {
 		t.Fatalf("modifié par un enfant : %d", code)
 	}
 	if code, _ := marie.Post("/agenda/"+id+"/fois", map[string]string{"jour": cle(7), "titre": "Judo", "date": cle(7),
-		"heure_debut": "18:00", "heure_fin": "17:00"}); code != http.StatusBadRequest {
-		t.Fatalf("fin avant le début acceptée : %d", code)
+		"heure_debut": "18:00", "heure_fin": "xx"}); code != http.StatusBadRequest {
+		t.Fatalf("heure de fin invalide acceptée : %d", code)
 	}
 
 	// La 2e fois passe au lendemain, 18:00-19:30, à la piscine, autre titre.
@@ -142,5 +142,62 @@ func TestModifierUneFois(t *testing.T) {
 	marie.Post("/agenda/"+id+"/sauter", map[string]string{"jour": cle(7)})
 	if strings.Contains(jour(7), "Judo") || strings.Contains(jour(8), "Judo") {
 		t.Fatal("fois modifiée puis annulée encore affichée")
+	}
+}
+
+// « Modifier cette fois seulement » d'un événement qui passe minuit ou dure
+// plusieurs jours : la fin garde l'écart de jours des autres fois, et une
+// fin avant le début (sur un seul jour) est le lendemain.
+func TestModifierUneFoisSurPlusieursJours(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	d0 := minuit(essai.Maintenant()).AddDate(0, 0, 1)
+	cle := func(j int) string { return d0.AddDate(0, 0, j).Format("2006-01-02") }
+	heure := func(j, h, mn int) string {
+		return time.Date(d0.Year(), d0.Month(), d0.Day()+j, h, mn, 0, 0, d0.Location()).UTC().Format("20060102T150405Z")
+	}
+	marie.Get("/agenda/nouveau")
+	// « Week-end » : chaque semaine, de 18:00 à 18:00 deux jours après.
+	marie.Post("/agenda", map[string]string{"titre": "Week-end", "date": cle(0), "date_fin": cle(2),
+		"heure_debut": "18:00", "heure_fin": "18:00", "repetition": "semaine"})
+	// « Soirée » : chaque semaine, de 20:00 à 23:00.
+	marie.Post("/agenda", map[string]string{"titre": "Soirée", "date": cle(1), "heure_debut": "20:00", "heure_fin": "23:00",
+		"repetition": "semaine"})
+	_, page := marie.Get("/agenda?date=" + cle(7))
+	we := essai.Trouver(t, page, `href="/agenda/(\d+)\?jour=`+cle(7)+`"`)
+	_, page = marie.Get("/agenda?date=" + cle(8))
+	soiree := essai.Trouver(t, page, `href="/agenda/(\d+)\?jour=`+cle(8)+`"`)
+
+	// Le week-end de la 2e semaine commence à 19:00 : fin toujours le dimanche.
+	marie.Get("/agenda/" + we + "?jour=" + cle(7))
+	if code, _ := marie.Post("/agenda/"+we+"/fois", map[string]string{"jour": cle(7), "titre": "Week-end", "date": cle(7),
+		"heure_debut": "19:00", "heure_fin": "18:00"}); code != 200 {
+		t.Fatalf("week-end modifié : %d", code)
+	}
+	// La soirée de la 2e semaine va de 22:00 à 01:00 (le lendemain).
+	marie.Get("/agenda/" + soiree + "?jour=" + cle(8))
+	if code, _ := marie.Post("/agenda/"+soiree+"/fois", map[string]string{"jour": cle(8), "titre": "Soirée", "date": cle(8),
+		"heure_debut": "22:00", "heure_fin": "01:00"}); code != 200 {
+		t.Fatalf("soirée jusqu'à 01:00 refusée : %d", code)
+	}
+
+	_, p := marie.Post("/agenda/calendrier", nil)
+	lien := essai.Trouver(t, p, `value="(http[^"]+\.ics)"`)
+	_, ics := essai.NouveauNavigateur(t, srv).Get(lien[strings.Index(lien, "/ical/"):])
+	vevent := func(id, jour string) string {
+		t.Helper()
+		uid := "UID:" + id + "-" + strings.ReplaceAll(jour, "-", "") + "@familycocon"
+		i := strings.Index(ics, uid)
+		if i < 0 {
+			t.Fatalf("%s absent du flux :\n%s", uid, ics)
+		}
+		v := ics[i:]
+		return v[:strings.Index(v, "END:VEVENT")]
+	}
+	if v := vevent(we, cle(7)); !strings.Contains(v, "DTSTART:"+heure(7, 19, 0)) || !strings.Contains(v, "DTEND:"+heure(9, 18, 0)) {
+		t.Fatalf("week-end modifié :\n%s", v)
+	}
+	if v := vevent(soiree, cle(8)); !strings.Contains(v, "DTSTART:"+heure(8, 22, 0)) || !strings.Contains(v, "DTEND:"+heure(9, 1, 0)) {
+		t.Fatalf("soirée modifiée :\n%s", v)
 	}
 }
