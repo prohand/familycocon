@@ -38,7 +38,7 @@
       t.classList.add("avec-action");
     }
     zone.appendChild(t);
-    setTimeout(function () { t.remove(); }, erreur || annuler ? 8200 : 5200);
+    retirerPlusTard(t);
     while (zone.children.length > 3) zone.firstChild.remove();
   }
   window.fcToast = toast;
@@ -68,9 +68,17 @@
   // Bloc « data-maj-prudent » (fiche avec des formulaires) : pas de
   // rechargement automatique pendant que quelqu'un y écrit ou a déplié un
   // formulaire, sa saisie serait perdue. Il sera à jour au prochain changement.
+  // Avec une valeur (data-maj-prudent=".edition-produit") : seulement quand
+  // un élément de ce genre est dans le bloc (liste de courses : un produit
+  // en modification ; ses rayons dépliés et ses cases ne comptent pas).
   document.addEventListener("htmx:beforeRequest", function (e) {
     var b = e.detail && e.detail.elt;
     if (!b || !b.hasAttribute || !b.hasAttribute("data-maj-prudent")) return;
+    var choix = b.getAttribute("data-maj-prudent");
+    if (choix) {
+      if (b.querySelector(choix)) e.preventDefault();
+      return;
+    }
     var actif = document.activeElement;
     var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
     if (ecrit || b.querySelector("details[open]")) e.preventDefault();
@@ -101,12 +109,19 @@
     toast(d.texte, d.erreur, d.couleur, d.initiale, d.annuler);
   });
 
-  // Notification affichée au chargement (après une redirection) : retirée
-  // après l'animation.
+  // Retrait d'une notification après son animation de sortie (app.css :
+  // 4,5 s, ou 7,5 s pour une erreur ou un « Annuler »). Programmé une seule
+  // fois par notification (data-retrait).
+  function retirerPlusTard(t) {
+    if (t.hasAttribute("data-retrait")) return;
+    t.setAttribute("data-retrait", "1");
+    var long = t.classList.contains("erreur") || t.classList.contains("avec-action");
+    setTimeout(function () { t.remove(); }, long ? 8200 : 5200);
+  }
+  // Notification écrite dans la page par le serveur (après une redirection,
+  // ou page changée par htmx) : retirée de la même façon.
   function nettoyer() {
-    document.querySelectorAll("#toasts .toast").forEach(function (t) {
-      setTimeout(function () { t.remove(); }, 5200);
-    });
+    document.querySelectorAll("#toasts .toast").forEach(retirerPlusTard);
   }
   document.addEventListener("DOMContentLoaded", nettoyer);
   document.addEventListener("htmx:afterSettle", nettoyer);
@@ -660,6 +675,17 @@ document.addEventListener("change", function (e) {
     }).catch(function (e) { window.fcToast((e && e.message) || "Code non lu", true); });
   }
 
+  // Caméra allumée : sa fonction d'arrêt. Quitter la page sans « Annuler »
+  // (retour arrière, lien, appli mise en arrière-plan) éteint la caméra.
+  var enCours = null;
+  function eteindre() { if (enCours) enCours(); }
+  window.addEventListener("pagehide", eteindre);
+  window.addEventListener("popstate", eteindre);
+  document.addEventListener("htmx:beforeHistorySave", eteindre); // lien suivi (hx-boost)
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") eteindre();
+  });
+
   // Caméra en direct : lecteur du navigateur, ou zxing-wasm image par image.
   function direct(f, photo) {
     var detecteur = null, lecteur = null;
@@ -667,6 +693,12 @@ document.addEventListener("change", function (e) {
     if (!detecteur) lecteur = zxing();
     if (!detecteur && !lecteur) { photo.click(); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 } } }).then(function (flux) {
+      // Page quittée pendant la demande d'autorisation : caméra éteinte.
+      if (!f.isConnected || document.visibilityState === "hidden") {
+        flux.getTracks().forEach(function (t) { t.stop(); });
+        return;
+      }
+      eteindre(); // une seule caméra à la fois
       var d = document.createElement("dialog");
       d.className = "scanner";
       var v = document.createElement("video");
@@ -687,15 +719,19 @@ document.addEventListener("change", function (e) {
       function arreter() {
         if (fini) return;
         fini = true;
+        if (enCours === arreter) enCours = null;
         flux.getTracks().forEach(function (t) { t.stop(); });
-        d.close();
+        if (d.open) d.close();
         d.remove();
       }
+      enCours = arreter;
       b.addEventListener("click", arreter);
       d.addEventListener("cancel", arreter);
       function trouve(texte, type) { arreter(); remplir(f, texte, type); }
       (function chercher() {
         if (fini) return;
+        // Formulaire disparu (page changée par htmx) : caméra éteinte.
+        if (!f.isConnected) { arreter(); return; }
         if (detecteur) {
           detecteur.detect(v).then(function (codes) {
             if (fini) return;
@@ -758,9 +794,21 @@ document.addEventListener("change", function (e) {
       if (replies[cle]) d.removeAttribute("open");
     });
   }
+  // Le navigateur envoie aussi « toggle » pour un rayon ouvert inséré par
+  // htmx (liste rechargée) ou replié par appliquer() : ce n'est pas un choix
+  // de la personne. Seul un toucher (ou Entrée, Espace : le navigateur en
+  // fait un clic) sur le titre du rayon, juste avant, compte.
+  var geste = null; // { d : le rayon touché, t : l'heure du toucher }
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest && e.target.closest("summary");
+    var d = s && s.parentElement;
+    if (d && d.matches("details[data-rayon]")) geste = { d: d, t: Date.now() };
+  }, true);
   document.addEventListener("toggle", function (e) {
     var d = e.target;
     if (!d.matches || !d.matches("details[data-rayon]")) return;
+    if (!geste || geste.d !== d || Date.now() - geste.t > 1000) return;
+    geste = null;
     var cle = d.getAttribute("data-rayon");
     var replies = lire();
     if (d.hasAttribute("data-fini")) {
@@ -774,6 +822,9 @@ document.addEventListener("change", function (e) {
     ecrire(replies);
   }, true);
   document.addEventListener("DOMContentLoaded", appliquer);
+  // Juste après l'insertion (pas de rayon qui s'ouvre puis se referme à
+  // l'écran), et encore après la fin de l'échange.
+  document.addEventListener("htmx:afterSwap", appliquer);
   document.addEventListener("htmx:afterSettle", appliquer);
 })();
 
@@ -1843,6 +1894,19 @@ document.addEventListener("change", function (e) {
     return bibliotheque;
   }
 
+  // PDF ouverts : { zone, tache (chargement PDF.js), obs (pages surveillées) }.
+  // Avec hx-boost, la page n'est pas rechargée quand on la quitte : le PDF
+  // (souvent des dizaines de Mo en mémoire) est libéré à la main.
+  var ouverts = [];
+  function liberer() {
+    ouverts = ouverts.filter(function (o) {
+      if (document.body.contains(o.zone)) return true;
+      if (o.obs) o.obs.disconnect();
+      o.tache.destroy().catch(function () {}); // ferme aussi le document
+      return false;
+    });
+  }
+
   function ouvrir(zone) {
     if (zone.getAttribute("data-pret")) return;
     zone.setAttribute("data-pret", "1");
@@ -1850,14 +1914,18 @@ document.addEventListener("change", function (e) {
     var echec = function () {
       etat.textContent = "Ce PDF ne s'ouvre pas ici : téléchargez-le avec ⬇️.";
     };
+    var o = { zone: zone, tache: null, obs: null };
     charger().then(function (pdfjs) {
-      return pdfjs.getDocument({
+      if (!document.body.contains(zone)) throw new Error("page quittée");
+      o.tache = pdfjs.getDocument({
         url: zone.getAttribute("data-pdf"),
         wasmUrl: DOSSIER,
         isEvalSupported: false, // pas d'eval (politique de sécurité stricte)
         useSystemFonts: true,
         enableXfa: false
-      }).promise;
+      });
+      ouverts.push(o);
+      return o.tache.promise;
     }).then(function (doc) {
       // 500 pages montrées au plus : un PDF piégé de 100 000 pages minuscules
       // figerait le téléphone. La suite est dans le fichier téléchargé.
@@ -1878,13 +1946,13 @@ document.addEventListener("change", function (e) {
           zone.appendChild(cadre);
           pages.push(cadre);
         }
-        surveiller(doc, pages);
+        surveiller(doc, pages, o);
       });
     }).catch(echec);
   }
 
   // Dessine les pages proches de l'écran, efface les lointaines.
-  function surveiller(doc, pages) {
+  function surveiller(doc, pages, o) {
     var taches = {};
     function dessiner(cadre) {
       var n = +cadre.getAttribute("data-num");
@@ -1904,7 +1972,7 @@ document.addEventListener("change", function (e) {
         var t = page.render({ canvas: canvas, canvasContext: canvas.getContext("2d"), viewport: vue });
         taches[n] = t;
         t.promise.catch(function () {});
-      });
+      }).catch(function () {}); // PDF libéré entre-temps (page quittée)
     }
     function effacer(cadre) {
       var n = +cadre.getAttribute("data-num");
@@ -1922,11 +1990,16 @@ document.addEventListener("change", function (e) {
     var obs = new IntersectionObserver(function (entrees) {
       entrees.forEach(function (e) { (e.isIntersecting ? dessiner : effacer)(e.target); });
     }, { rootMargin: "150% 0px" });
+    o.obs = obs;
     pages.forEach(function (p) { obs.observe(p); });
   }
 
-  function tout() { document.querySelectorAll("div[data-pdf]").forEach(ouvrir); }
+  function tout() { liberer(); document.querySelectorAll("div[data-pdf]").forEach(ouvrir); }
   document.addEventListener("DOMContentLoaded", tout);
+  // Page changée par htmx (lien, retour arrière) : un PDF qui n'est plus à
+  // l'écran est libéré, un nouveau est ouvert.
+  document.addEventListener("htmx:afterSwap", liberer);
+  document.addEventListener("htmx:historyRestore", liberer);
   document.addEventListener("htmx:afterSettle", tout);
 })();
 
@@ -2004,6 +2077,7 @@ document.addEventListener("change", function (e) {
   var COCHER = /^\/courses\/produit\/\d+\/cocher$/;
   var LISTE = /^\/courses\/liste\/\d+$/;
   var envoi = false; // un envoi de la file en cours
+  var minuteur = null; // renvoi de la file programmé (voir programmer)
 
   function membre() { return document.body.getAttribute("data-membre") || ""; }
   function jeton() {
@@ -2068,9 +2142,10 @@ document.addEventListener("change", function (e) {
     if (miennes().length) compter();
   }
 
-  // La bande en haut de la page.
+  // La bande en haut de la page (et le minuteur de renvoi, file non vide).
   function bande() {
     var n = miennes().length;
+    if (n) programmer();
     var b = document.getElementById("bande-hors-ligne");
     if (!n) { if (b) b.remove(); return; }
     if (!b) {
@@ -2119,7 +2194,11 @@ document.addEventListener("change", function (e) {
       ecrire(lire().filter(function (x) { return !(x.url === a.url && x.pris === a.pris && x.membre === a.membre); }));
       if (miennes().length) { rejouer(); return; }
       // File vide : la liste est rechargée (et sa copie hors ligne aussi).
-      if (document.querySelector("#liste-courses[hx-get]")) htmx.trigger(document.body, "maj-courses");
+      // Un peu plus tard : une liste que htmx vient de remplacer n'écoute
+      // « maj-courses » qu'une fois installée (quelques millisecondes après).
+      setTimeout(function () {
+        if (document.querySelector("#liste-courses[hx-get]")) htmx.trigger(document.body, "maj-courses");
+      }, 150);
       garderPage();
     }, function () { envoi = false; bande(); });
   }
@@ -2150,13 +2229,34 @@ document.addEventListener("change", function (e) {
     garder(e.detail.elt);
   }, true);
 
+  // Quand renvoyer la file ? Le navigateur croit souvent avoir du réseau
+  // alors qu'il passe mal (magasin) : l'événement « online » ne suffit pas.
+  //   - au retour du réseau, et au chargement d'une page ;
+  //   - après chaque échange htmx réussi (le réseau remarche) ;
+  //   - quand l'appli revient à l'écran ;
+  //   - toutes les 20 secondes tant que la file n'est pas vide.
+  function programmer() {
+    if (minuteur || !miennes().length) return;
+    minuteur = setTimeout(function () {
+      minuteur = null;
+      rejouer();
+      programmer();
+    }, 20000);
+  }
   window.addEventListener("online", rejouer);
   window.addEventListener("offline", bande);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") garderPage();
+    else rejouer();
+  });
+  document.addEventListener("htmx:afterRequest", function (e) {
+    if (e.detail && e.detail.successful) rejouer();
   });
   document.addEventListener("DOMContentLoaded", function () { appliquer(); bande(); rejouer(); });
-  document.addEventListener("htmx:afterSettle", bande);
+  // Liste rechargée par htmx (un autre membre coche, retour du réseau) :
+  // elle vient du serveur, qui n'a pas encore reçu la file ; les cases
+  // suivent la file en attente.
+  document.addEventListener("htmx:afterSettle", function () { appliquer(); bande(); });
 })();
 
 // Glisser-déposer (11/12/2026) : ranger une liste au doigt ou à la souris
@@ -2281,6 +2381,32 @@ document.addEventListener("change", function (e) {
   }
   document.addEventListener("pointerup", fin);
   document.addEventListener("pointercancel", fin);
+})();
+
+// Retour arrière vers un courriel affiché avec ses images d'Internet
+// (/joints/12/voir?images=1) : htmx ne garde pas de copie des pages
+// (historyCacheSize à 0, base.html) et redemande la page par htmx ; le
+// serveur ne montre alors que le bouton « Afficher les images ». La page
+// est rechargée en entier à la place : les images reviennent.
+(function () {
+  "use strict";
+  function avecImages(chemin) {
+    var u;
+    try { u = new URL(chemin, location.href); } catch (_) { return false; }
+    return /^\/joints\/\d+\/voir$/.test(u.pathname) && u.searchParams.get("images") === "1";
+  }
+  // Avant la demande à htmx (événement annulable) : un seul chargement.
+  document.addEventListener("htmx:historyCacheMiss", function (e) {
+    if (!avecImages(e.detail && e.detail.path)) return;
+    e.preventDefault();
+    location.reload();
+  });
+  // Page reprise d'une copie gardée par htmx (si la copie est réactivée un
+  // jour) : rechargée aussi.
+  document.addEventListener("htmx:historyRestore", function (e) {
+    if (e.detail && e.detail.cacheMiss) return;
+    if (avecImages(location.pathname + location.search)) location.reload();
+  });
 })();
 
 // Bouton « Imprimer » (data-imprimer) : la fiche urgence. Pas de script
