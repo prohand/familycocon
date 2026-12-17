@@ -442,9 +442,15 @@ func TestFuelioTousNomsCreesUneFois(t *testing.T) {
 	}
 	var b bytes.Buffer
 	z := zip.NewWriter(&b)
-	for nom, contenu := range map[string]string{"vehicle-1-local.csv": vehicule(""), "vehicle-2-local.csv": vehicule(long)} {
-		w, _ := z.Create(nom)
-		_, _ = w.Write([]byte(contenu))
+	// Ordre fixe (pas une map, dont l'ordre change à chaque fois) : le
+	// message de fin est coupé à sa longueur maximale ; avec le nom long en
+	// premier, la fin cherchée plus bas n'y serait plus (test instable).
+	for _, f := range []struct{ nom, contenu string }{
+		{"vehicle-1-local.csv", vehicule("")},
+		{"vehicle-2-local.csv", vehicule(long)},
+	} {
+		w, _ := z.Create(f.nom)
+		_, _ = w.Write([]byte(f.contenu))
 	}
 	_ = z.Close()
 	if p := envoyerFuelio(t, marie, srv.URL, "/vehicules/fuelio", "/vehicules", b.Bytes()); strings.Count(p, "(ajouté)") != 2 {
@@ -453,6 +459,6 @@ func TestFuelioTousNomsCreesUneFois(t *testing.T) {
 	p := envoyerFuelio(t, marie, srv.URL, "/vehicules/fuelio", "/vehicules", b.Bytes())
 	if strings.Contains(p, "(ajouté") || !strings.Contains(p, "Véhicule Fuelio : rien de nouveau · 1 déjà là") ||
 		!strings.Contains(p, "Voiture d : rien de nouveau") {
-		t.Fatal("véhicules recréés à la deuxième reprise")
+		t.Fatalf("véhicules recréés à la deuxième reprise : %s", p)
 	}
 }
