@@ -173,3 +173,43 @@ UPDATE echanges SET etat = 'refuse', decide_le = ? WHERE enfant_id = ? AND etat 
 
 -- name: RetirerMissionsEnfant :exec
 UPDATE missions SET active = 0 WHERE famille_id = ? AND enfant_id = ?;
+
+-- Argent de poche (tirelire de chaque enfant).
+
+-- name: SoldePoche :one
+SELECT CAST(coalesce(sum(montant), 0) AS INTEGER) FROM poche WHERE famille_id = ? AND enfant_id = ?;
+
+-- name: SoldesPoche :many
+SELECT enfant_id, CAST(coalesce(sum(montant), 0) AS INTEGER) AS solde, count(*) AS nombre FROM poche WHERE famille_id = ? GROUP BY enfant_id;
+
+-- name: MouvementsPoche :many
+SELECT * FROM poche WHERE famille_id = ? AND enfant_id = ? ORDER BY jour DESC, id DESC LIMIT ?;
+
+-- name: AjouterPoche :one
+INSERT INTO poche (famille_id, enfant_id, jour, montant, libelle, auto, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+
+-- name: SupprimerPoche :exec
+DELETE FROM poche WHERE id = ? AND famille_id = ?;
+
+-- name: CompterPoche :one
+SELECT count(*) FROM poche WHERE famille_id = ? AND enfant_id = ?;
+
+-- name: ReglePoche :one
+SELECT * FROM poche_regles WHERE enfant_id = ? AND famille_id = ?;
+
+-- name: EcrireReglePoche :exec
+INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, '')
+ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis, dernier = '';
+
+-- name: SupprimerReglePoche :exec
+DELETE FROM poche_regles WHERE enfant_id = ? AND famille_id = ?;
+
+-- name: NoterReglePoche :exec
+UPDATE poche_regles SET dernier = ? WHERE enfant_id = ? AND famille_id = ?;
+
+-- name: ExportPoche :many
+SELECT * FROM poche WHERE famille_id = ?;
+
+-- name: ExportReglesPoche :many
+SELECT * FROM poche_regles WHERE famille_id = ?;

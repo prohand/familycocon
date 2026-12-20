@@ -136,6 +136,8 @@
   </details>
   {{end}}
 
+  {{with .Poche}}{{template "tirelire" dict "P" . "E" $.Donnees.Enfant "Parent" $.Donnees.ParParent "J" $c.CSRF}}{{end}}
+
   {{if or .Recents .Echanges .Bonus}}
   <section class="bloc">
     <div class="section-titre"><h2>📜 Historique</h2></div>
@@ -155,4 +157,65 @@
   {{end}}
 </div>
 {{end}}
+{{end}}
+
+
+{{/* Tirelire (argent de poche) : solde, derniers mouvements ; l'enfant note
+     ses dépenses, un parent donne, retire et règle le versement automatique.
+     Reçoit dict "P" (*enfants.VuePoche) "E" (l'enfant) "Parent" "J" (jeton). */}}
+{{define "tirelire"}}
+{{$p := .P}}{{$e := .E}}{{$j := .J}}{{$parent := .Parent}}
+<section class="bloc">
+  <div class="section-titre"><h2>💰 {{if $parent}}Tirelire{{else}}Ma tirelire{{end}}</h2>
+    <b class="solde-poche{{if lt $p.Solde 0}} negatif{{end}}">{{montant $p.Solde $p.Devise}}</b></div>
+  <div class="carte">
+    {{- range $p.Lignes}}
+    <div class="ligne">
+      <span class="heure">{{slice .Jour 8 10}}/{{slice .Jour 5 7}}</span>
+      <span class="quoi">{{if .Libelle}}{{.Libelle}}{{else if gt .Montant 0}}Reçu{{else}}Dépense{{end}}{{if eq .Auto 1}}<small>automatique</small>{{end}}</span>
+      <b class="{{if gt .Montant 0}}gain{{else}}perte{{end}}">{{if gt .Montant 0}}+{{end}}{{montant .Montant $p.Devise}}</b>
+      {{if $parent}}<form method="post" action="/enfants/poche/lignes/{{.ID}}/supprimer" hx-confirm="Supprimer cette ligne ?">{{template "jeton" $j}}<input type="hidden" name="enfant" value="{{$e.ID}}"><button class="crayon" aria-label="Supprimer la ligne du {{slice .Jour 8 10}}/{{slice .Jour 5 7}}">🗑️</button></form>{{end}}
+    </div>
+    {{- else}}
+    <p class="aide">{{if $parent}}Rien pour l'instant. Donnez de l'argent de poche, ou réglez un versement automatique.{{else}}Ta tirelire est vide pour l'instant.{{end}}</p>
+    {{- end}}
+    <details class="ajout-echeance">
+      <summary class="lien-ajout">{{if $parent}}＋ Donner ou retirer{{else}}＋ J'ai dépensé{{end}}</summary>
+      <form method="post" action="/enfants/poche/{{$e.ID}}">
+        {{template "jeton" $j}}
+        {{if $parent}}
+        <div class="pilules-choix">
+          <label><input type="radio" name="sens" value="donner" checked><span>💰 Donner</span></label>
+          <label><input type="radio" name="sens" value="depenser"><span>🛍️ Dépensé</span></label>
+        </div>
+        {{else}}<input type="hidden" name="sens" value="depenser">{{end}}
+        <div class="rangee">
+          <label class="champ"><span>Combien ?</span><input name="montant" inputmode="decimal" placeholder="0,00" required></label>
+          <label class="champ"><span>Pour quoi ?</span><input name="libelle" maxlength="60" placeholder="{{if $parent}}Ex. : anniversaire de Mamie{{else}}Ex. : bonbons{{end}}"></label>
+        </div>
+        <button class="bouton petit">Enregistrer</button>
+      </form>
+    </details>
+    {{if $parent}}
+    <details class="ajout-echeance">
+      <summary class="lien-ajout">🔁 Argent de poche automatique{{with $p.Regle}} : {{montant .Montant $p.Devise}} par {{.Frequence}}{{end}}</summary>
+      <form method="post" action="/enfants/poche/{{$e.ID}}/regle">
+        {{template "jeton" $j}}
+        <div class="rangee">
+          <label class="champ"><span>Montant</span><input name="montant" inputmode="decimal" placeholder="0,00" value="{{with $p.Regle}}{{montantSaisie .Montant}}{{end}}" required></label>
+          <label class="champ"><span>Chaque</span>
+            <select name="frequence">
+              <option value="semaine"{{with $p.Regle}}{{if eq .Frequence "semaine"}} selected{{end}}{{end}}>semaine</option>
+              <option value="mois"{{with $p.Regle}}{{if eq .Frequence "mois"}} selected{{end}}{{end}}>mois</option>
+            </select></label>
+          <label class="champ"><span>Premier versement</span><input type="date" name="depuis" value="{{$p.Aujourdhui}}" required></label>
+        </div>
+        <button class="bouton petit">Enregistrer</button>
+        {{with $p.Regle}}<button class="bouton petit secondaire" name="arreter" value="1" formnovalidate>Arrêter</button>{{end}}
+      </form>
+      <p class="aide">Versé tout seul à l'ouverture de l'espace (les semaines manquées sont rattrapées).</p>
+    </details>
+    {{end}}
+  </div>
+</section>
 {{end}}

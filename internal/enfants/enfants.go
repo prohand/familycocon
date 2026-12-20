@@ -48,6 +48,10 @@ func Brancher(a *appli.App) {
 	a.Route("POST /enfants/validations/{id}/{decision}", mod, appli.Parent, m.decider)
 	a.Route("POST /enfants/validations/tout", mod, appli.Parent, m.toutValider)
 	a.Route("POST /enfants/enfant/{id}/bonus", mod, appli.Parent, m.bonus)
+	// Argent de poche (poche.go).
+	a.Route("POST /enfants/poche/{id}", mod, appli.Membre, m.ajouterPoche)
+	a.Route("POST /enfants/poche/{id}/regle", mod, appli.Parent, m.reglePoche)
+	a.Route("POST /enfants/poche/lignes/{id}/supprimer", mod, appli.Parent, m.supprimerPoche)
 
 	a.Route("GET /enfants/recompenses/nouvelle", mod, appli.Parent, m.formRecompense)
 	a.Route("POST /enfants/recompenses", mod, appli.Parent, m.creerRecompense)
@@ -236,6 +240,7 @@ type vueEnfant struct {
 	Recents     []donnees.MissionsValideesDepuisRow
 	Bonus       []donnees.BonusRecentsRow
 	ParParent   bool // un parent regarde
+	Poche       *VuePoche // tirelire (argent de poche)
 	Faites      int
 	Total       int
 }
@@ -314,6 +319,9 @@ func (m *Module) vueEnfant(ctx context.Context, c *appli.Contexte, enfant donnee
 	if v.Bonus, err = m.a.Q.BonusRecents(ctx, enfant.ID); err != nil {
 		return nil, err
 	}
+	if v.Poche, err = m.vuePoche(ctx, c, enfant.ID); err != nil {
+		return nil, err
+	}
 	return v, nil
 }
 
@@ -331,6 +339,9 @@ type ligneAValider struct {
 type resumeEnfant struct {
 	Enfant donnees.Membre
 	Solde  Solde
+	// Poche : solde de la tirelire ; AvecPoche : la tirelire a déjà servi.
+	Poche     int64
+	AvecPoche bool
 	Faites int
 	Total  int
 }
@@ -371,11 +382,19 @@ func (m *Module) vueParent(ctx context.Context, c *appli.Contexte) (*vueParent, 
 	if err != nil {
 		return nil, err
 	}
+	soldes, err := m.a.Q.SoldesPoche(ctx, c.Famille.ID)
+	if err != nil {
+		return nil, err
+	}
+	poche := map[int64]donnees.SoldesPocheRow{}
+	for _, s := range soldes {
+		poche[s.EnfantID] = s
+	}
 	for _, mb := range membres {
 		if mb.Role != appli.RoleEnfant {
 			continue
 		}
-		r := resumeEnfant{Enfant: mb}
+		r := resumeEnfant{Enfant: mb, Poche: poche[mb.ID].Solde, AvecPoche: poche[mb.ID].Nombre > 0}
 		if r.Solde, err = m.solde(ctx, mb.ID); err != nil {
 			return nil, err
 		}

@@ -410,6 +410,27 @@ type PiecesJointe struct {
 	CreeLe    int64
 }
 
+type Poche struct {
+	ID        int64
+	FamilleID int64
+	EnfantID  int64
+	Jour      string
+	Montant   int64
+	Libelle   string
+	Auto      int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+type PocheRegle struct {
+	EnfantID  int64
+	FamilleID int64
+	Montant   int64
+	Frequence string
+	Depuis    string
+	Dernier   string
+}
+
 type Produit struct {
 	ID        int64
 	ListeID   int64

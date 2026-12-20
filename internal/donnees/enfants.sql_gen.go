@@ -38,6 +38,48 @@ func (q *Queries) AjouterBonus(ctx context.Context, arg AjouterBonusParams) erro
 	return err
 }
 
+const ajouterPoche = `-- name: AjouterPoche :one
+INSERT INTO poche (famille_id, enfant_id, jour, montant, libelle, auto, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, enfant_id, jour, montant, libelle, auto, cree_par, cree_le
+`
+
+type AjouterPocheParams struct {
+	FamilleID int64
+	EnfantID  int64
+	Jour      string
+	Montant   int64
+	Libelle   string
+	Auto      int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+func (q *Queries) AjouterPoche(ctx context.Context, arg AjouterPocheParams) (Poche, error) {
+	row := q.db.QueryRowContext(ctx, ajouterPoche,
+		arg.FamilleID,
+		arg.EnfantID,
+		arg.Jour,
+		arg.Montant,
+		arg.Libelle,
+		arg.Auto,
+		arg.CreePar,
+		arg.CreeLe,
+	)
+	var i Poche
+	err := row.Scan(
+		&i.ID,
+		&i.FamilleID,
+		&i.EnfantID,
+		&i.Jour,
+		&i.Montant,
+		&i.Libelle,
+		&i.Auto,
+		&i.CreePar,
+		&i.CreeLe,
+	)
+	return i, err
+}
+
 const annulerCoche = `-- name: AnnulerCoche :exec
 DELETE FROM missions_faites WHERE mission_id = ? AND occurrence = ? AND etat = 'attente'
   AND mission_id IN (SELECT m.id FROM missions m WHERE m.famille_id = ?)
@@ -166,6 +208,22 @@ func (q *Queries) CocherMission(ctx context.Context, arg CocherMissionParams) (i
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const compterPoche = `-- name: CompterPoche :one
+SELECT count(*) FROM poche WHERE famille_id = ? AND enfant_id = ?
+`
+
+type CompterPocheParams struct {
+	FamilleID int64
+	EnfantID  int64
+}
+
+func (q *Queries) CompterPoche(ctx context.Context, arg CompterPocheParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, compterPoche, arg.FamilleID, arg.EnfantID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const creerEchange = `-- name: CreerEchange :one
@@ -501,6 +559,30 @@ func (q *Queries) EchangesEnfant(ctx context.Context, enfantID int64) ([]Echange
 	return items, nil
 }
 
+const ecrireReglePoche = `-- name: EcrireReglePoche :exec
+INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, '')
+ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis, dernier = ''
+`
+
+type EcrireReglePocheParams struct {
+	EnfantID  int64
+	FamilleID int64
+	Montant   int64
+	Frequence string
+	Depuis    string
+}
+
+func (q *Queries) EcrireReglePoche(ctx context.Context, arg EcrireReglePocheParams) error {
+	_, err := q.db.ExecContext(ctx, ecrireReglePoche,
+		arg.EnfantID,
+		arg.FamilleID,
+		arg.Montant,
+		arg.Frequence,
+		arg.Depuis,
+	)
+	return err
+}
+
 const etoilesBonus = `-- name: EtoilesBonus :one
 SELECT CAST(coalesce(sum(etoiles), 0) AS INTEGER) FROM etoiles_bonus WHERE enfant_id = ?
 `
@@ -542,6 +624,77 @@ func (q *Queries) EtoilesGagnees(ctx context.Context, enfantID int64) (int64, er
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const exportPoche = `-- name: ExportPoche :many
+SELECT id, famille_id, enfant_id, jour, montant, libelle, auto, cree_par, cree_le FROM poche WHERE famille_id = ?
+`
+
+func (q *Queries) ExportPoche(ctx context.Context, familleID int64) ([]Poche, error) {
+	rows, err := q.db.QueryContext(ctx, exportPoche, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Poche{}
+	for rows.Next() {
+		var i Poche
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.EnfantID,
+			&i.Jour,
+			&i.Montant,
+			&i.Libelle,
+			&i.Auto,
+			&i.CreePar,
+			&i.CreeLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportReglesPoche = `-- name: ExportReglesPoche :many
+SELECT enfant_id, famille_id, montant, frequence, depuis, dernier FROM poche_regles WHERE famille_id = ?
+`
+
+func (q *Queries) ExportReglesPoche(ctx context.Context, familleID int64) ([]PocheRegle, error) {
+	rows, err := q.db.QueryContext(ctx, exportReglesPoche, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PocheRegle{}
+	for rows.Next() {
+		var i PocheRegle
+		if err := rows.Scan(
+			&i.EnfantID,
+			&i.FamilleID,
+			&i.Montant,
+			&i.Frequence,
+			&i.Depuis,
+			&i.Dernier,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const faiteMissionParID = `-- name: FaiteMissionParID :one
@@ -900,6 +1053,64 @@ func (q *Queries) ModifierRecompense(ctx context.Context, arg ModifierRecompense
 	return err
 }
 
+const mouvementsPoche = `-- name: MouvementsPoche :many
+SELECT id, famille_id, enfant_id, jour, montant, libelle, auto, cree_par, cree_le FROM poche WHERE famille_id = ? AND enfant_id = ? ORDER BY jour DESC, id DESC LIMIT ?
+`
+
+type MouvementsPocheParams struct {
+	FamilleID int64
+	EnfantID  int64
+	Limit     int64
+}
+
+func (q *Queries) MouvementsPoche(ctx context.Context, arg MouvementsPocheParams) ([]Poche, error) {
+	rows, err := q.db.QueryContext(ctx, mouvementsPoche, arg.FamilleID, arg.EnfantID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Poche{}
+	for rows.Next() {
+		var i Poche
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.EnfantID,
+			&i.Jour,
+			&i.Montant,
+			&i.Libelle,
+			&i.Auto,
+			&i.CreePar,
+			&i.CreeLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const noterReglePoche = `-- name: NoterReglePoche :exec
+UPDATE poche_regles SET dernier = ? WHERE enfant_id = ? AND famille_id = ?
+`
+
+type NoterReglePocheParams struct {
+	Dernier   string
+	EnfantID  int64
+	FamilleID int64
+}
+
+func (q *Queries) NoterReglePoche(ctx context.Context, arg NoterReglePocheParams) error {
+	_, err := q.db.ExecContext(ctx, noterReglePoche, arg.Dernier, arg.EnfantID, arg.FamilleID)
+	return err
+}
+
 const pasFaitesOccurrences = `-- name: PasFaitesOccurrences :many
 SELECT mission_id, occurrence, etoiles FROM etoiles_bonus
 WHERE famille_id = ? AND mission_id IS NOT NULL AND occurrence IN (/*SLICE:occurrences*/?)
@@ -1025,6 +1236,29 @@ func (q *Queries) RefuserEchangesEnfant(ctx context.Context, arg RefuserEchanges
 	return err
 }
 
+const reglePoche = `-- name: ReglePoche :one
+SELECT enfant_id, famille_id, montant, frequence, depuis, dernier FROM poche_regles WHERE enfant_id = ? AND famille_id = ?
+`
+
+type ReglePocheParams struct {
+	EnfantID  int64
+	FamilleID int64
+}
+
+func (q *Queries) ReglePoche(ctx context.Context, arg ReglePocheParams) (PocheRegle, error) {
+	row := q.db.QueryRowContext(ctx, reglePoche, arg.EnfantID, arg.FamilleID)
+	var i PocheRegle
+	err := row.Scan(
+		&i.EnfantID,
+		&i.FamilleID,
+		&i.Montant,
+		&i.Frequence,
+		&i.Depuis,
+		&i.Dernier,
+	)
+	return i, err
+}
+
 const retirerCochesEnfant = `-- name: RetirerCochesEnfant :exec
 DELETE FROM missions_faites WHERE etat = 'attente'
   AND mission_id IN (SELECT m.id FROM missions m WHERE m.famille_id = ? AND m.enfant_id = ?)
@@ -1082,6 +1316,85 @@ type RetirerRecompenseParams struct {
 
 func (q *Queries) RetirerRecompense(ctx context.Context, arg RetirerRecompenseParams) error {
 	_, err := q.db.ExecContext(ctx, retirerRecompense, arg.ID, arg.FamilleID)
+	return err
+}
+
+const soldePoche = `-- name: SoldePoche :one
+
+SELECT CAST(coalesce(sum(montant), 0) AS INTEGER) FROM poche WHERE famille_id = ? AND enfant_id = ?
+`
+
+type SoldePocheParams struct {
+	FamilleID int64
+	EnfantID  int64
+}
+
+// Argent de poche (tirelire de chaque enfant).
+func (q *Queries) SoldePoche(ctx context.Context, arg SoldePocheParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, soldePoche, arg.FamilleID, arg.EnfantID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const soldesPoche = `-- name: SoldesPoche :many
+SELECT enfant_id, CAST(coalesce(sum(montant), 0) AS INTEGER) AS solde, count(*) AS nombre FROM poche WHERE famille_id = ? GROUP BY enfant_id
+`
+
+type SoldesPocheRow struct {
+	EnfantID int64
+	Solde    int64
+	Nombre   int64
+}
+
+func (q *Queries) SoldesPoche(ctx context.Context, familleID int64) ([]SoldesPocheRow, error) {
+	rows, err := q.db.QueryContext(ctx, soldesPoche, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SoldesPocheRow{}
+	for rows.Next() {
+		var i SoldesPocheRow
+		if err := rows.Scan(&i.EnfantID, &i.Solde, &i.Nombre); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const supprimerPoche = `-- name: SupprimerPoche :exec
+DELETE FROM poche WHERE id = ? AND famille_id = ?
+`
+
+type SupprimerPocheParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) SupprimerPoche(ctx context.Context, arg SupprimerPocheParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerPoche, arg.ID, arg.FamilleID)
+	return err
+}
+
+const supprimerReglePoche = `-- name: SupprimerReglePoche :exec
+DELETE FROM poche_regles WHERE enfant_id = ? AND famille_id = ?
+`
+
+type SupprimerReglePocheParams struct {
+	EnfantID  int64
+	FamilleID int64
+}
+
+func (q *Queries) SupprimerReglePoche(ctx context.Context, arg SupprimerReglePocheParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerReglePoche, arg.EnfantID, arg.FamilleID)
 	return err
 }
 

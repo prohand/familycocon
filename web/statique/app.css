@@ -471,6 +471,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 /* Courses : « Souvent achetés », un toucher pour ajouter. */
 .pilules-souvent { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Tirelire (argent de poche) : le solde à droite du titre. */
+.solde-poche { font-size: var(--t-tres-grand); color: var(--enfants-t); }
+.solde-poche.negatif { color: var(--rouge); }
 /* Notes : « 📋 Depuis un modèle : [Valise] [Rentrée] ». */
 .modeles-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
 .modeles-notes .aide { margin: 0; }
