@@ -472,6 +472,54 @@ func (q *Queries) OperationsPeriode(ctx context.Context, arg OperationsPeriodePa
 	return items, nil
 }
 
+const operationsPourDoublons = `-- name: OperationsPourDoublons :many
+SELECT jour, sens, montant FROM operations
+WHERE famille_id = ? AND perso_de = ? AND jour >= ? AND jour <= ?
+`
+
+type OperationsPourDoublonsParams struct {
+	FamilleID int64
+	PersoDe   int64
+	Jour      string
+	Jour_2    string
+}
+
+type OperationsPourDoublonsRow struct {
+	Jour    string
+	Sens    string
+	Montant int64
+}
+
+// Import d'un releve : les operations deja notees sur la periode, pour
+// reperer les doublons (meme jour, meme sens, meme montant).
+func (q *Queries) OperationsPourDoublons(ctx context.Context, arg OperationsPourDoublonsParams) ([]OperationsPourDoublonsRow, error) {
+	rows, err := q.db.QueryContext(ctx, operationsPourDoublons,
+		arg.FamilleID,
+		arg.PersoDe,
+		arg.Jour,
+		arg.Jour_2,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OperationsPourDoublonsRow{}
+	for rows.Next() {
+		var i OperationsPourDoublonsRow
+		if err := rows.Scan(&i.Jour, &i.Sens, &i.Montant); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const plafondsFamille = `-- name: PlafondsFamille :many
 SELECT categorie, montant FROM budget_plafonds WHERE famille_id = ? AND perso_de = ?
 `

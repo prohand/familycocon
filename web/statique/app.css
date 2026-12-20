@@ -2264,3 +2264,9 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .tableau-produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
 .tableau-produits small { color: var(--texte-doux); font-weight: 600; }
 .tableau-rien, .tableau-vide { color: var(--texte-doux); font-weight: 600; margin: 4px 0; }
+/* Import d'un relevé : une case à cocher et un choix de catégorie par ligne. */
+.import-releve .ligne { gap: 10px; }
+.import-releve .ligne input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+.import-releve select { display: block; margin-top: 4px; width: 100%; font-size: var(--t-petit); }
+.import-releve .ligne.deja { opacity: .6; }
+.import-releve .montant { white-space: nowrap; }

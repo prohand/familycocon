@@ -107,6 +107,10 @@ func Brancher(a *appli.App) {
 	a.Route("GET /budget/csv", mod, appli.Parent, m.exportMois)
 	a.Route("GET /budget/chercher/csv", mod, appli.Parent, m.exportRecherche)
 	a.Route("GET /budget/annee", mod, appli.Parent, m.annee)
+	// Import d'un relevé bancaire CSV (aperçu, puis enregistrement).
+	a.Route("GET /budget/import", mod, appli.Parent, m.pageImport)
+	a.Route("POST /budget/import", mod, appli.Parent, m.lireImport)
+	a.Route("POST /budget/import/valider", mod, appli.Parent, m.enregistrerImport)
 	a.Route("GET /recurrences/{id}", mod, appli.Parent, m.formRecurrence)
 	a.Route("POST /recurrences/{id}", mod, appli.Parent, m.modifierRecurrence)
 	a.Route("POST /recurrences/{id}/arreter", mod, appli.Parent, m.arreterRecurrence)

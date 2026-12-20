@@ -1,0 +1,46 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/budget?compte={{.Compte}}">‹ Budget</a>
+  <h1>🏦 Importer un relevé</h1>
+  <p>{{if eq .Compte "perso"}}Dans mon budget perso{{else}}Dans le compte commun{{end}}</p>
+</section>
+{{if .Ops}}
+<form method="post" action="/budget/import/valider?compte={{.Compte}}">
+  {{template "jeton" $c.CSRF}}
+  <p class="aide">{{pluriel (len .Ops) "opération lue" "opérations lues"}}{{if .Deja}}, dont {{.Deja}} déjà notée{{if gt .Deja 1}}s{{end}} (décochée{{if gt .Deja 1}}s{{end}}){{end}}{{if .Ignorees}} · {{pluriel .Ignorees "ligne ignorée" "lignes ignorées"}} (solde, total…){{end}}. Vérifiez les catégories, puis enregistrez.</p>
+  <div class="carte import-releve">
+    {{- range $i, $o := .Ops}}
+    <div class="ligne{{if .Deja}} deja{{end}}">
+      <input type="hidden" name="jour" value="{{.Jour}}"><input type="hidden" name="sens" value="{{.Sens}}">
+      <input type="hidden" name="montant" value="{{.Montant}}"><input type="hidden" name="libelle" value="{{.Libelle}}">
+      <input type="checkbox" name="garder" value="{{$i}}" aria-label="Importer « {{.Libelle}} »"{{if not .Deja}} checked{{end}}>
+      <span class="heure">{{slice .Jour 8 10}}/{{slice .Jour 5 7}}<small>{{slice .Jour 0 4}}</small></span>
+      <span class="quoi">{{if .Libelle}}{{.Libelle}}{{else}}(sans libellé){{end}}
+        <select name="categorie" aria-label="Catégorie">
+          {{- range $.Donnees.Categories}}{{if eq .Sens $o.Sens}}<option value="{{.Cle}}"{{if eq .Cle $o.Categorie}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}{{end}}
+        </select>
+        {{if .Deja}}<small>Déjà notée ?</small>{{end}}</span>
+      <b class="montant {{.Sens}}">{{if eq .Sens "depense"}}−{{else}}+{{end}}{{montant .Montant $c.Famille.Devise}}</b>
+    </div>
+    {{- end}}
+  </div>
+  <div class="boutons"><button class="bouton">Enregistrer les opérations cochées</button>
+    <a class="bouton secondaire" href="/budget/import?compte={{.Compte}}">Autre fichier</a></div>
+</form>
+{{else}}
+<form class="carte bloc" method="post" action="/budget/import?compte={{.Compte}}" enctype="multipart/form-data">
+  {{template "jeton" $c.CSRF}}
+  {{if .Erreur}}<p class="message-erreur" role="alert">{{.Erreur}}</p>{{end}}
+  <label>Fichier du relevé (.csv)<input type="file" name="fichier" accept=".csv,.txt,text/csv" required></label>
+  <div class="boutons"><button class="bouton">Lire le relevé</button></div>
+  <ul class="aide">
+    <li>Sur le site de la banque : « Mes comptes » › « Télécharger » ou « Exporter » › format CSV (ou « tableur »).</li>
+    <li>Rien n'est enregistré avant votre accord : vous verrez d'abord les opérations, avec leur catégorie.</li>
+    <li>Une opération déjà notée (même jour, même montant) est décochée.</li>
+  </ul>
+</form>
+{{end}}
+{{end}}
+{{end}}
