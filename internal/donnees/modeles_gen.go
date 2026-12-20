@@ -28,6 +28,18 @@ type AbonnementsPush struct {
 	CreeLe   int64
 }
 
+type AgendaAbonnement struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Url       string
+	LuLe      int64
+	Erreur    string
+	Nb        int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
 type AgendaIcal struct {
 	MembreID  int64
 	FamilleID int64
@@ -193,6 +205,7 @@ type Evenement struct {
 	Rappel        int64
 	RappelAvant   string
 	ConducteurID  sql.NullInt64
+	AbonnementID  sql.NullInt64
 }
 
 type EvenementsContact struct {

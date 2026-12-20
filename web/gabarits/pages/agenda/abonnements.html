@@ -1,0 +1,36 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/agenda">‹ Agenda</a>
+  <h1>📥 Agendas externes</h1>
+  <p>L'agenda de l'école, du club ou des vacances scolaires, dans celui de la famille.</p>
+</section>
+{{if .Abonnements}}
+<section class="carte bloc">
+  {{- range .Abonnements}}
+  <div class="ligne">
+    <span class="quoi">{{.Nom}}<small>{{.Site}} · {{if .Erreur}}<span class="alerte">⚠️ {{.Erreur}}</span>{{else if .LuLe}}{{pluriel .Nb "événement" "événements"}}, relu le {{.LuLe}}{{else}}pas encore lu{{end}}</small></span>
+    <form method="post" action="/agenda/abonnements/{{.ID}}/relire">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire" aria-label="Relire « {{.Nom}} »">🔄</button></form>
+    <form method="post" action="/agenda/abonnements/{{.ID}}/supprimer" hx-confirm="Retirer « {{.Nom}} » et ses événements de l'agenda ?">{{template "jeton" $c.CSRF}}<button class="bouton petit danger" aria-label="Retirer « {{.Nom}} »">✕</button></form>
+  </div>
+  {{- end}}
+</section>
+{{end}}
+{{if not .Plein}}
+<form class="carte bloc" method="post" action="/agenda/abonnements">
+  {{template "jeton" $c.CSRF}}
+  <h2>＋ Ajouter un agenda</h2>
+  {{if .Erreur}}<p class="message-erreur" role="alert">{{.Erreur}}</p>{{end}}
+  <label>Nom<input name="nom" value="{{.Nom}}" maxlength="60" placeholder="École, Foot, Vacances scolaires…" required></label>
+  <label>Lien de l'agenda (.ics)<input name="url" value="{{.Lien}}" type="url" inputmode="url" placeholder="https://… ou webcal://…" required></label>
+  <div class="boutons"><button class="bouton">Ajouter</button></div>
+  <ul class="aide">
+    <li>Le lien se trouve souvent sous « S'abonner », « Exporter » ou « iCal » sur le site de l'école ou du club.</li>
+    <li>Ses événements apparaissent dans l'agenda, en lecture seule. Ils sont relus toutes les 6 heures.</li>
+    <li>Gardé de 3 mois en arrière à 18 mois en avant.</li>
+  </ul>
+</form>
+{{end}}
+{{end}}
+{{end}}

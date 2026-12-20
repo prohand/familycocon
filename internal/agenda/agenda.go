@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -34,6 +35,10 @@ type Module struct {
 	// aujourdhui : occurrences du jour, gardées le temps d'une requête
 	// (l'accueil les demande deux fois : tuile et bloc).
 	aujourdhui appli.MemoRequete[[]Occurrence]
+	// Agendas externes (.ics) : client qui refuse les adresses internes,
+	// et verrou pour ne pas lancer deux relectures en même temps.
+	clientICS *http.Client
+	relecture sync.Mutex
 }
 
 // evenementsMax : événements par famille.
@@ -50,13 +55,19 @@ const mod = "agenda"
 
 // Brancher ajoute les routes du module.
 func Brancher(a *appli.App) {
-	m := &Module{a: a}
+	m := &Module{a: a, clientICS: clientICS(icsPermettreLocal)}
 	a.Route("GET /agenda", mod, appli.Membre, m.page)
 	a.Route("GET /agenda/contenu", mod, appli.Membre, m.contenu)
 	a.Route("GET /agenda/nouveau", mod, appli.Membre, m.formulaire)
 	a.Route("GET /agenda/calendrier", mod, appli.Membre, m.pageCalendrier)
 	a.Route("POST /agenda/calendrier", mod, appli.Membre, m.creerLien)
 	a.Route("POST /agenda/calendrier/couper", mod, appli.Membre, m.couperLien)
+	// Agendas externes (.ics de l'école…) : réservés aux parents.
+	a.Route("GET /agenda/abonnements", mod, appli.Parent, m.pageAbonnements)
+	a.Route("POST /agenda/abonnements", mod, appli.Parent, m.creerAbonnement)
+	a.Route("POST /agenda/abonnements/{id}/relire", mod, appli.Parent, m.relireAbonnement)
+	a.Route("POST /agenda/abonnements/{id}/supprimer", mod, appli.Parent, m.supprimerAbonnement)
+	a.AjouterMinute(m.relireEnFond)
 	// Flux iCalendar : sans session, le lien secret suffit.
 	a.Mux.HandleFunc("GET /ical/{jeton}", m.flux)
 	a.Route("POST /agenda", mod, appli.Membre, m.creer)
@@ -419,6 +430,7 @@ type formEvt struct {
 	Fois       *formFois         // « Modifier cette fois seulement » (ouvert depuis une date)
 	ChoixAvant []ChoixRepetition // rappel juste avant
 	Adultes    []donnees.Membre  // « Qui emmène ? » : les parents
+	Externe    string            // nom de l'agenda externe d'où il vient (lecture seule)
 }
 
 // adultes : les membres qui peuvent emmener (les parents).
@@ -455,6 +467,9 @@ func (m *Module) evenement(r *http.Request, c *appli.Contexte) (donnees.Evenemen
 }
 
 func modifiable(c *appli.Contexte, e donnees.Evenement) bool {
+	if e.AbonnementID.Valid {
+		return false // vient d'un agenda externe : lecture seule
+	}
 	return appli.PeutModifier(c, e.CreePar.Int64, e.CreePar.Valid)
 }
 
@@ -488,6 +503,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			return
 		}
 		f.Evt, f.Modifiable = e, modifiable(c, e)
+		f.Externe = m.nomAbonnement(ctx, c, e)
 		f.Regle, f.TexteRep = lireRegle(e.Repetition), TexteRepetition(e, c.Lieu)
 		if f.Contacts != nil {
 			cites, err := m.contactsParEvenement(ctx, c, []int64{e.ID})
@@ -831,6 +847,10 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	e, err := m.evenement(r, c)
 	if err != nil {
 		m.a.Echec(w, r, http.StatusNotFound, "Événement introuvable.")
+		return
+	}
+	if e.AbonnementID.Valid {
+		m.a.Echec(w, r, http.StatusForbidden, "Cet événement vient d'un agenda externe : retirez l'agenda dans « Agendas externes ».")
 		return
 	}
 	if err := m.a.Q.SupprimerEvenement(r.Context(), donnees.SupprimerEvenementParams{ID: e.ID, FamilleID: c.Famille.ID}); err != nil {

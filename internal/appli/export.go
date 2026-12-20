@@ -57,6 +57,7 @@ var sectionsExport = []sectionExport{
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
 	s("agenda_contacts", (*donnees.Queries).ExportEvenementsContacts),
+	s("agenda_abonnements", (*donnees.Queries).ExportAbonnementsIcs),
 	s("menus_repas", (*donnees.Queries).ExportRepas),
 	s("menus_recettes", (*donnees.Queries).ExportRecettes),
 	sm("budget_operations", (*donnees.Queries).ExportOperations, func(f, m int64) donnees.ExportOperationsParams {

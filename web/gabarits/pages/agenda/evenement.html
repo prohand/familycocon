@@ -4,7 +4,8 @@
 <section class="titre-page">
   <a class="retour" href="/agenda?date={{.Retour}}">‹ Agenda</a>
   <h1>{{if .Nouveau}}✨ Nouvel événement{{else}}🗓️ {{.Evt.Titre}}{{end}}</h1>
-  {{if not .Modifiable}}<p>Seul un parent (ou qui l'a créé) peut le modifier.</p>{{end}}
+  {{if .Externe}}<p>📥 Vient de l'agenda « {{.Externe}} » : lecture seule.</p>
+  {{else if not .Modifiable}}<p>Seul un parent (ou qui l'a créé) peut le modifier.</p>{{end}}
 </section>
 {{if .ContactsEv}}
 <section class="carte bloc fiche">
@@ -124,7 +125,7 @@
   {{- end}}
 </section>
 {{end}}
-{{if and (not .Nouveau) $c.EstParent}}
+{{if and (not .Nouveau) $c.EstParent (not .Externe)}}
 <form class="bloc" method="post" action="/agenda/{{.Evt.ID}}/supprimer" hx-confirm="Supprimer « {{.Evt.Titre}} »{{if .Evt.Repetition}} (et toutes ses répétitions){{end}} ?">
   {{template "jeton" $c.CSRF}}
   <button class="bouton danger">Supprimer</button>
