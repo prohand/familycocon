@@ -51,6 +51,8 @@ var Catalogue = []ModuleDef{
 	{Cle: "animaux", Nom: "Animaux", Emoji: "🐾", URL: "/animaux"},
 	{Cle: "prestataires", Nom: "Prestataires", Emoji: "🧰", URL: "/prestataires"},
 	{Cle: "garanties", Nom: "Garanties", Emoji: "🧾", URL: "/garanties"},
+	{Cle: "papiers", Nom: "Papiers", Emoji: "🛂", URL: "/papiers", Parents: true},
+	{Cle: "sante", Nom: "Santé", Emoji: "🩺", URL: "/sante", Parents: true},
 	{Cle: "projets", Nom: "Projets", Emoji: "🎯", URL: "/projets", Notifie: true},
 }
 

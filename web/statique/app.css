@@ -64,6 +64,8 @@
   --vehicules: #E2E6EE;     --vehicules-t: #4A5A78;
   --animaux: #FBE7C9;       --animaux-t: #9A5B12;
   --garanties: #E3ECF2;     --garanties-t: #3B6680;
+  --papiers: #EAE6F7;       --papiers-t: #5A4A9C;
+  --sante: #FDE4E4;         --sante-t: #B03A48;
   --prestataires: #EDE3D6;  --prestataires-t: #7A5A3A;
   --projets: #F6E3FF;       --projets-t: #8A3FA8;
   --abonnements: #FFE4EC;   --abonnements-t: #B23A62;
@@ -128,6 +130,8 @@
     --vehicules: #262B36;     --vehicules-t: #B5C2DA;
     --animaux: #3D2C16;       --animaux-t: #F0BF7A;
     --garanties: #1E2E38;     --garanties-t: #9CC6E0;
+    --papiers: #2A2540;       --papiers-t: #BFB2F0;
+    --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
     --projets: #36203F;       --projets-t: #DDA7F2;
     --abonnements: #3B1F29;   --abonnements-t: #F4A6C0;
@@ -169,6 +173,8 @@
     --vehicules: #262B36;     --vehicules-t: #B5C2DA;
     --animaux: #3D2C16;       --animaux-t: #F0BF7A;
     --garanties: #1E2E38;     --garanties-t: #9CC6E0;
+    --papiers: #2A2540;       --papiers-t: #BFB2F0;
+    --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
     --projets: #36203F;       --projets-t: #DDA7F2;
     --abonnements: #3B1F29;   --abonnements-t: #F4A6C0;
@@ -386,6 +392,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.vehicules { --bg: var(--vehicules); --t: var(--vehicules-t); }
 .tuile.animaux { --bg: var(--animaux); --t: var(--animaux-t); }
 .tuile.garanties { --bg: var(--garanties); --t: var(--garanties-t); }
+.tuile.papiers { --bg: var(--papiers); --t: var(--papiers-t); }
+.tuile.sante { --bg: var(--sante); --t: var(--sante-t); }
 .tuile.prestataires { --bg: var(--prestataires); --t: var(--prestataires-t); }
 .tuile.projets { --bg: var(--projets); --t: var(--projets-t); }
 .tuile.abonnements { --bg: var(--abonnements); --t: var(--abonnements-t); }

@@ -1,0 +1,37 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="{{if .Nouveau}}/papiers{{else}}/papiers/{{.P.ID}}{{end}}">‹ Retour</a>
+  <h1>{{if .Nouveau}}{{emoji "🛂"}} Nouveau papier{{else}}✏️ Modifier le papier{{end}}</h1>
+</section>
+<form class="carte" method="post" action="{{if .Nouveau}}/papiers{{else}}/papiers/{{.P.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Quel papier ?</span>
+    <select name="genre" data-avance-papier>{{$g := .P.Genre}}
+      {{- range .Genres}}<option value="{{.Cle}}" data-avance="{{.Avance}}"{{if eq .Cle $g}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}
+    </select></label>
+  <div class="rangee">
+    <label class="champ"><span>À qui ?</span>
+      <select name="membre_id">{{$m := .P.MembreID}}
+        <option value="0">— Quelqu'un d'autre —</option>
+        {{- range .Membres}}<option value="{{.ID}}"{{if and $m.Valid (eq .ID $m.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}
+      </select></label>
+    <label class="champ"><span>… ou son nom</span><input name="titulaire" value="{{.P.Titulaire}}" maxlength="60" placeholder="Ex. : Mamie"></label>
+  </div>
+  <div class="rangee">
+    <label class="champ"><span>Valable jusqu'au</span><input type="date" name="fin" value="{{.P.Fin}}"></label>
+    <label class="champ"><span>Rappeler le renouvellement</span>
+      <select name="avance_mois">{{$a := .P.AvanceMois}}
+        <option value="0"{{if eq $a 0}} selected{{end}}>Seulement à la fin</option>
+        {{- range $v := .Avances}}<option value="{{$v}}"{{if eq $v $a}} selected{{end}}>{{$v}} mois avant</option>{{end}}
+      </select></label>
+  </div>
+  <label class="champ"><span>Numéro (facultatif)</span><input name="numero" value="{{.P.Numero}}" maxlength="40" autocomplete="off"></label>
+  <label class="champ"><span>📁 Où est rangé l'original ?</span><input name="rangement" value="{{.P.Rangement}}" maxlength="200" placeholder="Ex. : pochette rouge du bureau"></label>
+  <label class="champ"><span>Notes</span><textarea name="notes" rows="2" maxlength="1000" data-riche>{{.P.Notes}}</textarea><template data-editeur-contenu>{{richeEdition .P.Notes}}</template></label>
+  <p class="aide">Une photo du papier peut s'ajouter ensuite, dans « Documents » de sa fiche. Les papiers ne sont visibles que des parents.</p>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{end}}
+{{end}}

@@ -350,6 +350,20 @@ type Operation struct {
 	VirementID   sql.NullInt64
 }
 
+type Papier struct {
+	ID         int64
+	FamilleID  int64
+	MembreID   sql.NullInt64
+	Titulaire  string
+	Genre      string
+	Numero     string
+	Fin        string
+	AvanceMois int64
+	Rangement  string
+	Notes      string
+	CreeLe     int64
+}
+
 type Passkey struct {
 	ID          int64
 	MembreID    int64
@@ -500,6 +514,16 @@ type Repas struct {
 	CreePar     sql.NullInt64
 	CreeLe      int64
 	Envoyes     string
+}
+
+type SanteMesure struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Jour      string
+	TailleMm  int64
+	PoidsG    int64
+	CreeLe    int64
 }
 
 type Serveur struct {

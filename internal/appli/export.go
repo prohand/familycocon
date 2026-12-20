@@ -86,6 +86,8 @@ var sectionsExport = []sectionExport{
 	s("cartes_fidelite", (*donnees.Queries).ExportCartes),
 	s("vehicules", (*donnees.Queries).ExportVehicules),
 	s("animaux", (*donnees.Queries).ExportAnimaux),
+	s("papiers", (*donnees.Queries).ExportPapiers),
+	s("sante_mesures", (*donnees.Queries).ExportMesures),
 	s("echeances", (*donnees.Queries).ExportEcheances),
 	sm("carnet", (*donnees.Queries).ExportCarnet, func(f, m int64) donnees.ExportCarnetParams {
 		return donnees.ExportCarnetParams{FamilleID: f, Membre: m}

@@ -2413,6 +2413,15 @@ document.addEventListener("change", function (e) {
   });
 })();
 
+// Papiers : choisir le genre (passeport, permis…) règle tout seul le délai
+// conseillé pour le rappel du renouvellement (data-avance de l'option).
+document.addEventListener("change", function (e) {
+  var g = e.target;
+  if (!g.matches || !g.matches("select[data-avance-papier]")) return;
+  var o = g.selectedOptions[0], a = g.form && g.form.elements.avance_mois;
+  if (o && a && o.dataset.avance) a.value = o.dataset.avance;
+});
+
 // Fiche urgence gardée sans réseau même si personne ne l'a ouverte : une
 // fois par jour, à l'ouverture de l'appli, elle est relue en fond (le
 // service worker en garde la copie, voir sw.js). Une coupure de réseau le

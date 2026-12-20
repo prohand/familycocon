@@ -148,7 +148,7 @@ var groupesAjout = []struct {
 }{
 	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "notes"}},
 	{"💶 Argent", []string{"budget", "abonnements", "fidelite"}},
-	{"👨‍👩‍👧 Famille", []string{"enfants", "contacts", "anniversaires", "adresses"}},
+	{"👨‍👩‍👧 Famille", []string{"enfants", "contacts", "anniversaires", "adresses", "papiers", "sante"}},
 	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "projets"}},
 }
 

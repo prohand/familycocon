@@ -63,6 +63,7 @@
 </section>
 {{end}}
 
+{{if not $s.SansCarnet}}
 <section class="carte bloc">
   <h2>📒 {{.TitreCarnet}}</h2>
   {{/* Montants : parents seulement (le budget est fermé aux enfants). */}}
@@ -97,6 +98,7 @@
     </form>
   </details>
 </section>
+{{end}}
 {{end}}
 
 {{/* Une ligne du carnet (entretien ou plein) : dict "L" (ligne) "S" (*suivi.Bloc) "J" (jeton) "P" (parent ?) "Plein" (bool). */}}

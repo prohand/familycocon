@@ -98,6 +98,14 @@ var iconesModules = map[string]template.HTML{
 	// Projets : une cible et sa flèche.
 	"🎯": dessin(`<circle cx="29" cy="35" r="24" fill="#E8735A"/><circle cx="29" cy="35" r="17" fill="#fff"/><circle cx="29" cy="35" r="10" fill="#E8735A"/><circle cx="29" cy="35" r="4" fill="#fff"/>` +
 		`<path class="it" d="M29 35L52 12" stroke-width="3.5" stroke-linecap="round"/><path d="M49 5l2.5 8 8 2.5-6.5 6.5-8-2.5-2.5-8z" fill="#4A90E2"/>`),
+	// Papiers : un passeport (couverture, globe, ligne du nom).
+	"🛂": dessin(`<rect x="12" y="5" width="40" height="54" rx="6" fill="#7B61C9"/><rect x="12" y="5" width="7" height="54" rx="3" fill="#5A4A9C"/>` +
+		`<circle cx="35" cy="26" r="10" fill="none" stroke="#FFD54A" stroke-width="2.5"/>` +
+		`<path d="M25 26h20M35 16c-4 4.5-4 15.5 0 20M35 16c4 4.5 4 15.5 0 20" fill="none" stroke="#FFD54A" stroke-width="2"/>` +
+		`<rect x="25" y="44" width="20" height="3.5" rx="1.75" fill="#FFD54A"/>`),
+	// Santé : un cœur et une croix.
+	"🩺": dessin(`<path d="M32 57S6 41 6 22.5C6 14 12.5 8 20 8c5 0 9.5 3 12 7.5C34.5 11 39 8 44 8c7.5 0 14 6 14 14.5C58 41 32 57 32 57z" fill="#E8535F"/>` +
+		`<path d="M28 20h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#fff"/>`),
 	// Accueil : une maison.
 	"🏠": dessin(`<rect x="12" y="28" width="40" height="29" rx="3" fill="#FFE2C6"/>` +
 		`<path d="M5 31L32 8l27 23" fill="none" stroke="#E8735A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
