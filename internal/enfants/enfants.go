@@ -239,7 +239,7 @@ type vueEnfant struct {
 	Echanges    []donnees.EchangesEnfantRow
 	Recents     []donnees.MissionsValideesDepuisRow
 	Bonus       []donnees.BonusRecentsRow
-	ParParent   bool // un parent regarde
+	ParParent   bool      // un parent regarde
 	Poche       *VuePoche // tirelire (argent de poche)
 	Faites      int
 	Total       int
@@ -342,8 +342,8 @@ type resumeEnfant struct {
 	// Poche : solde de la tirelire ; AvecPoche : la tirelire a déjà servi.
 	Poche     int64
 	AvecPoche bool
-	Faites int
-	Total  int
+	Faites    int
+	Total     int
 }
 
 type vueParent struct {
