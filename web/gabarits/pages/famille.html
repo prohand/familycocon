@@ -158,6 +158,9 @@
   <div class="ligne"><span class="quoi">Dernière sauvegarde</span>
     <b class="{{if and .Sauvegarde (not .SauvegardeOK)}}alerte{{end}}">{{if .Sauvegarde}}{{if .SauvegardeOK}}✅{{else}}❌{{end}} {{.Sauvegarde}}{{else if .SansAuto}}désactivée{{else}}pas encore{{end}}</b></div>
   {{if .Erreur}}<p class="aide alerte">{{.Erreur}}</p>{{end}}
+  <div class="ligne"><span class="quoi">Copie hors de la maison</span>
+    <b class="{{if and .Distant (ne .Distant "ok")}}alerte{{end}}">{{if not .DistantRegle}}non réglée{{else if eq .Distant "ok"}}✅ chiffrée, envoyée{{else if .Distant}}❌{{else}}pas encore{{end}}</b></div>
+  {{if and .Distant (ne .Distant "ok")}}<p class="aide alerte">{{.Distant}}</p>{{end}}
   <div class="ligne"><span class="quoi">Taille de la base</span><b>{{.Base}}</b></div>
   <div class="ligne"><span class="quoi">Pages ouvertes en ce moment</span><b>{{.Connexions}}</b></div>
   <div class="ligne"><span class="quoi">Version</span><b>{{.Version}}</b></div>

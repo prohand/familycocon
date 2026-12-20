@@ -8,6 +8,8 @@
 //	familycocon -sante                vérifie que le serveur répond (HEALTHCHECK Docker)
 //	familycocon -sauvegarde FICHIER   copie la base à chaud (VACUUM INTO)
 //	familycocon -restaurer FICHIER    remet une sauvegarde en place (serveur ARRÊTÉ)
+//	familycocon -dechiffrer FICHIER   rend lisible une copie envoyée hors de la maison
+//	                                  (FC_SAUVEGARDE_CLE) : donne un .db pour -restaurer
 //	familycocon -version              affiche la version
 //
 // La configuration est lue dans les variables d'environnement (voir .env.exemple).
@@ -16,6 +18,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
@@ -34,6 +37,7 @@ import (
 	"familycocon/internal/appli"
 	"familycocon/internal/base"
 	"familycocon/internal/config"
+	"familycocon/internal/distant"
 	"familycocon/internal/version"
 )
 
@@ -42,7 +46,12 @@ func main() {
 	sauvegarde := flag.String("sauvegarde", "", "copie la base dans ce fichier (un nom seul : dans FC_DONNEES/sauvegardes)")
 	restaurer := flag.String("restaurer", "", "remet cette sauvegarde en place (le serveur doit être arrêté)")
 	afficherVersion := flag.Bool("version", false, "affiche la version")
+	dechiffrer := flag.String("dechiffrer", "", "déchiffre une copie distante (.db.gz.fcsav) avec FC_SAUVEGARDE_CLE")
 	flag.Parse()
+	if *dechiffrer != "" {
+		// Sans le reste de la configuration : on peut être sur une machine neuve.
+		os.Exit(dechiffrerCopie(*dechiffrer))
+	}
 
 	if *afficherVersion {
 		fmt.Println("familycocon", version.Version, version.Commit)
@@ -236,4 +245,24 @@ func sauvegarder(cfg *config.Config, cible string) error {
 	}
 	fmt.Println("sauvegarde faite :", cible)
 	return nil
+}
+
+// dechiffrerCopie : FICHIER.db.gz.fcsav → FICHIER.db, à côté.
+func dechiffrerCopie(entree string) int {
+	cle, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("FC_SAUVEGARDE_CLE")))
+	if err != nil || len(cle) != 32 {
+		fmt.Fprintln(os.Stderr, "FC_SAUVEGARDE_CLE : la clé de chiffrement (32 octets en base64) est nécessaire")
+		return 2
+	}
+	sortie := strings.TrimSuffix(entree, distant.Extension) + ".db"
+	if sortie == entree+".db" {
+		sortie = entree + ".dechiffre.db"
+	}
+	if err := distant.Dechiffrer(entree, sortie, cle); err != nil {
+		fmt.Fprintln(os.Stderr, "déchiffrement :", err)
+		return 1
+	}
+	fmt.Println("base déchiffrée :", sortie)
+	fmt.Println("pour la remettre en place (serveur arrêté) : familycocon -restaurer", sortie)
+	return 0
 }

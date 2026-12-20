@@ -25,6 +25,9 @@ type EtatSauvegarde struct {
 	OK     bool   `json:"ok"`               // réussie ?
 	Taille int64  `json:"taille,omitempty"` // octets
 	Erreur string `json:"erreur,omitempty"` // message court, sans chemin
+	// Copie hors de la maison (S3) : « ok », un message d'erreur court, ou
+	// vide si elle n'est pas réglée.
+	Distant string `json:"distant,omitempty"`
 }
 
 // noterSauvegarde : retient le résultat de la sauvegarde automatique.
@@ -66,7 +69,9 @@ type carteServeur struct {
 	Sauvegarde   string // « 23 novembre à 03:30 », vide : jamais
 	SauvegardeOK bool
 	Erreur       string
-	SansAuto     bool // FC_SAUVEGARDE_HEURE=non
+	SansAuto     bool   // FC_SAUVEGARDE_HEURE=non
+	Distant      string // copie hors de la maison : « ok », erreur, ou vide (pas réglée)
+	DistantRegle bool
 }
 
 // etatServeur : la carte n'existe que sur un serveur d'une seule famille
@@ -76,11 +81,13 @@ func (a *App) etatServeur(ctx context.Context, c *Contexte) *carteServeur {
 	if a.Config.Inscriptions != config.InscriptionPremiere {
 		return nil
 	}
-	cs := &carteServeur{Version: version.Version, Base: Octets(a.tailleBase(ctx)), Connexions: a.Direct.Nombre(), SansAuto: a.Config.SauvegardeA == ""}
+	cs := &carteServeur{Version: version.Version, Base: Octets(a.tailleBase(ctx)), Connexions: a.Direct.Nombre(), SansAuto: a.Config.SauvegardeA == "",
+		DistantRegle: a.Config.S3 != nil}
 	if e, ok := a.DerniereSauvegarde(ctx); ok {
 		t := time.Unix(e.Le, 0).In(c.Lieu)
 		cs.Sauvegarde = DateLongue(t) + " à " + t.Format("15:04")
 		cs.SauvegardeOK, cs.Erreur = e.OK, e.Erreur
+		cs.Distant = e.Distant
 	}
 	return cs
 }
