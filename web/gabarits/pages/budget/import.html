@@ -33,7 +33,7 @@
 <form class="carte bloc" method="post" action="/budget/import?compte={{.Compte}}" enctype="multipart/form-data">
   {{template "jeton" $c.CSRF}}
   {{if .Erreur}}<p class="message-erreur" role="alert">{{.Erreur}}</p>{{end}}
-  <label>Fichier du relevé (.csv)<input type="file" name="fichier" accept=".csv,.txt,text/csv" required></label>
+  <label class="champ"><span>Fichier du relevé (.csv)</span><input type="file" name="fichier" accept=".csv,.txt,text/csv" required></label>
   <div class="boutons"><button class="bouton">Lire le relevé</button></div>
   <ul class="aide">
     <li>Sur le site de la banque : « Mes comptes » › « Télécharger » ou « Exporter » › format CSV (ou « tableur »).</li>

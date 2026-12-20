@@ -22,8 +22,8 @@
   {{template "jeton" $c.CSRF}}
   <h2>＋ Ajouter un agenda</h2>
   {{if .Erreur}}<p class="message-erreur" role="alert">{{.Erreur}}</p>{{end}}
-  <label>Nom<input name="nom" value="{{.Nom}}" maxlength="60" placeholder="École, Foot, Vacances scolaires…" required></label>
-  <label>Lien de l'agenda (.ics)<input name="url" value="{{.Lien}}" type="url" inputmode="url" placeholder="https://… ou webcal://…" required></label>
+  <label class="champ"><span>Nom</span><input name="nom" value="{{.Nom}}" maxlength="60" placeholder="École, Foot, Vacances scolaires…" required></label>
+  <label class="champ"><span>Lien de l'agenda (.ics)</span><input name="url" value="{{.Lien}}" type="url" inputmode="url" placeholder="https://… ou webcal://…" required></label>
   <div class="boutons"><button class="bouton">Ajouter</button></div>
   <ul class="aide">
     <li>Le lien se trouve souvent sous « S'abonner », « Exporter » ou « iCal » sur le site de l'école ou du club.</li>
