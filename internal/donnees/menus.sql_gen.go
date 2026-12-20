@@ -91,7 +91,8 @@ INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_par, cree_le
 VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (famille_id, jour, moment) DO UPDATE SET
   nom = excluded.nom, ingredients = excluded.ingredients,
-  dans_courses = CASE WHEN repas.ingredients = excluded.ingredients THEN repas.dans_courses ELSE 0 END
+  dans_courses = CASE WHEN repas.ingredients = excluded.ingredients THEN repas.dans_courses ELSE 0 END,
+  envoyes = CASE WHEN repas.nom <> excluded.nom AND repas.ingredients <> excluded.ingredients THEN '' ELSE repas.envoyes END
 RETURNING id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes
 `
 
@@ -105,6 +106,9 @@ type EnregistrerRepasParams struct {
 	CreeLe      int64
 }
 
+// Un autre plat (nom et ingredients changes) : ce qui avait ete envoye aux
+// courses pour l'ancien ne compte plus (les tomates de la ratatouille sont
+// envoyees meme si celles des pates l'avaient ete).
 func (q *Queries) EnregistrerRepas(ctx context.Context, arg EnregistrerRepasParams) (Repas, error) {
 	row := q.db.QueryRowContext(ctx, enregistrerRepas,
 		arg.FamilleID,

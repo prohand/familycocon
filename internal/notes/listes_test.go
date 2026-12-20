@@ -513,3 +513,30 @@ func TestOrdreElements(t *testing.T) {
 		t.Fatalf("texte touché par un ordre refusé : %q", got)
 	}
 }
+
+// Cocher change la note : le bloc de la liste donne sa nouvelle version (le
+// formulaire « Modifier… » est relu avec, voir app.js), et un envoi avec
+// cette version passe (pas de faux « quelqu'un vient de modifier »).
+func TestVersionApresCoche(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/notes/nouvelle")
+	_, page := marie.Post("/notes", map[string]string{"titre": "Valise", "texte": "[ ] pulls\n[ ] maillot"})
+	id := essai.Trouver(t, page, `action="/notes/(\d+)/element"`)
+	_, page = marie.Get("/notes/" + id)
+	avant := essai.Trouver(t, page, `name="version" value="(\d+)"`)
+	marie.Htmx = true
+	_, bloc := marie.Post("/notes/"+id+"/cocher", map[string]string{"ligne": "0", "cochee": "1"})
+	marie.Htmx = false
+	v := essai.Trouver(t, bloc, `data-version="(\d+)"`)
+	if v == avant {
+		t.Fatalf("version inchangée après la coche : %s", v)
+	}
+	_, page = marie.Get("/notes/" + id)
+	if got := essai.Trouver(t, page, `name="version" value="(\d+)"`); got != v {
+		t.Fatalf("version de la page %s, du bloc %s", got, v)
+	}
+	if code, p := marie.Post("/notes/"+id, map[string]string{"titre": "Valise", "texte": "[x] pulls\n[ ] maillot\n[ ] crème", "version": v}); code != 200 || strings.Contains(p, "vient de modifier") {
+		t.Fatalf("enregistrement après la coche : %d", code)
+	}
+}

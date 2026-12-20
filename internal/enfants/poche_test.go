@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"familycocon/internal/essai"
 )
@@ -60,5 +61,54 @@ func TestArgentDePoche(t *testing.T) {
 	}
 	if code, _ := marie.Post("/enfants/poche/"+idTom+"/regle", map[string]string{"montant": "3", "frequence": "jour", "depuis": auj}); code != 400 {
 		t.Fatalf("fréquence inconnue : %d", code)
+	}
+	// Le parent change le montant sans toucher à la date proposée : pas de
+	// second versement aujourd'hui (avant : 4 € versés en plus).
+	_, page = marie.Get("/enfants/enfant/" + idTom)
+	if strings.Contains(page, `name="depuis" value="`+auj+`"`) {
+		t.Fatal("date proposée = aujourd'hui alors que le versement est fait")
+	}
+	if code, _ := marie.Post("/enfants/poche/"+idTom+"/regle", map[string]string{"montant": "4", "frequence": "semaine", "depuis": auj}); code != 200 {
+		t.Fatalf("règle modifiée : %d", code)
+	}
+	if _, page = tom.Get("/enfants"); strings.Count(page, "Argent de poche de la semaine") != 1 {
+		t.Fatal("versement refait après la modification de la règle")
+	}
+	// Hier : refusé.
+	hier := essai.Maintenant().AddDate(0, 0, -1).Format("2006-01-02")
+	if code, _ := marie.Post("/enfants/poche/"+idTom+"/regle", map[string]string{"montant": "3", "frequence": "semaine", "depuis": hier}); code != 400 {
+		t.Fatalf("premier versement hier accepté : %d", code)
+	}
+}
+
+// Versements comptés depuis le premier : le 31 reste au 31 (ou au dernier
+// jour du mois), sans glisser au 28 après février.
+func TestVersementsDus(t *testing.T) {
+	depuis := time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)
+	dus, prochain := versementsDus(depuis, parMois, "", "2027-05-01")
+	if strings.Join(dus, " ") != "2027-01-31 2027-02-28 2027-03-31 2027-04-30" || prochain != "2027-05-31" {
+		t.Fatalf("%v, prochain %s", dus, prochain)
+	}
+	dus, _ = versementsDus(depuis, parMois, "2027-03-31", "2027-05-01")
+	if strings.Join(dus, " ") != "2027-04-30" {
+		t.Fatalf("après le dernier versé : %v", dus)
+	}
+	dus, prochain = versementsDus(depuis, parSemaine, "2027-01-31", "2027-02-14")
+	if strings.Join(dus, " ") != "2027-02-07 2027-02-14" || prochain != "2027-02-21" {
+		t.Fatalf("semaine : %v, %s", dus, prochain)
+	}
+}
+
+// Page « Ajouter » : « Une mission pour un enfant » est réservée aux
+// parents ; un enfant ne la voit pas (avant : lien vers une page 403).
+func TestAjouterMissionCacheeAuxEnfants(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	if _, page := marie.Get("/ajouter"); !strings.Contains(page, `href="/enfants/missions/nouvelle"`) {
+		t.Fatal("action absente pour un parent")
+	}
+	if _, page := lea.Get("/ajouter"); strings.Contains(page, `href="/enfants/missions/nouvelle"`) {
+		t.Fatal("action montrée à un enfant")
 	}
 }

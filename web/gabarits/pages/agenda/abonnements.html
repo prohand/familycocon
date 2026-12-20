@@ -17,7 +17,10 @@
   {{- end}}
 </section>
 {{end}}
-{{if not .Plein}}
+{{if .Plein}}
+{{/* Plus de place : le formulaire est caché, son erreur est dite ici. */}}
+<p class="{{if .Erreur}}message-erreur {{else}}aide {{end}}bloc"{{if .Erreur}} role="alert"{{end}}>{{with .Erreur}}{{.}} {{end}}Retirez un agenda pour en ajouter un autre.</p>
+{{else}}
 <form class="carte bloc" method="post" action="/agenda/abonnements">
   {{template "jeton" $c.CSRF}}
   <h2>＋ Ajouter un agenda</h2>

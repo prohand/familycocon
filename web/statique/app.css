@@ -231,7 +231,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   height: 64px;
 }
 .entete .logo { width: 38px; height: 38px; flex: none; }
-.entete .famille { font-size: var(--t-tres-grand); font-weight: 800; }
+.entete .famille { font-size: var(--t-tres-grand); font-weight: 800;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entete .famille small {
   display: block;
   font-size: var(--t-mini);
@@ -241,6 +242,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .membres { margin-left: auto; display: flex; }
 .loupe + .membres { margin-left: 0; }
 .membres .avatar + .avatar { margin-left: -8px; }
+/* Petit écran : 4 visages au plus dans l'en-tête, le nom de famille garde sa place. */
+@media (max-width: 420px) { .membres .avatar:nth-child(n+5) { display: none; } }
 
 .avatar {
   --c: var(--membre-1);
@@ -619,8 +622,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   content: "";
   width: 7px;
   height: 13px;
-  border-right: 3px solid #fff;
-  border-bottom: 3px solid #fff;
+  border-right: 3px solid var(--carte);
+  border-bottom: 3px solid var(--carte);
   transform: rotate(45deg) scale(0);
   margin-top: -3px;
   transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
@@ -802,6 +805,9 @@ input[type=datetime-local]::-webkit-date-and-time-value { text-align: left; marg
 .rangee { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
 .rangee > .champ { flex: 1 1 160px; margin: 6px 0; min-width: 0; }
 .boutons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+/* Boutons-liens centrés sur plusieurs lignes (bas de l'agenda) : sans flex,
+   deux liens .bouton passés à la ligne se chevauchaient sur téléphone. */
+.boutons.centre-boutons { justify-content: center; gap: 8px; }
 .bouton.secondaire { background: var(--fond); color: var(--texte); border: 1.5px solid color-mix(in srgb, var(--bordure-forte) 50%, var(--bordure)); }
 .bouton.secondaire:hover { background: var(--bordure); }
 .bouton.danger { background: transparent; color: var(--rouge); border: 1.5px solid currentColor; }
@@ -1154,7 +1160,7 @@ button.coche:hover { border-color: var(--taches-t); }
 }
 .case:hover { background: var(--fond); }
 .case .num { font-weight: 800; font-size: var(--t-moyen); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; }
-.case.aujourdhui .num { background: var(--agenda-t); color: #fff; }
+.case.aujourdhui .num { background: var(--agenda-t); color: var(--carte); }
 .case.hors-mois { opacity: .35; }
 .case.choisie { background: var(--agenda); }
 /* Téléphone : un point coloré par événement ; PC : le titre. */
@@ -1436,7 +1442,7 @@ progress.progres.enfants::-moz-progress-bar { background: linear-gradient(90deg,
 .gros-bouton {
   margin-top: 6px; border: 0; cursor: pointer;
   padding: 12px 18px; border-radius: 999px;
-  background: var(--enfants-t); color: #fff;
+  background: var(--enfants-t); color: var(--carte);
   font-weight: 900; font-size: var(--t-normal);
   box-shadow: 0 6px 0 color-mix(in srgb, var(--enfants-t) 70%, #000);
   transition: transform .1s, box-shadow .1s;
@@ -2182,7 +2188,7 @@ details.partie[open] { padding-bottom: 16px; }
    compte commun / mon budget). Remplace deux ou trois lignes de pilules. */
 .segments { display: flex; gap: 2px; padding: 3px; margin: 4px 0 10px; border-radius: 999px;
   background: var(--carte); border: 1.5px solid var(--bordure); }
-.segments a { flex: 1 1 0; min-width: 0; min-height: 38px; display: grid; place-items: center; padding: 4px 6px;
+.segments a { flex: 1 1 0; min-width: 0; min-height: 38px; display: block; line-height: 30px; padding: 4px 6px;
   border-radius: 999px; font-weight: 800; font-size: var(--t-petit); color: var(--texte-doux); text-align: center;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .segments a.etroit { flex: 0 0 46px; }
@@ -2196,7 +2202,7 @@ details.partie[open] { padding-bottom: 16px; }
 
 /* Hors ligne, glisser-déposer (11/12/2026) */
 /* Courses cochées sans réseau : la bande « Hors ligne : 3 changements à envoyer ». */
-.bande-hors-ligne { position: sticky; top: 0; z-index: 5; margin: 0 0 10px; padding: 8px 14px; border-radius: var(--rayon-petit);
+.bande-hors-ligne { position: sticky; top: 64px; z-index: 5; margin: 0 0 10px; padding: 8px 14px; border-radius: var(--rayon-petit);
   background: var(--corail-doux); color: var(--texte); font-weight: 800; font-size: var(--t-moyen); text-align: center; }
 /* Poignée ⠿ (44 px) : seul endroit qui lance un glisser ; ailleurs le doigt fait défiler la page. */
 .poignee { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;

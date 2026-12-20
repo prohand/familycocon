@@ -547,7 +547,7 @@ var errDejaFaite = errors.New("échéance déjà notée")
 func (s *Suivi) ajouterCarnet(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	objet, _ := strconv.ParseInt(r.PathValue("objet"), 10, 64)
 	o, ok := s.cible(r, c, r.PathValue("module"), objet)
-	if !ok {
+	if !ok || o.SansCarnet {
 		s.a.Echec(w, r, http.StatusNotFound, "Introuvable.")
 		return
 	}
@@ -642,6 +642,11 @@ func (s *Suivi) faite(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		}
 		if err != nil || n != 1 {
 			return errors.Join(err, errDejaFaite)
+		}
+		if o.SansCarnet {
+			// Papiers : pas de carnet (une ligne écrite ici ne se verrait
+			// nulle part, ni coût ni note).
+			return nil
 		}
 		_, err = s.ecrireCarnet(ctx, q, c, o, e.ObjetID, x)
 		return err

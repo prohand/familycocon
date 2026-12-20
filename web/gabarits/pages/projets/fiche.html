@@ -38,7 +38,7 @@
       </form>
     </details>
     {{if .Membre}}{{template "avatar-petit" .Membre}}{{end}}
-    {{if $c.EstParent}}<form method="post" action="/projets/etapes/{{.ID}}/supprimer" hx-confirm="Supprimer cette étape ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer">🗑️</button></form>{{end}}
+    {{if $d.PeutSupprimer}}<form method="post" action="/projets/etapes/{{.ID}}/supprimer" hx-confirm="Supprimer cette étape ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer">🗑️</button></form>{{end}}
   </div>
   {{- else}}
   <p class="aide">Découpez le projet en petites étapes : réserver, acheter, appeler…</p>
@@ -80,7 +80,7 @@
     {{template "jeton" $c.CSRF}}<input type="hidden" name="termine" value="{{if .P.TermineLe}}0{{else}}1{{end}}">
     <button class="bouton secondaire">{{if .P.TermineLe}}↩️ Rouvrir{{else}}🎉 Terminer le projet{{end}}</button>
   </form>
-  {{if $c.EstParent}}
+  {{if .PeutSupprimer}}
   <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes et ses dépenses ?">
     {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
   </form>

@@ -14,7 +14,7 @@
     {{- range $i, $o := .Ops}}
     <div class="ligne{{if .Deja}} deja{{end}}">
       <input type="hidden" name="jour" value="{{.Jour}}"><input type="hidden" name="sens" value="{{.Sens}}">
-      <input type="hidden" name="montant" value="{{.Montant}}"><input type="hidden" name="libelle" value="{{.Libelle}}">
+      <input type="hidden" name="montant" value="{{.Montant}}"><input type="hidden" name="libelle" value="{{.Libelle}}"><input type="hidden" name="avant" value="{{.Avant}}">
       <input type="checkbox" name="garder" value="{{$i}}" aria-label="Importer « {{.Libelle}} »"{{if not .Deja}} checked{{end}}>
       <span class="heure">{{slice .Jour 8 10}}/{{slice .Jour 5 7}}<small>{{slice .Jour 0 4}}</small></span>
       <span class="quoi">{{if .Libelle}}{{.Libelle}}{{else}}(sans libellé){{end}}

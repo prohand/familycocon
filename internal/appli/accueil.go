@@ -44,6 +44,10 @@ type Ajout struct {
 	Emoji  string
 	Texte  string
 	URL    string
+	// Parents : action réservée aux parents dans un module ouvert aux
+	// enfants (« Une mission pour un enfant ») : cachée aux enfants (avant :
+	// montrée, puis « Réservé aux parents »).
+	Parents bool
 }
 
 // AjouterResume : le module fournit le résumé de sa tuile.
@@ -89,6 +93,9 @@ type donneesAccueil struct {
 	// Réglages du membre (« Mon accueil ») : blocs du jour au-dessus des
 	// tuiles ; tuiles compactes (3 par ligne, sans résumé).
 	JourHaut, Compact bool
+	// Au moins un module activé (toutes ses tuiles masquées, le membre garde
+	// les blocs du jour et le lien « Organiser l'accueil »).
+	Modules bool
 }
 
 func (a *App) routesAccueil() {
@@ -110,7 +117,9 @@ func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	}
 	// Dans l'ordre choisi par le membre (« Mon accueil »), sans ceux qu'il
 	// a masqués.
-	for _, m := range ModulesAccueil(c) {
+	modules := ModulesAccueil(c)
+	d.Modules = len(modules) > 0
+	for _, m := range modules {
 		if m.Masque {
 			continue
 		}
@@ -163,7 +172,7 @@ func (a *App) pageAjouter(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	var actions []Ajout
 	for _, aj := range a.ajouts {
 		m, ok := ModuleParCle(aj.Module)
-		if ok && c.Actif(aj.Module) && (!m.Parents || c.EstParent()) {
+		if ok && c.Actif(aj.Module) && (!m.Parents || c.EstParent()) && (!aj.Parents || c.EstParent()) {
 			actions = append(actions, aj)
 		}
 	}

@@ -11,7 +11,7 @@
     <legend>Pour qui ?{{if .Nouvelle}} <small>(un ou plusieurs)</small>{{end}}</legend>
     <div class="choix-membres">
       {{- range .Enfants}}
-      <label><input type="{{if $.Donnees.Nouvelle}}checkbox{{else}}radio{{end}}" name="enfant" value="{{.ID}}"{{if eq .ID $.Donnees.Mission.EnfantID}} checked{{end}}{{if not $.Donnees.Nouvelle}} required{{end}}>
+      <label><input type="{{if $.Donnees.Nouvelle}}checkbox{{else}}radio{{end}}" name="enfant" value="{{.ID}}"{{if or (eq .ID $.Donnees.Mission.EnfantID) (and $.Donnees.Nouvelle (eq (len $.Donnees.Enfants) 1))}} checked{{end}}{{if not $.Donnees.Nouvelle}} required{{end}}>
         <span class="pastille c{{.Couleur}}">{{.Nom}}</span></label>
       {{- end}}
     </div>

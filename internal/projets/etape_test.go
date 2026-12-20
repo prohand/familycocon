@@ -60,6 +60,20 @@ func TestModifierEtape(t *testing.T) {
 	if code, page := lea.Post("/projets/etapes/"+etapePrivee+"/modifier", map[string]string{"texte": "Trouver de belles planches"}); code != 200 || !strings.Contains(page, "Trouver de belles planches") {
 		t.Fatalf("propriétaire : %d", code)
 	}
+	// Personne d'autre ne voit son projet privé : Léa peut en supprimer une
+	// étape et le projet (avant : réservé aux parents, il restait pour toujours).
+	if _, page := lea.Get("/projets/" + prive); !strings.Contains(page, `action="/projets/`+prive+`/supprimer"`) {
+		t.Fatal("bouton Supprimer absent du projet privé de Léa")
+	}
+	if code, _ := lea.Post("/projets/etapes/"+etapePrivee+"/supprimer", nil); code != 200 {
+		t.Fatalf("étape du projet privé : %d", code)
+	}
+	if code, _ := lea.Post("/projets/"+prive+"/supprimer", nil); code != 200 {
+		t.Fatalf("projet privé : %d", code)
+	}
+	if code, _ := lea.Get("/projets/" + prive); code != http.StatusNotFound {
+		t.Fatalf("projet privé toujours là : %d", code)
+	}
 }
 
 // Glisser-déposer : POST /projets/{id}/etapes/ordre (id des étapes dans le

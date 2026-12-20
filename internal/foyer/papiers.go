@@ -75,6 +75,13 @@ func (m *Module) brancherPapiers() {
 	a.Route("POST /papiers/{id}", modPapiers, appli.Parent, m.enregistrerPapier)
 	a.Route("POST /papiers/{id}/supprimer", modPapiers, appli.Parent, m.supprimerPapier)
 	a.AjouterRecherche(modPapiers, m.chercherPapiers)
+	// Un membre qui quitte la famille : ses papiers restent, avec son prénom
+	// écrit à la main (il n'est plus trouvé parmi les membres actifs).
+	// (Le membre est déjà désactivé ici : son prénom est lu par la requête.)
+	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		return q.LibererPapiersMembre(ctx, donnees.LibererPapiersMembreParams{FamilleID: famille,
+			MembreID: sql.NullInt64{Int64: membre, Valid: true}})
+	})
 
 	m.s.Enregistrer(suivi.Objet{
 		Module: modPapiers, Emoji: "🛂", SansCarnet: true,
@@ -254,6 +261,7 @@ func (m *Module) enregistrerPapier(w http.ResponseWriter, r *http.Request, c *ap
 		return
 	}
 	id := idDe(r)
+	var ancien donnees.Papier
 	if r.PathValue("id") == "" {
 		if n, err := m.a.Q.CompterPapiers(ctx, c.Famille.ID); err != nil {
 			m.a.ErreurInterne(w, r, err)
@@ -262,9 +270,11 @@ func (m *Module) enregistrerPapier(w http.ResponseWriter, r *http.Request, c *ap
 			m.a.Echec(w, r, http.StatusBadRequest, "Trop de papiers (300 au plus).")
 			return
 		}
-	} else if _, ok := m.papier(r, c); !ok {
+	} else if x, ok := m.papier(r, c); !ok {
 		m.a.Echec(w, r, http.StatusNotFound, "Papier introuvable.")
 		return
+	} else {
+		ancien = x
 	}
 	// Le papier et ses deux échéances changent ensemble.
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
@@ -278,6 +288,11 @@ func (m *Module) enregistrerPapier(w http.ResponseWriter, r *http.Request, c *ap
 		} else if err := q.ModifierPapier(ctx, donnees.ModifierPapierParams{MembreID: membre, Titulaire: titulaire, Genre: genre, Numero: numero,
 			Fin: fin, AvanceMois: avance, Rangement: rangement, Notes: notes, ID: id, FamilleID: c.Famille.ID}); err != nil {
 			return err
+		} else if ancien.Fin == fin && ancien.AvanceMois == avance {
+			// Même date de fin, même délai : les échéances restent comme
+			// elles sont (« C'est fait » ou un report ne sont pas perdus
+			// quand on corrige le numéro ou le rangement).
+			return nil
 		}
 		return echeancesPapier(ctx, q, c, id, fin, avance)
 	})

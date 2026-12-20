@@ -166,3 +166,18 @@ func TestPasserTour(t *testing.T) {
 		t.Fatalf("passer sans tour : %d", code)
 	}
 }
+
+// Ajout rapide avec le filtre « 🔒 Privées » : la tâche est privée (elle
+// reste dans la liste affichée et Léa ne la voit pas).
+func TestAjoutRapidePrivee(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	marie.Get("/taches")
+	if code, p := marie.Post("/taches/rapide", map[string]string{"titre": "Cadeau de Léa", "voir": "privees"}); code != 200 || !strings.Contains(p, "Cadeau de Léa") {
+		t.Fatalf("ajout rapide privé : %d\n%s", code, p)
+	}
+	if _, p := lea.Get("/taches"); strings.Contains(p, "Cadeau de Léa") {
+		t.Fatal("tâche privée vue par Léa")
+	}
+}

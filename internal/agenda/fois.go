@@ -146,6 +146,9 @@ func preparerFois(e donnees.Evenement, lieu *time.Location, cle string, lignes [
 	}
 	f := fois{evt: e, debut: d[0], fin: d[1]}
 	for _, x := range lignes {
+		if x.Jour == cle && x.Modifiee == 0 {
+			return nil // fois annulée : à rétablir d'abord
+		}
 		if x.Jour == cle && x.Modifiee == 1 {
 			f, _ = foisModifiee(e, lieu, ligneModifiee{Jour: x.Jour, NouveauDebut: x.NouveauDebut, NouveauFin: x.NouveauFin,
 				NouvelleJournee: x.NouvelleJournee, NouveauTitre: x.NouveauTitre, NouveauLieu: x.NouveauLieu})
@@ -194,6 +197,24 @@ func (m *Module) modifierFois(w http.ResponseWriter, r *http.Request, c *appli.C
 	if !ok {
 		m.a.Echec(w, r, http.StatusBadRequest, "L'événement n'a pas lieu ce jour-là.")
 		return
+	}
+	// Une fois annulée n'est pas modifiée en douce (elle aurait été
+	// rétablie sans le dire) ; une fois déjà modifiée peut l'être encore,
+	// même au plafond (la ligne est remplacée, pas ajoutée).
+	existantes, err := m.a.Q.ExceptionsEvenement(ctx, e.ID)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	deja := false
+	for _, x := range existantes {
+		if x.Jour == cle {
+			if x.Modifiee == 0 {
+				m.a.Echec(w, r, http.StatusBadRequest, "Cette fois est annulée : rétablissez-la d'abord.")
+				return
+			}
+			deja = true
+		}
 	}
 	titre, lieu := strings.TrimSpace(f.Get("titre")), strings.TrimSpace(f.Get("lieu"))
 	if n := utf8.RuneCountInString(titre); n < 1 || n > 80 {
@@ -252,7 +273,7 @@ func (m *Module) modifierFois(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Rediriger(w, r, "/agenda?date="+cle)
 		return
 	}
-	if n, err := m.a.Q.CompterExceptions(ctx, e.ID); err != nil || n >= exceptionsMax {
+	if !deja && len(existantes) >= exceptionsMax {
 		m.a.Echec(w, r, http.StatusBadRequest, "Trop de fois annulées ou modifiées pour cet événement.")
 		return
 	}

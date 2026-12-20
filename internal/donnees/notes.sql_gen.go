@@ -539,22 +539,27 @@ func (q *Queries) NoteParID(ctx context.Context, arg NoteParIDParams) (Note, err
 }
 
 const notesARappeler = `-- name: NotesARappeler :many
-SELECT n.id, n.famille_id, n.auteur_id, n.titre, n.texte, n.privee, n.rappel_le, CAST((n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee FROM notes n
-WHERE rappel_le > 0 AND rappel_envoye = 0 AND rappel_le <= ?1 ORDER BY rappel_le LIMIT 200
+SELECT n.id, n.famille_id, n.auteur_id, n.titre, n.texte, n.privee, n.rappel_le, CAST((n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee,
+  CAST(instr(',' || f.modules || ',', ',notes,') > 0 AS INTEGER) AS module_actif
+FROM notes n JOIN familles f ON f.id = n.famille_id
+WHERE n.rappel_le > 0 AND n.rappel_envoye = 0 AND n.rappel_le <= ?1 ORDER BY n.rappel_le LIMIT 200
 `
 
 type NotesARappelerRow struct {
-	ID        int64
-	FamilleID int64
-	AuteurID  sql.NullInt64
-	Titre     string
-	Texte     string
-	Privee    int64
-	RappelLe  int64
-	Cachee    int64
+	ID          int64
+	FamilleID   int64
+	AuteurID    sql.NullInt64
+	Titre       string
+	Texte       string
+	Privee      int64
+	RappelLe    int64
+	Cachee      int64
+	ModuleActif int64
 }
 
 // Rappels arrives a echeance (toutes les familles).
+// module_actif = 0 : le module Notes est retire de la famille (rappel marque
+// envoye sans partir, comme pour les taches).
 func (q *Queries) NotesARappeler(ctx context.Context, maintenant int64) ([]NotesARappelerRow, error) {
 	rows, err := q.db.QueryContext(ctx, notesARappeler, maintenant)
 	if err != nil {
@@ -573,6 +578,7 @@ func (q *Queries) NotesARappeler(ctx context.Context, maintenant int64) ([]Notes
 			&i.Privee,
 			&i.RappelLe,
 			&i.Cachee,
+			&i.ModuleActif,
 		); err != nil {
 			return nil, err
 		}

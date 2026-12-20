@@ -51,15 +51,34 @@ type VuePoche struct {
 	Lignes     []donnees.Poche
 	Regle      *donnees.PocheRegle // versement automatique (nil : aucun)
 	Aujourdhui string
+	Prochain   string // jour proposé pour « Premier versement » (le prochain dû)
 }
 
-// prochainVersement : le jour du versement qui suit « jour » (une semaine
-// ou un mois plus tard).
-func prochainVersement(jour time.Time, frequence string) time.Time {
+// jourVersement : le k-ième versement (k = 0 : le premier, le jour
+// « depuis »). Compté depuis le premier, pas depuis le précédent : un
+// versement du 31 reste au 31 (ou au dernier jour des mois plus courts),
+// sans glisser au 28 après février.
+func jourVersement(depuis time.Time, frequence string, k int) time.Time {
 	if frequence == parMois {
-		return suivi.AjouterMois(jour, 1)
+		return suivi.AjouterMois(depuis, k)
 	}
-	return jour.AddDate(0, 0, 7)
+	return depuis.AddDate(0, 0, 7*k)
+}
+
+// versementsDus : les jours de versement après « dernier » (exclu, déjà
+// versé) jusqu'à « auj » (compris), et le jour du versement suivant.
+// Les dates sont au format 2006-01-02 (comparées comme des textes).
+func versementsDus(depuis time.Time, frequence, dernier, auj string) (dus []string, prochain string) {
+	for k := 0; k < 100_000; k++ {
+		j := jourVersement(depuis, frequence, k).Format("2006-01-02")
+		if j > auj {
+			return dus, j
+		}
+		if j > dernier {
+			dus = append(dus, j)
+		}
+	}
+	return dus, ""
 }
 
 // verser : fait les versements automatiques en retard de cet enfant (dans
@@ -75,37 +94,29 @@ func (m *Module) verser(ctx context.Context, c *appli.Contexte, enfant int64) er
 		if err != nil {
 			return err
 		}
-		jour, err := time.Parse("2006-01-02", r.Depuis)
+		depuis, err := time.Parse("2006-01-02", r.Depuis)
 		if err != nil {
 			return nil
 		}
-		if d, err := time.Parse("2006-01-02", r.Dernier); err == nil {
-			jour = prochainVersement(d, r.Frequence)
+		dus, _ := versementsDus(depuis, r.Frequence, r.Dernier, auj)
+		if len(dus) == 0 {
+			return nil
 		}
-		dernier := ""
-		for n := 0; jour.Format("2006-01-02") <= auj; n++ {
-			if n >= rattrapageMax {
-				// Très en retard (appli pas ouverte depuis longtemps) : on
-				// saute au dernier versement dû, sans tout verser.
-				for !(prochainVersement(jour, r.Frequence).Format("2006-01-02") > auj) {
-					jour = prochainVersement(jour, r.Frequence)
-				}
-				dernier = jour.Format("2006-01-02")
-				break
-			}
-			libelle := "Argent de poche de la semaine"
-			if r.Frequence == parMois {
-				libelle = "Argent de poche du mois"
-			}
-			if _, err := q.AjouterPoche(ctx, donnees.AjouterPocheParams{FamilleID: c.Famille.ID, EnfantID: enfant, Jour: jour.Format("2006-01-02"),
+		// Très en retard (appli pas ouverte depuis longtemps) : les
+		// rattrapageMax derniers versements seulement.
+		dernier := dus[len(dus)-1]
+		if len(dus) > rattrapageMax {
+			dus = dus[len(dus)-rattrapageMax:]
+		}
+		libelle := "Argent de poche de la semaine"
+		if r.Frequence == parMois {
+			libelle = "Argent de poche du mois"
+		}
+		for _, jour := range dus {
+			if _, err := q.AjouterPoche(ctx, donnees.AjouterPocheParams{FamilleID: c.Famille.ID, EnfantID: enfant, Jour: jour,
 				Montant: r.Montant, Libelle: libelle, Auto: 1, CreeLe: time.Now().Unix()}); err != nil {
 				return err
 			}
-			dernier = jour.Format("2006-01-02")
-			jour = prochainVersement(jour, r.Frequence)
-		}
-		if dernier == "" {
-			return nil
 		}
 		return q.NoterReglePoche(ctx, donnees.NoterReglePocheParams{Dernier: dernier, EnfantID: enfant, FamilleID: c.Famille.ID})
 	})
@@ -116,7 +127,8 @@ func (m *Module) vuePoche(ctx context.Context, c *appli.Contexte, enfant int64) 
 	if err := m.verser(ctx, c, enfant); err != nil {
 		return nil, err
 	}
-	v := &VuePoche{Devise: c.Famille.Devise, Aujourdhui: c.Maintenant().Format("2006-01-02")}
+	auj := c.Maintenant().Format("2006-01-02")
+	v := &VuePoche{Devise: c.Famille.Devise, Aujourdhui: auj, Prochain: auj}
 	var err error
 	if v.Solde, err = m.a.Q.SoldePoche(ctx, donnees.SoldePocheParams{FamilleID: c.Famille.ID, EnfantID: enfant}); err != nil {
 		return nil, err
@@ -128,6 +140,13 @@ func (m *Module) vuePoche(ctx context.Context, c *appli.Contexte, enfant int64) 
 	switch {
 	case err == nil:
 		v.Regle = &r
+		// Règle déjà là : le formulaire propose le prochain versement (pas
+		// aujourd'hui, déjà versé : changer le montant ne repaie pas).
+		if depuis, err := time.Parse("2006-01-02", r.Depuis); err == nil {
+			if _, p := versementsDus(depuis, r.Frequence, r.Dernier, auj); p != "" {
+				v.Prochain = p
+			}
+		}
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, err
 	}
@@ -245,7 +264,9 @@ func (m *Module) reglePoche(w http.ResponseWriter, r *http.Request, c *appli.Con
 	}
 	depuis := r.PostFormValue("depuis")
 	t, err := time.Parse("2006-01-02", depuis)
-	if err != nil || t.Before(c.Maintenant().AddDate(0, 0, -1)) || t.After(c.Maintenant().AddDate(1, 0, 0)) {
+	// Comparé au jour de la famille (pas à l'instant : « hier » passait
+	// entre minuit et 1 h).
+	if err != nil || depuis < c.Maintenant().Format("2006-01-02") || t.After(c.Maintenant().AddDate(1, 0, 0)) {
 		m.a.Echec(w, r, http.StatusBadRequest, "Premier versement : aujourd'hui ou plus tard (un an au plus).")
 		return
 	}

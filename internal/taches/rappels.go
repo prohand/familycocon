@@ -40,6 +40,11 @@ const (
 func lireRappel(heure, date string, regle repetition.Regle) (string, string, string) {
 	heure, date = strings.TrimSpace(heure), strings.TrimSpace(date)
 	if heure == "" {
+		// Une date sans heure (tâche « une fois ») était perdue sans rien
+		// dire : la tâche restait due tout de suite.
+		if date != "" && !regle.Repete() {
+			return "", "", "Choisissez aussi l'heure du rappel (ou videz la date)."
+		}
 		return "", "", ""
 	}
 	if utf8.RuneCountInString(heure) > 5 {

@@ -92,24 +92,15 @@ func AjouterProduitsDans(ctx context.Context, q *donnees.Queries, c *appli.Conte
 			return 0, err
 		}
 	}
-	deja, err := q.CompterProduitsListe(ctx, liste.ID)
-	if err != nil {
-		return 0, err
-	}
-	n, lignes := 0, deja // lignes : produits sur la liste (un produit déjà là n'en ajoute pas)
+	n := 0
 	for _, s := range saisies {
 		if !SaisieValide(s) {
 			continue
 		}
-		if lignes >= produitsMax {
-			return n, ErrListePleine
-		}
-		_, complete, err := ajouterProduit(ctx, q, c, liste.ID, s, "")
-		if err != nil {
+		// Liste pleine : vérifié par ajouterProduit (un produit déjà là
+		// passe quand même).
+		if _, _, err := ajouterProduit(ctx, q, c, liste.ID, s, ""); err != nil {
 			return n, err
-		}
-		if !complete {
-			lignes++
 		}
 		n++
 	}
@@ -377,6 +368,11 @@ func ajouterProduit(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 		p, err = q.ProduitParID(ctx, donnees.ProduitParIDParams{ID: x.ID, FamilleID: c.Famille.ID})
 		return p, true, err
 	}
+	// Liste pleine : vérifié ici, après la recherche du même produit (un
+	// produit déjà sur la liste ne fait pas de ligne de plus : accepté).
+	if int64(len(existants)) >= produitsMax {
+		return donnees.Produit{}, false, ErrListePleine
+	}
 	rayon, emoji := Deviner(nom)
 	connu, err := q.ProduitConnu(ctx, donnees.ProduitConnuParams{FamilleID: c.Famille.ID, Cle: cle})
 	dejaConnu := err == nil
@@ -462,14 +458,7 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	}
 	var p donnees.Produit
 	var deja bool
-	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
-		n, err := q.CompterProduitsListe(r.Context(), liste.ID)
-		if err != nil {
-			return err
-		}
-		if n >= produitsMax {
-			return ErrListePleine
-		}
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) (err error) {
 		p, deja, err = ajouterProduit(r.Context(), q, c, liste.ID, saisie, r.PostFormValue("rayon"))
 		return err
 	})
@@ -591,9 +580,14 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			return err
 		}
 		if vers == nil {
-			return nil
+			// Renommé comme un autre produit de la liste : une seule ligne
+			// (avant : deux lignes « Lait demi-écrémé »).
+			if Cle(nom) != Cle(p.Nom) {
+				fusionne, _, err = fusionner(ctx, q, p.ID, nom, quantite, p.Pris == 1, p.ListeID)
+			}
+			return err
 		}
-		fusionne, err = deplacer(ctx, q, p.ID, nom, quantite, vers.ID)
+		fusionne, err = deplacer(ctx, q, p.ID, nom, quantite, p.Pris == 1, vers.ID)
 		return err
 	})
 	if errors.Is(err, ErrListePleine) {
@@ -610,6 +604,8 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			texte = "« " + nom + " » était déjà sur « " + vers.Nom + " » : quantités réunies"
 		}
 		appli.Notifier(w, texte, false)
+	} else if fusionne {
+		appli.Notifier(w, "« "+nom+" » était déjà sur la liste : quantités réunies", false)
 	}
 	// Le rayon choisi est retenu pour la prochaine fois (s'il reste de la place).
 	_, errConnu := m.a.Q.ProduitConnu(ctx, donnees.ProduitConnuParams{FamilleID: c.Famille.ID, Cle: Cle(nom)})
@@ -622,28 +618,42 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	m.renvoyerListeDuProduit(w, r, c, p, 0)
 }
 
-// deplacer : le produit id passe dans la liste vers. S'il y est déjà (même
-// nom), il ne fait pas une seconde ligne : la quantité est complétée,
-// comme pour un ajout, et le produit déplacé disparaît (fusionne : vrai).
-func deplacer(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, vers int64) (fusionne bool, err error) {
-	existants, err := q.ProduitsCles(ctx, vers)
+// fusionner : un autre produit du même nom est-il dans la liste « dans » ?
+// Alors pas de seconde ligne : sa quantité est complétée, comme pour un
+// ajout, et le produit id disparaît (fusionne : vrai). Un produit déjà pris
+// (acheté) ne change rien à l'autre ligne (avant : sa quantité s'ajoutait
+// et la ligne restait « à prendre »). n : produits de la liste.
+func fusionner(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, pris bool, dans int64) (fusionne bool, n int, err error) {
+	existants, err := q.ProduitsCles(ctx, dans)
 	if err != nil {
-		return false, err
+		return false, 0, err
 	}
 	for _, x := range existants {
-		if Cle(x.Nom) != Cle(nom) {
+		if x.ID == id || Cle(x.Nom) != Cle(nom) {
 			continue
 		}
-		qte := quantite
-		if x.Pris == 0 {
-			qte = Additionner(x.Quantite, quantite)
+		if !pris {
+			qte := quantite
+			if x.Pris == 0 {
+				qte = Additionner(x.Quantite, quantite)
+			}
+			if err := q.ReprendreProduit(ctx, donnees.ReprendreProduitParams{Quantite: qte, ID: x.ID}); err != nil {
+				return true, len(existants), err
+			}
 		}
-		if err := q.ReprendreProduit(ctx, donnees.ReprendreProduitParams{Quantite: qte, ID: x.ID}); err != nil {
-			return true, err
-		}
-		return true, q.SupprimerProduit(ctx, id)
+		return true, len(existants), q.SupprimerProduit(ctx, id)
 	}
-	if int64(len(existants)) >= produitsMax {
+	return false, len(existants), nil
+}
+
+// deplacer : le produit id passe dans la liste vers (fusionné avec le même
+// produit s'il y est déjà, voir fusionner).
+func deplacer(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, pris bool, vers int64) (fusionne bool, err error) {
+	fusionne, n, err := fusionner(ctx, q, id, nom, quantite, pris, vers)
+	if err != nil || fusionne {
+		return fusionne, err
+	}
+	if int64(n) >= produitsMax {
 		return false, ErrListePleine
 	}
 	return false, q.DeplacerProduit(ctx, donnees.DeplacerProduitParams{ListeID: vers, ID: id})
@@ -700,9 +710,40 @@ func (m *Module) remettre(c *appli.Contexte, produits []donnees.Produit) func(ct
 	famille := c.Famille.ID
 	return func(ctx context.Context) error {
 		return m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			// Produits de chaque liste par clé : un produit rajouté entre-
+			// temps par quelqu'un d'autre n'est pas mis en double.
+			cles := map[int64]map[string]donnees.ProduitsClesRow{}
 			for _, p := range produits {
 				if _, err := q.ListeParID(ctx, donnees.ListeParIDParams{ID: p.ListeID, FamilleID: famille}); err != nil {
 					continue // liste supprimée entre-temps
+				}
+				if cles[p.ListeID] == nil {
+					l, err := q.ProduitsCles(ctx, p.ListeID)
+					if err != nil {
+						return err
+					}
+					cles[p.ListeID] = map[string]donnees.ProduitsClesRow{}
+					for _, x := range l {
+						if _, vu := cles[p.ListeID][Cle(x.Nom)]; !vu {
+							cles[p.ListeID][Cle(x.Nom)] = x
+						}
+					}
+				}
+				if x, ok := cles[p.ListeID][Cle(p.Nom)]; ok {
+					// Déjà revenu sur la liste : un produit à prendre complète
+					// sa quantité (comme un ajout) ; un produit pris ne change rien.
+					if p.Pris == 0 {
+						qte := p.Quantite
+						if x.Pris == 0 {
+							qte = Additionner(x.Quantite, p.Quantite)
+						}
+						if err := q.ReprendreProduit(ctx, donnees.ReprendreProduitParams{Quantite: qte, ID: x.ID}); err != nil {
+							return err
+						}
+						x.Quantite, x.Pris = qte, 0
+						cles[p.ListeID][Cle(p.Nom)] = x
+					}
+					continue
 				}
 				if err := q.RemettreProduit(ctx, donnees.RemettreProduitParams{ListeID: p.ListeID, Nom: p.Nom, Quantite: p.Quantite,
 					Rayon: p.Rayon, Emoji: p.Emoji, AjoutePar: p.AjoutePar, Pris: p.Pris, PrisPar: p.PrisPar, PrisLe: p.PrisLe, CreeLe: p.CreeLe}); err != nil {

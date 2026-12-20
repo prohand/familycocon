@@ -67,6 +67,21 @@ func TestConsommations(t *testing.T) {
 	}
 }
 
+// Un plein noté sans kilométrage (ou un partiel avec un km trop bas) : ses
+// litres comptent pour le plein complet suivant (avant : 4 L/100 au lieu de 8).
+func TestConsommationsSansKm(t *testing.T) {
+	l := consommations([]donnees.PleinsPeriodeObjetRow{
+		{ID: 1, Jour: "2026-01-01", Libelle: "Plein", Km: 10000, Litres: 4000},
+		{ID: 2, Jour: "2026-01-10", Libelle: "Plein", Km: 0, Litres: 4000},
+		{ID: 3, Jour: "2026-01-20", Libelle: "Plein", Km: 11000, Litres: 4000},
+		{ID: 4, Jour: "2026-01-25", Libelle: "Plein partiel", Km: 10500, Litres: 2000},
+		{ID: 5, Jour: "2026-01-30", Libelle: "Plein", Km: 11500, Litres: 2000},
+	})
+	if len(l) != 2 || l[0].id != 3 || virgule(l[0].l100, 1) != "8,0" || l[1].id != 5 || virgule(l[1].l100, 1) != "8,0" {
+		t.Fatalf("%+v", l)
+	}
+}
+
 // Consommation d'ensemble (fiche du véhicule et onglet Chiffres) : pleins
 // complets seulement, un plein partiel en dernier ne compte pas encore.
 // L'ancien calcul de la fiche (tous les litres sauf le premier plein, sur

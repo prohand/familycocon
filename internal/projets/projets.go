@@ -68,12 +68,15 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 	a.Route("GET /projets/{id}/modifier", mod, appli.Membre, m.formulaire)
 	a.Route("POST /projets/{id}", mod, appli.Membre, m.enregistrer)
 	a.Route("POST /projets/{id}/terminer", mod, appli.Membre, m.terminer)
-	a.Route("POST /projets/{id}/supprimer", mod, appli.Parent, m.supprimer)
+	// Supprimer : un parent, ou celui à qui est le projet privé (personne
+	// d'autre ne le voit : sans cela, le projet privé d'un enfant restait
+	// pour toujours).
+	a.Route("POST /projets/{id}/supprimer", mod, appli.Membre, m.supprimer)
 	a.Route("POST /projets/{id}/etapes", mod, appli.Membre, m.ajouterEtape)
 	a.Route("POST /projets/{id}/etapes/ordre", mod, appli.Membre, m.ordreEtapes) // glisser-déposer (app.js)
 	a.Route("POST /projets/etapes/{id}/modifier", mod, appli.Membre, m.modifierEtape)
 	a.Route("POST /projets/etapes/{id}/cocher", mod, appli.Membre, m.cocher)
-	a.Route("POST /projets/etapes/{id}/supprimer", mod, appli.Parent, m.supprimerEtape)
+	a.Route("POST /projets/etapes/{id}/supprimer", mod, appli.Membre, m.supprimerEtape)
 
 	// Dépenses : le carnet commun, sans échéances (les étapes en tiennent lieu).
 	s.Enregistrer(suivi.Objet{
@@ -118,6 +121,11 @@ func idDe(r *http.Request) int64 {
 // visible : projet partagé, ou projet privé de ce membre.
 func visible(c *appli.Contexte, p donnees.Projet) bool {
 	return p.PersoDe == 0 || p.PersoDe == c.Membre.ID
+}
+
+// peutSupprimer : un parent, ou le membre à qui est ce projet privé.
+func peutSupprimer(c *appli.Contexte, p donnees.Projet) bool {
+	return c.EstParent() || (p.PersoDe != 0 && p.PersoDe == c.Membre.ID)
 }
 
 func (m *Module) projet(r *http.Request, c *appli.Contexte, id int64) (donnees.Projet, bool) {
@@ -193,6 +201,7 @@ type vueFiche struct {
 	Depasse          bool
 	Devise           string
 	Joints           appli.VueJoints
+	PeutSupprimer    bool // projet et étapes (voir peutSupprimer)
 }
 
 func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -202,7 +211,7 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.PageErreur(w, r, c, http.StatusNotFound, "Projet introuvable", "Ce projet n'existe plus.")
 		return
 	}
-	v := vueFiche{P: p, Devise: c.Famille.Devise}
+	v := vueFiche{P: p, Devise: c.Famille.Devise, PeutSupprimer: peutSupprimer(c, p)}
 	var err error
 	if v.Membres, err = m.a.Membres(ctx, c); err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -398,6 +407,10 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusNotFound, "Projet introuvable.")
 		return
 	}
+	if !peutSupprimer(c, p) {
+		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer ce projet.")
+		return
+	}
 	ctx := r.Context()
 	// Les étapes partent avec le projet (ON DELETE CASCADE), le carnet à part.
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
@@ -527,6 +540,10 @@ func (m *Module) supprimerEtape(w http.ResponseWriter, r *http.Request, c *appli
 	e, ok := m.etape(r, c)
 	if !ok {
 		m.a.Echec(w, r, http.StatusNotFound, "Étape introuvable.")
+		return
+	}
+	if p, _ := m.projet(r, c, e.ProjetID); !peutSupprimer(c, p) {
+		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer cette étape.")
 		return
 	}
 	if err := m.a.Q.SupprimerEtape(r.Context(), donnees.SupprimerEtapeParams{ID: e.ID, FamilleID: c.Famille.ID}); err != nil {

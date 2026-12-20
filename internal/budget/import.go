@@ -3,10 +3,12 @@
 package budget
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 	"time"
@@ -89,11 +91,12 @@ func (m *Module) lireImport(w http.ResponseWriter, r *http.Request, c *appli.Con
 			connus[x.Libelle] = x.Categorie
 		}
 	}
-	deja, err := m.dejaNotees(r, c, compte, ops)
+	existantes, err := comptesOperations(ctx, m.a.Q, c, compte, ops)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	deja := dejaNotees(existantes)
 	for i := range ops {
 		o := &ops[i]
 		if cat, ok := CategorieFormulaire(connus[o.Libelle]); ok && cat.Sens == o.Sens {
@@ -103,6 +106,7 @@ func (m *Module) lireImport(w http.ResponseWriter, r *http.Request, c *appli.Con
 		} else {
 			o.Categorie = map[string]string{"depense": "autre", "revenu": "autre-revenu"}[o.Sens]
 		}
+		o.Avant = existantes[cleOperation(o.Jour, o.Sens, o.Montant)]
 		o.Deja = deja(o.Jour, o.Sens, o.Montant)
 		if o.Deja {
 			v.Deja++
@@ -112,35 +116,44 @@ func (m *Module) lireImport(w http.ResponseWriter, r *http.Request, c *appli.Con
 	m.a.Afficher(w, r, c, "budget/import", "Importer un relevé", mod, v)
 }
 
-// dejaNotees : une fonction qui dit si une opération (jour, sens, montant)
-// est déjà dans le budget. Chaque opération existante ne répond « oui »
-// qu'une fois : deux cafés identiques le même jour, un seul noté → le
-// second est proposé.
-func (m *Module) dejaNotees(r *http.Request, c *appli.Contexte, compte int64, ops []ligneReleve) (func(jour, sens string, montant int64) bool, error) {
+// cleOperation : « 2026-11-22|depense|1250 ».
+func cleOperation(jour, sens string, montant int64) string {
+	return jour + "|" + sens + "|" + strconv.FormatInt(montant, 10)
+}
+
+// comptesOperations : le nombre d'opérations déjà notées pour chaque
+// (jour, sens, montant) de la période des opérations du relevé.
+func comptesOperations(ctx context.Context, q *donnees.Queries, c *appli.Contexte, compte int64, ops []ligneReleve) (map[string]int, error) {
 	du, au := ops[0].Jour, ops[0].Jour
 	for _, o := range ops {
 		du, au = min(du, o.Jour), max(au, o.Jour)
 	}
-	l, err := m.a.Q.OperationsPourDoublons(r.Context(), donnees.OperationsPourDoublonsParams{FamilleID: c.Famille.ID, PersoDe: compte,
+	l, err := q.OperationsPourDoublons(ctx, donnees.OperationsPourDoublonsParams{FamilleID: c.Famille.ID, PersoDe: compte,
 		Jour: du, Jour_2: au})
 	if err != nil {
 		return nil, err
 	}
-	cle := func(jour, sens string, montant int64) string {
-		return jour + "|" + sens + "|" + strconv.FormatInt(montant, 10)
-	}
-	reste := map[string]int{}
+	n := map[string]int{}
 	for _, x := range l {
-		reste[cle(x.Jour, x.Sens, x.Montant)]++
+		n[cleOperation(x.Jour, x.Sens, x.Montant)]++
 	}
+	return n, nil
+}
+
+// dejaNotees : une fonction qui dit si une opération (jour, sens, montant)
+// est déjà dans le budget. Chaque opération existante ne répond « oui »
+// qu'une fois : deux cafés identiques le même jour, un seul noté → le
+// second est proposé.
+func dejaNotees(existantes map[string]int) func(jour, sens string, montant int64) bool {
+	reste := maps.Clone(existantes)
 	return func(jour, sens string, montant int64) bool {
-		k := cle(jour, sens, montant)
+		k := cleOperation(jour, sens, montant)
 		if reste[k] > 0 {
 			reste[k]--
 			return true
 		}
 		return false
-	}, nil
+	}
 }
 
 // enregistrerImport : étape 2, les opérations cochées.
@@ -152,7 +165,7 @@ func (m *Module) enregistrerImport(w http.ResponseWriter, r *http.Request, c *ap
 	}
 	compte := m.compteDe(w, r, c)
 	f := r.PostForm
-	jours, sens, montants, libelles, cats := f["jour"], f["sens"], f["montant"], f["libelle"], f["categorie"]
+	jours, sens, montants, libelles, cats, avant := f["jour"], f["sens"], f["montant"], f["libelle"], f["categorie"], f["avant"]
 	n := len(jours)
 	if n == 0 || n > releveMax || len(sens) != n || len(montants) != n || len(libelles) != n || len(cats) != n {
 		m.a.Echec(w, r, http.StatusBadRequest, "Aperçu abîmé : renvoyez le fichier.")
@@ -180,7 +193,11 @@ func (m *Module) enregistrerImport(w http.ResponseWriter, r *http.Request, c *ap
 		if !ok || cat.Sens != sens[i] {
 			cat, _ = CategorieParCle(map[string]string{"depense": "autre", "revenu": "autre-revenu"}[sens[i]])
 		}
-		ops = append(ops, ligneReleve{Jour: jour, Sens: sens[i], Montant: montant, Libelle: libelleReleve(libelles[i]), Categorie: cat.Cle})
+		o := ligneReleve{Jour: jour, Sens: sens[i], Montant: montant, Libelle: libelleReleve(libelles[i]), Categorie: cat.Cle}
+		if len(avant) == n {
+			o.Avant, _ = strconv.Atoi(avant[i])
+		}
+		ops = append(ops, o)
 	}
 	if len(ops) == 0 {
 		m.a.Flash(w, "Aucune opération cochée : rien d'importé")
@@ -189,8 +206,27 @@ func (m *Module) enregistrerImport(w http.ResponseWriter, r *http.Request, c *ap
 	}
 	auteur := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
 	maintenant := time.Now().Unix()
+	// Double envoi (retour arrière puis « Enregistrer » encore, double
+	// toucher) : les opérations notées depuis l'aperçu (plus qu'« Avant »)
+	// sont celles du premier envoi ; autant de lignes identiques sont
+	// sautées. Une ligne « déjà notée ? » cochée exprès reste importée.
+	sautees := 0
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		existantes, err := comptesOperations(ctx, q, c, compte, ops)
+		if err != nil {
+			return err
+		}
+		ajoutees := map[string]int{}
 		for _, o := range ops {
+			k := cleOperation(o.Jour, o.Sens, o.Montant)
+			if _, vu := ajoutees[k]; !vu {
+				ajoutees[k] = max(0, existantes[k]-o.Avant)
+			}
+			if ajoutees[k] > 0 {
+				ajoutees[k]--
+				sautees++
+				continue
+			}
 			if _, err := q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, PersoDe: compte, Sens: o.Sens,
 				Montant: o.Montant, Categorie: o.Categorie, Libelle: o.Libelle, Jour: o.Jour, CreePar: auteur, CreeLe: maintenant}); err != nil {
 				return err
@@ -202,8 +238,16 @@ func (m *Module) enregistrerImport(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Journal.Info("relevé importé", "membre", c.Membre.ID, "operations", len(ops))
+	m.a.Journal.Info("relevé importé", "membre", c.Membre.ID, "operations", len(ops)-sautees)
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, fmt.Sprintf("%s ✓", appli.Pluriel(len(ops), "opération importée", "opérations importées")))
+	switch {
+	case sautees == len(ops):
+		m.a.Flash(w, "Ces opérations sont déjà importées : rien de nouveau")
+	case sautees > 0:
+		m.a.Flash(w, fmt.Sprintf("%s ✓ (%s juste avant)", appli.Pluriel(len(ops)-sautees, "opération importée", "opérations importées"),
+			appli.Pluriel(sautees, "déjà importée", "déjà importées")))
+	default:
+		m.a.Flash(w, fmt.Sprintf("%s ✓", appli.Pluriel(len(ops), "opération importée", "opérations importées")))
+	}
 	m.a.Rediriger(w, r, "/budget?compte="+nomCompte(compte)+"&mois="+ops[0].Jour[:7])
 }

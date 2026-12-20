@@ -3,6 +3,7 @@
 package foyer
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -67,8 +68,11 @@ func TestSante(t *testing.T) {
 	if code, _ := marie.Post("/sante/"+id+"/mesures", map[string]string{"jour": essai.Maintenant().Format("2006-01-02")}); code != 400 {
 		t.Fatalf("mesure vide acceptée : %d", code)
 	}
-	if code, _ := marie.Post("/sante/"+id+"/mesures", map[string]string{"jour": essai.Maintenant().Format("2006-01-02"), "poids": "abc"}); code != 400 {
-		t.Fatalf("poids invalide accepté : %d", code)
+	for _, x := range []map[string]string{{"poids": "abc"}, {"poids": "nan"}, {"taille": "inf"}, {"taille": "1,12"}} {
+		x["jour"] = essai.Maintenant().Format("2006-01-02")
+		if code, _ := marie.Post("/sante/"+id+"/mesures", x); code != 400 {
+			t.Fatalf("mesure invalide acceptée %v : %d", x, code)
+		}
 	}
 	if code, _ := marie.Get("/sante/999999"); code != http.StatusNotFound {
 		t.Fatalf("membre inconnu : %d", code)
@@ -79,7 +83,7 @@ func TestMetresKilos(t *testing.T) {
 	for _, c := range []struct {
 		mm   int64
 		want string
-	}{{850, "85 cm"}, {1120, "1,12 m"}, {1005, "1,01 m"}, {0, ""}} {
+	}{{850, "85 cm"}, {1120, "1,12 m"}, {1005, "1,01 m"}, {996, "1,00 m"}, {994, "99 cm"}, {0, ""}} {
 		if got := metres(c.mm); got != c.want {
 			t.Errorf("metres(%d) = %q, attendu %q", c.mm, got, c.want)
 		}
@@ -98,5 +102,47 @@ func TestPapierRenouvellementEnRetard(t *testing.T) {
 	_, page := marie.Post("/papiers", map[string]string{"genre": "cni", "membre_id": "0", "titulaire": "Paul", "fin": fin, "avance_mois": "3"})
 	if !strings.Contains(page, "Demander le renouvellement") {
 		t.Fatalf("renouvellement perdu :\n%s", page)
+	}
+}
+
+// Papier supprimé : son document part au ménage et le papier suivant (qui
+// reprend son id) ne le montre pas. Membre retiré : ses mesures et les
+// documents de sa fiche santé partent aussi (il est désactivé, pas supprimé).
+func TestPapiersSanteDocumentsDetaches(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa")
+	_, page := marie.Post("/papiers", map[string]string{"genre": "passeport", "membre_id": "0", "titulaire": "Mamie", "avance_mois": "3"})
+	id := essai.Trouver(t, page, `action="/papiers/(\d+)/supprimer"`)
+	scan := essai.Fichier{Champ: "fichier", Nom: "passeport.pdf", Contenu: []byte("%PDF-1.4\n%%EOF\n")}
+	if code, _ := marie.PostFichiers("/joints/papiers/"+id, map[string]string{"retour": "/papiers/" + id}, scan); code != 200 {
+		t.Fatalf("envoi du document : %d", code)
+	}
+	marie.Post("/papiers/"+id+"/supprimer", nil)
+	_, page = marie.Post("/papiers", map[string]string{"genre": "cni", "membre_id": "0", "titulaire": "Papi", "avance_mois": "3"})
+	if id2 := essai.Trouver(t, page, `action="/papiers/(\d+)/supprimer"`); id2 != id {
+		t.Logf("id non repris (%s, %s) : le test vérifie quand même le ménage", id, id2)
+	}
+	if strings.Contains(page, "passeport.pdf") {
+		t.Fatal("le nouveau papier montre le document du papier supprimé")
+	}
+
+	// Santé : mesure et document de Léa, puis Léa quitte la famille.
+	_, page = marie.Get("/sante")
+	idLea := essai.Trouver(t, page, `href="/sante/(\d+)">\s*<span class="grand-emoji">[^<]*</span>\s*<b>Léa`)
+	marie.Post("/sante/"+idLea+"/mesures", map[string]string{"jour": essai.Maintenant().Format("2006-01-02"), "poids": "18,4"})
+	if code, _ := marie.PostFichiers("/joints/sante/"+idLea, map[string]string{"retour": "/sante/" + idLea}, scan); code != 200 {
+		t.Fatalf("envoi du document santé : %d", code)
+	}
+	if code, _ := marie.Post("/famille/membres/"+idLea+"/retirer", nil); code != 200 {
+		t.Fatalf("retrait de Léa : %d", code)
+	}
+	a.EffacerJointsOrphelins(context.Background())
+	var n, m int
+	if err := a.DB.QueryRow("SELECT count(*) FROM pieces_jointes").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("%d document(s) restés (%v)", n, err)
+	}
+	if err := a.DB.QueryRow("SELECT count(*) FROM sante_mesures").Scan(&m); err != nil || m != 0 {
+		t.Fatalf("%d mesure(s) restée(s) (%v)", m, err)
 	}
 }

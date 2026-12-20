@@ -201,3 +201,31 @@ func TestModifierUneFoisSurPlusieursJours(t *testing.T) {
 		t.Fatalf("soirée modifiée :\n%s", v)
 	}
 }
+
+// Annuler le lendemain d'une fois sur plusieurs jours : refusé (rien
+// n'aurait été annulé). Une fois annulée : pas de « modifier cette fois »
+// qui la rétablirait sans le dire.
+func TestFoisAnnuleeEtPlusieursJours(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	d0 := minuit(essai.Maintenant()).AddDate(0, 0, 1)
+	cle := func(j int) string { return d0.AddDate(0, 0, j).Format("2006-01-02") }
+	marie.Get("/agenda/nouveau")
+	// Du jour d0 18:00 au surlendemain 18:00, chaque semaine.
+	marie.Post("/agenda", map[string]string{"titre": "Week-end", "date": cle(0), "heure_debut": "18:00", "date_fin": cle(2), "heure_fin": "18:00",
+		"repetition": "semaine"})
+	_, page := marie.Get("/agenda?date=" + cle(7))
+	id := essai.Trouver(t, page, `href="/agenda/(\d+)\?jour=`+cle(7)+`"`)
+	if code, _ := marie.Post("/agenda/"+id+"/sauter", map[string]string{"jour": cle(8)}); code != http.StatusBadRequest {
+		t.Fatalf("lendemain d'une fois annulé : %d", code)
+	}
+	if code, _ := marie.Post("/agenda/"+id+"/sauter", map[string]string{"jour": cle(7)}); code != 200 {
+		t.Fatalf("annuler la fois : %d", code)
+	}
+	if code, _ := marie.Post("/agenda/"+id+"/fois", map[string]string{"jour": cle(7), "titre": "Week-end", "date": cle(7), "heure_debut": "18:00"}); code != http.StatusBadRequest {
+		t.Fatalf("fois annulée modifiée : %d", code)
+	}
+	if _, fiche := marie.Get("/agenda/" + id + "?jour=" + cle(7)); strings.Contains(fiche, "Modifier cette fois seulement") {
+		t.Fatal("formulaire « cette fois » proposé pour une fois annulée")
+	}
+}

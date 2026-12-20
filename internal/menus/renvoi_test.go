@@ -87,3 +87,22 @@ func TestListePleine(t *testing.T) {
 		t.Fatalf("semaine, liste pleine : %d", code)
 	}
 }
+
+// Un autre plat à la place (nom et ingrédients changés) : ses ingrédients
+// sont proposés, même ceux que l'ancien plat avait déjà envoyés.
+func TestAutrePlatApresEnvoi(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	jour := "2026-11-24"
+	marie.Get("/menus/" + jour + "/soir")
+	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Pâtes bolo", "ingredients": "Pâtes\nTomates"})
+	marie.Htmx = true
+	if code, _ := marie.Post("/menus/"+jour+"/soir/courses", nil); code != 200 {
+		t.Fatalf("premier envoi : %d", code)
+	}
+	marie.Htmx = false
+	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Ratatouille", "ingredients": "Courgettes\nTomates"})
+	if _, page := marie.Get("/menus/" + jour + "/soir"); !strings.Contains(page, `name="ingr" value="Tomates"`) {
+		t.Fatalf("tomates de la ratatouille non proposées :\n%s", page)
+	}
+}

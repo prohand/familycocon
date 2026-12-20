@@ -30,6 +30,7 @@ type ligneReleve struct {
 	Libelle   string
 	Categorie string
 	Deja      bool // une opération du même jour, même sens, même montant existe déjà
+	Avant     int  // opérations du même jour, sens et montant déjà notées au moment de l'aperçu
 }
 
 const (
@@ -67,20 +68,55 @@ var cp1252 = map[byte]rune{0x80: '€', 0x82: '‚', 0x84: '„', 0x85: '…', 0
 	0x8B: '‹', 0x8C: 'Œ', 0x8E: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—',
 	0x99: '™', 0x9A: 'š', 0x9B: '›', 0x9C: 'œ', 0x9E: 'ž', 0x9F: 'Ÿ'}
 
-// separateur : celui qui revient le plus dans les premières lignes.
-func separateur(s string) rune {
+// separateurs : « ; », tabulation et « , », du plus fréquent dans les
+// premières lignes au moins fréquent.
+func separateurs(s string) []rune {
 	lignes := strings.SplitN(s, "\n", 30)
-	meilleur, n := ';', 0
-	for _, sep := range []rune{';', '\t', ','} {
-		total := 0
-		for _, l := range lignes {
-			total += strings.Count(l, string(sep))
-		}
-		if total > n {
-			meilleur, n = sep, total
+	l := []rune{';', '\t', ','}
+	compte := map[rune]int{}
+	for _, sep := range l {
+		for _, x := range lignes {
+			compte[sep] += strings.Count(x, string(sep))
 		}
 	}
-	return meilleur
+	sort.SliceStable(l, func(i, j int) bool { return compte[l[i]] > compte[l[j]] })
+	return l
+}
+
+// lireCSV : les lignes du fichier avec ce séparateur.
+func lireCSV(s string, sep rune) ([][]string, error) {
+	lc := csv.NewReader(strings.NewReader(s))
+	lc.Comma = sep
+	lc.FieldsPerRecord = -1
+	lc.LazyQuotes = true
+	lc.TrimLeadingSpace = true
+	return lc.ReadAll()
+}
+
+// tableau : les lignes du fichier et ses colonnes. Chaque séparateur est
+// essayé, du plus fréquent au moins fréquent : le premier qui donne une
+// ligne de titres, sinon le premier dont on devine une date et un montant.
+// (Avant : le plus fréquent seulement ; des libellés pleins de virgules
+// « PRLV SEPA EDF, REF 12 » faisaient choisir la virgule dans un fichier
+// séparé par des « ; ».)
+func tableau(s string) (lignes [][]string, debut int, col colonnes, ok bool) {
+	var essais [][][]string
+	for _, sep := range separateurs(s) {
+		l, err := lireCSV(s, sep)
+		if err != nil || len(l) == 0 {
+			continue
+		}
+		if i, c, ok := trouverTitres(l); ok {
+			return l, i + 1, c, true
+		}
+		essais = append(essais, l)
+	}
+	for _, l := range essais {
+		if c := devinerColonnes(l); c.date >= 0 && (c.montant >= 0 || c.debit >= 0) {
+			return l, 0, c, true
+		}
+	}
+	return nil, 0, colonnes{}, len(essais) > 0
 }
 
 // dateReleve : les formats des banques françaises (et l'ISO).
@@ -167,8 +203,13 @@ func trouverTitres(lignes [][]string) (int, colonnes, bool) {
 }
 
 // devinerColonnes : sans titres, d'après le contenu des lignes : la
-// première colonne de dates, la dernière colonne de montants, la colonne
-// de texte la plus longue.
+// première colonne de dates, la colonne de texte la plus longue (libellé)
+// et les colonnes de montants (toutes leurs cases remplies sont des
+// nombres) :
+//   - deux colonnes voisines jamais remplies sur la même ligne : Débit et
+//     Crédit (celle où il y a des « - » est le débit) ;
+//   - sinon la première après le libellé (avant : la dernière, souvent le
+//     solde, qui faisait tout passer en revenus).
 func devinerColonnes(lignes [][]string) colonnes {
 	c := colonnes{-1, -1, -1, -1, -1}
 	largeur := 0
@@ -176,29 +217,78 @@ func devinerColonnes(lignes [][]string) colonnes {
 		largeur = max(largeur, len(l))
 	}
 	echantillon := lignes[:min(20, len(lignes))]
+	moitie := (len(echantillon) + 1) / 2
+	// valeur : le montant d'une case (0 et faux : vide ou pas un nombre).
+	valeur := func(l []string, j int) (int64, bool) {
+		if j >= len(l) {
+			return 0, false
+		}
+		m, ok := montantReleve(l[j])
+		return m, ok && m != 0
+	}
 	longueur := 0
+	var montants []int // colonnes de nombres
+	pleines := map[int]int{}
 	for j := range largeur {
-		dates, montants, texte := 0, 0, 0
+		dates, nombres, remplies, texte := 0, 0, 0, 0
 		for _, l := range echantillon {
-			if j >= len(l) {
+			if j >= len(l) || strings.TrimSpace(l[j]) == "" {
 				continue
 			}
+			remplies++
 			if _, ok := dateReleve(l[j]); ok {
 				dates++
 			} else if _, ok := montantReleve(l[j]); ok {
-				montants++
+				nombres++
 			} else {
 				texte += utf8.RuneCountInString(strings.TrimSpace(l[j]))
 			}
 		}
-		moitie := (len(echantillon) + 1) / 2
 		switch {
 		case dates >= moitie && c.date < 0:
 			c.date = j
-		case montants >= moitie:
-			c.montant = j
+		case nombres > 0 && nombres == remplies && dates == 0:
+			montants = append(montants, j)
+			pleines[j] = nombres
 		case texte > longueur:
 			c.libelle, longueur = j, texte
+		}
+	}
+	// Débit et Crédit : voisines, jamais toutes les deux sur une ligne.
+	for i := 0; i+1 < len(montants); i++ {
+		a, b := montants[i], montants[i+1]
+		if b != a+1 || pleines[a]+pleines[b] < moitie {
+			continue
+		}
+		seules, negA, negB := true, false, false
+		for _, l := range echantillon {
+			va, okA := valeur(l, a)
+			vb, okB := valeur(l, b)
+			if okA && okB {
+				seules = false
+				break
+			}
+			negA, negB = negA || va < 0, negB || vb < 0
+		}
+		if seules && pleines[a] > 0 && pleines[b] > 0 {
+			c.debit, c.credit = a, b
+			if negB && !negA {
+				c.debit, c.credit = b, a
+			}
+			return c
+		}
+	}
+	// Une colonne : la première bien remplie après le libellé, sinon la
+	// dernière bien remplie.
+	for _, j := range montants {
+		if pleines[j] >= moitie && j > c.libelle {
+			c.montant = j
+			return c
+		}
+	}
+	for _, j := range montants {
+		if pleines[j] >= moitie {
+			c.montant = j
 		}
 	}
 	return c
@@ -212,24 +302,12 @@ func lireReleve(r io.Reader) (ops []ligneReleve, ignorees int, msg string) {
 	if err != nil {
 		return nil, 0, "Envoi interrompu : réessayez."
 	}
-	s := texteUTF8(b)
-	lc := csv.NewReader(strings.NewReader(s))
-	lc.Comma = separateur(s)
-	lc.FieldsPerRecord = -1
-	lc.LazyQuotes = true
-	lc.TrimLeadingSpace = true
-	lignes, err := lc.ReadAll()
-	if err != nil || len(lignes) == 0 {
+	lignes, debut, col, ok := tableau(texteUTF8(b))
+	if !ok {
 		return nil, 0, "Ce fichier n'est pas un relevé CSV lisible."
 	}
-	debut, col, ok := trouverTitres(lignes)
-	if ok {
-		debut++
-	} else {
-		col = devinerColonnes(lignes)
-		if col.date < 0 || col.montant < 0 {
-			return nil, 0, "Colonnes introuvables : il faut au moins une date et un montant."
-		}
+	if lignes == nil {
+		return nil, 0, "Colonnes introuvables : il faut au moins une date et un montant."
 	}
 	cellule := func(l []string, j int) string {
 		if j < 0 || j >= len(l) {

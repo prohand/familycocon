@@ -10,7 +10,7 @@
 {{define "espace"}}
 {{$c := .C}}
 {{with .Donnees}}
-<div id="espace" class="espace-enfant"
+<div id="espace" class="espace-enfant" data-maj-prudent
      hx-get="{{if .ParParent}}/enfants/enfant/{{.Enfant.ID}}/contenu{{else}}/enfants/contenu{{end}}" hx-trigger="maj-enfants from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
   <section class="tete-enfant c{{.Enfant.Couleur}}">
     <span class="avatar grand c{{.Enfant.Couleur}}">{{visage .Enfant}}</span>
@@ -208,7 +208,7 @@
               <option value="semaine"{{with $p.Regle}}{{if eq .Frequence "semaine"}} selected{{end}}{{end}}>semaine</option>
               <option value="mois"{{with $p.Regle}}{{if eq .Frequence "mois"}} selected{{end}}{{end}}>mois</option>
             </select></label>
-          <label class="champ"><span>Premier versement</span><input type="date" name="depuis" value="{{$p.Aujourdhui}}" required></label>
+          <label class="champ"><span>{{if $p.Regle}}Prochain versement{{else}}Premier versement{{end}}</span><input type="date" name="depuis" value="{{$p.Prochain}}" min="{{$p.Aujourdhui}}" required></label>
         </div>
         <button class="bouton petit">Enregistrer</button>
         {{with $p.Regle}}<button class="bouton petit secondaire" name="arreter" value="1" formnovalidate>Arrêter</button>{{end}}

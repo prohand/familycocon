@@ -72,6 +72,23 @@ func (q *Queries) CompterJointsObjet(ctx context.Context, arg CompterJointsObjet
 	return count, err
 }
 
+const detacherJointsObjet = `-- name: DetacherJointsObjet :exec
+UPDATE pieces_jointes SET objet_id = 0 WHERE famille_id = ? AND module = ? AND objet_id = ?
+`
+
+type DetacherJointsObjetParams struct {
+	FamilleID int64
+	Module    string
+	ObjetID   int64
+}
+
+// Documents d'un objet qui disparait sans DELETE (fiche sante d'un membre
+// qui quitte la famille : il est desactive) : detaches, le menage les efface.
+func (q *Queries) DetacherJointsObjet(ctx context.Context, arg DetacherJointsObjetParams) error {
+	_, err := q.db.ExecContext(ctx, detacherJointsObjet, arg.FamilleID, arg.Module, arg.ObjetID)
+	return err
+}
+
 const exportJoints = `-- name: ExportJoints :many
 SELECT j.id, j.module, j.objet_id, j.nom, j.type, j.taille, j.cree_par, j.cree_le FROM pieces_jointes j
 WHERE j.famille_id = ?1 AND j.objet_id <> 0
@@ -298,6 +315,8 @@ WHERE (j.module = 'notes' AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = j.o
    OR (j.module = 'vehicules' AND NOT EXISTS (SELECT 1 FROM vehicules v WHERE v.id = j.objet_id AND v.famille_id = j.famille_id))
    OR (j.module = 'animaux' AND NOT EXISTS (SELECT 1 FROM animaux a WHERE a.id = j.objet_id AND a.famille_id = j.famille_id))
    OR (j.module = 'garanties' AND NOT EXISTS (SELECT 1 FROM garanties g WHERE g.id = j.objet_id AND g.famille_id = j.famille_id))
+   OR (j.module = 'papiers' AND NOT EXISTS (SELECT 1 FROM papiers p WHERE p.id = j.objet_id AND p.famille_id = j.famille_id))
+   OR (j.module = 'sante' AND NOT EXISTS (SELECT 1 FROM membres m WHERE m.id = j.objet_id AND m.famille_id = j.famille_id AND m.actif = 1))
 LIMIT 500
 `
 
