@@ -109,6 +109,11 @@ func servir(cfg *config.Config) error {
 	slog.SetDefault(journal)
 	journal.Info("démarrage de FamilyCocon", "version", version.Version, "adresse", cfg.Adresse,
 		"url", cfg.URLPublique.String(), "donnees", cfg.Donnees)
+	// La copie hors de la maison suit la sauvegarde automatique : sans elle,
+	// rien ne part jamais vers le stockage S3.
+	if cfg.S3 != nil && cfg.SauvegardeA == "" {
+		journal.Warn("FC_S3_SEAU est réglé mais FC_SAUVEGARDE_HEURE=non : aucune copie ne sera envoyée")
+	}
 
 	// Un seul serveur par dossier de données ; la restauration prend le même
 	// verrou et refuse donc de remplacer la base d'un serveur en marche.

@@ -66,7 +66,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterRecherche(mod, m.chercher)
-	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "⭐", Texte: "Une mission pour un enfant", URL: "/enfants/missions/nouvelle"})
+	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "⭐", Texte: "Une mission pour un enfant", URL: "/enfants/missions/nouvelle", Parents: true})
 }
 
 // États d'une mission pour la période en cours.
@@ -381,6 +381,16 @@ func (m *Module) vueParent(ctx context.Context, c *appli.Contexte) (*vueParent, 
 	cartes, err := m.missionsDuJour(ctx, c)
 	if err != nil {
 		return nil, err
+	}
+	// Versements automatiques en retard faits d'abord : sans cela, la carte
+	// de l'enfant montrait un solde en retard tant que personne n'ouvrait
+	// son espace.
+	for _, mb := range membres {
+		if mb.Role == appli.RoleEnfant {
+			if err := m.verser(ctx, c, mb.ID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	soldes, err := m.a.Q.SoldesPoche(ctx, c.Famille.ID)
 	if err != nil {

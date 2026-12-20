@@ -93,3 +93,17 @@ func (q *Queries) OublierJournal(ctx context.Context, arg OublierJournalParams) 
 	_, err := q.db.ExecContext(ctx, oublierJournal, arg.FamilleID, arg.Le)
 	return err
 }
+
+const purgerJournal = `-- name: PurgerJournal :execrows
+DELETE FROM journal WHERE le < ?
+`
+
+// Menage de chaque heure : les nouvelles trop vieilles de toutes les familles
+// (une famille qui n'ecrit plus rien garderait les siennes sinon).
+func (q *Queries) PurgerJournal(ctx context.Context, le int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, purgerJournal, le)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

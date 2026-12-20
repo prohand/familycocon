@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
 )
 
@@ -32,6 +33,7 @@ type evtExterne struct {
 	Exclus     []string
 	annule     bool   // STATUS:CANCELLED
 	recurrence string // RECURRENCE-ID : jour de la fois remplacée
+	regle      bool   // une RRULE, même trop compliquée pour l'agenda
 }
 
 // Bornes : un fichier énorme ou abîmé ne doit pas remplir la base.
@@ -189,12 +191,13 @@ func dureeICS(s string) (time.Duration, bool) {
 	return d, lu
 }
 
-// joursICS : « MO,WE » → 1,3 (lundi = 1). Un rang (« 2TU ») est ignoré ici.
+// joursICS : « MO,WE » → 1,3 (lundi = 1).
 var joursICS = map[string]int{"MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6, "SU": 7}
 
 // regleICS : traduit une RRULE simple en répétition de l'agenda. Une règle
-// trop compliquée (BYSETPOS, toutes les heures…) rend "" : seule la
-// première fois est gardée.
+// que l'agenda ne sait pas suivre exactement (BYSETPOS, toutes les heures,
+// certains mois seulement, « le 5e vendredi »…) rend "" : seule la
+// première fois est gardée (plutôt que des fois à de mauvaises dates).
 func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin string) {
 	p := map[string]string{}
 	for _, x := range strings.Split(strings.ToUpper(rrule), ";") {
@@ -202,10 +205,19 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 			p[k] = v
 		}
 	}
-	for _, k := range []string{"BYSETPOS", "BYMONTHDAY", "BYYEARDAY", "BYWEEKNO", "BYHOUR", "BYMINUTE"} {
+	for _, k := range []string{"BYSETPOS", "BYYEARDAY", "BYWEEKNO", "BYHOUR", "BYMINUTE", "BYSECOND"} {
 		if p[k] != "" {
 			return "", ""
 		}
+	}
+	// Certains mois seulement (« de septembre à juin ») : l'agenda ne sait
+	// pas. Seul le mois de la première fois, pour une règle annuelle, passe.
+	if m := p["BYMONTH"]; m != "" && (p["FREQ"] != "YEARLY" || m != strconv.Itoa(int(debut.Month()))) {
+		return "", ""
+	}
+	// Le jour du mois : seulement celui de la première fois (« le 15 »).
+	if j := p["BYMONTHDAY"]; j != "" && (p["FREQ"] != "MONTHLY" && p["FREQ"] != "YEARLY" || j != strconv.Itoa(debut.Day())) {
+		return "", ""
 	}
 	intervalle := 1
 	if v := p["INTERVAL"]; v != "" {
@@ -214,14 +226,20 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 			return "", ""
 		}
 	}
+	// BYDAY : « MO,TH » (des jours), « 2TU » (le 2e mardi), « -1FR » (le
+	// dernier vendredi).
 	var jours []int
-	rang := false
+	rang, aRang := 0, false
 	for _, j := range strings.Split(p["BYDAY"], ",") {
 		if j == "" {
 			continue
 		}
 		if len(j) > 2 {
-			rang = true
+			n, err := strconv.Atoi(j[:len(j)-2])
+			if err != nil || n == 0 {
+				return "", ""
+			}
+			rang, aRang = n, true
 			j = j[len(j)-2:]
 		}
 		n, ok := joursICS[j]
@@ -232,38 +250,38 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 	}
 	sort.Ints(jours)
 	plusieurs := len(jours) > 1
-	// pas : durée d'une « fois » de la règle, pour traduire COUNT en date.
-	var pas func(n int) time.Time
+	jourDebut := repetition.NumeroJour(debut)
 	switch {
-	case p["FREQ"] == "DAILY" && intervalle == 1 && !rang:
+	case aRang && (plusieurs || p["FREQ"] != "MONTHLY"):
+		return "", ""
+	case p["FREQ"] == "DAILY" && intervalle == 1:
 		rep = "jour"
 		if len(jours) > 0 {
 			rep = joursTexte(jours)
 		}
-		pas = func(n int) time.Time { return debut.AddDate(0, 0, n) }
-	case p["FREQ"] == "WEEKLY" && intervalle == 1 && plusieurs && !rang:
-		rep = joursTexte(jours)
-		pas = func(n int) time.Time { return debut.AddDate(0, 0, 7*((n+len(jours)-1)/len(jours))) }
-	case p["FREQ"] == "WEEKLY" && intervalle <= 2 && !plusieurs && !rang:
+	case p["FREQ"] == "WEEKLY" && intervalle == 1 && len(jours) > 0 && (plusieurs || jours[0] != jourDebut):
+		rep = joursTexte(jours) // « le mardi » (la première fois peut être un autre jour)
+	case p["FREQ"] == "WEEKLY" && intervalle <= 2 && (len(jours) == 0 || jours[0] == jourDebut):
 		rep = map[int]string{1: "semaine", 2: "2semaines"}[intervalle]
-		pas = func(n int) time.Time { return debut.AddDate(0, 0, 7*intervalle*n) }
-	case p["FREQ"] == "MONTHLY" && intervalle == 1 && rang && !plusieurs:
+	case p["FREQ"] == "MONTHLY" && intervalle == 1 && aRang && jours[0] == jourDebut && rangICS(rang, debut):
 		rep = "mois-rang"
-		pas = func(n int) time.Time { return debut.AddDate(0, n, 0) }
 	case p["FREQ"] == "MONTHLY" && len(jours) == 0:
 		rep = map[int]string{1: "mois", 2: "2mois", 3: "trimestre", 6: "semestre"}[intervalle]
-		pas = func(n int) time.Time { return debut.AddDate(0, intervalle*n, 0) }
 	case p["FREQ"] == "YEARLY" && intervalle == 1 && len(jours) == 0:
 		rep = "an"
-		pas = func(n int) time.Time { return debut.AddDate(n, 0, 0) }
 	}
 	if rep == "" {
 		return "", ""
 	}
 	if u := p["UNTIL"]; u != "" {
-		t, _, ok := dateICS(ligneICS{valeur: u, params: map[string]string{}}, lieu)
+		t, journee, ok := dateICS(ligneICS{valeur: u, params: map[string]string{}}, lieu)
 		if !ok {
 			return "", ""
+		}
+		// UNTIL est un instant : la fois de ce jour-là, si elle commence
+		// après, n'en fait pas partie.
+		if !journee && time.Date(t.Year(), t.Month(), t.Day(), debut.Hour(), debut.Minute(), debut.Second(), 0, lieu).After(t) {
+			t = t.AddDate(0, 0, -1)
 		}
 		fin = repetition.CleJour(t)
 	} else if c := p["COUNT"]; c != "" {
@@ -274,9 +292,53 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 		if n == 1 {
 			return "", "" // une seule fois
 		}
-		fin = repetition.CleJour(pas(min(n-1, 5000)))
+		// La dernière fois, comptée avec les règles de l'agenda (les jours
+		// cochés, le 2e mardi de chaque mois…).
+		d, ok := niemeFois(rep, debut, min(n, 5000), lieu)
+		if !ok {
+			return "", ""
+		}
+		fin = repetition.CleJour(d)
 	}
 	return rep, fin
+}
+
+// rangICS : le rang d'une règle « 2TU » ou « -1FR » est-il celui que
+// l'agenda donne à la première fois ? L'agenda compte du 1er au 4e, et
+// « le dernier » pour une 5e semaine.
+func rangICS(n int, debut time.Time) bool {
+	dernier := debut.AddDate(0, 0, 7).Month() != debut.Month()
+	switch {
+	case n >= 1 && n <= 4:
+		return rang(debut) == n
+	case n == -1:
+		return dernier && rang(debut) == 5
+	}
+	return false // 5e, avant-dernier… : pas dans l'agenda
+}
+
+// niemeFois : le début de la n-ième fois (la première : debut) d'une
+// répétition de l'agenda.
+func niemeFois(rep string, debut time.Time, n int, lieu *time.Location) (time.Time, bool) {
+	e := donnees.Evenement{Debut: debut.Unix(), Fin: debut.Unix() + 60, Repetition: rep}
+	de, vu := debut, 0
+	for tour := 0; tour < 100; tour++ {
+		l := deplier(e, lieu, de, de.AddDate(3, 0, 0))
+		avance := false
+		for _, f := range l {
+			if f[0].Before(de) {
+				continue // déjà comptée
+			}
+			if vu++; vu == n {
+				return f[0], true
+			}
+			de, avance = f[0].Add(time.Second), true
+		}
+		if !avance {
+			return time.Time{}, false
+		}
+	}
+	return time.Time{}, false
 }
 
 // joursTexte : « jours:1,3 ».
@@ -359,17 +421,23 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 			}
 		}
 	}
-	// Fois remplacées ou annulées : retirées de leur série.
+	// Fois remplacées ou annulées : retirées de leur série. Une série
+	// réduite à sa première fois (règle trop compliquée) la perd si elle
+	// a été déplacée (sinon elle serait là deux fois).
 	series := map[string]int{}
 	for i, x := range tous {
-		if x.recurrence == "" && x.Repetition != "" && x.UID != "" {
+		if x.recurrence == "" && x.regle && x.UID != "" {
 			series[x.UID] = i
 		}
 	}
 	for _, x := range tous {
 		if x.recurrence != "" {
 			if i, ok := series[x.UID]; ok {
-				tous[i].Exclus = append(tous[i].Exclus, x.recurrence)
+				if tous[i].Repetition != "" {
+					tous[i].Exclus = append(tous[i].Exclus, x.recurrence)
+				} else if x.recurrence == repetition.CleJour(tous[i].Debut) {
+					tous[i].annule = true
+				}
 			}
 		}
 	}
@@ -415,6 +483,9 @@ func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Lo
 	} else if duree != nil {
 		if d, ok := dureeICS(duree.valeur); ok && d > 0 {
 			fin = e.Debut.Add(d)
+			if e.Journee { // en jours de calendrier (changement d'heure : 23 ou 25 h)
+				fin = e.Debut.AddDate(0, 0, int(d/(24*time.Hour))).Add(d % (24 * time.Hour))
+			}
 		}
 	}
 	if e.Journee {
@@ -428,6 +499,7 @@ func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Lo
 		e.Fin = fin
 	}
 	if rrule != "" && e.recurrence == "" {
+		e.regle = true
 		e.Repetition, e.RepFin = regleICS(rrule, e.Debut, lieu)
 		// Une fois plus longue que l'écart entre deux fois : on ne garde
 		// que la première (l'agenda refuse aussi ces répétitions).
@@ -436,6 +508,12 @@ func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Lo
 		}
 	}
 	if e.Repetition == "" {
+		// Seule la première fois reste : annulée (EXDATE), plus rien.
+		for _, x := range e.Exclus {
+			if e.regle && x == repetition.CleJour(e.Debut) {
+				e.annule = true
+			}
+		}
 		e.Exclus = nil
 	}
 	return true

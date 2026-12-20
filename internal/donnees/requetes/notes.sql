@@ -87,9 +87,13 @@ UPDATE notes SET cochees_en_bas = sqlc.arg(en_bas) WHERE id = sqlc.arg(id) AND f
 UPDATE notes SET rappel_le = sqlc.arg(rappel_le), rappel_envoye = 0 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
 
 -- Rappels arrives a echeance (toutes les familles).
+-- module_actif = 0 : le module Notes est retire de la famille (rappel marque
+-- envoye sans partir, comme pour les taches).
 -- name: NotesARappeler :many
-SELECT n.id, n.famille_id, n.auteur_id, n.titre, n.texte, n.privee, n.rappel_le, CAST((n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee FROM notes n
-WHERE rappel_le > 0 AND rappel_envoye = 0 AND rappel_le <= sqlc.arg(maintenant) ORDER BY rappel_le LIMIT 200;
+SELECT n.id, n.famille_id, n.auteur_id, n.titre, n.texte, n.privee, n.rappel_le, CAST((n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee,
+  CAST(instr(',' || f.modules || ',', ',notes,') > 0 AS INTEGER) AS module_actif
+FROM notes n JOIN familles f ON f.id = n.famille_id
+WHERE n.rappel_le > 0 AND n.rappel_envoye = 0 AND n.rappel_le <= sqlc.arg(maintenant) ORDER BY n.rappel_le LIMIT 200;
 
 -- name: RappelNoteEnvoye :exec
 UPDATE notes SET rappel_envoye = 1 WHERE id = ?;

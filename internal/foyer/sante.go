@@ -5,6 +5,7 @@ package foyer
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -69,9 +70,17 @@ func (m *Module) brancherSante() {
 		}
 		return appli.Resume{Info: "Rendez-vous, vaccins"}
 	})
-	// Un membre qui quitte la famille : ses échéances, son carnet (et ses
-	// mesures, par la base) partent avec lui.
+	// Un membre qui quitte la famille : ses échéances, son carnet, ses
+	// mesures et les documents de sa fiche partent avec lui. Il reste en
+	// base (désactivé) : « ON DELETE CASCADE » ne joue pas, d'où les
+	// requêtes ici.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		if err := q.SupprimerMesuresMembre(ctx, donnees.SupprimerMesuresMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
+			return err
+		}
+		if err := q.DetacherJointsObjet(ctx, donnees.DetacherJointsObjetParams{FamilleID: famille, Module: modSante, ObjetID: membre}); err != nil {
+			return err
+		}
 		return m.s.SupprimerObjet(ctx, q, famille, modSante, membre)
 	})
 }
@@ -96,10 +105,11 @@ func metres(mm int64) string {
 	if mm <= 0 {
 		return ""
 	}
-	if mm < 1000 {
-		return strconv.FormatInt((mm+5)/10, 10) + " cm"
-	}
+	// Arrondi d'abord : 996 mm donnait « 100 cm » au lieu de « 1,00 m ».
 	cm := (mm + 5) / 10
+	if cm < 100 {
+		return strconv.FormatInt(cm, 10) + " cm"
+	}
 	return fmt.Sprintf("%d,%02d m", cm/100, cm%100)
 }
 
@@ -120,7 +130,8 @@ func lireDecimal(s string, facteur float64) (int64, bool) {
 		return 0, true
 	}
 	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || f < 0 {
+	// « nan » et « inf » sont lus par ParseFloat : refusés aussi.
+	if err != nil || f < 0 || math.IsNaN(f) || math.IsInf(f, 0) || f > 1e6 {
 		return 0, false
 	}
 	return int64(f*facteur + 0.5), true
@@ -173,8 +184,10 @@ func (m *Module) ficheSante(w http.ResponseWriter, r *http.Request, c *appli.Con
 	m.afficherFiche(w, r, c, modSante, x.ID, v)
 }
 
-// mesuresMax : mesures par membre (garde-fou).
-const mesuresMax = 500
+// mesuresMax : mesures par membre (garde-fou). Pas plus que la fiche n'en
+// montre (LIMIT 200 de MesuresMembre) : au-delà, les plus anciennes, cachées,
+// ne pouvaient plus être supprimées.
+const mesuresMax = 200
 
 func (m *Module) ajouterMesure(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
@@ -193,6 +206,11 @@ func (m *Module) ajouterMesure(w http.ResponseWriter, r *http.Request, c *appli.
 	poids, ok2 := lireDecimal(r.PostFormValue("poids"), 1000)
 	if !ok1 || !ok2 || taille > 2600 || poids > 350000 {
 		m.a.Echec(w, r, http.StatusBadRequest, "Taille (en cm) ou poids (en kg) invalide.")
+		return
+	}
+	// « 1,12 » tapé en mètres dans le champ en centimètres : 11 mm notés.
+	if taille > 0 && taille < 200 {
+		m.a.Echec(w, r, http.StatusBadRequest, "La taille se note en centimètres (ex. : 112).")
 		return
 	}
 	if taille == 0 && poids == 0 {

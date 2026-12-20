@@ -8,12 +8,13 @@
 <h2 class="sous-titre">{{.Titre}}</h2>
 <div class="carte">
   {{- range .Lignes}}
-  <a class="ligne" href="{{.URL}}">
+  {{/* Sans adresse (module inconnu) : une ligne simple, pas un lien vers cette page. */}}
+  {{if .URL}}<a class="ligne" href="{{.URL}}">{{else}}<div class="ligne">{{end}}
     <span class="heure">{{.Heure}}</span>
     {{with .Auteur}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end}}
     <span class="quoi">{{.Texte}}</span>
     {{with .Emoji}}<span class="p-emoji">{{emoji .}}</span>{{end}}
-  </a>
+  {{if .URL}}</a>{{else}}</div>{{end}}
   {{- end}}
 </div>
 {{- else}}

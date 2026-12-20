@@ -64,13 +64,16 @@ func (a *App) Menage(ctx context.Context) {
 	i, err2 := a.Q.PurgerInvitations(ctx, t.Unix())
 	// Appareil de confiance oublié après 400 jours sans visite.
 	ap, err3 := a.Q.PurgerAppareils(ctx, t.Add(-400*24*time.Hour).Unix())
-	for _, err := range []error{err1, err2, err3} {
+	// Nouvelles de la famille de plus de 7 jours (aussi celles d'une
+	// famille qui n'en écrit plus).
+	nv, err4 := a.Q.PurgerJournal(ctx, t.Unix()-joursActivite*24*3600)
+	for _, err := range []error{err1, err2, err3, err4} {
 		if err != nil && ctx.Err() == nil {
 			a.Journal.Error("ménage", "erreur", err)
 		}
 	}
-	if s+i+ap > 0 {
-		a.Journal.Debug("ménage", "sessions", s, "invitations", i, "appareils", ap)
+	if s+i+ap+nv > 0 {
+		a.Journal.Debug("ménage", "sessions", s, "invitations", i, "appareils", ap, "nouvelles", nv)
 	}
 	a.EffacerFichiersOrphelins(ctx, t)
 }

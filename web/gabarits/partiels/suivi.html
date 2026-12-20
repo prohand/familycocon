@@ -17,10 +17,13 @@
       <form method="post" action="/suivi/echeances/{{.ID}}/faite" class="rangee">
         {{template "jeton" $j}}
         <label class="champ"><span>Le</span><input type="date" name="jour" value="{{$s.Aujourdhui}}" required></label>
+        {{- /* Sans carnet (papiers) : rien d'autre à noter, il ne se verrait nulle part. */}}
+        {{if not $s.SansCarnet}}
         {{if $p}}<label class="champ"><span>Coût (facultatif)</span><input name="montant" inputmode="decimal" placeholder="0,00"></label>{{end}}
         {{if $s.AvecKm}}<label class="champ"><span>Kilométrage</span><input name="km" inputmode="numeric"></label>{{end}}
         <label class="champ"><span>Note</span><input name="note" maxlength="500"></label>
         {{if $s.PeutBudget}}{{template "choix-budget" $s}}{{end}}
+        {{end}}
         <button class="bouton petit">Enregistrer</button>
       </form>
     </details>

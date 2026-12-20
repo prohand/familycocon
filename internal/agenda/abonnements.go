@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -260,6 +261,13 @@ func (m *Module) relireEnFond(ctx context.Context, maintenant time.Time) {
 	}
 	go func() {
 		defer m.relecture.Unlock()
+		// Une panique (fichier très abîmé…) est notée au journal au lieu
+		// d'arrêter tout le serveur (tâche lancée hors de la tâche de fond).
+		defer func() {
+			if v := recover(); v != nil {
+				m.a.Journal.Error("panique dans la relecture des agendas externes", "erreur", v, "pile", string(debug.Stack()))
+			}
+		}()
 		vus := map[int64]bool{}
 		for range icsParMinute {
 			ab, err := m.a.Q.AbonnementIcsARelire(ctx, maintenant.Add(-icsRelecture).Unix())

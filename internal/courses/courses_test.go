@@ -335,3 +335,66 @@ func TestPartageVersCourses(t *testing.T) {
 		t.Fatalf("produits partagés :\n%s", frag)
 	}
 }
+
+// Fusions : renommer comme un autre produit de la liste (une seule ligne) ;
+// déplacer un produit pris vers une liste où il est à prendre (quantité
+// inchangée) ; liste pleine mais produit déjà là (accepté) ; « Annuler »
+// d'un produit rajouté entre-temps (pas de doublon).
+func TestFusionsProduits(t *testing.T) {
+	a, n, id := nouvelleFamille(t)
+	n.Htmx = true
+	compter := func(nom string) int {
+		t.Helper()
+		var k int
+		if err := a.DB.QueryRow(`SELECT count(*) FROM produits WHERE nom = ?`, nom).Scan(&k); err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	// Renommer.
+	n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "Lait demi-écrémé"})
+	n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "Lait"})
+	var idLait string
+	if err := a.DB.QueryRow(`SELECT id FROM produits WHERE nom = 'Lait'`).Scan(&idLait); err != nil {
+		t.Fatal(err)
+	}
+	n.Post("/courses/produit/"+idLait, map[string]string{"nom": "Lait demi-écrémé", "quantite": "2", "rayon": "frais"})
+	if k := compter("Lait demi-écrémé"); k != 1 {
+		t.Fatalf("renommé comme un autre : %d lignes", k)
+	}
+
+	// Déplacer un produit pris vers une liste où il est à prendre.
+	n.Htmx = false
+	n.Post("/courses/listes", map[string]string{"nom": "Drive"})
+	var drive string
+	if err := a.DB.QueryRow(`SELECT id FROM listes WHERE nom = 'Drive'`).Scan(&drive); err != nil {
+		t.Fatal(err)
+	}
+	n.Htmx = true
+	n.Post("/courses/liste/"+drive+"/produits", map[string]string{"produit": "1 beurre"})
+	n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "2 beurre"})
+	var idBeurre string
+	if err := a.DB.QueryRow(`SELECT id FROM produits WHERE nom = 'Beurre' AND liste_id = ?`, id).Scan(&idBeurre); err != nil {
+		t.Fatal(err)
+	}
+	n.Post("/courses/produit/"+idBeurre+"/cocher", map[string]string{"pris": "1"})
+	n.Post("/courses/produit/"+idBeurre, map[string]string{"nom": "Beurre", "quantite": "2", "rayon": "frais", "liste": drive})
+	var qte string
+	if err := a.DB.QueryRow(`SELECT quantite FROM produits WHERE nom = 'Beurre'`).Scan(&qte); err != nil || qte != "1" || compter("Beurre") != 1 {
+		t.Fatalf("beurre pris déplacé : quantité %q, %d ligne(s) (%v)", qte, compter("Beurre"), err)
+	}
+
+	// « Annuler » d'un produit rajouté entre-temps.
+	n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "3 yaourts"})
+	var idY string
+	if err := a.DB.QueryRow(`SELECT id FROM produits WHERE nom = 'Yaourts'`).Scan(&idY); err != nil {
+		t.Fatal(err)
+	}
+	n.Post("/courses/produit/"+idY+"/supprimer", nil)
+	annuler := essai.Trouver(t, n.EnTetes.Get("HX-Trigger"), `"annuler":"(/annuler/[0-9a-f]+)"`)
+	n.Post("/courses/liste/"+id+"/produits", map[string]string{"produit": "2 yaourts"})
+	n.Post(annuler, nil)
+	if err := a.DB.QueryRow(`SELECT quantite FROM produits WHERE nom = 'Yaourts'`).Scan(&qte); err != nil || qte != "5" || compter("Yaourts") != 1 {
+		t.Fatalf("annuler après un nouvel ajout : quantité %q, %d ligne(s) (%v)", qte, compter("Yaourts"), err)
+	}
+}

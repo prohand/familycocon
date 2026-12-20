@@ -319,3 +319,25 @@ func TestFichiersApresRestauration(t *testing.T) {
 		t.Fatalf("courriel sans fichier : statut %d", rec.Code)
 	}
 }
+
+// Le ménage de chaque heure oublie les nouvelles de plus de 7 jours, même
+// pour une famille qui n'en écrit plus (avant : seulement à la suivante).
+func TestMenageJournal(t *testing.T) {
+	a, _, _ := familleTest(t)
+	ctx := context.Background()
+	c := contexteDe(t, a, "marie")
+	maintenant := time.Now().Unix()
+	for _, le := range []int64{maintenant - 8*24*3600, maintenant - 3600} {
+		if err := a.Q.AjouterJournal(ctx, donnees.AjouterJournalParams{FamilleID: c.Famille.ID, Module: "notes", Texte: "essai", Le: le}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.Menage(ctx)
+	var n int
+	if err := a.DB.QueryRowContext(ctx, "SELECT count(*) FROM journal WHERE famille_id = ?", c.Famille.ID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("%d nouvelles gardées, 1 attendue (la récente)", n)
+	}
+}

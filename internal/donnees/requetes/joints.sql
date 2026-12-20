@@ -21,6 +21,11 @@ SELECT CAST(coalesce(sum(taille), 0) AS INTEGER) FROM pieces_jointes WHERE famil
 INSERT INTO pieces_jointes (famille_id, module, objet_id, nom, type, taille, fichier, cree_par, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
+-- Documents d'un objet qui disparait sans DELETE (fiche sante d'un membre
+-- qui quitte la famille : il est desactive) : detaches, le menage les efface.
+-- name: DetacherJointsObjet :exec
+UPDATE pieces_jointes SET objet_id = 0 WHERE famille_id = ? AND module = ? AND objet_id = ?;
+
 -- name: SupprimerJoint :exec
 DELETE FROM pieces_jointes WHERE id = ? AND famille_id = ?;
 
@@ -35,6 +40,8 @@ WHERE (j.module = 'notes' AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = j.o
    OR (j.module = 'vehicules' AND NOT EXISTS (SELECT 1 FROM vehicules v WHERE v.id = j.objet_id AND v.famille_id = j.famille_id))
    OR (j.module = 'animaux' AND NOT EXISTS (SELECT 1 FROM animaux a WHERE a.id = j.objet_id AND a.famille_id = j.famille_id))
    OR (j.module = 'garanties' AND NOT EXISTS (SELECT 1 FROM garanties g WHERE g.id = j.objet_id AND g.famille_id = j.famille_id))
+   OR (j.module = 'papiers' AND NOT EXISTS (SELECT 1 FROM papiers p WHERE p.id = j.objet_id AND p.famille_id = j.famille_id))
+   OR (j.module = 'sante' AND NOT EXISTS (SELECT 1 FROM membres m WHERE m.id = j.objet_id AND m.famille_id = j.famille_id AND m.actif = 1))
 LIMIT 500;
 
 -- Export : sans les pieces des notes, taches et projets prives des autres membres

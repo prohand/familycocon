@@ -110,7 +110,7 @@
 {{/* Liste à cocher de la note (rechargée seule quand on coche ou ajoute). */}}
 {{define "cases-note"}}
 {{- with .Donnees}}
-<section class="carte bloc cases-note{{if .Ranger}} en-rangement{{end}}" id="cases-note"
+<section class="carte bloc cases-note{{if .Ranger}} en-rangement{{end}}" id="cases-note" data-version="{{.Version}}"
   {{- if .Ranger}} data-glisser="/notes/elements/{{.ID}}/ordre" data-glisser-cible="#cases-note"{{end}}>
   {{- $id := .ID}}
   {{/* Avancement, et pour ceux qui peuvent modifier : cochés en bas, ranger la liste. */}}

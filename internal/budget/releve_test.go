@@ -33,6 +33,24 @@ func TestLireReleve(t *testing.T) {
 			"03/12/2026\tBOULANGERIE MARIE\t-4,20\n04/12/2026\tREMISE CHEQUE\t50\n",
 			[]ligneReleve{{Jour: "2026-12-04", Montant: 5000, Sens: "revenu", Libelle: "REMISE CHEQUE"},
 				{Jour: "2026-12-03", Montant: 420, Sens: "depense", Libelle: "BOULANGERIE MARIE"}}, 0},
+		// Avant : la virgule (plus fréquente) était choisie, « Colonnes introuvables ».
+		{"points-virgules, libellés pleins de virgules",
+			"Date;Libellé;Montant\n01/12/2026;PRLV SEPA EDF, REF 12, ECH 01;-80,00\n02/12/2026;CB LECLERC, 01/12, CARTE 4;-25,10\n" +
+				"03/12/2026;VIR M. DUPONT, LOYER, DEC;600,00\n",
+			[]ligneReleve{{Jour: "2026-12-03", Montant: 60000, Sens: "revenu", Libelle: "VIR M. DUPONT, LOYER, DEC"},
+				{Jour: "2026-12-02", Montant: 2510, Sens: "depense", Libelle: "CB LECLERC, 01/12, CARTE 4"},
+				{Jour: "2026-12-01", Montant: 8000, Sens: "depense", Libelle: "PRLV SEPA EDF, REF 12, ECH 01"}}, 0},
+		// Avant : la dernière colonne (crédit) seule était lue, dépenses en revenus.
+		{"sans titres, débit et crédit",
+			"05/12/2026;CB PHARMACIE;12,40;\n06/12/2026;VIR CAF;;150,00\n07/12/2026;CB BOULANGERIE;3,20;\n",
+			[]ligneReleve{{Jour: "2026-12-07", Montant: 320, Sens: "depense", Libelle: "CB BOULANGERIE"},
+				{Jour: "2026-12-06", Montant: 15000, Sens: "revenu", Libelle: "VIR CAF"},
+				{Jour: "2026-12-05", Montant: 1240, Sens: "depense", Libelle: "CB PHARMACIE"}}, 0},
+		// Avant : le solde (dernière colonne) était pris pour le montant.
+		{"sans titres, solde en fin de ligne",
+			"05/12/2026;CB PHARMACIE;-12,40;987,60\n06/12/2026;VIR CAF;150,00;1137,60\n",
+			[]ligneReleve{{Jour: "2026-12-06", Montant: 15000, Sens: "revenu", Libelle: "VIR CAF"},
+				{Jour: "2026-12-05", Montant: 1240, Sens: "depense", Libelle: "CB PHARMACIE"}}, 0},
 	}
 	for _, c := range cas {
 		ops, ign, msg := lireReleve(strings.NewReader(c.fichier))
@@ -90,7 +108,7 @@ func TestImportReleve(t *testing.T) {
 	}
 	// Le formulaire renvoyé tel quel, sans la ligne du salaire.
 	champs := map[string][]string{}
-	for _, m := range regexp.MustCompile(`name="(jour|sens|montant|libelle)" value="([^"]*)"`).FindAllStringSubmatch(page, -1) {
+	for _, m := range regexp.MustCompile(`name="(jour|sens|montant|libelle|avant)" value="([^"]*)"`).FindAllStringSubmatch(page, -1) {
 		champs[m[1]] = append(champs[m[1]], m[2])
 	}
 	for _, m := range regexp.MustCompile(`(?s)<select name="categorie".*?<option value="([^"]+)" selected>`).FindAllStringSubmatch(page, -1) {
@@ -104,11 +122,25 @@ func TestImportReleve(t *testing.T) {
 	if code, page := marie.PostValeurs("/budget/import/valider?compte=commun", v); code != 200 || !strings.Contains(page, "1 opération importée") {
 		t.Fatalf("enregistrement : %d\n%s", code, page)
 	}
+	// Le même aperçu envoyé une seconde fois (retour arrière) : rien en double.
+	if code, page := marie.PostValeurs("/budget/import/valider?compte=commun", v); code != 200 || !strings.Contains(page, "déjà importées") {
+		t.Fatalf("second envoi : %d\n%s", code, page)
+	}
 	_, page = marie.Get("/budget?compte=commun&mois=2026-11")
 	if !strings.Contains(page, "PHARMACIE DU PARC") || strings.Contains(page, "VIR SALAIRE") || strings.Count(page, "52,30") < 1 {
 		t.Fatalf("budget après import :\n%s", page)
 	}
+	if n := strings.Count(page, "PHARMACIE DU PARC"); n != 1 {
+		t.Fatalf("opération importée %d fois", n)
+	}
+	// Une ligne « déjà notée ? » cochée exprès (deux achats identiques) :
+	// importée quand même.
+	v["garder"] = []string{"0"}
+	if code, page := marie.PostValeurs("/budget/import/valider?compte=commun", v); code != 200 || !strings.Contains(page, "1 opération importée") {
+		t.Fatalf("doublon voulu : %d\n%s", code, page)
+	}
 	// Un aperçu trafiqué est refusé.
+	v["garder"] = []string{"1"}
 	v["montant"][1] = "-5"
 	if code, _ := marie.PostValeurs("/budget/import/valider?compte=commun", v); code != 400 {
 		t.Fatalf("montant négatif accepté : %d", code)

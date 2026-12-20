@@ -71,6 +71,7 @@
 | Agendas externes .ics, lecture seule, protégés contre la lecture du réseau interne (SPEC « Agendas externes ») | **fait** (tests avec faux serveur ; à essayer avec le vrai lien de l'école) |
 | Budget : import d'un relevé CSV (SPEC « Budget : import d'un relevé CSV ») | **fait** (tests ; capture Chromium ; à essayer avec un vrai relevé de la banque) |
 | Sauvegarde chiffrée hors de la maison, stockage S3 (SPEC « Sauvegarde hors de la maison ») | **fait** (tests avec faux service S3 ; signature vérifiée sur l'exemple AWS ; à essayer avec un vrai compartiment) |
+| Revue des bugs du 20/12/2026 : ~45 bugs corrigés (départs d'un membre, argent de poche, import CSV, agendas .ics, courses, notes, interface) (SPEC « Revue des bugs (20/12/2026) ») | **fait** (make verif, make test -race ; essais Chromium : 53 pages sans erreur, cases des notes, éditeur, rechargement automatique, défilement) |
 
 ## Mesures
 
@@ -90,6 +91,7 @@
 | 11/12/2026 | revue du 11/12 + 10 fonctions (v0.10) | 22,7 Mo (amd64, `-s -w`), +0,3 Mo | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, base neuve | 50 Mio après 4 parcours de toutes les pages |
 | 17/12/2026 | revue des bugs du 17/12 (v0.10.1) | 22,8 Mo (amd64, `-s -w`), +0,1 Mo | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, base neuve | 46 Mio après 50 pages ; base existante migrée de 61 à 63 sans erreur |
 | 20/12/2026 | visuel + 8 fonctions (modèles, papiers, santé, tirelire, journal, .ics, import CSV, S3) | 23,1 Mo (amd64, `-s -w`), contre 22,8 mesurés au même moment pour la version d'avant (+0,3 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 47 Mio (RSS) au démarrage, base neuve, contre 45 pour la version d'avant | 53 Mio après 3 parcours de 18 pages, contre 50 ; base existante migrée de 63 à 68 (en deux fois) sans erreur |
+| 20/12/2026 | revue des bugs du 20/12 | 23,2 Mo (amd64, `-s -w`), +0,04 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 59 Mio après 3 parcours (53 pages) ; base existante migrée de 68 à 69 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

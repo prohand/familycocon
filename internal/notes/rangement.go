@@ -116,14 +116,13 @@ func (m *Module) element(w http.ResponseWriter, r *http.Request, c *appli.Contex
 // ecrire : le nouveau texte, puis le bloc en mode « Ranger ».
 func (m *Module) ecrire(w http.ResponseWriter, r *http.Request, c *appli.Contexte, n donnees.Note, lignes []string) {
 	nouveau := strings.Join(lignes, "\n")
-	if ok, err := m.changerTexte(r, c, n, nouveau); err != nil {
+	if ok, err := m.changerTexte(r, c, &n, nouveau); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	} else if !ok {
 		m.a.Echec(w, r, http.StatusConflict, "La liste vient de changer : rechargez la page.")
 		return
 	}
-	n.Texte = nouveau
 	if !appli.EstHtmx(r) {
 		m.a.Rediriger(w, r, "/notes/"+strconv.FormatInt(n.ID, 10))
 		return
@@ -347,6 +346,9 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 		}
 		if n.Cachee == 1 && n.Privee == 0 && len(pour) == 0 {
 			continue // personne : surtout pas « toute la famille » (pour vide)
+		}
+		if n.ModuleActif == 0 {
+			continue // module Notes retiré : la notification ouvrirait une page absente
 		}
 		m.a.Rappeler(ctx, n.FamilleID, mod, "⏰ "+apercu(n.Titre, n.Texte), "/notes/"+strconv.FormatInt(n.ID, 10), pour)
 		m.a.Journal.Info("rappel d'une note envoyé", "note", n.ID)

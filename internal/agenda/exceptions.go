@@ -84,8 +84,10 @@ func (m *Module) exception(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	}
 	cle := repetition.CleJour(jour)
 	if annuler {
-		// La date doit être une vraie fois de l'événement.
-		if len(deplier(e, c.Lieu, jour, jour.AddDate(0, 0, 1))) == 0 {
+		// La date doit être le début d'une vraie fois de l'événement (pas le
+		// lendemain d'une fois sur plusieurs jours : l'exception n'aurait
+		// rien annulé).
+		if _, ok := foisDu(e, c.Lieu, cle); !ok {
 			m.a.Echec(w, r, http.StatusBadRequest, "L'événement n'a pas lieu ce jour-là.")
 			return
 		}

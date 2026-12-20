@@ -1798,3 +1798,102 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
     l'interface ; la requête n'envoie qu'une signature HMAC ;
   - perte de `FC_SAUVEGARDE_CLE` = copies illisibles : la garder ailleurs
     (gestionnaire de mots de passe), dit dans `.env.exemple`.
+
+## Revue des bugs (20/12/2026)
+Relecture du code et parcours de toutes les pages dans Chromium (iPhone
+simulé), puis correction des bugs trouvés (un test par correction quand
+c'est possible). Choix faits :
+
+**Données et départs**
+- Papier supprimé : ses pièces jointes sont détachées (déclencheur, migration
+  0069) puis effacées par le ménage, comme les autres modules.
+- Membre qui quitte la famille : ses mesures de santé et les documents de sa
+  fiche santé sont effacés ; ses papiers restent, avec son nom écrit comme
+  titulaire (migration 0069 pour les départs déjà faits).
+- Journal « Ce qui s'est passé » : vidé de plus de 7 jours par le ménage de
+  chaque heure (avant : seulement quand la famille écrivait une nouvelle).
+
+**Modules**
+- Carnet (pleins) : un plein sans kilométrage (ou un plein partiel au
+  kilométrage trop bas) compte ses litres dans la consommation suivante.
+- Santé : 996 mm s'écrit « 1,00 m » ; NaN, Inf et nombres énormes refusés ;
+  une taille de 1 à 199 mm est refusée (elle se note en centimètres).
+- Papiers : modifier un papier sans changer sa fin ne recrée pas ses
+  échéances.
+- Projets : l'auteur d'un projet privé peut le supprimer, lui et ses étapes.
+- Tâches : rappel avec une date sans heure refusé (message clair) ; l'ajout
+  rapide depuis « Mes privées » crée une tâche privée.
+- Notes : pas de rappel envoyé si le module Notes est coupé. Cocher une case
+  donne la nouvelle version de la note (`data-version`) : le formulaire
+  « Modifier… » est relu (sauf saisie en cours), plus de faux « quelqu'un
+  vient de modifier ».
+- Argent de poche : les versements en retard sont rattrapés (12 au plus),
+  à la bonne date (31 janvier → 28 février → 31 mars) ; changer la règle ne
+  repaie pas ; la date du prochain versement est proposée, pas avant
+  aujourd'hui. « Une mission pour un enfant » caché aux enfants dans
+  « Ajouter ». Nouvelle mission : l'enfant est coché s'il est seul.
+- Échéances d'un papier : pas de carnet (coût, km, note) sur ces fiches.
+- Import CSV : séparateur choisi d'après la ligne de titres (une virgule dans
+  les libellés ne trompe plus) ; colonnes débit/crédit et solde devinées
+  sans titres ; réimporter le même relevé n'ajoute rien, même deux
+  opérations identiques le même jour (comptées, et « déjà importées » dit).
+- Agenda : annuler une fois valide la date avec la vraie liste des fois ;
+  une fois annulée ne se modifie pas ; la limite de 200 exceptions ne
+  bloque pas la modification d'une fois déjà changée. Boutons du bas de
+  l'agenda qui se chevauchaient.
+- Menus : choisir un autre plat après l'envoi des courses permet de renvoyer
+  ses ingrédients.
+- Courses : renommer un produit en un autre de la liste les réunit ;
+  déplacer ou « remettre » vers une liste qui l'a déjà réunit les quantités ;
+  « liste pleine » seulement si un produit est vraiment ajouté.
+
+**Agendas externes (.ics)**
+- COUNT compté sur les vraies fois (jours cochés, 1er lundi du mois).
+- BYMONTH (certains mois) et BYMONTHDAY (autre jour) : règle non suivie
+  (première fois seulement), sauf s'ils redisent la date de la première fois.
+- « Le dernier vendredi » (-1FR) : suivi seulement si la première fois est
+  un 5e vendredi (l'agenda dit alors « le dernier ») ; un rang qui n'est pas
+  celui de la première fois n'est pas suivi.
+- Un seul jour (BYDAY=TU) autre que celui de la première fois : « certains
+  jours » (avant : le jour de la première fois).
+- UNTIL est un instant : la fois du dernier jour, si elle commence après,
+  n'en fait pas partie.
+- Série non suivie : sa première fois, déplacée (RECURRENCE-ID) ou annulée
+  (EXDATE), n'est plus montrée en plus.
+- Journée entière avec DURATION : comptée en jours de calendrier (changement
+  d'heure).
+- Relecture en fond protégée contre une panique ; « 10 agendas au plus »
+  affiché même quand le formulaire est caché.
+- **Limite** : une série écrite en heure UTC (« …T080000Z ») garde l'heure
+  locale de sa première fois toute l'année (en été, une heure d'écart
+  possible). Les logiciels courants écrivent un fuseau (TZID) : pas touché.
+
+**Interface (app.js, CSS)**
+- Lien suivi vers une autre page : la page s'ouvre en haut (la position est
+  gardée après un formulaire envoyé).
+- Ajout rapide (`data-vider`) : la saisie reste si le serveur refuse.
+- Rechargement automatique (`data-maj-prudent`) : un bloc que le serveur
+  envoie déjà ouvert ne le bloque plus (sauf saisie dedans) ; l'espace
+  enfant est protégé aussi.
+- Éditeur des notes : plusieurs photos gardent leur ordre ; Entrée au milieu
+  d'une case cochée ne coche pas la nouvelle ; Maj+Entrée fait une nouvelle
+  ligne (un saut dans la ligne était perdu à l'enregistrement).
+- Courses : une case cochée quand le serveur répond 502 est gardée et
+  renvoyée ; après l'impression, les rayons repliés le redeviennent.
+- Lecteur de codes-barres : plus d'attente sans fin si son module ne se
+  charge pas (la photo part au serveur).
+- Safari avant 16 : `requestSubmit` remplacé.
+- Mode sombre : texte et coches lisibles sur les couleurs de module ;
+  bande « hors ligne » sous l'en-tête ; en-tête qui ne déborde plus (nom
+  coupé avec « … », 4 visages au plus sur petit écran) ; « … » au bout des
+  segments trop longs.
+- Accueil : toutes les tuiles masquées → les blocs du jour et « Organiser
+  l'accueil » restent. « Ce qui s'est passé » : pas de lien vide.
+- S3 réglé avec `FC_SAUVEGARDE_HEURE=non` : rien ne part ; dit au démarrage
+  (journal) et sur la page Famille.
+
+**Non changé (choix)**
+- Tâches à tour de rôle : changer la répétition redistribue les tours (le
+  tour suit le numéro de la fois dans la nouvelle règle).
+- Éditeur riche : la limite de 10 000 caractères est vérifiée par le serveur
+  (message clair), pas pendant la frappe.

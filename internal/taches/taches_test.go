@@ -656,3 +656,18 @@ func TestTacheFaiteHorsCompteEtRecherche(t *testing.T) {
 		t.Fatalf("tâche faite encore trouvée : %v %v", trouvees, err)
 	}
 }
+
+// Rappel d'une tâche « une fois » : une date sans heure est refusée (avant,
+// elle était perdue sans rien dire) ; pour une tâche qui revient, la date
+// (champ caché) est ignorée.
+func TestLireRappelDateSansHeure(t *testing.T) {
+	if _, _, msg := lireRappel("", "2026-12-24", repetition.Regle{Type: repetition.Unique}); msg == "" {
+		t.Fatal("date sans heure acceptée")
+	}
+	if h, d, msg := lireRappel("", "2026-12-24", repetition.Regle{Type: repetition.Jour}); h != "" || d != "" || msg != "" {
+		t.Fatalf("tâche qui revient : %q %q %q", h, d, msg)
+	}
+	if h, d, msg := lireRappel("18:00", "2026-12-24", repetition.Regle{Type: repetition.Unique}); h != "18:00" || d != "2026-12-24" || msg != "" {
+		t.Fatalf("date et heure : %q %q %q", h, d, msg)
+	}
+}

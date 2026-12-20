@@ -56,7 +56,8 @@ func TestLireICS(t *testing.T) {
 		t.Fatalf("réunion : %+v", r)
 	}
 	j := par["Judo"]
-	if j.Repetition != "semaine" || j.RepFin != "2027-06-30" || j.Debut.Format("15:04") != "14:00" {
+	// UNTIL (30 juin, 0 h UTC) passe avant la fois du 30 juin (14 h) : fin le 29.
+	if j.Repetition != "semaine" || j.RepFin != "2027-06-29" || j.Debut.Format("15:04") != "14:00" {
 		t.Fatalf("judo : %+v", j)
 	}
 	if strings.Join(j.Exclus, " ") != "2027-01-13 2027-01-20" {
@@ -81,12 +82,69 @@ func TestRegleICS(t *testing.T) {
 		{"FREQ=MONTHLY;BYSETPOS=-1;BYDAY=FR", "", ""}, // trop compliqué : une fois
 		{"FREQ=HOURLY", "", ""},
 		{"FREQ=WEEKLY;COUNT=1", "", ""},
+		// COUNT compté sur les vraies fois (jours cochés, 1er lundi du mois).
+		{"FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=10", "jours:1,2,3,4,5", "2027-01-15"},
+		{"FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=3", "jours:1,3,5", "2027-01-08"},
+		{"FREQ=MONTHLY;BYDAY=1MO;COUNT=4", "mois-rang", "2027-04-05"},
+		// Rang qui n'est pas celui de la première fois : pas suivi.
+		{"FREQ=MONTHLY;BYDAY=2MO", "", ""},
+		{"FREQ=MONTHLY;BYDAY=-1MO", "", ""},
+		// Un seul jour, autre que celui de la première fois.
+		{"FREQ=WEEKLY;BYDAY=TU", "jours:2", ""},
+		{"FREQ=WEEKLY;BYDAY=MO", "semaine", ""},
+		{"FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", "", ""},
+		// Certains mois, un jour du mois.
+		{"FREQ=MONTHLY;BYMONTH=9,10", "", ""},
+		{"FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=4", "an", ""},
+		{"FREQ=YEARLY;BYMONTH=2", "", ""},
+		{"FREQ=MONTHLY;BYMONTHDAY=4", "mois", ""},
+		{"FREQ=MONTHLY;BYMONTHDAY=5", "", ""},
+		// UNTIL est un instant : 8 h (avant 9 h) exclut la fois de ce jour.
+		{"FREQ=WEEKLY;UNTIL=20270125T070000Z", "semaine", "2027-01-24"},
+		{"FREQ=WEEKLY;UNTIL=20270125T080000Z", "semaine", "2027-01-25"},
+		{"FREQ=WEEKLY;UNTIL=20270125", "semaine", "2027-01-25"},
 	}
 	for _, c := range cas {
 		rep, fin := regleICS(c.rrule, d, paris)
 		if rep != c.rep || fin != c.fin {
 			t.Errorf("%s : %q %q, attendu %q %q", c.rrule, rep, fin, c.rep, c.fin)
 		}
+	}
+	// « Le dernier vendredi » : suivi si la première fois est un 5e vendredi
+	// (l'agenda dit « le dernier ») ; un 4e vendredi qui est le dernier, non.
+	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 1, 29, 9, 0, 0, 0, paris), paris); rep != "mois-rang" {
+		t.Errorf("dernier vendredi (29 janvier) : %q", rep)
+	}
+	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 2, 26, 9, 0, 0, 0, paris), paris); rep != "" {
+		t.Errorf("dernier vendredi (26 février) : %q", rep)
+	}
+}
+
+// Série que l'agenda ne sait pas suivre : sa première fois, déplacée ou
+// annulée, n'est pas montrée en plus. Journée entière avec DURATION : en
+// jours de calendrier, même au changement d'heure.
+func TestICSPremiereFoisEtDuree(t *testing.T) {
+	paris, _ := time.LoadLocation("Europe/Paris")
+	ics := "BEGIN:VCALENDAR\r\n" +
+		"BEGIN:VEVENT\r\nUID:a\r\nDTSTART;TZID=Europe/Paris:20270105T180000\r\nRRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=TU\r\nSUMMARY:Conseil\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID;TZID=Europe/Paris:20270105T180000\r\nDTSTART;TZID=Europe/Paris:20270107T180000\r\nSUMMARY:Conseil (déplacé)\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:b\r\nDTSTART;TZID=Europe/Paris:20270112T180000\r\nRRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=TU\r\nEXDATE;TZID=Europe/Paris:20270112T180000\r\nSUMMARY:Atelier\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nUID:c\r\nDTSTART;VALUE=DATE:20271030\r\nDURATION:P2D\r\nSUMMARY:Week-end\r\nEND:VEVENT\r\n" +
+		"END:VCALENDAR\r\n"
+	depuis := time.Date(2026, 12, 1, 0, 0, 0, 0, paris)
+	l, err := lireICS(strings.NewReader(ics), paris, depuis, depuis.AddDate(1, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titres []string
+	for _, e := range l {
+		titres = append(titres, e.Titre)
+		if e.Titre == "Week-end" && e.Fin.Format("2006-01-02 15:04:05") != "2027-10-31 23:59:59" {
+			t.Errorf("week-end de 2 jours (changement d'heure le 31) : fin %v", e.Fin)
+		}
+	}
+	if strings.Join(titres, ", ") != "Conseil (déplacé), Week-end" {
+		t.Fatalf("événements : %v", titres)
 	}
 }
 

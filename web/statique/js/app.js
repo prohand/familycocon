@@ -1,5 +1,19 @@
 // FamilyCocon : le seul JavaScript écrit à la main (le reste, c'est htmx).
 // Notifications en bas de l'écran, bouton « Copier », temps réel.
+
+// Safari avant la version 16 : pas de form.requestSubmit(). Un bouton
+// d'envoi caché, touché par le script, fait la même chose (htmx compris).
+if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
+  HTMLFormElement.prototype.requestSubmit = function () {
+    var b = document.createElement("button");
+    b.type = "submit";
+    b.hidden = true;
+    this.appendChild(b);
+    b.click();
+    this.removeChild(b);
+  };
+}
+
 (function () {
   "use strict";
 
@@ -81,7 +95,42 @@
     }
     var actif = document.activeElement;
     var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
-    if (ecrit || b.querySelector("details[open]")) e.preventDefault();
+    if (ecrit || deplie(b)) e.preventDefault();
+  });
+  // Un bloc replié ouvert à la main bloque le rechargement. Un bloc que le
+  // serveur envoie déjà ouvert (formulaire d'une fiche vide, liste filtrée)
+  // ne le bloque que si quelque chose y a été changé : sinon la page ne se
+  // mettrait plus jamais à jour toute seule.
+  function deplie(b) {
+    var ds = b.querySelectorAll("details[open]");
+    for (var i = 0; i < ds.length; i++) {
+      if (!ds[i].hasAttribute("data-ouvert-serveur") || change(ds[i])) return true;
+    }
+    return false;
+  }
+  function change(d) {
+    var cs = d.querySelectorAll("input, textarea, select");
+    for (var i = 0; i < cs.length; i++) {
+      var c = cs[i];
+      if (c.type === "hidden") continue;
+      if (c.type === "checkbox" || c.type === "radio") { if (c.checked !== c.defaultChecked) return true; continue; }
+      if (c.tagName === "SELECT") {
+        // Sans option « selected » écrite, le navigateur prend la première.
+        var def = 0;
+        for (var j = 0; j < c.options.length; j++) if (c.options[j].defaultSelected) { def = j; break; }
+        if (c.options.length && c.selectedIndex !== def) return true;
+        continue;
+      }
+      if (c.value !== c.defaultValue) return true;
+    }
+    return false;
+  }
+  // Blocs envoyés ouverts par le serveur : marqués à l'arrivée.
+  document.addEventListener("htmx:load", function (e) {
+    var el = e.detail && e.detail.elt;
+    if (!el || !el.querySelectorAll) return;
+    if (el.matches && el.matches("details[open]")) el.setAttribute("data-ouvert-serveur", "");
+    el.querySelectorAll("details[open]").forEach(function (d) { d.setAttribute("data-ouvert-serveur", ""); });
   });
 
   // Réseau coupé ou serveur indisponible (proxy en 502…) : on le dit, au
@@ -205,11 +254,31 @@
   });
 })();
 
+// Lien suivi vers une autre page (navigation hx-boost) : la nouvelle page
+// s'ouvre en haut, comme une navigation normale. « scrollIntoViewOnBoost »
+// reste coupé : après un formulaire envoyé, la page garde sa position.
+(function () {
+  var avant = "";
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    if (e.detail && e.detail.boosted) avant = location.pathname;
+  });
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var d = e.detail || {}, a = d.elt;
+    if (!d.boosted || !d.requestConfig || d.requestConfig.verb !== "get") return;
+    if (!a || a.tagName !== "A" || (a.getAttribute("href") || "").indexOf("#") >= 0) return;
+    var vers = "";
+    try { vers = new URL(a.href, location.href).pathname; } catch (_) { return; }
+    if (vers !== avant) window.scrollTo(0, 0);
+  });
+})();
+
 // Formulaires d'ajout rapide (data-vider) : vidés après l'envoi, le curseur
 // reste dans le champ pour enchaîner (« pain », « lait », « œufs »…).
 document.addEventListener("htmx:afterRequest", function (e) {
   var f = e.detail.elt;
   if (!e.detail.successful || !f || !f.matches || !f.matches("form[data-vider]")) return;
+  // Refus du serveur (4xx, « Liste pleine »…) : la saisie reste, à corriger.
+  if (!e.detail.xhr || e.detail.xhr.status >= 300) return;
   f.reset();
   var champ = f.querySelector("input:not([type=hidden])");
   if (champ) champ.focus();
@@ -623,10 +692,10 @@ document.addEventListener("change", function (e) {
 
   // Lecteur zxing-wasm (worker unique, chargé au premier scan). lire(image)
   // → promesse de {texte, format} ou null.
-  var zx = null;
+  var zx = null, zxCasse = false;
   function zxing() {
     if (zx) return zx;
-    if (!window.Worker || !window.WebAssembly) return null;
+    if (zxCasse || !window.Worker || !window.WebAssembly) return null;
     var w = new Worker("/ocr/zxing316/lecteur.js");
     var attente = null;
     w.onmessage = function (e) {
@@ -635,13 +704,20 @@ document.addEventListener("change", function (e) {
       var c = e.data && e.data.codes && e.data.codes[0];
       r(c ? { texte: c.texte, format: typesZx[c.format] || "auto" } : null);
     };
-    w.onerror = function () { var r = attente; attente = null; if (r) r(null); };
+    // Lecteur qui ne charge pas (réseau, navigateur) : plus utilisé, la
+    // photo part au serveur (sinon « Lecture de la photo… » sans fin).
+    w.onerror = function () {
+      zxCasse = true; zx = null;
+      var r = attente; attente = null; if (r) r(null);
+      w.terminate();
+    };
     zx = {
       lire: function (image) {
         return new Promise(function (ok) {
-          if (attente) { ok(null); return; } // une lecture à la fois
+          if (zxCasse || attente) { ok(null); return; } // une lecture à la fois
           attente = ok;
           w.postMessage(image, [image.data.buffer]);
+          setTimeout(function () { if (attente === ok) { attente = null; ok(null); } }, 15000);
         });
       }
     };
@@ -1427,7 +1503,7 @@ if ("serviceWorker" in navigator) {
       if (!cd) return;
       var images = Array.prototype.filter.call(cd.files || [], function (f) { return /^image\//.test(f.type); });
       e.preventDefault();
-      if (images.length) { memo(); images.forEach(function (f) { envoyer(f, blocCurseur(ed)); }); return; }
+      if (images.length) { memo(); images.forEach(function (f) { envoyer(f); }); return; }
       var html = cd.getData("text/html"), brut = cd.getData("text/plain");
       // Texte qui porte des signes ou des balises écrits en clair (Méli-Mélo :
       // « **<u>Pneu :</u>** », « ![](attachment:680) ») : le serveur le met en forme.
@@ -1481,7 +1557,8 @@ if ("serviceWorker" in navigator) {
         var r = document.caretRangeFromPoint(e.clientX, e.clientY);
         if (r) { var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); memo(); }
       }
-      fs.forEach(function (f) { envoyer(f, blocCurseur(ed)); });
+      // Chaque photo se pose sous la précédente (« derniere »), dans l'ordre.
+      fs.forEach(function (f) { envoyer(f); });
     });
     // Cases cochées dans l'éditeur ; ✕ d'une photo ; lien touché.
     ed.addEventListener("change", maj);
@@ -1538,14 +1615,34 @@ if ("serviceWorker" in navigator) {
       }
     });
     // Entrée au bout d'une case : la suivante ; sur une case vide : fin.
+    // Maj+Entrée fait comme Entrée : un saut dans la ligne serait perdu à
+    // l'enregistrement (une note s'écrit ligne par ligne).
     ed.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      if (e.key !== "Enter" || e.isComposing) return;
       var l = blocCurseur(ed);
-      if (!l || l.nodeType !== 1 || !l.hasAttribute("data-case")) return;
+      if (!l || l.nodeType !== 1 || !l.hasAttribute("data-case")) {
+        if (e.shiftKey) { e.preventDefault(); document.execCommand("insertParagraph", false, null); }
+        return;
+      }
       var s = window.getSelection(), r = document.createRange();
       r.selectNodeContents(l);
       r.setEnd(s.getRangeAt(0).startContainer, s.getRangeAt(0).startOffset);
-      if (r.toString().length !== l.textContent.length) return; // pas au bout
+      if (r.toString().length !== l.textContent.length) {
+        // Au milieu de la case : le navigateur la coupe en deux, et la copie
+        // garde la coche. Seul le premier morceau écrit reste coché.
+        var avant = l.previousSibling, apres = l.nextSibling;
+        if (e.shiftKey) { e.preventDefault(); document.execCommand("insertParagraph", false, null); }
+        setTimeout(function () {
+          var n = avant ? avant.nextSibling : ed.firstChild, deja = false;
+          for (; n && n !== apres; n = n.nextSibling) {
+            if (n.nodeType !== 1 || !n.hasAttribute("data-case") || n.getAttribute("data-cochee") !== "1") continue;
+            if (deja || n.textContent.trim() === "") n.setAttribute("data-cochee", "0");
+            else deja = true;
+          }
+          maj();
+        }, 0);
+        return;
+      }
       e.preventDefault();
       if (l.textContent.trim() === "") {
         var v = ligneVide();
@@ -1642,7 +1739,8 @@ if ("serviceWorker" in navigator) {
       });
     }
     fichier.addEventListener("change", function () {
-      Array.prototype.forEach.call(fichier.files || [], envoyer);
+      // Pas « forEach(envoyer) » : le rang de la photo serait pris pour sa place.
+      Array.prototype.forEach.call(fichier.files || [], function (f) { envoyer(f); });
       fichier.value = "";
     });
     function envoyer(f, ou) {
@@ -1692,6 +1790,36 @@ if ("serviceWorker" in navigator) {
   function tout() { document.querySelectorAll("textarea[data-editeur], textarea[data-riche]").forEach(monter); }
   document.addEventListener("DOMContentLoaded", tout);
   document.addEventListener("htmx:afterSettle", tout);
+})();
+
+// Note à cases : cocher (ajouter, ranger…) change le texte de la note. Le
+// formulaire « Modifier… » est alors relu, sinon « Enregistrer » remettrait
+// l'ancien texte (et le serveur refuserait : la note a changé). Pas s'il est
+// ouvert avec une saisie en cours : celle-ci n'est pas perdue.
+(function () {
+  "use strict";
+  var demandee = "";
+  document.addEventListener("input", function (e) {
+    var f = e.target.closest && e.target.closest("form.note-edition");
+    if (f) f.setAttribute("data-saisie", "");
+  });
+  document.addEventListener("htmx:afterSettle", function () {
+    var bloc = document.getElementById("cases-note");
+    var form = document.querySelector("form.note-edition");
+    var champ = form && form.querySelector("input[name=version]");
+    var d = form && form.closest("details.modifier-liste");
+    if (!bloc || !champ || !d) return;
+    var v = bloc.getAttribute("data-version");
+    if (!v || v === champ.value || v === demandee) return;
+    if (form.hasAttribute("data-saisie")) return;
+    demandee = v;
+    var ouvert = d.open;
+    htmx.ajax("GET", location.pathname + location.search, { target: "details.modifier-liste", select: "details.modifier-liste", swap: "outerHTML" })
+      .then(function () {
+        var n = document.querySelector("details.modifier-liste");
+        if (n && ouvert) n.open = true;
+      });
+  });
 })();
 
 // Graphiques (svg.graphique, dessinés par le serveur) : un toucher ou la
@@ -2232,6 +2360,15 @@ document.addEventListener("change", function (e) {
     e.stopPropagation();
     garder(e.detail.elt);
   }, true);
+  // Serveur indisponible (proxy en 502, redémarrage) : l'action est gardée
+  // aussi, et renvoyée plus tard (sinon la case cochée serait perdue).
+  document.addEventListener("htmx:responseError", function (e) {
+    var x = e.detail && e.detail.xhr;
+    if (!adresse(e.detail && e.detail.elt) || !x || x.status < 500) return;
+    e.stopPropagation();
+    garder(e.detail.elt);
+    bande();
+  }, true);
 
   // Quand renvoyer la file ? Le navigateur croit souvent avoir du réseau
   // alors qu'il passe mal (magasin) : l'événement « online » ne suffit pas.
@@ -2444,8 +2581,16 @@ document.addEventListener("click", function (e) {
 });
 // Avant l'impression, les rayons de la liste de courses encore à faire sont
 // ouverts (un rayon replié n'aurait que son titre sur le papier).
+// Après l'impression, ceux qui étaient repliés le redeviennent.
+var ouvertsPourImprimer = [];
 window.addEventListener("beforeprint", function () {
-  document.querySelectorAll("details.rayon:not(.fini)").forEach(function (d) { d.open = true; });
+  document.querySelectorAll("details.rayon:not(.fini)").forEach(function (d) {
+    if (!d.open) { ouvertsPourImprimer.push(d); d.open = true; }
+  });
+});
+window.addEventListener("afterprint", function () {
+  ouvertsPourImprimer.forEach(function (d) { d.open = false; });
+  ouvertsPourImprimer = [];
 });
 
 // Tableau de cuisine (/tableau, data-tableau) :

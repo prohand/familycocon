@@ -136,15 +136,19 @@ func retirerCochees(texte string) (string, int) {
 
 // changerTexte : écrit le nouveau texte de la note, sauf si elle a changé
 // entre-temps (ok = faux : on prévient au lieu d'écraser).
-func (m *Module) changerTexte(r *http.Request, c *appli.Contexte, n donnees.Note, nouveau string) (ok bool, err error) {
+// La note en mémoire prend le nouveau texte et sa nouvelle version (le
+// formulaire « Modifier » de la page est relu avec, voir app.js).
+func (m *Module) changerTexte(r *http.Request, c *appli.Contexte, n *donnees.Note, nouveau string) (ok bool, err error) {
 	if nouveau == n.Texte {
 		return true, nil
 	}
-	k, err := m.a.Q.CocherNote(r.Context(), donnees.CocherNoteParams{Texte: nouveau, ModifieLe: max(time.Now().Unix(), n.ModifieLe+1),
+	version := max(time.Now().Unix(), n.ModifieLe+1)
+	k, err := m.a.Q.CocherNote(r.Context(), donnees.CocherNoteParams{Texte: nouveau, ModifieLe: version,
 		ID: n.ID, FamilleID: c.Famille.ID, Ancien: n.Texte})
 	if err != nil || k == 0 {
 		return false, err
 	}
+	n.Texte, n.ModifieLe = nouveau, version
 	m.a.Publier(c, mod, "")
 	return true, nil
 }
@@ -169,7 +173,8 @@ func vueCases(c *appli.Contexte, n donnees.Note, ranger bool) map[string]any {
 		}
 	}
 	return map[string]any{"ID": n.ID, "Cases": cases, "HTML": riche.HTML(n.Texte, riche.Options{Mode: riche.Lecture, Note: n.ID, CocheesEnBas: n.CocheesEnBas == 1, Ranger: ranger, Jeton: c.CSRF}),
-		"Cochees": cochees, "Modifiable": modifiable(c, n), "CSRF": c.CSRF, "Ranger": ranger, "EnBas": n.CocheesEnBas == 1, "Total": len(cases)}
+		"Cochees": cochees, "Modifiable": modifiable(c, n), "CSRF": c.CSRF, "Ranger": ranger, "EnBas": n.CocheesEnBas == 1, "Total": len(cases),
+		"Version": n.ModifieLe}
 }
 
 // ajouterElement : un élément de plus dans la liste (tous ceux qui voient
@@ -190,14 +195,13 @@ func (m *Module) ajouterElement(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.Echec(w, r, http.StatusBadRequest, "Note trop longue (10 000 caractères au plus).")
 		return
 	}
-	if ok, err := m.changerTexte(r, c, n, nouveau); err != nil {
+	if ok, err := m.changerTexte(r, c, &n, nouveau); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	} else if !ok {
 		m.a.Echec(w, r, http.StatusConflict, "La note vient de changer : rechargez la page.")
 		return
 	}
-	n.Texte = nouveau
 	m.repondreCases(w, r, c, n)
 }
 
@@ -213,14 +217,13 @@ func (m *Module) nettoyer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	nouveau, _ := retirerCochees(n.Texte)
-	if ok, err := m.changerTexte(r, c, n, nouveau); err != nil {
+	if ok, err := m.changerTexte(r, c, &n, nouveau); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	} else if !ok {
 		m.a.Echec(w, r, http.StatusConflict, "La note vient de changer : rechargez la page.")
 		return
 	}
-	n.Texte = nouveau
 	m.repondreCases(w, r, c, n)
 }
 
@@ -249,13 +252,12 @@ func (m *Module) cocher(w http.ResponseWriter, r *http.Request, c *appli.Context
 		m.a.Echec(w, r, http.StatusBadRequest, "Case inconnue.")
 		return
 	}
-	if ok, err := m.changerTexte(r, c, n, nouveau); err != nil {
+	if ok, err := m.changerTexte(r, c, &n, nouveau); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	} else if !ok {
 		m.a.Echec(w, r, http.StatusConflict, "La note vient de changer : rechargez la page.")
 		return
 	}
-	n.Texte = nouveau
 	m.repondreCases(w, r, c, n)
 }

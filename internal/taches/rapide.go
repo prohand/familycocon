@@ -98,9 +98,15 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 			categorie = sql.NullInt64{Int64: cat, Valid: true}
 		}
 	}
+	// Filtre « 🔒 Privées » : la tâche ajoutée est privée (avant : partagée,
+	// elle disparaissait aussitôt de la liste affichée).
+	var privee int64
+	if voir == voirPrivees {
+		privee, assigne, notifier = 1, moi(c), nil
+	}
 	t, err := m.a.Q.CreerTache(ctx, donnees.CreerTacheParams{
 		FamilleID: c.Famille.ID, Titre: titre, Emoji: DevinerEmoji(titre), AssigneA: assigne, CategorieID: categorie,
-		CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
+		Privee: privee, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)

@@ -561,7 +561,7 @@ func (q *Queries) EchangesEnfant(ctx context.Context, enfantID int64) ([]Echange
 
 const ecrireReglePoche = `-- name: EcrireReglePoche :exec
 INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, '')
-ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis, dernier = ''
+ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis
 `
 
 type EcrireReglePocheParams struct {
@@ -572,6 +572,8 @@ type EcrireReglePocheParams struct {
 	Depuis    string
 }
 
+// Regle modifiee : le dernier versement fait est garde (un versement deja
+// fait ce jour-la n'est pas refait).
 func (q *Queries) EcrireReglePoche(ctx context.Context, arg EcrireReglePocheParams) error {
 	_, err := q.db.ExecContext(ctx, ecrireReglePoche,
 		arg.EnfantID,

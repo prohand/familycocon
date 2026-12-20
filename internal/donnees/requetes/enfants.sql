@@ -198,9 +198,11 @@ SELECT count(*) FROM poche WHERE famille_id = ? AND enfant_id = ?;
 -- name: ReglePoche :one
 SELECT * FROM poche_regles WHERE enfant_id = ? AND famille_id = ?;
 
+-- Regle modifiee : le dernier versement fait est garde (un versement deja
+-- fait ce jour-la n'est pas refait).
 -- name: EcrireReglePoche :exec
 INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, '')
-ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis, dernier = '';
+ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis;
 
 -- name: SupprimerReglePoche :exec
 DELETE FROM poche_regles WHERE enfant_id = ? AND famille_id = ?;

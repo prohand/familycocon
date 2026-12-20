@@ -195,6 +195,23 @@ func (q *Queries) ExportPapiers(ctx context.Context, familleID int64) ([]Papier,
 	return items, nil
 }
 
+const libererPapiersMembre = `-- name: LibererPapiersMembre :exec
+UPDATE papiers SET titulaire = coalesce((SELECT m.nom FROM membres m WHERE m.id = papiers.membre_id), titulaire), membre_id = NULL
+WHERE papiers.famille_id = ? AND papiers.membre_id = ?
+`
+
+type LibererPapiersMembreParams struct {
+	FamilleID int64
+	MembreID  sql.NullInt64
+}
+
+// Membre qui quitte la famille (desactive) : ses papiers gardent son prenom
+// ecrit a la main (sinon ils restaient sans titulaire).
+func (q *Queries) LibererPapiersMembre(ctx context.Context, arg LibererPapiersMembreParams) error {
+	_, err := q.db.ExecContext(ctx, libererPapiersMembre, arg.FamilleID, arg.MembreID)
+	return err
+}
+
 const mesuresMembre = `-- name: MesuresMembre :many
 
 SELECT id, famille_id, membre_id, jour, taille_mm, poids_g, cree_le FROM sante_mesures WHERE famille_id = ? AND membre_id = ? ORDER BY jour DESC, id DESC LIMIT 200
@@ -351,6 +368,21 @@ type SupprimerMesureParams struct {
 
 func (q *Queries) SupprimerMesure(ctx context.Context, arg SupprimerMesureParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerMesure, arg.ID, arg.FamilleID)
+	return err
+}
+
+const supprimerMesuresMembre = `-- name: SupprimerMesuresMembre :exec
+DELETE FROM sante_mesures WHERE famille_id = ? AND membre_id = ?
+`
+
+type SupprimerMesuresMembreParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+// Membre qui quitte la famille (desactive : ON DELETE CASCADE ne joue pas).
+func (q *Queries) SupprimerMesuresMembre(ctx context.Context, arg SupprimerMesuresMembreParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerMesuresMembre, arg.FamilleID, arg.MembreID)
 	return err
 }
 

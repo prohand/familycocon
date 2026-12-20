@@ -16,7 +16,7 @@
 {{/* Tuiles et blocs rechargés quand un autre membre change quelque chose
      (événement « maj » envoyé par app.js à chaque message temps réel). */}}
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj from:body delay:1s, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
-{{if or .Donnees.Tuiles .Donnees.Petites}}
+{{if .Donnees.Modules}}
 <div class="tuiles{{if .Donnees.Compact}} compactes{{end}}">
   {{- if .Donnees.JourHaut}}{{range .Donnees.Blocs}}
   <div class="bloc-accueil en-haut">{{.}}</div>
