@@ -31,6 +31,15 @@
   {{if gt .Categorie 0}}<input type="hidden" name="cat" value="{{.Categorie}}">{{else if eq .Categorie -1}}<input type="hidden" name="cat" value="sans">{{end}}
   <input type="search" name="q" value="{{.Recherche}}" placeholder="🔍 Chercher dans les notes" aria-label="Chercher">
 </form>
+{{with .Modeles}}
+{{/* Modèles : un toucher crée une nouvelle note (cases décochées). */}}
+<section class="modeles-notes" aria-label="Nouvelle note depuis un modèle">
+  <span class="aide">📋 Depuis un modèle :</span>
+  {{- range .}}
+  <form method="post" action="/notes/{{.ID}}/dupliquer">{{template "jeton" $.C.CSRF}}<button class="pilule">{{if .Titre}}{{.Titre}}{{else}}Sans titre{{end}}</button></form>
+  {{- end}}
+</section>
+{{end}}
 {{template "notes" $}}
 {{end}}
 {{end}}
@@ -64,7 +73,7 @@
   </a>
   <footer>
     {{with $n.Auteur}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end}}
-    <span class="note-date">{{if eq $n.Privee 1}}🔒 {{else if $n.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if $n.Photos}}📷 {{$n.Photos}} · {{end}}{{if $n.Joints}}📎 {{$n.Joints}} · {{end}}{{with $n.Rappel}}<span class="note-rappel">⏰ {{.}}</span> · {{end}}{{$n.Date}}</span>
+    <span class="note-date">{{if eq $n.Modele 1}}<span title="Modèle">📋</span> {{end}}{{if eq $n.Privee 1}}🔒 {{else if $n.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if $n.Photos}}📷 {{$n.Photos}} · {{end}}{{if $n.Joints}}📎 {{$n.Joints}} · {{end}}{{with $n.Rappel}}<span class="note-rappel">⏰ {{.}}</span> · {{end}}{{$n.Date}}</span>
     {{if $n.Modifiable}}
     <button class="epingle{{if eq $n.Epinglee 1}} actif{{end}}" hx-post="/notes/{{$n.ID}}/epingler?{{.V.Params}}" hx-vals='{"epinglee": "{{if eq $n.Epinglee 1}}0{{else}}1{{end}}"}' hx-target="#notes" hx-swap="outerHTML"
             aria-label="{{if eq $n.Epinglee 1}}Désépingler{{else}}Épingler{{end}}">📌</button>

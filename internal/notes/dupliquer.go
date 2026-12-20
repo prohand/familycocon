@@ -24,6 +24,9 @@ import (
 //   - une note privée donne une copie privée (seul son auteur la voit, donc
 //     la copie reste au même auteur) ; « parents seulement » est gardé.
 // Les photos et les pièces jointes ne sont pas copiées (dit sur la page).
+//
+// Modèle (note marquée « 📋 Modèle ») : la nouvelle note garde le titre du
+// modèle, sans « (copie) », et n'est pas un modèle elle-même.
 
 // errPlein : la famille a déjà notesMax notes.
 var errPlein = errors.New("notes : plafond atteint")
@@ -77,6 +80,10 @@ func (m *Module) dupliquer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	// Le texte : cases décochées, repères de photos retirés (les photos
 	// ne sont pas copiées).
 	texte := garderMarques(decocherTout(n.Texte), nil)
+	titre := titreCopie(n.Titre, n.Texte)
+	if n.Modele == 1 && n.Titre != "" {
+		titre = n.Titre
+	}
 	var copie donnees.Note
 	err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
 		// Plafond de la famille, compté dans la transaction.
@@ -89,7 +96,7 @@ func (m *Module) dupliquer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		}
 		t := time.Now().Unix()
 		copie, err = q.CreerNote(r.Context(), donnees.CreerNoteParams{
-			FamilleID: c.Famille.ID, AuteurID: sqlNul(c.Membre.ID), Titre: titreCopie(n.Titre, n.Texte), Texte: texte,
+			FamilleID: c.Famille.ID, AuteurID: sqlNul(c.Membre.ID), Titre: titre, Texte: texte,
 			Couleur: n.Couleur, Epinglee: 0, Privee: n.Privee, Parents: n.Parents, CreeLe: t, ModifieLe: t,
 		})
 		if err != nil {
@@ -113,6 +120,39 @@ func (m *Module) dupliquer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	// Mise à jour en direct de la liste chez les autres, sans notification
 	// (une copie n'apporte rien de nouveau à annoncer).
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Copie créée ✓ (sans les photos ni les pièces jointes)")
+	if n.Modele == 1 {
+		m.a.Flash(w, "Nouvelle note depuis le modèle ✓")
+	} else {
+		m.a.Flash(w, "Copie créée ✓ (sans les photos ni les pièces jointes)")
+	}
 	m.a.Rediriger(w, r, "/notes/"+strconv.FormatInt(copie.ID, 10))
+}
+
+// changerModele : POST /notes/{id}/modele (modele=1 ou 0). Ceux qui peuvent
+// modifier la note la marquent comme modèle (ou plus).
+func (m *Module) changerModele(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	n, ok := m.note(r, c)
+	if !ok {
+		m.a.Echec(w, r, http.StatusNotFound, "Note introuvable.")
+		return
+	}
+	if !modifiable(c, n) {
+		m.a.Echec(w, r, http.StatusForbidden, "Seul l'auteur ou un parent peut changer cette note.")
+		return
+	}
+	var modele int64
+	if r.PostFormValue("modele") == "1" {
+		modele = 1
+	}
+	if err := m.a.Q.ChangerModeleNote(r.Context(), donnees.ChangerModeleNoteParams{Modele: modele, ID: n.ID, FamilleID: c.Famille.ID}); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	m.a.Publier(c, mod, "")
+	if modele == 1 {
+		m.a.Flash(w, "📋 Modèle : réutilisable depuis la page Notes")
+	} else {
+		m.a.Flash(w, "Ce n'est plus un modèle")
+	}
+	m.a.Rediriger(w, r, "/notes/"+strconv.FormatInt(n.ID, 10))
 }

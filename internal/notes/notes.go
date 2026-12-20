@@ -50,6 +50,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /notes/photos/{id}/supprimer", mod, appli.Membre, m.supprimerPhoto)
 	a.Route("POST /notes/{id}/supprimer", mod, appli.Membre, m.supprimer)
 	a.Route("POST /notes/{id}/dupliquer", mod, appli.Membre, m.dupliquer)
+	a.Route("POST /notes/{id}/modele", mod, appli.Membre, m.changerModele)
 	m.routesRangement()
 	// Pièces jointes : vues par ceux qui voient la note, ajoutées par ceux
 	// qui peuvent la modifier.
@@ -102,6 +103,10 @@ type vueNotes struct {
 	Epinglees  []carteNote
 	Autres     []carteNote
 	Tronquee   bool // la liste est coupée (notesListe)
+	// Modeles : listes à réutiliser (valise, rentrée…), montrées en haut
+	// de la page sans filtre ni recherche : un toucher crée une nouvelle
+	// note depuis le modèle.
+	Modeles []donnees.NotesModelesRow
 }
 
 // Bornes : notes par famille, notes montrées dans la liste, et longueur du
@@ -249,9 +254,15 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, cate
 	if len(lignes) > notesListe {
 		lignes, v.Tronquee = lignes[:notesListe], true
 	}
+	if filtre == toutes && categorie == 0 && recherche == "" {
+		if v.Modeles, err = m.a.Q.NotesModeles(ctx, donnees.NotesModelesParams{FamilleID: c.Famille.ID,
+			MembreID: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Parent: estParent(c)}); err != nil {
+			return nil, err
+		}
+	}
 	for _, l := range lignes {
 		n := donnees.Note{ID: l.ID, FamilleID: c.Famille.ID, AuteurID: l.AuteurID, Titre: l.Titre, Texte: l.Debut,
-			Couleur: l.Couleur, Epinglee: l.Epinglee, Privee: l.Privee, ModifieLe: l.ModifieLe}
+			Couleur: l.Couleur, Epinglee: l.Epinglee, Privee: l.Privee, ModifieLe: l.ModifieLe, Modele: l.Modele}
 		if utf8.RuneCountInString(n.Texte) >= debutMax {
 			n.Texte += "…"
 		}

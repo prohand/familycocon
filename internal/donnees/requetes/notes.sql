@@ -6,7 +6,7 @@
 -- recherche ; sinon le texte cherche, tel quel (% et _ compris) ; filtre : '', 'partagees' ou 'privees'.
 -- Filtre : '' toutes, 'privees', 'partagees' ou 'enfants' (celles que les enfants voient) ; categorie : 0 toutes, -1 sans categorie, sinon son numero.
 -- name: NotesVisibles :many
-SELECT n.id, n.auteur_id, n.titre, CAST(substr(n.texte, 1, 300) AS TEXT) AS debut, n.couleur, n.epinglee, n.privee, n.modifie_le,
+SELECT n.id, n.auteur_id, n.titre, CAST(substr(n.texte, 1, 300) AS TEXT) AS debut, n.couleur, n.epinglee, n.privee, n.modifie_le, n.modele,
   n.rappel_le, n.rappel_envoye, n.categorie_id, (SELECT count(*) FROM photos_notes p WHERE p.note_id = n.id) AS photos,
   CAST((n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee
 FROM notes n
@@ -152,3 +152,14 @@ WHERE n.famille_id = sqlc.arg(famille_id) AND (n.auteur_id = sqlc.arg(membre_id)
   AND (sqlc.arg(categorie) = 0 OR (sqlc.arg(categorie) = -1 AND n.categorie_id IS NULL) OR n.categorie_id = sqlc.arg(categorie))
   AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(plier(n.texte), plier(sqlc.arg(motif))) > 0);
 
+
+-- Modeles : notes a reutiliser (modele = 1), avec les memes regles de
+-- visibilite que NotesVisibles.
+-- name: NotesModeles :many
+SELECT n.id, n.titre FROM notes n
+WHERE n.famille_id = sqlc.arg(famille_id) AND n.modele = 1
+  AND (n.auteur_id = sqlc.arg(membre_id) OR (n.privee = 0 AND (CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
+ORDER BY n.titre COLLATE NOCASE LIMIT 30;
+
+-- name: ChangerModeleNote :exec
+UPDATE notes SET modele = sqlc.arg(modele) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);

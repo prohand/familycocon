@@ -695,7 +695,7 @@ func (q *Queries) ExportMissionsFaites(ctx context.Context, familleID int64) ([]
 }
 
 const exportNotes = `-- name: ExportNotes :many
-SELECT id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents FROM notes WHERE famille_id = ? AND (privee = 0 OR auteur_id = ?)
+SELECT id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents, modele FROM notes WHERE famille_id = ? AND (privee = 0 OR auteur_id = ?)
 `
 
 type ExportNotesParams struct {
@@ -728,6 +728,7 @@ func (q *Queries) ExportNotes(ctx context.Context, arg ExportNotesParams) ([]Not
 			&i.RappelEnvoye,
 			&i.CategorieID,
 			&i.Parents,
+			&i.Modele,
 		); err != nil {
 			return nil, err
 		}

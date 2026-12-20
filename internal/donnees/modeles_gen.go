@@ -330,6 +330,7 @@ type Note struct {
 	RappelEnvoye int64
 	CategorieID  sql.NullInt64
 	Parents      int64
+	Modele       int64
 }
 
 type Operation struct {

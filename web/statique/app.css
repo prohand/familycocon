@@ -463,6 +463,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 /* Courses : « Souvent achetés », un toucher pour ajouter. */
 .pilules-souvent { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Notes : « 📋 Depuis un modèle : [Valise] [Rentrée] ». */
+.modeles-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
+.modeles-notes .aide { margin: 0; }
+.modeles-notes form { display: contents; }
+.modeles-notes .pilule { font-family: inherit; padding: 6px 14px; }
 .pilules-souvent form { display: contents; }
 .pilules-souvent .pilule { font-family: inherit; }
 .pilule.active { background: var(--texte); border-color: var(--texte); color: var(--fond); }
