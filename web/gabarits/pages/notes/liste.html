@@ -3,7 +3,7 @@
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <div class="titre-ligne">
-    <h1>📝 Notes</h1>
+    <h1>{{emoji "📝"}} Notes</h1>
     <a class="bouton" href="/notes/nouvelle{{if gt .Categorie 0}}?cat={{.Categorie}}{{else if eq .Filtre "privees"}}?voir=privees{{end}}">＋ Note</a>
   </div>
 </section>

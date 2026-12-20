@@ -3,7 +3,7 @@
 {{with .Donnees}}
 <section class="titre-page">
   <a class="retour" href="/menus?date={{.Creneau.Jour}}">‹ Menus</a>
-  <h1>🍽️ {{.Titre}}</h1>
+  <h1>{{emoji "🍽️"}} {{.Titre}}</h1>
 </section>
 <form class="carte" method="post" action="/menus/{{.Creneau.Jour}}/{{.Creneau.Moment}}">
   {{template "jeton" $c.CSRF}}

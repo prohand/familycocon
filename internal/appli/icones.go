@@ -27,6 +27,13 @@ const carteFidelite = template.HTML(`<svg class="icone" viewBox="0 0 64 64" aria
 // icones : emoji → dessin.
 var icones = map[string]template.HTML{EmojiFidelite: carteFidelite}
 
+func init() {
+	// Les icônes des modules (icones_modules.go) s'ajoutent à la liste.
+	for e, d := range iconesModules {
+		icones[e] = d
+	}
+}
+
 // Icone : le dessin de l'emoji s'il y en a un, sinon l'emoji (échappé).
 // Dans les gabarits : {{emoji .Emoji}}.
 func Icone(emoji string) template.HTML {

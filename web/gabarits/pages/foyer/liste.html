@@ -2,7 +2,7 @@
 {{with .Donnees}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{.Emoji}} {{.Titre}}</h1>
+  <h1>{{emoji .Emoji}} {{.Titre}}</h1>
 </section>
 <div class="boutons"><a class="bouton" href="{{.Nouveau}}">{{.TexteNouveau}}</a></div>
 {{/* Bloc rechargé tout seul quand un autre membre change quelque chose (voir Vue.Adresse). */}}

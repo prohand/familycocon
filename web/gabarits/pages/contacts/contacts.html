@@ -3,7 +3,7 @@
 {{with .Donnees}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>👥 Contacts</h1>
+  <h1>{{emoji "👥"}} Contacts</h1>
   <p>{{pluriel .Total "contact" "contacts"}} pour toute la famille</p>
 </section>
 <div class="barre-actions">

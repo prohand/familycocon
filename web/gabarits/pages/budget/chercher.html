@@ -2,7 +2,7 @@
 {{with .Donnees}}
 <section class="titre-page">
   <a class="retour" href="/budget?compte={{.Compte}}">‹ Budget</a>
-  <h1>🔎 Chercher</h1>{{if .Perso}}<p>🔒 Dans votre budget perso</p>{{end}}
+  <h1>{{emoji "🔎"}} Chercher</h1>{{if .Perso}}<p>🔒 Dans votre budget perso</p>{{end}}
   <p>Par libellé et/ou par catégorie</p>
 </section>
 {{template "vues-budget" dict "Compte" .Compte "Active" "chercher" "An" ""}}

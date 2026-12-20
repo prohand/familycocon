@@ -3,7 +3,7 @@
 {{with .Donnees}}
 <section class="titre-page">
   <a class="retour" href="{{.Retour}}">‹ {{.TitreRetour}}</a>
-  <h1>{{.Emoji}} {{.Nom}}</h1>
+  <h1>{{emoji .Emoji}} {{.Nom}}</h1>
   {{if .Sous}}<p>{{.Sous}}</p>{{end}}
 </section>
 {{/* Rechargé tout seul, sauf si quelqu'un y remplit un formulaire (data-maj-prudent, voir app.js). */}}
