@@ -63,6 +63,14 @@
 | Courriels .eml : images d'Internet (logo, QR code d'un billet) à leur place, sur demande (SPEC « Courriels .eml : images d'Internet ») | **fait** (tests ; essai Chromium en iPhone simulé avec le vrai courriel ; à essayer sur iPhone) |
 | Revue des bugs du 17/12/2026 : tout le code relu, ~55 bugs corrigés (2 graves : formulaire lu en mémoire, ZIP Fuelio piégé) (SPEC « Revue des bugs (17/12/2026) ») | **fait** (make verif, make test -race ; essais Chromium : courses hors ligne, rayons, service worker, cases des notes, courriel) |
 | « Qui la voit ? » : un seul choix à la place de « Privée » et « Parents seulement » (tâches, notes) (SPEC « Qui la voit ? ») | **fait** (make verif, make test -race ; essai Chromium) |
+| Visuel : accueil plus court (petites tuiles), moins de pilules, 9 tailles de texte, icônes dessinées, impression (SPEC « Améliorations visuelles ») | **fait** (tests ; captures Chromium iPhone simulé, clair et sombre) |
+| Notes : modèles de listes (SPEC « Notes : modèles de listes ») | **fait** (tests) |
+| Papiers et Santé, réservés aux parents (SPEC « Papiers et Santé ») | **fait** (tests ; captures Chromium) |
+| Espace enfants : argent de poche (SPEC « Espace enfants : argent de poche ») | **fait** (tests) |
+| « Ce qui s'est passé » : nouvelles des 7 derniers jours (SPEC « Ce qui s'est passé ») | **fait** (tests ; capture Chromium) |
+| Agendas externes .ics, lecture seule, protégés contre la lecture du réseau interne (SPEC « Agendas externes ») | **fait** (tests avec faux serveur ; à essayer avec le vrai lien de l'école) |
+| Budget : import d'un relevé CSV (SPEC « Budget : import d'un relevé CSV ») | **fait** (tests ; capture Chromium ; à essayer avec un vrai relevé de la banque) |
+| Sauvegarde chiffrée hors de la maison, stockage S3 (SPEC « Sauvegarde hors de la maison ») | **fait** (tests avec faux service S3 ; signature vérifiée sur l'exemple AWS ; à essayer avec un vrai compartiment) |
 
 ## Mesures
 
@@ -81,6 +89,7 @@
 | 01/12/2026 | visionneuse PDF.js, courriels .eml (v0.9.32) | 22,4 Mo (amd64, `-s -w`), +0,7 Mo : PDF.js compressé, servi depuis le binaire sans être chargé en mémoire | non remesurée (pas de Docker ici) | 45 Mio (RSS) après 50 pages, base neuve | PDF de 3 pages affiché en ~1 s dans Chromium (iPhone simulé) |
 | 11/12/2026 | revue du 11/12 + 10 fonctions (v0.10) | 22,7 Mo (amd64, `-s -w`), +0,3 Mo | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, base neuve | 50 Mio après 4 parcours de toutes les pages |
 | 17/12/2026 | revue des bugs du 17/12 (v0.10.1) | 22,8 Mo (amd64, `-s -w`), +0,1 Mo | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, base neuve | 46 Mio après 50 pages ; base existante migrée de 61 à 63 sans erreur |
+| 20/12/2026 | visuel + 8 fonctions (modèles, papiers, santé, tirelire, journal, .ics, import CSV, S3) | 23,1 Mo (amd64, `-s -w`), contre 22,8 mesurés au même moment pour la version d'avant (+0,3 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 47 Mio (RSS) au démarrage, base neuve, contre 45 pour la version d'avant | 53 Mio après 3 parcours de 18 pages, contre 50 ; base existante migrée de 63 à 68 (en deux fois) sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -103,13 +112,18 @@ Notes :
   chiffrement et la signature sont testés (code repris de mirador-stack, qui
   les vérifie contre une autre implémentation), l'envoi est testé avec un
   faux service. À essayer sur un vrai téléphone, en HTTPS.
+- Agendas externes : lu avec un faux serveur ; à essayer avec le vrai lien
+  .ics de l'école (formats variés selon les logiciels).
+- Import CSV : formats inventés d'après les banques courantes ; à essayer
+  avec un vrai relevé.
+- Sauvegarde S3 : envoi testé avec un faux service et signature vérifiée
+  sur l'exemple AWS ; à essayer avec un vrai compartiment.
 
 Vérifié par la CI GitHub : contrôles, tests et image Docker amd64 + arm64
 réussis à chaque étape (le build multi-arch passe sans émulation).
 
 ## Idées pour la suite
 
-- Listes de courses « modèles ».
-- Sauvegardes distantes (rclone, SFTP) comme dans mirador-stack.
-- Abonnement à un agenda externe (.ics de l'école) ; import d'un relevé bancaire CSV.
-- Échelle unique des tailles de police ; un conducteur différent pour une seule fois d'un événement.
+- Un conducteur différent pour une seule fois d'un événement.
+- Partager un fichier vers l'appli depuis le téléphone (écarté le 20/12).
+- Sauvegarde distante en SFTP (écartée : 2 dépendances, voir SPEC).

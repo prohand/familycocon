@@ -1633,3 +1633,168 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   devient « Les parents (l'un ou l'autre) », pour ne plus le confondre
   avec « Parents seulement » (qui la voit).
 - Gabarit commun `choix-visibilite` (partiels/communs.html).
+
+## Améliorations visuelles (20/12/2026)
+- **Accueil plus court** : un module encore vide (« Aucune note »,
+  « Carnet vide » : champ `Resume.Vide`) n'a plus qu'une petite tuile, en
+  bas, sur 2 à 4 colonnes ; il reprend sa grande tuile dès qu'il sert ou
+  qu'il a un badge. Revient en partie sur « Retirés à l'usage (26/11) » :
+  pas de titre « Pas encore utilisés », la tuile reste à sa place logique
+  et cliquable ; demandé par l'utilisateur le 20/12.
+- **Moins de pilules** : vues du budget (Mois, À venir, Année, 🔎) et choix
+  du compte en `nav.segments` (une rangée, un seul choix visible) ;
+  pilules des listes de courses cachées quand il n'y a qu'une liste.
+- « ‹ Accueil » seulement quand la page n'est pas déjà dans la barre du bas
+  (`Vue.DansBarre`).
+- **Échelle de 9 tailles de texte** (`--t-mini` .75rem … `--t-gros-titre`
+  1.6rem) : toutes les tailles écrites à la main remplacées.
+- **Icônes dessinées** pour les modules (`appli/icones_modules.go`, SVG
+  64×64 écrits dans le binaire) : même rendu sur iPhone, Android et
+  ordinateur, couleurs du trait en variables (clair et sombre). Les emojis
+  restent dans les textes.
+- Impression : liste de courses (rayons ouverts avant l'impression, rayons
+  finis et boutons cachés), fiche urgence. `prefers-reduced-motion` :
+  règle en double retirée.
+- Fiche urgence : relue une fois par jour en arrière-plan (app.js, en-tête
+  `X-Hors-Ligne: garder`), pour être à jour sans réseau même si personne
+  ne l'a ouverte. Clé effacée à la déconnexion.
+- Coût (toutes les nouveautés du 20/12) : app.css 115 → 122 Ko
+  (+6,8 Ko), app.js 115 → 117 Ko (+1,7 Ko), icônes ~10 Ko de source Go.
+
+## Notes : modèles de listes (20/12/2026)
+- « 📋 En faire un modèle » sur une note (colonne `notes.modele`,
+  migration 0064). Les modèles s'affichent en haut des notes (sans filtre
+  ni recherche) : un toucher crée une copie avec le même titre, cases
+  décochées (même code que « Dupliquer »).
+- Droits : comme modifier la note ; un modèle privé reste privé.
+
+## Papiers et Santé (parents) (20/12/2026)
+- **Papiers** (`/papiers`, migration 0065, table `papiers`) : carte
+  d'identité, passeport, permis, carte Vitale, titre de séjour, mutuelle,
+  assurance, autre. Pour chacun : à qui (membre ou nom libre), numéro, fin
+  de validité, où est rangé l'original, notes. Rappel « Demander le
+  renouvellement » N mois avant la fin (délai par défaut selon le papier :
+  6 mois pour un passeport…), ramené à aujourd'hui si la date est passée,
+  puis « Fin de validité ». Passe par `suivi` (échéances, sans carnet).
+- **Santé** (`/sante`, table `sante_mesures`) : taille et poids datés par
+  membre, âge à la mesure ; renvoie à la fiche urgence pour allergies et
+  traitements (pas de doublon).
+- Modules **réservés aux parents** (`Parents: true`) : un numéro de
+  passeport ou un poids ne regardent pas les enfants ; rappels envoyés aux
+  parents seulement ; recherche limitée aux parents. Activés pour les
+  familles existantes. Compris dans l'export JSON. Mesures effacées quand
+  le membre quitte la famille (ON DELETE CASCADE).
+- Menace : un enfant qui devine l'adresse → 403 (route `appli.Parent`).
+
+## Espace enfants : argent de poche (20/12/2026)
+- Tirelire par enfant (migration 0066, tables `poche` et `poche_regles`) :
+  solde, derniers mouvements, versement automatique (chaque semaine ou
+  chaque mois, depuis une date). Le versement est rattrapé au passage
+  (12 au plus d'un coup) dans une transaction : pas de double versement.
+- Droits : un parent verse, retire, règle le versement et supprime une
+  ligne ; un enfant ne voit que sa tirelire et ne peut que noter une
+  dépense (pas de crédit). Montants bornés (`budget.LireMontant`).
+
+## « Ce qui s'est passé » (20/12/2026)
+- Page `/activite` (liens sous l'accueil) : les nouvelles des 7 derniers
+  jours, groupées par jour, avec l'auteur et le module. Ce sont les textes
+  des notifications, gardés au moment où ils partent (`PublierLien`,
+  `Appeler`) dans la table `journal` (migration 0067) : aucun module n'a
+  été modifié.
+- Mêmes règles que la notification : une nouvelle adressée à quelques
+  membres (`pour`, ex. les parents pour une mission à valider) n'est
+  montrée qu'à eux ; celle d'un module que le membre ne voit pas (budget
+  pour un enfant, module caché) ne l'est pas.
+- Purge des lignes de plus de 7 jours à chaque écriture (index
+  `famille_id, le`) ; 500 lignes lues au plus. Pas dans l'export (journal
+  passager).
+- Une seule connexion SQLite : l'écriture se fait hors transaction (vérifié
+  pour tous les appels : la notification part après le `Commit`).
+
+## Agendas externes (.ics) (20/12/2026)
+- Un parent colle le lien .ics de l'école, du club ou des vacances
+  scolaires (`/agenda/abonnements`, 10 au plus par famille, migration
+  0068). Le serveur le relit toutes les 6 heures (tâche de chaque minute,
+  5 relectures au plus par passage, dans une goroutine : les rappels ne
+  sont pas retardés), 1 heure après une erreur. Bouton 🔄 pour relire.
+- Les événements vont dans `evenements` avec `abonnement_id` : l'agenda,
+  la recherche, le flux du téléphone et le résumé les montrent sans code
+  de plus. **Lecture seule** (`modifiable` faux, suppression refusée) ;
+  retirer l'agenda les retire (ON DELETE CASCADE). Relecture = tout
+  effacer puis tout remettre, en une transaction, après le téléchargement.
+- Lecteur iCalendar maison (`lire_ics.go`, ~440 lignes, pas de
+  dépendance) : lignes repliées, échappements, DATE / UTC / TZID (fuseau
+  inconnu → celui de la famille), DTEND ou DURATION, STATUS:CANCELLED,
+  EXDATE, RECURRENCE-ID (fois déplacée), RRULE simples traduites
+  (jour, certains jours, semaine, 2 semaines, mois, mois-rang, 2/3/6 mois,
+  an ; UNTIL ou COUNT). Règle trop compliquée → première fois seulement.
+  Gardé : 3 mois en arrière, 18 mois en avant, 1500 événements, titre 200,
+  lieu 200, description 2000 caractères.
+- **Modèle de menaces** (le serveur va chercher une adresse donnée par un
+  utilisateur) :
+  - lecture du réseau interne (box, NAS, `169.254.169.254`, autres
+    conteneurs) : refusée **à la connexion** (`net.Dialer.Control`) sur
+    l'adresse réellement jointe : boucle, privées, lien local, CGNAT,
+    multicast, réservées, NAT64 / 6to4 ; redirections comprises (3 au
+    plus, http/https seulement) ; pas de proxy (il contournerait ce
+    contrôle). Un nom DNS qui pointe vers 192.168.x.x est donc refusé ;
+  - fichier énorme ou lent : 2 Mo et 20 s au plus ; ligne de 64 Ko au
+    plus ; nombre d'événements borné ;
+  - jeton secret dans le lien (agendas privés) : seul le nom du site est
+    montré et écrit au journal ; le lien n'est pas dans l'export JSON ;
+  - contenu piégé : textes échappés par les gabarits, caractères de
+    contrôle retirés.
+- Limite : un serveur qui ne sort que par un proxy HTTP ne pourra pas lire
+  d'agenda externe (choix de sécurité ci-dessus).
+
+## Budget : import d'un relevé CSV (20/12/2026)
+- `/budget/import` (parents ; compte commun ou budget perso) : le fichier
+  CSV de la banque est lu puis **montré** : chaque opération avec une case
+  et sa catégorie (celle du même libellé la dernière fois, sinon devinée
+  par `DevinerCategorie`). Une opération déjà notée (même jour, sens et
+  montant ; chaque opération existante ne compte qu'une fois) est
+  décochée. Rien n'est enregistré avant « Enregistrer ».
+- Formats lus : séparateur `;`, `,` ou tabulation (le plus fréquent) ;
+  UTF-8 ou Windows-1252 (table de 27 caractères, pas de dépendance) ;
+  lignes avant le tableau (compte, solde) ; titres de colonnes reconnus
+  (date d'opération plutôt que date de valeur, libellé, montant, débit,
+  crédit), sinon colonnes devinées d'après le contenu ; montants
+  « -1 234,56 », « 1.234,56 », « 1,234.56 », « 12,50- », « (3,00) » ;
+  dates 02/01/2006, ISO, 02-01-2006, 02.01.2006, 02/01/06.
+- Le fichier n'est gardé nulle part : l'aperçu porte les opérations dans
+  ses champs ; tout est revérifié à l'enregistrement (date, montant > 0,
+  sens, catégorie du bon sens, 400 lignes au plus). Corps limité à 1 Mio
+  par le serveur (un an de relevé fait moins de 200 Ko).
+
+## Sauvegarde hors de la maison (S3) (20/12/2026)
+- Facultatif (`FC_S3_*`, voir `.env.exemple`). Après la sauvegarde de nuit,
+  la base est compressée (gzip rapide), **chiffrée** puis déposée dans un
+  compartiment compatible S3 (Scaleway, OVH, Backblaze B2, MinIO…), nommée
+  `familycocon-AAAA-MM-JJ-HHMM.db.gz.fcsav`. Résultat montré aux parents
+  (carte Serveur de la page Famille) et au journal.
+- Chiffrement repris de mirador-stack (`internal/server/sauvegarde/chiffre.go`) :
+  AES-256-GCM par segments de 64 Kio, clé dérivée (HKDF-SHA256) de
+  `FC_SAUVEGARDE_CLE` (32 octets, `openssl rand -base64 32`) et d'un sel
+  par fichier ; un fichier coupé, modifié ou une mauvaise clé sont
+  détectés. Clé **obligatoire** dès que S3 est réglé : les données de la
+  famille ne partent jamais en clair.
+- Relire une copie : `familycocon -dechiffrer FICHIER` (seule la clé est
+  nécessaire, machine neuve comprise) donne un `.db` pour `-restaurer`.
+- **Pas de dépendance** : la signature AWS SigV4 est écrite avec la
+  bibliothèque standard (~60 lignes, testée sur l'exemple publié par AWS).
+  Le SDK AWS (utilisé par mirador-stack) ajouterait plusieurs Mo au binaire
+  pour une seule requête PUT.
+- **SFTP écarté** : il faudrait `golang.org/x/crypto/ssh` et `pkg/sftp`
+  (~2 Mo de binaire). Pour un NAS : MinIO (S3), ou rclone sur l'hôte qui
+  copie le dossier `sauvegardes/` (photos comprises).
+- Les photos jointes ne partent pas chaque nuit (trop lourdes) : elles
+  restent copiées dans `sauvegardes/pieces` (rclone possible).
+- **Modèle de menaces** :
+  - fuite chez l'hébergeur S3 : fichiers chiffrés, clé jamais envoyée ;
+  - serveur FamilyCocon compromis qui veut détruire les copies : rien
+    n'est jamais effacé à distance → donner à la clé S3 le **seul droit
+    d'écrire** et régler la durée de conservation sur le compartiment ;
+  - secret S3 : seulement dans l'environnement, jamais au journal ni dans
+    l'interface ; la requête n'envoie qu'une signature HMAC ;
+  - perte de `FC_SAUVEGARDE_CLE` = copies illisibles : la garder ailleurs
+    (gestionnaire de mots de passe), dit dans `.env.exemple`.
