@@ -1,7 +1,7 @@
 {{define "contenu"}}
 {{$c := .C}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <h1><span class="avatar c{{$c.Membre.Couleur}}">{{visage $c.Membre}}</span> {{$c.Membre.Nom}}</h1>
   <p>{{if $c.EstParent}}Parent{{else}}Enfant{{end}} · {{$c.Famille.Nom}}</p>
 </section>

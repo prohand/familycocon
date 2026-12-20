@@ -496,7 +496,7 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 		}
 	}
 	if n == 0 {
-		return appli.Resume{Info: "Aucun abonnement"}
+		return appli.Resume{Info: "Aucun abonnement", Vide: true}
 	}
 	return appli.Resume{Info: appli.Montant(parAn/12, c.Famille.Devise) + " par mois"}
 }

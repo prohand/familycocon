@@ -2,13 +2,13 @@
 {{$c := .C}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <h1>💶 Budget</h1>
 </section>
 {{/* Deux budgets : le compte commun (tous les parents) et le budget perso (privé). */}}
-<nav class="pilules onglets" aria-label="Budget">
-  <a class="pilule{{if not .Perso}} active{{end}}" href="/budget?compte=commun&amp;mois={{.Mois}}">👥‍👧 Compte commun</a>
-  <a class="pilule{{if .Perso}} active{{end}}" href="/budget?compte=perso&amp;mois={{.Mois}}">🔒 Mon budget</a>
+<nav class="segments" aria-label="Budget">
+  <a class="{{if not .Perso}}active{{end}}" href="/budget?compte=commun&amp;mois={{.Mois}}"{{if not .Perso}} aria-current="page"{{end}}>👥 Compte commun</a>
+  <a class="{{if .Perso}}active{{end}}" href="/budget?compte=perso&amp;mois={{.Mois}}"{{if .Perso}} aria-current="page"{{end}}>🔒 Mon budget</a>
 </nav>
 {{template "vues-budget" dict "Compte" .Compte "Active" "mois" "An" (slice .Mois 0 4)}}
 <div class="navigation-periode">

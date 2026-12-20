@@ -342,6 +342,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuiles.compactes .tuile .info, .tuiles.compactes .tuile br { display: none; }
 .tuiles.compactes .tuile .badge { top: 6px; right: 6px; min-width: 22px; height: 22px; font-size: .72rem; }
 .tuiles.compactes .bloc-accueil { grid-column: 1 / -1; }
+/* Petites tuiles : modules encore vides (« Aucun animal »), en bas de
+   l'accueil, sur une ligne chacune : l'accueil d'une famille qui débute
+   tient sur un écran. */
+.petites-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+@media (min-width: 600px) { .petites-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .petites-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tuile.petite { min-height: 48px; flex-direction: row; align-items: center; justify-content: flex-start;
+  gap: 8px; padding: 8px 12px; border-radius: 14px; box-shadow: none; }
+.tuile.petite::after { display: none; }
+.tuile.petite .emoji { font-size: 1.3rem; filter: none; }
+.tuile.petite .nom { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tuile.courses { --bg: var(--courses); --t: var(--courses-t); }
 .tuile.agenda  { --bg: var(--agenda);  --t: var(--agenda-t); }
@@ -1656,11 +1667,6 @@ details.fois-seule form + form { margin-top: 10px; }
 details.nouveau-montant { margin: 4px 0 12px; }
 details.nouveau-montant > summary { cursor: pointer; color: var(--corail-texte); font-weight: 800; margin-bottom: 8px; }
 
-/* ---------- Accessibilité : moins d'animations si demandé ---------- */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-}
-
 /* Mouvements réduits (réglage du téléphone) : pas d'animation. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -2130,7 +2136,15 @@ details.partie[open] { padding-bottom: 16px; }
 /* Budget (11/12/2026) */
 /* Vues du budget (Le mois, Les prochains mois, L'année, Chercher) : sur
    petit écran, elles passent à la ligne au lieu de sortir de l'écran. */
-.pilules.vues-budget { flex-wrap: wrap; overflow: visible; gap: 6px; }
+/* Segments : un choix sur une seule ligne, parts égales (vues du budget,
+   compte commun / mon budget). Remplace deux ou trois lignes de pilules. */
+.segments { display: flex; gap: 2px; padding: 3px; margin: 4px 0 10px; border-radius: 999px;
+  background: var(--carte); border: 1.5px solid var(--bordure); }
+.segments a { flex: 1 1 0; min-width: 0; min-height: 38px; display: grid; place-items: center; padding: 4px 6px;
+  border-radius: 999px; font-weight: 800; font-size: .85rem; color: var(--texte-doux); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.segments a.etroit { flex: 0 0 46px; }
+.segments a.active { background: var(--texte); color: var(--fond); }
 /* Nouvelle opération : « Jusqu'au » et « Date variable » seulement pour
    une opération qui revient (cachés quand « Une seule fois » est choisi). */
 .revient-op:has(select[name=frequence] option[value=""]:checked) .si-revient { display: none; }
@@ -2168,6 +2182,20 @@ details.partie[open] { padding-bottom: 16px; }
   .urgence-numero b { background: none; border: 1px solid #000; color: #000; }
   .urgence a { color: #000; text-decoration: none; }
   .urgence .appel { display: none; }
+  /* Pages en général : pas de boutons, de formulaires d'ajout ni de filtres
+     sur le papier ; cartes à plat. */
+  .bouton, button, form.ajout, nav.pilules, nav.segments, .lien-organiser, .petites-tuiles { display: none !important; }
+  .carte, .tuile { box-shadow: none !important; }
+  /* Liste de courses : seulement les produits, rayon par rayon (les rayons
+     sont ouverts par app.js avant l'impression ; un rayon fini ne sert à
+     rien au magasin). */
+  .depart, .nouvelle-liste, .reglages-liste, .habituels, .crayon, .avancement, progress.progres,
+  details.rayon.fini { display: none !important; }
+  details.rayon { break-inside: avoid; border: 1px solid #999; box-shadow: none; }
+  details.rayon > summary { list-style: none; }
+  details.rayon > summary::-webkit-details-marker { display: none; }
+  .produit .coche { border: 1.5px solid #000 !important; background: #fff !important; }
+  .produit .avatar { display: none; }
 }
 /* Tableau de cuisine (pages/tableau.html) : plein écran pour une tablette
    posée, gros caractères ; ni en-tête ni barre du bas. */

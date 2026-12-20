@@ -1,6 +1,6 @@
 {{define "contenu"}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <h1>{{emoji "🪪"}} Cartes de fidélité</h1>
   <p>Touchez une carte pour la montrer en caisse</p>
 </section>

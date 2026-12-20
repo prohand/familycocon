@@ -1,7 +1,7 @@
 {{define "contenu"}}
 {{$c := .C}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <h1>🏡 Ma famille</h1>
   <p>Réglages, modules et membres</p>
 </section>

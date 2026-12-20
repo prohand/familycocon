@@ -16,7 +16,7 @@
 {{/* Tuiles et blocs rechargés quand un autre membre change quelque chose
      (événement « maj » envoyé par app.js à chaque message temps réel). */}}
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj from:body delay:1s, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
-{{if .Donnees.Tuiles}}
+{{if or .Donnees.Tuiles .Donnees.Petites}}
 <div class="tuiles{{if .Donnees.Compact}} compactes{{end}}">
   {{- if .Donnees.JourHaut}}{{range .Donnees.Blocs}}
   <div class="bloc-accueil en-haut">{{.}}</div>
@@ -32,6 +32,14 @@
   <div class="bloc-accueil">{{.}}</div>
   {{- end}}{{end}}
 </div>
+{{- with .Donnees.Petites}}
+{{/* Modules encore vides : petites tuiles, en bas (l'accueil reste court). */}}
+<div class="petites-tuiles">
+  {{- range .}}
+  <a class="tuile petite {{.Cle}}" href="{{.URL}}" title="{{.Info}}"><span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}</span></a>
+  {{- end}}
+</div>
+{{- end}}
 <a class="lien-organiser" href="/moi/accueil">✏️ Organiser l'accueil</a>
 {{else}}
 <div class="carte vide"><span class="emoji">🧺</span>Aucun module n'est activé.

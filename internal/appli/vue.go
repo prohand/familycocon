@@ -189,6 +189,18 @@ func (v *Vue) Actif(r Raccourci) bool {
 	return v.Chemin == r.URL || strings.HasPrefix(v.Chemin, r.URL+"/")
 }
 
+// DansBarre : la page est-elle dans la barre du bas ? Le lien « ‹ Accueil »
+// y fait doublon (la barre a déjà Accueil, et le logo y ramène) : il n'est
+// montré que sur les autres pages.
+func (v *Vue) DansBarre() bool {
+	for _, r := range v.Barre {
+		if r.URL != "/" && v.Actif(r) {
+			return true
+		}
+	}
+	return false
+}
+
 // NouvelleVue prépare la mise en page. w peut être nil (fragment : pas de
 // notification « flash » à lire).
 func (a *App) NouvelleVue(w http.ResponseWriter, r *http.Request, c *Contexte, titre, module string) *Vue {
