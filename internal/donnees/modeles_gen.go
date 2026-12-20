@@ -255,6 +255,17 @@ type Invitation struct {
 	ExpireLe  int64
 }
 
+type Journal struct {
+	ID        int64
+	FamilleID int64
+	MembreID  sql.NullInt64
+	Module    string
+	Texte     string
+	Url       string
+	Pour      string
+	Le        int64
+}
+
 type Liste struct {
 	ID        int64
 	FamilleID int64

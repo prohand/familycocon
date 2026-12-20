@@ -190,6 +190,7 @@ func (a *App) PublierPour(c *Contexte, module, texte string, pour []int64) {
 // PublierLien : comme PublierPour, et toucher la notification ouvre la page
 // url (la note, le jour de l'événement…) ; vide : la page du module.
 func (a *App) PublierLien(c *Contexte, module, texte, url string, pour []int64) {
+	a.noterActivite(c, module, texte, url, pour)
 	a.Direct.PublierPour(c.Famille.ID, Message{
 		Module: module, Texte: texte, Auteur: c.Membre.ID,
 		Couleur: c.Membre.Couleur, Initiale: Visage(c.Membre),
@@ -211,6 +212,7 @@ func (a *App) PublierLien(c *Contexte, module, texte, url string, pour []int64) 
 // doit pas faire taire le téléphone). Au module de le limiter (pas plus
 // d'un appel toutes les 30 minutes pour les courses).
 func (a *App) Appeler(c *Contexte, module, texte, url string) {
+	a.noterActivite(c, module, texte, url, nil)
 	a.Direct.PublierPour(c.Famille.ID, Message{
 		Module: module, Texte: texte, Auteur: c.Membre.ID,
 		Couleur: c.Membre.Couleur, Initiale: Visage(c.Membre),
