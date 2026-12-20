@@ -57,6 +57,7 @@ var sectionsExport = []sectionExport{
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
 	s("agenda_contacts", (*donnees.Queries).ExportEvenementsContacts),
+	s("agenda_abonnements", (*donnees.Queries).ExportAbonnementsIcs),
 	s("menus_repas", (*donnees.Queries).ExportRepas),
 	s("menus_recettes", (*donnees.Queries).ExportRecettes),
 	sm("budget_operations", (*donnees.Queries).ExportOperations, func(f, m int64) donnees.ExportOperationsParams {
@@ -76,6 +77,8 @@ var sectionsExport = []sectionExport{
 	s("enfants_recompenses", (*donnees.Queries).ExportRecompenses),
 	s("enfants_echanges", (*donnees.Queries).ExportEchanges),
 	s("enfants_etoiles_bonus", (*donnees.Queries).ExportEtoilesBonus),
+	s("enfants_poche", (*donnees.Queries).ExportPoche),
+	s("enfants_poche_regles", (*donnees.Queries).ExportReglesPoche),
 	s("notes_categories", (*donnees.Queries).ExportCategoriesNotes),
 	{nom: "notes", lire: func(ctx context.Context, q *donnees.Queries, famille, membre int64) (any, error) {
 		return q.ExportNotes(ctx, donnees.ExportNotesParams{FamilleID: famille, AuteurID: sql.NullInt64{Int64: membre, Valid: true}})
@@ -86,6 +89,8 @@ var sectionsExport = []sectionExport{
 	s("cartes_fidelite", (*donnees.Queries).ExportCartes),
 	s("vehicules", (*donnees.Queries).ExportVehicules),
 	s("animaux", (*donnees.Queries).ExportAnimaux),
+	s("papiers", (*donnees.Queries).ExportPapiers),
+	s("sante_mesures", (*donnees.Queries).ExportMesures),
 	s("echeances", (*donnees.Queries).ExportEcheances),
 	sm("carnet", (*donnees.Queries).ExportCarnet, func(f, m int64) donnees.ExportCarnetParams {
 		return donnees.ExportCarnetParams{FamilleID: f, Membre: m}

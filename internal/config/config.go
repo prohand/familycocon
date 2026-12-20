@@ -6,12 +6,14 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +40,24 @@ type Config struct {
 	DureeSession time.Duration // sans visite pendant ce temps, la session expire
 	SessionMax   time.Duration // durée maximale d'une session, même utilisée chaque jour
 	ContactPush  string        // adresse « mailto: » ou « https: » transmise aux services de push (VAPID)
+	// Copie de chaque sauvegarde automatique hors de la maison (stockage
+	// compatible S3), chiffrée avec CleSauvegarde. nil : pas d'envoi.
+	S3            *S3
+	CleSauvegarde []byte // 32 octets (FC_SAUVEGARDE_CLE, en base64)
+}
+
+// S3 : un compartiment compatible S3 (Scaleway, OVH, Backblaze B2, MinIO
+// sur un NAS…). Rien n'y est jamais effacé : la durée de conservation se
+// règle sur le compartiment (règle de cycle de vie), et la clé peut n'avoir
+// que le droit d'écrire.
+type S3 struct {
+	Adresse   string // https://s3.fr-par.scw.cloud
+	Region    string // fr-par
+	Seau      string // nom du compartiment
+	Prefixe   string // dossier dans le compartiment, ex. familycocon/
+	CleAcces  string // identifiant de la clé (pas secret)
+	Secret    string // clé secrète (jamais écrite au journal)
+	StyleHote bool   // https://seau.adresse/… au lieu de https://adresse/seau/…
 }
 
 // CookieSecurise : cookies « Secure » dès que l'adresse publique est en https.
@@ -134,8 +154,43 @@ func LireDepuis(env func(string) string) (*Config, error) {
 	}
 	c.SessionMax = time.Duration(jm) * 24 * time.Hour
 
+	c.S3, c.CleSauvegarde = lireS3(env, val, &errs)
+
 	if c.ContactPush == "" {
 		c.ContactPush = "mailto:admin@" + u.Hostname()
 	}
 	return c, errors.Join(errs...)
+}
+
+var reSeau = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+
+// lireS3 : l'envoi des sauvegardes vers un stockage S3, s'il est demandé
+// (FC_S3_SEAU rempli). La clé de chiffrement est alors obligatoire : les
+// données de la famille ne partent jamais en clair.
+func lireS3(env func(string) string, val func(nom, defaut string) string, errs *[]error) (*S3, []byte) {
+	if val("FC_S3_SEAU", "") == "" {
+		return nil, nil
+	}
+	s := &S3{Adresse: strings.TrimSuffix(val("FC_S3_ADRESSE", ""), "/"), Region: val("FC_S3_REGION", ""), Seau: val("FC_S3_SEAU", ""),
+		Prefixe: val("FC_S3_PREFIXE", "familycocon/"), CleAcces: val("FC_S3_CLE", ""), Secret: strings.TrimSpace(env("FC_S3_SECRET")),
+		StyleHote: val("FC_S3_STYLE_HOTE", "non") == "oui"}
+	u, err := url.Parse(s.Adresse)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" || u.User != nil {
+		*errs = append(*errs, errors.New("FC_S3_ADRESSE : adresse du service attendue, ex. https://s3.fr-par.scw.cloud"))
+	}
+	if s.Region == "" || s.CleAcces == "" || s.Secret == "" {
+		*errs = append(*errs, errors.New("FC_S3_REGION, FC_S3_CLE et FC_S3_SECRET sont obligatoires avec FC_S3_SEAU"))
+	}
+	if !reSeau.MatchString(s.Seau) {
+		*errs = append(*errs, errors.New("FC_S3_SEAU : nom de compartiment invalide (minuscules, chiffres, - et .)"))
+	}
+	if strings.Contains(s.Prefixe, "..") || strings.HasPrefix(s.Prefixe, "/") {
+		*errs = append(*errs, errors.New("FC_S3_PREFIXE : chemin relatif sans « .. » (ex. familycocon/)"))
+	}
+	cle, err := base64.StdEncoding.DecodeString(strings.TrimSpace(env("FC_SAUVEGARDE_CLE")))
+	if err != nil || len(cle) != 32 {
+		*errs = append(*errs, errors.New("FC_SAUVEGARDE_CLE : 32 octets en base64 (créer avec : openssl rand -base64 32), obligatoire avec FC_S3_SEAU"))
+		cle = nil
+	}
+	return s, cle
 }

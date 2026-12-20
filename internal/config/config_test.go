@@ -88,3 +88,23 @@ func TestCheminsRefuses(t *testing.T) {
 		}
 	}
 }
+
+// Copie hors de la maison : tout ou rien, et jamais sans clé de chiffrement.
+func TestS3(t *testing.T) {
+	c, err := LireDepuis(envDe(nil))
+	if err != nil || c.S3 != nil {
+		t.Fatalf("sans FC_S3_SEAU, pas d'envoi : %v", err)
+	}
+	cle := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" // 32 octets (exemple)
+	c, err = LireDepuis(envDe(map[string]string{"FC_S3_ADRESSE": "https://s3.fr-par.scw.cloud/", "FC_S3_REGION": "fr-par",
+		"FC_S3_SEAU": "famille-martin", "FC_S3_CLE": "AK", "FC_S3_SECRET": "xyz", "FC_SAUVEGARDE_CLE": cle}))
+	if err != nil || c.S3 == nil || c.S3.Adresse != "https://s3.fr-par.scw.cloud" || c.S3.Prefixe != "familycocon/" || len(c.CleSauvegarde) != 32 {
+		t.Fatalf("lecture : %v %+v", err, c.S3)
+	}
+	_, err = LireDepuis(envDe(map[string]string{"FC_S3_ADRESSE": "ftp://x", "FC_S3_SEAU": "Mauvais_Nom", "FC_SAUVEGARDE_CLE": "court"}))
+	for _, m := range []string{"FC_S3_ADRESSE", "FC_S3_REGION", "FC_S3_SEAU", "FC_SAUVEGARDE_CLE"} {
+		if err == nil || !strings.Contains(err.Error(), m) {
+			t.Errorf("erreur attendue pour %s : %v", m, err)
+		}
+	}
+}

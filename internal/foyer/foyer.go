@@ -5,7 +5,9 @@
 //   - Véhicules : contrôle technique, assurance, vidange, kilométrage ;
 //   - Animaux : vaccins, vermifuge, vétérinaire ;
 //   - Prestataires : plombier, nounou, ramonage… et leurs interventions ;
-//   - Garanties : appareils achetés, fin de garantie, facture.
+//   - Garanties : appareils achetés, fin de garantie, facture ;
+//   - Papiers : carte d'identité, passeport, permis (parents) ;
+//   - Santé : rendez-vous, vaccins, taille et poids de chaque membre (parents).
 //
 // Droits : tout le monde consulte, ajoute et corrige ; seuls les parents
 // suppriment.
@@ -42,6 +44,8 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 	m.brancherAnimaux()
 	m.brancherPrestataires()
 	m.brancherGaranties()
+	m.brancherPapiers()
+	m.brancherSante()
 	m.brancherDocuments()
 }
 
@@ -84,7 +88,8 @@ type vueFiche struct {
 	// Documents de la fiche (carte grise, carnet de vaccins, facture…) :
 	// véhicules, animaux, garanties.
 	Joints   *appli.VueJoints
-	Autres   []Lien // les autres véhicules (fenêtre « Ajouter un plein »)
+	Mesures  *VueMesures // taille et poids (santé)
+	Autres   []Lien      // les autres véhicules (fenêtre « Ajouter un plein »)
 	Contacts []ContactCite
 }
 
@@ -151,7 +156,7 @@ func idDe(r *http.Request) int64 {
 // modulesDocuments : les fiches qui ont des documents joints (carte grise,
 // assurance, passeport et vaccins, facture et notice). Tout le monde les
 // voit (comme la fiche) ; les parents seuls en ajoutent ou en retirent.
-var modulesDocuments = map[string]bool{modVehicules: true, modAnimaux: true, modGaranties: true}
+var modulesDocuments = map[string]bool{modVehicules: true, modAnimaux: true, modGaranties: true, modPapiers: true, modSante: true}
 
 // brancherDocuments : droits des documents de ces fiches.
 func (m *Module) brancherDocuments() {
@@ -166,6 +171,14 @@ func (m *Module) brancherDocuments() {
 		},
 		modGaranties: func(ctx context.Context, famille, id int64) bool {
 			_, err := m.a.Q.GarantieParID(ctx, donnees.GarantieParIDParams{ID: id, FamilleID: famille})
+			return err == nil
+		},
+		modPapiers: func(ctx context.Context, famille, id int64) bool {
+			_, err := m.a.Q.PapierParID(ctx, donnees.PapierParIDParams{ID: id, FamilleID: famille})
+			return err == nil
+		},
+		modSante: func(ctx context.Context, famille, id int64) bool {
+			_, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: id, FamilleID: famille})
 			return err == nil
 		},
 	}

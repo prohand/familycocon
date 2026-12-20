@@ -1,9 +1,9 @@
 {{define "contenu"}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <div class="titre-ligne">
-    <h1>✅ Tâches</h1>
+    <h1>{{emoji "✅"}} Tâches</h1>
     <a class="bouton" href="/taches/nouvelle{{if gt .Categorie 0}}?cat={{.Categorie}}{{end}}">＋ Tâche</a>
   </div>
   <p>Qui fait quoi à la maison</p>

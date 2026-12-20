@@ -1,10 +1,10 @@
 {{define "contenu"}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
-  <h1>{{.Emoji}} {{.Titre}}</h1>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji .Emoji}} {{.Titre}}</h1>
 </section>
-<div class="boutons"><a class="bouton" href="{{.Nouveau}}">{{.TexteNouveau}}</a></div>
+{{if .Nouveau}}<div class="boutons"><a class="bouton" href="{{.Nouveau}}">{{.TexteNouveau}}</a></div>{{end}}
 {{/* Bloc rechargé tout seul quand un autre membre change quelque chose (voir Vue.Adresse). */}}
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-{{$.Module}} from:body delay:300ms{{if eq $.Module "prestataires"}}, maj-contacts from:body delay:300ms{{end}}, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
 {{if .Elements}}

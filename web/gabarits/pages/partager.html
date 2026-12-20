@@ -2,7 +2,7 @@
 {{$c := .C}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <h1>📤 Partager</h1>
   <p>Où envoyer ce texte ?</p>
 </section>

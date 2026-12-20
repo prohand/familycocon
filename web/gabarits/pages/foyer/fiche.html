@@ -3,7 +3,7 @@
 {{with .Donnees}}
 <section class="titre-page">
   <a class="retour" href="{{.Retour}}">‹ {{.TitreRetour}}</a>
-  <h1>{{.Emoji}} {{.Nom}}</h1>
+  <h1>{{emoji .Emoji}} {{.Nom}}</h1>
   {{if .Sous}}<p>{{.Sous}}</p>{{end}}
 </section>
 {{/* Rechargé tout seul, sauf si quelqu'un y remplit un formulaire (data-maj-prudent, voir app.js). */}}
@@ -28,6 +28,7 @@
   {{- end}}
 </section>
 {{end}}
+{{with .Mesures}}{{template "mesures-sante" dict "M" . "J" $c.CSRF}}{{end}}
 {{if .Suivi.Onglets}}
 {{template "resume-vehicule" dict "S" .Suivi "J" $c.CSRF "P" $c.EstParent "KmURL" .KmURL}}
 {{template "onglets-vehicule" dict "S" .Suivi "Chemin" $.Chemin}}
@@ -59,6 +60,7 @@
   </label>
 </details>
 {{end}}
+{{if .Modifier}}
 <div class="boutons">
   <a class="bouton" href="{{.Modifier}}">✏️ Modifier</a>
   {{if $c.EstParent}}
@@ -68,4 +70,35 @@
   {{end}}
 </div>
 {{end}}
+{{end}}
+{{end}}
+
+{{/* Santé : taille et poids d'un membre. Reçoit dict "M" (*foyer.VueMesures) "J" (jeton). */}}
+{{define "mesures-sante"}}
+{{$m := .M}}{{$j := .J}}
+<section class="carte bloc">
+  <h2>📏 Taille et poids</h2>
+  {{- range $m.Lignes}}
+  <div class="ligne">
+    <span class="heure">{{.Jour}}<small>{{.An}}</small></span>
+    <span class="quoi">{{.Taille}}{{if and .Taille .Poids}} · {{end}}{{.Poids}}{{with .Age}}<small>à {{.}}</small>{{end}}</span>
+    <form method="post" action="/sante/mesures/{{.ID}}/supprimer" hx-confirm="Supprimer cette mesure ?">{{template "jeton" $j}}<input type="hidden" name="membre" value="{{$m.MembreID}}"><button class="crayon" aria-label="Supprimer la mesure du {{.Jour}}/{{.An}}">🗑️</button></form>
+  </div>
+  {{- else}}
+  <p class="aide">Aucune mesure pour l'instant.</p>
+  {{- end}}
+  <p class="aide">Allergies et traitements : sur la <a href="/urgence">fiche urgence</a> (lue par la baby-sitter).</p>
+  <details class="ajout-echeance">
+    <summary class="lien-ajout">＋ Noter une mesure</summary>
+    <form method="post" action="/sante/{{$m.MembreID}}/mesures">
+      {{template "jeton" $j}}
+      <div class="rangee">
+        <label class="champ"><span>Le</span><input type="date" name="jour" value="{{$m.Aujourdhui}}" required></label>
+        <label class="champ"><span>Taille (cm)</span><input name="taille" inputmode="decimal" placeholder="Ex. : 112"></label>
+        <label class="champ"><span>Poids (kg)</span><input name="poids" inputmode="decimal" placeholder="Ex. : 18,4"></label>
+      </div>
+      <button class="bouton petit">Ajouter</button>
+    </form>
+  </details>
+</section>
 {{end}}

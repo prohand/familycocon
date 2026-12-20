@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"familycocon/internal/base"
+	"familycocon/internal/distant"
 )
 
 // Demarrer lance les tâches de fond : ménage des sessions, invitations et
@@ -235,6 +236,10 @@ func (a *App) sauvegardesAuto(ctx context.Context) {
 			if fi, err := os.Stat(chemin); err == nil {
 				etat.Taille = fi.Size()
 			}
+			// Copie chiffrée hors de la maison (stockage S3), si réglée.
+			if a.Config.S3 != nil {
+				etat.Distant = a.envoyerDistant(ctx, chemin, dossier)
+			}
 			a.noterSauvegarde(ctx, etat)
 			// Les photos jointes (tickets) sont des fichiers à côté de la base :
 			// les nouvelles sont copiées dans sauvegardes/pieces.
@@ -254,6 +259,21 @@ func (a *App) sauvegardesAuto(ctx context.Context) {
 			a.Journal.Info("sauvegarde automatique faite", "fichier", chemin, "duree_ms", time.Since(debut).Milliseconds())
 		}()
 	}
+}
+
+// envoyerDistant : copie la sauvegarde de la base vers le stockage S3.
+// Renvoie « ok » ou un message court (montré aux parents, sans secret).
+// Les photos jointes ne partent pas : trop lourdes chaque nuit (voir SPEC).
+func (a *App) envoyerDistant(ctx context.Context, chemin, dossier string) string {
+	debut := time.Now()
+	nom, err := distant.Envoyer(ctx, a.Config.S3, a.Config.CleSauvegarde, chemin, filepath.Join(dossier, "envoi"), nil)
+	if err != nil {
+		a.Journal.Error("copie distante de la sauvegarde ratée", "seau", a.Config.S3.Seau, "erreur", err)
+		return "copie hors de la maison ratée : " + err.Error()
+	}
+	a.Journal.Info("sauvegarde copiée hors de la maison", "seau", a.Config.S3.Seau, "fichier", nom,
+		"duree_ms", time.Since(debut).Milliseconds())
+	return "ok"
 }
 
 // RangerEffaces : les fichiers de la sauvegarde dst qui n'existent plus

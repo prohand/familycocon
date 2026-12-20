@@ -1,0 +1,22 @@
+{{define "contenu"}}
+<section class="titre-page">
+  <a class="retour" href="/">‹ Accueil</a>
+  <h1>🕘 Ce qui s'est passé</h1>
+  <p>Les nouvelles de la famille, ces 7 derniers jours</p>
+</section>
+{{- range .Donnees}}
+<h2 class="sous-titre">{{.Titre}}</h2>
+<div class="carte">
+  {{- range .Lignes}}
+  <a class="ligne" href="{{.URL}}">
+    <span class="heure">{{.Heure}}</span>
+    {{with .Auteur}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end}}
+    <span class="quoi">{{.Texte}}</span>
+    {{with .Emoji}}<span class="p-emoji">{{emoji .}}</span>{{end}}
+  </a>
+  {{- end}}
+</div>
+{{- else}}
+<div class="carte vide"><span class="emoji">🌤️</span>Rien de nouveau ces 7 derniers jours.</div>
+{{- end}}
+{{end}}

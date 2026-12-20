@@ -43,6 +43,8 @@ type Objet struct {
 	AvecKm  bool
 	// SansEcheances : seulement le carnet (projets : les étapes tiennent lieu d'échéances).
 	SansEcheances bool
+	// SansCarnet : seulement les échéances (papiers : rien à noter au carnet).
+	SansCarnet bool
 	// Nom : le nom de l'objet {id} de la famille ; ok = faux s'il n'existe pas.
 	Nom func(ctx context.Context, famille, id int64) (nom string, ok bool)
 	// URL : la fiche de l'objet.
@@ -166,6 +168,7 @@ type Bloc struct {
 	TotalAnnee    int64
 	Total         int64 // depuis le début (tout le carnet, pas seulement les lignes affichées)
 	SansEcheances bool
+	SansCarnet    bool
 	Modeles       []Modele
 	AvecKm        bool
 	Devise        string
@@ -198,7 +201,7 @@ type Bloc struct {
 func (s *Suivi) Bloc(ctx context.Context, c *appli.Contexte, module string, objet int64) (*Bloc, error) {
 	o := s.objets[module]
 	auj := c.Maintenant()
-	b := &Bloc{Module: module, ObjetID: objet, Modeles: o.Modeles, AvecKm: o.AvecKm, SansEcheances: o.SansEcheances, Devise: c.Famille.Devise, Aujourdhui: auj.Format("2006-01-02")}
+	b := &Bloc{Module: module, ObjetID: objet, Modeles: o.Modeles, AvecKm: o.AvecKm, SansEcheances: o.SansEcheances, SansCarnet: o.SansCarnet, Devise: c.Famille.Devise, Aujourdhui: auj.Format("2006-01-02")}
 	ech, err := s.a.Q.EcheancesObjet(ctx, donnees.EcheancesObjetParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet})
 	if err != nil {
 		return nil, err

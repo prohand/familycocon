@@ -168,10 +168,10 @@
 
 {{/* Les vues du budget : le mois, les prochains mois, l'année, chercher. */}}
 {{define "vues-budget"}}
-<nav class="pilules vues-budget bloc" aria-label="Vues du budget">
-  <a class="pilule{{if eq .Active "mois"}} active{{end}}" href="/budget?compte={{.Compte}}">📅 Le mois</a>
-  <a class="pilule{{if eq .Active "prochains"}} active{{end}}" href="/budget/prochains?compte={{.Compte}}">🔮 Les prochains mois</a>
-  <a class="pilule{{if eq .Active "annee"}} active{{end}}" href="/budget/annee?compte={{.Compte}}&amp;an={{.An}}">📊 L'année</a>
-  <a class="pilule{{if eq .Active "chercher"}} active{{end}}" href="/budget/chercher?compte={{.Compte}}">🔎 Chercher</a>
+<nav class="segments vues-budget" aria-label="Vues du budget">
+  <a class="{{if eq .Active "mois"}}active{{end}}" href="/budget?compte={{.Compte}}"{{if eq .Active "mois"}} aria-current="page"{{end}}>📅 Mois</a>
+  <a class="{{if eq .Active "prochains"}}active{{end}}" href="/budget/prochains?compte={{.Compte}}"{{if eq .Active "prochains"}} aria-current="page"{{end}}>🔮 À venir</a>
+  <a class="{{if eq .Active "annee"}}active{{end}}" href="/budget/annee?compte={{.Compte}}&amp;an={{.An}}"{{if eq .Active "annee"}} aria-current="page"{{end}}>📊 Année</a>
+  <a class="etroit{{if eq .Active "chercher"}} active{{end}}" href="/budget/chercher?compte={{.Compte}}" aria-label="Chercher"{{if eq .Active "chercher"}} aria-current="page"{{end}}>🔎</a>
 </nav>
 {{end}}

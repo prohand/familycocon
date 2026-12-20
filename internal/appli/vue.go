@@ -51,6 +51,8 @@ var Catalogue = []ModuleDef{
 	{Cle: "animaux", Nom: "Animaux", Emoji: "🐾", URL: "/animaux"},
 	{Cle: "prestataires", Nom: "Prestataires", Emoji: "🧰", URL: "/prestataires"},
 	{Cle: "garanties", Nom: "Garanties", Emoji: "🧾", URL: "/garanties"},
+	{Cle: "papiers", Nom: "Papiers", Emoji: "🛂", URL: "/papiers", Parents: true},
+	{Cle: "sante", Nom: "Santé", Emoji: "🩺", URL: "/sante", Parents: true},
 	{Cle: "projets", Nom: "Projets", Emoji: "🎯", URL: "/projets", Notifie: true},
 }
 
@@ -187,6 +189,18 @@ func (v *Vue) Actif(r Raccourci) bool {
 		return v.Chemin == "/"
 	}
 	return v.Chemin == r.URL || strings.HasPrefix(v.Chemin, r.URL+"/")
+}
+
+// DansBarre : la page est-elle dans la barre du bas ? Le lien « ‹ Accueil »
+// y fait doublon (la barre a déjà Accueil, et le logo y ramène) : il n'est
+// montré que sur les autres pages.
+func (v *Vue) DansBarre() bool {
+	for _, r := range v.Barre {
+		if r.URL != "/" && v.Actif(r) {
+			return true
+		}
+	}
+	return false
 }
 
 // NouvelleVue prépare la mise en page. w peut être nil (fragment : pas de

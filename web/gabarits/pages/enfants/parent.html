@@ -1,7 +1,7 @@
 {{define "contenu"}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
-  <h1>⭐ Espace enfants</h1>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "⭐"}} Espace enfants</h1>
   <p>Missions, étoiles et récompenses</p>
 </section>
 <div class="boutons">
@@ -54,7 +54,7 @@
       <a class="carte-enfant c{{.Enfant.Couleur}}" href="/enfants/enfant/{{.Enfant.ID}}">
         <span class="avatar grand c{{.Enfant.Couleur}}">{{visage .Enfant}}</span>
         <b>{{.Enfant.Nom}}</b>
-        <span class="tresor-petit">⭐ {{.Solde.Disponible}}</span>
+        <span class="tresor-petit">⭐ {{.Solde.Disponible}}{{if .AvecPoche}} · 💰 {{montant .Poche $c.Famille.Devise}}{{end}}</span>
         <span class="aide">{{if .Total}}{{.Faites}} / {{.Total}} missions aujourd'hui{{else}}Pas de mission aujourd'hui{{end}}</span>
       </a>
       {{- else}}

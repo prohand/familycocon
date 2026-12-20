@@ -160,6 +160,21 @@ func (q *Queries) ChangerCocheesEnBas(ctx context.Context, arg ChangerCocheesEnB
 	return err
 }
 
+const changerModeleNote = `-- name: ChangerModeleNote :exec
+UPDATE notes SET modele = ?1 WHERE id = ?2 AND famille_id = ?3
+`
+
+type ChangerModeleNoteParams struct {
+	Modele    int64
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) ChangerModeleNote(ctx context.Context, arg ChangerModeleNoteParams) error {
+	_, err := q.db.ExecContext(ctx, changerModeleNote, arg.Modele, arg.ID, arg.FamilleID)
+	return err
+}
+
 const changerParentsCategorie = `-- name: ChangerParentsCategorie :exec
 UPDATE categories_notes SET parents = ? WHERE id = ? AND famille_id = ?
 `
@@ -360,7 +375,7 @@ func (q *Queries) CreerCategorieNote(ctx context.Context, arg CreerCategorieNote
 
 const creerNote = `-- name: CreerNote :one
 INSERT INTO notes (famille_id, auteur_id, titre, texte, couleur, epinglee, privee, parents, cree_le, modifie_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents, modele
 `
 
 type CreerNoteParams struct {
@@ -406,6 +421,7 @@ func (q *Queries) CreerNote(ctx context.Context, arg CreerNoteParams) (Note, err
 		&i.RappelEnvoye,
 		&i.CategorieID,
 		&i.Parents,
+		&i.Modele,
 	)
 	return i, err
 }
@@ -490,7 +506,7 @@ func (q *Queries) ModifierNote(ctx context.Context, arg ModifierNoteParams) (int
 }
 
 const noteParID = `-- name: NoteParID :one
-SELECT id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents FROM notes WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents, modele FROM notes WHERE id = ? AND famille_id = ?
 `
 
 type NoteParIDParams struct {
@@ -517,6 +533,7 @@ func (q *Queries) NoteParID(ctx context.Context, arg NoteParIDParams) (Note, err
 		&i.RappelEnvoye,
 		&i.CategorieID,
 		&i.Parents,
+		&i.Modele,
 	)
 	return i, err
 }
@@ -557,6 +574,49 @@ func (q *Queries) NotesARappeler(ctx context.Context, maintenant int64) ([]Notes
 			&i.RappelLe,
 			&i.Cachee,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const notesModeles = `-- name: NotesModeles :many
+SELECT n.id, n.titre FROM notes n
+WHERE n.famille_id = ?1 AND n.modele = 1
+  AND (n.auteur_id = ?2 OR (n.privee = 0 AND (CAST(?3 AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
+ORDER BY n.titre COLLATE NOCASE LIMIT 30
+`
+
+type NotesModelesParams struct {
+	FamilleID int64
+	MembreID  sql.NullInt64
+	Parent    int64
+}
+
+type NotesModelesRow struct {
+	ID    int64
+	Titre string
+}
+
+// Modeles : notes a reutiliser (modele = 1), avec les memes regles de
+// visibilite que NotesVisibles.
+func (q *Queries) NotesModeles(ctx context.Context, arg NotesModelesParams) ([]NotesModelesRow, error) {
+	rows, err := q.db.QueryContext(ctx, notesModeles, arg.FamilleID, arg.MembreID, arg.Parent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NotesModelesRow{}
+	for rows.Next() {
+		var i NotesModelesRow
+		if err := rows.Scan(&i.ID, &i.Titre); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -637,7 +697,7 @@ func (q *Queries) NotesRappelsEntre(ctx context.Context, arg NotesRappelsEntrePa
 
 const notesVisibles = `-- name: NotesVisibles :many
 
-SELECT n.id, n.auteur_id, n.titre, CAST(substr(n.texte, 1, 300) AS TEXT) AS debut, n.couleur, n.epinglee, n.privee, n.modifie_le,
+SELECT n.id, n.auteur_id, n.titre, CAST(substr(n.texte, 1, 300) AS TEXT) AS debut, n.couleur, n.epinglee, n.privee, n.modifie_le, n.modele,
   n.rappel_le, n.rappel_envoye, n.categorie_id, (SELECT count(*) FROM photos_notes p WHERE p.note_id = n.id) AS photos,
   CAST((n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee
 FROM notes n
@@ -669,6 +729,7 @@ type NotesVisiblesRow struct {
 	Epinglee     int64
 	Privee       int64
 	ModifieLe    int64
+	Modele       int64
 	RappelLe     int64
 	RappelEnvoye int64
 	CategorieID  sql.NullInt64
@@ -708,6 +769,7 @@ func (q *Queries) NotesVisibles(ctx context.Context, arg NotesVisiblesParams) ([
 			&i.Epinglee,
 			&i.Privee,
 			&i.ModifieLe,
+			&i.Modele,
 			&i.RappelLe,
 			&i.RappelEnvoye,
 			&i.CategorieID,

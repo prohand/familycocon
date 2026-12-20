@@ -28,7 +28,7 @@
   <div class="conteneur">
     <a class="logo-lien" href="/" aria-label="Accueil"><img class="logo" src="{{statique "img/logo.svg"}}" alt=""></a>
     <div class="famille">{{.C.Famille.Nom}}<small>FamilyCocon</small></div>
-    <a class="loupe" href="/chercher" aria-label="Chercher">🔎</a>
+    <a class="loupe" href="/chercher" aria-label="Chercher">{{emoji "🔎"}}</a>
     <a class="membres" href="/moi" aria-label="Mon profil">
       {{- range .Membres}}<span class="avatar c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end -}}
     </a>

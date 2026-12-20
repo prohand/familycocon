@@ -28,6 +28,18 @@ type AbonnementsPush struct {
 	CreeLe   int64
 }
 
+type AgendaAbonnement struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Url       string
+	LuLe      int64
+	Erreur    string
+	Nb        int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
 type AgendaIcal struct {
 	MembreID  int64
 	FamilleID int64
@@ -193,6 +205,7 @@ type Evenement struct {
 	Rappel        int64
 	RappelAvant   string
 	ConducteurID  sql.NullInt64
+	AbonnementID  sql.NullInt64
 }
 
 type EvenementsContact struct {
@@ -253,6 +266,17 @@ type Invitation struct {
 	CreePar   sql.NullInt64
 	CreeLe    int64
 	ExpireLe  int64
+}
+
+type Journal struct {
+	ID        int64
+	FamilleID int64
+	MembreID  sql.NullInt64
+	Module    string
+	Texte     string
+	Url       string
+	Pour      string
+	Le        int64
 }
 
 type Liste struct {
@@ -330,6 +354,7 @@ type Note struct {
 	RappelEnvoye int64
 	CategorieID  sql.NullInt64
 	Parents      int64
+	Modele       int64
 }
 
 type Operation struct {
@@ -347,6 +372,20 @@ type Operation struct {
 	RecurrenceID sql.NullInt64
 	PersoDe      int64
 	VirementID   sql.NullInt64
+}
+
+type Papier struct {
+	ID         int64
+	FamilleID  int64
+	MembreID   sql.NullInt64
+	Titulaire  string
+	Genre      string
+	Numero     string
+	Fin        string
+	AvanceMois int64
+	Rangement  string
+	Notes      string
+	CreeLe     int64
 }
 
 type Passkey struct {
@@ -393,6 +432,27 @@ type PiecesJointe struct {
 	Fichier   string
 	CreePar   sql.NullInt64
 	CreeLe    int64
+}
+
+type Poche struct {
+	ID        int64
+	FamilleID int64
+	EnfantID  int64
+	Jour      string
+	Montant   int64
+	Libelle   string
+	Auto      int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+type PocheRegle struct {
+	EnfantID  int64
+	FamilleID int64
+	Montant   int64
+	Frequence string
+	Depuis    string
+	Dernier   string
 }
 
 type Produit struct {
@@ -499,6 +559,16 @@ type Repas struct {
 	CreePar     sql.NullInt64
 	CreeLe      int64
 	Envoyes     string
+}
+
+type SanteMesure struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Jour      string
+	TailleMm  int64
+	PoidsG    int64
+	CreeLe    int64
 }
 
 type Serveur struct {

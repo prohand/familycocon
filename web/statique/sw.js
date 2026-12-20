@@ -7,7 +7,8 @@
 //     cocher au magasin sans réseau (cache vidé à la déconnexion, par
 //     app.js ; les produits cochés hors ligne attendent dans app.js) ;
 //   - fiche urgence (/urgence) : gardée de la même façon, pour la lire
-//     sans réseau (la baby-sitter, une coupure) ;
+//     sans réseau (la baby-sitter, une coupure) ; app.js la relit une fois
+//     par jour, même si personne ne l'ouvre ;
 //   - notifications push : affichées, et un toucher ouvre la bonne page.
 "use strict";
 // Le serveur remplace ce nom par la version des fichiers : à chaque mise à
@@ -79,6 +80,18 @@ self.addEventListener("fetch", function (e) {
   if (LISTE.test(url.pathname) && (req.headers.get("HX-Boosted") === "true" || req.headers.get("X-Hors-Ligne") === "garder")) {
     e.respondWith(fetch(req).then(function (rep) {
       if (aGarder(rep)) garderListe(url.pathname, rep);
+      return rep;
+    }));
+    return;
+  }
+  // Fiche urgence relue en fond par app.js (une fois par jour) : gardée
+  // sans avoir été ouverte.
+  if (url.pathname === URGENCE && req.headers.get("X-Hors-Ligne") === "garder") {
+    e.respondWith(fetch(req).then(function (rep) {
+      if (aGarder(rep)) {
+        const copie = rep.clone();
+        caches.open(PAGES).then(function (c) { c.put(URGENCE, copie); });
+      }
       return rep;
     }));
     return;

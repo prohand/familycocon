@@ -22,6 +22,9 @@ import (
 type Resume struct {
 	Info  string // sous le nom du module
 	Badge int    // pastille en haut à droite (0 : pas de pastille)
+	// Vide : le module n'a encore rien (« Aucun animal »). Sa tuile passe en
+	// petit, en bas de l'accueil, pour garder l'accueil court.
+	Vide bool
 }
 
 // ResumeFunc calcule le résumé d'un module pour ce membre.
@@ -77,7 +80,9 @@ type tuile struct {
 type donneesAccueil struct {
 	Date   string
 	Tuiles []tuile
-	Blocs  []template.HTML
+	// Petites tuiles : modules encore vides, en bas (sans résumé).
+	Petites []tuile
+	Blocs   []template.HTML
 	// Compte à mot de passe sans double authentification ni passkey : un
 	// conseil s'affiche pour le protéger.
 	ConseilSecurite bool
@@ -93,6 +98,7 @@ func (a *App) routesAccueil() {
 	a.Route("GET /partager", "", Membre, a.pagePartager)
 	a.Route("GET /chercher", "", Membre, a.pageChercher)
 	a.Route("GET /tableau", "", Membre, a.pageTableau)
+	a.Route("GET /activite", "", Membre, a.pageActivite)
 }
 
 func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
@@ -111,6 +117,11 @@ func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		t := tuile{ModuleDef: m.ModuleDef}
 		if f, ok := a.resumes[m.Cle]; ok {
 			t.Resume = f(ctx, c)
+		}
+		// Module encore vide, sans rien d'urgent : petite tuile en bas.
+		if t.Vide && t.Badge == 0 {
+			d.Petites = append(d.Petites, t)
+			continue
 		}
 		d.Tuiles = append(d.Tuiles, t)
 	}
@@ -138,7 +149,7 @@ var groupesAjout = []struct {
 }{
 	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "notes"}},
 	{"💶 Argent", []string{"budget", "abonnements", "fidelite"}},
-	{"👨‍👩‍👧 Famille", []string{"enfants", "contacts", "anniversaires", "adresses"}},
+	{"👨‍👩‍👧 Famille", []string{"enfants", "contacts", "anniversaires", "adresses", "papiers", "sante"}},
 	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "projets"}},
 }
 

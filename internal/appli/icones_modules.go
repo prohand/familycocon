@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package appli
+
+import "html/template"
+
+// Icônes des modules, dessinées pour FamilyCocon (SVG écrit dans la page,
+// ~0,5 Ko chacune, aucun fichier à charger). Un emoji change d'aspect
+// d'un téléphone à l'autre (iPhone, Android, Windows) ; ces dessins sont
+// les mêmes partout. Ils remplacent l'emoji du module là où il est montré
+// par {{emoji …}} : tuiles, barre du bas, page Ajouter, titres de page.
+//
+// Style commun : carré de 64, aplats de couleur, coins arrondis. Les traits
+// foncés (roues, poignées…) ont la classe « it » (trait) ou « ip » (plein) :
+// leur couleur suit le thème (variable --icone-trait dans app.css), pour
+// rester visibles en sombre.
+
+// debut : l'ouverture commune de toutes les icônes.
+const debut = `<svg class="icone" viewBox="0 0 64 64" aria-hidden="true" focusable="false">`
+
+// dessin : une icône complète à partir de son contenu.
+func dessin(contenu string) template.HTML {
+	return template.HTML(debut + contenu + `</svg>`) // #nosec G203 -- dessins fixes écrits ici
+}
+
+// Couleurs communes (les mêmes que l'appli : corail, jaune, vert, bleu…).
+// Écrites en dur dans les dessins ci-dessous pour rester lisibles :
+//   corail #E8735A, jaune #FFC94A, vert #5DAE48, bleu #4A90E2,
+//   violet #9B6BD6, brun #B07A4F, gris #8A94A6, clair #D6DCE6.
+
+var iconesModules = map[string]template.HTML{
+	// Courses : un chariot avec une pomme et une orange.
+	"🛒": dessin(`<circle cx="31" cy="15" r="7" fill="#E8735A"/><circle cx="43" cy="16" r="6" fill="#FFC94A"/>` +
+		`<path d="M17 20h40l-6 21H21z" fill="#5DAE48"/>` +
+		`<path class="it" d="M5 10h8l7 31h31" fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<circle class="ip" cx="24" cy="52" r="5"/><circle class="ip" cx="47" cy="52" r="5"/>`),
+	// Agenda : une page de calendrier, un jour entouré.
+	"🗓️": dessin(`<rect x="6" y="10" width="52" height="48" rx="8" fill="#fff" stroke="#D6DCE6" stroke-width="2"/>` +
+		`<path d="M6 18a8 8 0 0 1 8-8h36a8 8 0 0 1 8 8v7H6z" fill="#4A90E2"/>` +
+		`<rect class="ip" x="17" y="4" width="5" height="13" rx="2.5"/><rect class="ip" x="42" y="4" width="5" height="13" rx="2.5"/>` +
+		`<g fill="#D6DCE6"><rect x="12" y="31" width="8" height="7" rx="2"/><rect x="22.7" y="31" width="8" height="7" rx="2"/><rect x="44" y="31" width="8" height="7" rx="2"/>` +
+		`<rect x="12" y="44" width="8" height="7" rx="2"/><rect x="22.7" y="44" width="8" height="7" rx="2"/><rect x="33.3" y="44" width="8" height="7" rx="2"/></g>` +
+		`<rect x="33.3" y="31" width="8" height="7" rx="2" fill="#E8735A"/>`),
+	// Tâches : une case cochée.
+	"✅": dessin(`<rect x="6" y="6" width="52" height="52" rx="14" fill="#5DAE48"/>` +
+		`<path d="M18 33l10 10 18-21" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`),
+	// Menus : une assiette, une fourchette et un couteau.
+	"🍽️": dessin(`<circle cx="32" cy="34" r="19" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><circle cx="32" cy="34" r="12" fill="#FFE7B8"/>` +
+		`<path d="M5 8v10a4 4 0 0 0 8 0V8M9 8v50" fill="none" stroke="#8A94A6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<path d="M57 8c-5 4-6 13-6 21h6z" fill="#8A94A6"/><path d="M57 8v50" stroke="#8A94A6" stroke-width="3.5" stroke-linecap="round"/>`),
+	// Budget : un billet et une pièce en euros.
+	"💶": dessin(`<rect x="3" y="12" width="42" height="28" rx="5" fill="#5DAE48" transform="rotate(-8 24 26)"/>` +
+		`<circle cx="24" cy="26" r="6" fill="#8FD07A" transform="rotate(-8 24 26)"/>` +
+		`<circle cx="40" cy="39" r="18" fill="#FFC94A" stroke="#E0A526" stroke-width="3"/>` +
+		`<path d="M46 32.3A9 9 0 1 0 46 45.7" fill="none" stroke="#9A6A12" stroke-width="3.5" stroke-linecap="round"/>` +
+		`<path d="M30 36.5h11M30 41.5h11" stroke="#9A6A12" stroke-width="3" stroke-linecap="round"/>`),
+	// Abonnements : un écran avec le bouton lecture.
+	"📺": dessin(`<path class="it" d="M24 5l8 9 8-9" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<rect x="5" y="15" width="54" height="37" rx="8" fill="#9B6BD6"/><rect x="10" y="20" width="44" height="27" rx="4" fill="#3B3F4A"/>` +
+		`<path d="M28 26v15l12-7.5z" fill="#fff"/><rect class="ip" x="22" y="54" width="20" height="5" rx="2.5"/>`),
+	// Espace enfants : une étoile.
+	"⭐": dessin(`<path d="M32.0 6.0L39.1 24.3L58.6 25.3L43.4 37.7L48.5 56.7L32.0 46.0L15.5 56.7L20.6 37.7L5.4 25.3L24.9 24.3z" fill="#FFC94A" stroke="#E0A526" stroke-width="3" stroke-linejoin="round"/>` +
+		`<path d="M25 33l2.5-5" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`),
+	// Notes : une feuille lignée et un crayon.
+	"📝": dessin(`<rect x="8" y="6" width="38" height="52" rx="5" fill="#FFF3B0" stroke="#E6CF6A" stroke-width="2"/>` +
+		`<path d="M15 18h24M15 27h24M15 36h14" stroke="#C9A93A" stroke-width="3" stroke-linecap="round"/>` +
+		`<g transform="rotate(35 46 38)"><rect x="41.5" y="14" width="9" height="34" rx="2" fill="#E8735A"/><rect x="41.5" y="14" width="9" height="6" rx="2" fill="#8A94A6"/>` +
+		`<path d="M41.5 48h9L46 57z" fill="#F4D6A8"/></g>`),
+	// Contacts : deux personnes.
+	"👥": dessin(`<circle cx="43" cy="22" r="8" fill="#E8735A"/><path d="M29 54c0-9 6-15 14-15s14 6 14 15z" fill="#E8735A"/>` +
+		`<circle cx="23" cy="21" r="9.5" fill="#4A90E2"/><path d="M6 56c0-11 7.5-18 17-18s17 7 17 18z" fill="#4A90E2"/>`),
+	// Anniversaires : un gâteau et sa bougie.
+	"🎂": dessin(`<path d="M32 3c4.5 5 5.5 8.5 0 12-5.5-3.5-4.5-7 0-12z" fill="#FFC94A"/><rect x="29" y="16" width="6" height="14" rx="2" fill="#4A90E2"/>` +
+		`<rect x="9" y="29" width="46" height="25" rx="6" fill="#F7A8BE"/>` +
+		`<path d="M9 38c4 4 7.5 4 11.5 0s7.5-4 11.5 0 7.5 4 11.5 0 7.5-4 11.5 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>` +
+		`<rect x="5" y="52" width="54" height="6" rx="3" fill="#B07A4F"/>`),
+	// Adresses : un repère sur la carte.
+	"📇": dessin(`<ellipse cx="32" cy="57" rx="15" ry="4" fill="#D6DCE6"/>` +
+		`<path d="M32 4C21 4 12 13 12 24c0 15 20 33 20 33s20-18 20-33C52 13 43 4 32 4z" fill="#E8735A"/><circle cx="32" cy="24" r="8" fill="#fff"/>`),
+	// Véhicules : une voiture vue de côté.
+	"🚗": dessin(`<path d="M5 42v-7c0-3 2-5 5-6l8-2 7-9c1.6-2 3.6-3 6-3h10c2.5 0 4.5 1 6 3l6.5 9 5 1.2c3 .8 5.5 3 5.5 6.3V42c0 2-1.5 3-3 3H8c-1.5 0-3-1-3-3z" fill="#E8735A"/>` +
+		`<path d="M23 27l5.5-7.5c.6-.8 1.5-1.2 2.5-1.2h5V27zM39 18.3h3c1.2 0 2.2.5 2.8 1.4L50 27H39z" fill="#CFE6FA"/>` +
+		`<circle class="ip" cx="18" cy="45" r="7"/><circle cx="18" cy="45" r="3" fill="#D6DCE6"/>` +
+		`<circle class="ip" cx="46" cy="45" r="7"/><circle cx="46" cy="45" r="3" fill="#D6DCE6"/>`),
+	// Animaux : une patte.
+	"🐾": dessin(`<g fill="#B07A4F"><path d="M32 30c-9 0-17 9-17 17 0 6 5 9 10 8 3-.5 4.5-2 7-2s4 1.5 7 2c5 1 10-2 10-8 0-8-8-17-17-17z"/>` +
+		`<ellipse cx="14" cy="27" rx="6" ry="7.5" transform="rotate(-25 14 27)"/><ellipse cx="25" cy="15" rx="6" ry="8" transform="rotate(-8 25 15)"/>` +
+		`<ellipse cx="39" cy="15" rx="6" ry="8" transform="rotate(8 39 15)"/><ellipse cx="50" cy="27" rx="6" ry="7.5" transform="rotate(25 50 27)"/></g>`),
+	// Prestataires : une caisse à outils.
+	"🧰": dessin(`<path class="it" d="M23 17v-5c0-2 1.2-3.2 3.2-3.2h11.6c2 0 3.2 1.2 3.2 3.2v5" fill="none" stroke-width="4.5"/>` +
+		`<rect x="5" y="17" width="54" height="40" rx="7" fill="#E8735A"/><rect x="5" y="31" width="54" height="4" fill="#C2573F"/>` +
+		`<rect x="27" y="27" width="10" height="12" rx="2.5" fill="#FFC94A"/>`),
+	// Garanties : un ticket et un bouclier coché.
+	"🧾": dessin(`<path d="M10 4h34v54l-5.5-4-5.5 4-5.5-4-5.5 4-5.5-4-6.5 4z" fill="#fff" stroke="#D6DCE6" stroke-width="2" stroke-linejoin="round"/>` +
+		`<path d="M17 15h20M17 23h20M17 31h11" stroke="#8A94A6" stroke-width="3" stroke-linecap="round"/>` +
+		`<path d="M47 29l12 4.5v9c0 8-6 13-12 15.5-6-2.5-12-7.5-12-15.5v-9z" fill="#5DAE48"/>` +
+		`<path d="M41 43l4 4 8-9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`),
+	// Projets : une cible et sa flèche.
+	"🎯": dessin(`<circle cx="29" cy="35" r="24" fill="#E8735A"/><circle cx="29" cy="35" r="17" fill="#fff"/><circle cx="29" cy="35" r="10" fill="#E8735A"/><circle cx="29" cy="35" r="4" fill="#fff"/>` +
+		`<path class="it" d="M29 35L52 12" stroke-width="3.5" stroke-linecap="round"/><path d="M49 5l2.5 8 8 2.5-6.5 6.5-8-2.5-2.5-8z" fill="#4A90E2"/>`),
+	// Papiers : un passeport (couverture, globe, ligne du nom).
+	"🛂": dessin(`<rect x="12" y="5" width="40" height="54" rx="6" fill="#7B61C9"/><rect x="12" y="5" width="7" height="54" rx="3" fill="#5A4A9C"/>` +
+		`<circle cx="35" cy="26" r="10" fill="none" stroke="#FFD54A" stroke-width="2.5"/>` +
+		`<path d="M25 26h20M35 16c-4 4.5-4 15.5 0 20M35 16c4 4.5 4 15.5 0 20" fill="none" stroke="#FFD54A" stroke-width="2"/>` +
+		`<rect x="25" y="44" width="20" height="3.5" rx="1.75" fill="#FFD54A"/>`),
+	// Santé : un cœur et une croix.
+	"🩺": dessin(`<path d="M32 57S6 41 6 22.5C6 14 12.5 8 20 8c5 0 9.5 3 12 7.5C34.5 11 39 8 44 8c7.5 0 14 6 14 14.5C58 41 32 57 32 57z" fill="#E8535F"/>` +
+		`<path d="M28 20h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#fff"/>`),
+	// Accueil : une maison.
+	"🏠": dessin(`<rect x="12" y="28" width="40" height="29" rx="3" fill="#FFE2C6"/>` +
+		`<path d="M5 31L32 8l27 23" fill="none" stroke="#E8735A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<rect x="26" y="38" width="12" height="19" rx="2" fill="#B07A4F"/>`),
+	// Famille : une maison avec un cœur.
+	"🏡": dessin(`<rect x="12" y="28" width="40" height="29" rx="3" fill="#DDF1D6"/>` +
+		`<path d="M5 31L32 8l27 23" fill="none" stroke="#5DAE48" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<path d="M32 51s-10-6-10-12.5c0-3 2.4-5.5 5.2-5.5 2 0 3.8 1.2 4.8 3 1-1.8 2.8-3 4.8-3 2.8 0 5.2 2.5 5.2 5.5C42 45 32 51 32 51z" fill="#E8735A"/>`),
+	// Moi : une personne.
+	"👤": dessin(`<circle cx="32" cy="21" r="12" fill="#8A94A6"/><path d="M8 58c0-13 11-22 24-22s24 9 24 22z" fill="#8A94A6"/>`),
+	// Chercher : une loupe.
+	"🔎": dessin(`<circle class="it" cx="27" cy="27" r="16" fill="#CFE6FA" stroke-width="6"/>` +
+		`<path class="it" d="M39 39l16 16" stroke-width="8" stroke-linecap="round"/>`),
+}

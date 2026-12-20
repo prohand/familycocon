@@ -201,3 +201,32 @@ func TestBlocsReplies(t *testing.T) {
 		t.Fatalf("bloc inconnu : %d", code)
 	}
 }
+
+// Lien « ‹ Accueil » : caché sur une page de la barre du bas (doublon).
+func TestDansBarre(t *testing.T) {
+	v := &Vue{Chemin: "/courses/liste/3", Barre: []Raccourci{{URL: "/"}, {URL: "/agenda"}, {URL: "/courses"}, {URL: "/moi"}}}
+	if !v.DansBarre() {
+		t.Fatal("courses : dans la barre")
+	}
+	v.Chemin = "/notes"
+	if v.DansBarre() {
+		t.Fatal("notes : hors de la barre")
+	}
+	v.Chemin = "/"
+	if v.DansBarre() {
+		t.Fatal("l'accueil n'a pas de lien retour à cacher")
+	}
+}
+
+// Icônes dessinées : chaque module a la sienne (même aspect sur tous les
+// téléphones) ; un autre emoji reste un emoji.
+func TestIconesModules(t *testing.T) {
+	for _, m := range Catalogue {
+		if !strings.HasPrefix(string(Icone(m.Emoji)), `<svg class="icone"`) {
+			t.Errorf("%s : pas d'icône dessinée pour %s", m.Cle, m.Emoji)
+		}
+	}
+	if Icone("🦄") != "🦄" {
+		t.Fatal("emoji sans dessin : rendu tel quel")
+	}
+}

@@ -1,8 +1,8 @@
 {{define "contenu"}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
-  <h1>📇 Adresses</h1>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "📇"}} Adresses</h1>
 </section>
 <div class="barre-actions">
   <form class="ajout recherche" method="get" action="/adresses">

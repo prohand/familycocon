@@ -2,15 +2,18 @@
 {{$c := .C}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
-  <h1>🛒 Courses</h1>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "🛒"}} Courses</h1>
 </section>
 
+{{/* Une seule liste : pas de pilule (elle ne servirait à rien). */}}
+{{if gt (len .Listes) 1}}
 <nav class="pilules" aria-label="Listes">
   {{- range .Listes}}
   <a class="pilule{{if eq .ID $.Donnees.Liste.ID}} active{{end}}" href="/courses/liste/{{.ID}}">{{.Nom}}</a>
   {{- end}}
 </nav>
+{{end}}
 <details class="nouvelle-liste">
   <summary>＋ Nouvelle liste</summary>
   <form class="ajout" method="post" action="/courses/listes">
@@ -41,6 +44,8 @@
 </form>
 
 {{template "liste" $}}
+{{/* Imprimer : utile dans l'appli installée, où le téléphone n'a pas de menu « Imprimer ». */}}
+<p class="centre non-imprime"><button class="bouton discret" type="button" data-imprimer>🖨️ Imprimer la liste</button></p>
 
 {{if $c.EstParent}}
 <details class="reglages-liste carte bloc">

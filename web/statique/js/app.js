@@ -880,7 +880,11 @@ if ("serviceWorker" in navigator) {
     var f = e.target;
     if (!f.matches || !f.matches("form[data-deconnexion]") || f.getAttribute("data-fait")) return;
     e.preventDefault();
-    var finir = function () { f.setAttribute("data-fait", "1"); f.submit(); };
+    var finir = function () {
+      // Copies hors ligne effacées : la fiche urgence sera regardée de nouveau.
+      try { localStorage.removeItem("fc-urgence-gardee"); } catch (_) {}
+      f.setAttribute("data-fait", "1"); f.submit();
+    };
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
       (window.caches ? caches.delete("familycocon-pages") : Promise.resolve()).catch(function () {}).finally(finir);
       return;
@@ -2409,10 +2413,39 @@ document.addEventListener("change", function (e) {
   });
 })();
 
+// Papiers : choisir le genre (passeport, permis…) règle tout seul le délai
+// conseillé pour le rappel du renouvellement (data-avance de l'option).
+document.addEventListener("change", function (e) {
+  var g = e.target;
+  if (!g.matches || !g.matches("select[data-avance-papier]")) return;
+  var o = g.selectedOptions[0], a = g.form && g.form.elements.avance_mois;
+  if (o && a && o.dataset.avance) a.value = o.dataset.avance;
+});
+
+// Fiche urgence gardée sans réseau même si personne ne l'a ouverte : une
+// fois par jour, à l'ouverture de l'appli, elle est relue en fond (le
+// service worker en garde la copie, voir sw.js). Une coupure de réseau le
+// jour où on en a besoin ne l'empêche plus de s'afficher.
+(function () {
+  if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller || !navigator.onLine) return;
+  if (!document.body || !document.body.dataset.membre) return; // pas connecté
+  var cle = "fc-urgence-gardee", jour = 24 * 3600 * 1000;
+  try {
+    if (Date.now() - Number(localStorage.getItem(cle) || 0) < jour) return;
+    localStorage.setItem(cle, String(Date.now()));
+  } catch (_) { return; }
+  fetch("/urgence", { credentials: "same-origin", headers: { "X-Hors-Ligne": "garder" } }).catch(function () {});
+})();
+
 // Bouton « Imprimer » (data-imprimer) : la fiche urgence. Pas de script
 // dans la page (CSP stricte) : écouté ici.
 document.addEventListener("click", function (e) {
   if (e.target.closest && e.target.closest("[data-imprimer]")) window.print();
+});
+// Avant l'impression, les rayons de la liste de courses encore à faire sont
+// ouverts (un rayon replié n'aurait que son titre sur le papier).
+window.addEventListener("beforeprint", function () {
+  document.querySelectorAll("details.rayon:not(.fini)").forEach(function (d) { d.open = true; });
 });
 
 // Tableau de cuisine (/tableau, data-tableau) :

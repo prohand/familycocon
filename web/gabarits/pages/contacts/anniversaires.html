@@ -1,7 +1,7 @@
 {{define "contenu"}}
 <section class="titre-page">
-  <a class="retour" href="/">‹ Accueil</a>
-  <h1>🎂 Anniversaires</h1>
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "🎂"}} Anniversaires</h1>
   <p>Les prochaines dates, membres et proches</p>
 </section>
 <div class="boutons"><a class="bouton" href="/contacts/nouveau?anniv=1">＋ Anniversaire</a></div>

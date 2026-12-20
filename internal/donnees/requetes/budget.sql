@@ -109,3 +109,9 @@ UPDATE operations SET montant = ?, libelle = ?, jour = ? WHERE id = ? AND famill
 -- Depense du carnet passee au compte commun (0) ou a un budget perso.
 -- name: ChangerCompteOperation :exec
 UPDATE operations SET perso_de = ? WHERE id = ? AND famille_id = ?;
+
+-- Import d'un releve : les operations deja notees sur la periode, pour
+-- reperer les doublons (meme jour, meme sens, meme montant).
+-- name: OperationsPourDoublons :many
+SELECT jour, sens, montant FROM operations
+WHERE famille_id = ? AND perso_de = ? AND jour >= ? AND jour <= ?;

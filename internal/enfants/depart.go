@@ -22,5 +22,10 @@ func depart(ctx context.Context, q *donnees.Queries, famille, membre int64) erro
 		DecideLe: sql.NullInt64{Int64: time.Now().Unix(), Valid: true}, EnfantID: membre, FamilleID: famille}); err != nil {
 		return err
 	}
+	// Plus de versement automatique d'argent de poche (la tirelire reste,
+	// dans l'export).
+	if err := q.SupprimerReglePoche(ctx, donnees.SupprimerReglePocheParams{EnfantID: membre, FamilleID: famille}); err != nil {
+		return err
+	}
 	return q.RetirerMissionsEnfant(ctx, donnees.RetirerMissionsEnfantParams{FamilleID: famille, EnfantID: membre})
 }
