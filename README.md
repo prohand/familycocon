@@ -54,7 +54,9 @@ sur le téléphone de chacun.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
   toutes les 2 semaines, chaque mois), qui a fait quoi ; cochées depuis l'accueil.
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
-  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière » ; page Recettes.
+  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière ».
+- **Recettes** : photo, étapes, temps, quantités adaptées au nombre de personnes ; reprise d'une recette
+  depuis l'adresse d'un site de cuisine (le serveur doit pouvoir sortir en https vers ce site).
 - **Budget** (parents) :
   - compte commun et budget perso de chaque parent (privé), virements de l'un à l'autre (une fois ou chaque mois) ;
   - « reste à vivre » du mois et courbe des dépenses ;

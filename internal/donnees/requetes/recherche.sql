@@ -32,6 +32,12 @@ WHERE listes.famille_id = sqlc.arg(famille_id) AND produits.pris = 0
   AND instr(plier(produits.nom), plier(sqlc.arg(motif))) > 0
 ORDER BY produits.id DESC LIMIT 8;
 
+-- name: ChercherRecettes :many
+SELECT cle, nom FROM recettes
+WHERE famille_id = sqlc.arg(famille_id)
+  AND (instr(plier(nom), plier(sqlc.arg(motif))) > 0 OR instr(plier(ingredients), plier(sqlc.arg(motif))) > 0)
+ORDER BY compte DESC, vu_le DESC LIMIT 8;
+
 -- name: ChercherRepas :many
 SELECT jour, moment, nom FROM repas
 WHERE famille_id = sqlc.arg(famille_id)

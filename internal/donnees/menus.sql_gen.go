@@ -10,6 +10,29 @@ import (
 	"database/sql"
 )
 
+const completerRecette = `-- name: CompleterRecette :exec
+UPDATE recettes SET preparation = ?, personnes = ?, minutes = ? WHERE famille_id = ? AND cle = ?
+`
+
+type CompleterRecetteParams struct {
+	Preparation string
+	Personnes   int64
+	Minutes     int64
+	FamilleID   int64
+	Cle         string
+}
+
+func (q *Queries) CompleterRecette(ctx context.Context, arg CompleterRecetteParams) error {
+	_, err := q.db.ExecContext(ctx, completerRecette,
+		arg.Preparation,
+		arg.Personnes,
+		arg.Minutes,
+		arg.FamilleID,
+		arg.Cle,
+	)
+	return err
+}
+
 const compterRecettes = `-- name: CompterRecettes :one
 SELECT count(*) FROM recettes WHERE famille_id = ?
 `
@@ -22,8 +45,8 @@ func (q *Queries) CompterRecettes(ctx context.Context, familleID int64) (int64, 
 }
 
 const copierRepas = `-- name: CopierRepas :execrows
-INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO repas (famille_id, jour, moment, nom, ingredients, personnes, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (famille_id, jour, moment) DO NOTHING
 `
 
@@ -33,6 +56,7 @@ type CopierRepasParams struct {
 	Moment      string
 	Nom         string
 	Ingredients string
+	Personnes   int64
 	CreePar     sql.NullInt64
 	CreeLe      int64
 }
@@ -45,6 +69,7 @@ func (q *Queries) CopierRepas(ctx context.Context, arg CopierRepasParams) (int64
 		arg.Moment,
 		arg.Nom,
 		arg.Ingredients,
+		arg.Personnes,
 		arg.CreePar,
 		arg.CreeLe,
 	)
@@ -55,8 +80,8 @@ func (q *Queries) CopierRepas(ctx context.Context, arg CopierRepasParams) (int64
 }
 
 const creerRecette = `-- name: CreerRecette :execrows
-INSERT INTO recettes (famille_id, cle, nom, ingredients, preparation, compte, vu_le)
-VALUES (?, ?, ?, ?, ?, 0, ?)
+INSERT INTO recettes (famille_id, cle, nom, ingredients, preparation, personnes, minutes, source, compte, vu_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
 ON CONFLICT (famille_id, cle) DO NOTHING
 `
 
@@ -66,6 +91,9 @@ type CreerRecetteParams struct {
 	Nom         string
 	Ingredients string
 	Preparation string
+	Personnes   int64
+	Minutes     int64
+	Source      string
 	VuLe        int64
 }
 
@@ -78,6 +106,9 @@ func (q *Queries) CreerRecette(ctx context.Context, arg CreerRecetteParams) (int
 		arg.Nom,
 		arg.Ingredients,
 		arg.Preparation,
+		arg.Personnes,
+		arg.Minutes,
+		arg.Source,
 		arg.VuLe,
 	)
 	if err != nil {
@@ -91,9 +122,10 @@ INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_par, cree_le
 VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (famille_id, jour, moment) DO UPDATE SET
   nom = excluded.nom, ingredients = excluded.ingredients,
+  personnes = CASE WHEN repas.nom = excluded.nom THEN repas.personnes ELSE 0 END,
   dans_courses = CASE WHEN repas.ingredients = excluded.ingredients THEN repas.dans_courses ELSE 0 END,
   envoyes = CASE WHEN repas.nom <> excluded.nom AND repas.ingredients <> excluded.ingredients THEN '' ELSE repas.envoyes END
-RETURNING id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes
+RETURNING id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes, personnes
 `
 
 type EnregistrerRepasParams struct {
@@ -131,6 +163,7 @@ func (q *Queries) EnregistrerRepas(ctx context.Context, arg EnregistrerRepasPara
 		&i.CreePar,
 		&i.CreeLe,
 		&i.Envoyes,
+		&i.Personnes,
 	)
 	return i, err
 }
@@ -154,21 +187,6 @@ func (q *Queries) MarquerDansCourses(ctx context.Context, arg MarquerDansCourses
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const modifierPreparation = `-- name: ModifierPreparation :exec
-UPDATE recettes SET preparation = ? WHERE famille_id = ? AND cle = ?
-`
-
-type ModifierPreparationParams struct {
-	Preparation string
-	FamilleID   int64
-	Cle         string
-}
-
-func (q *Queries) ModifierPreparation(ctx context.Context, arg ModifierPreparationParams) error {
-	_, err := q.db.ExecContext(ctx, modifierPreparation, arg.Preparation, arg.FamilleID, arg.Cle)
-	return err
 }
 
 const modifierRecette = `-- name: ModifierRecette :exec
@@ -206,8 +224,27 @@ func (q *Queries) OublierRecette(ctx context.Context, arg OublierRecetteParams) 
 	return err
 }
 
+const photoRecette = `-- name: PhotoRecette :execrows
+UPDATE recettes SET photo = ? WHERE famille_id = ? AND cle = ?
+`
+
+type PhotoRecetteParams struct {
+	Photo     string
+	FamilleID int64
+	Cle       string
+}
+
+// Photo d'une recette (” : aucune).
+func (q *Queries) PhotoRecette(ctx context.Context, arg PhotoRecetteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, photoRecette, arg.Photo, arg.FamilleID, arg.Cle)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const recetteParCle = `-- name: RecetteParCle :one
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation FROM recettes WHERE famille_id = ? AND cle = ?
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo FROM recettes WHERE famille_id = ? AND cle = ?
 `
 
 type RecetteParCleParams struct {
@@ -226,6 +263,10 @@ func (q *Queries) RecetteParCle(ctx context.Context, arg RecetteParCleParams) (R
 		&i.Compte,
 		&i.VuLe,
 		&i.Preparation,
+		&i.Personnes,
+		&i.Minutes,
+		&i.Source,
+		&i.Photo,
 	)
 	return i, err
 }
@@ -284,7 +325,7 @@ func (q *Queries) RenommerRecette(ctx context.Context, arg RenommerRecetteParams
 }
 
 const repasDuCreneau = `-- name: RepasDuCreneau :one
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes, personnes FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?
 `
 
 type RepasDuCreneauParams struct {
@@ -307,13 +348,14 @@ func (q *Queries) RepasDuCreneau(ctx context.Context, arg RepasDuCreneauParams) 
 		&i.CreePar,
 		&i.CreeLe,
 		&i.Envoyes,
+		&i.Personnes,
 	)
 	return i, err
 }
 
 const repasPeriode = `-- name: RepasPeriode :many
 
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ? AND jour >= ?2 AND jour <= ?3 ORDER BY jour, moment
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes, personnes FROM repas WHERE famille_id = ? AND jour >= ?2 AND jour <= ?3 ORDER BY jour, moment
 `
 
 type RepasPeriodeParams struct {
@@ -343,6 +385,7 @@ func (q *Queries) RepasPeriode(ctx context.Context, arg RepasPeriodeParams) ([]R
 			&i.CreePar,
 			&i.CreeLe,
 			&i.Envoyes,
+			&i.Personnes,
 		); err != nil {
 			return nil, err
 		}
@@ -385,7 +428,7 @@ func (q *Queries) RetenirRecette(ctx context.Context, arg RetenirRecetteParams) 
 }
 
 const toutesRecettes = `-- name: ToutesRecettes :many
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation FROM recettes WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo FROM recettes WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
 `
 
 // Page Recettes : toutes les recettes retenues.
@@ -406,6 +449,10 @@ func (q *Queries) ToutesRecettes(ctx context.Context, familleID int64) ([]Recett
 			&i.Compte,
 			&i.VuLe,
 			&i.Preparation,
+			&i.Personnes,
+			&i.Minutes,
+			&i.Source,
+			&i.Photo,
 		); err != nil {
 			return nil, err
 		}

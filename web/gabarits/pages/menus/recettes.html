@@ -1,40 +1,33 @@
 {{define "contenu"}}
 {{$c := .C}}
-{{with .Donnees}}
 <section class="titre-page">
   <a class="retour" href="/menus">‹ Menus</a>
   <h1>📖 Recettes</h1>
   <p>Les plats de la famille, leurs ingrédients et leur préparation</p>
 </section>
 <p class="entete-recettes"><a class="bouton petit" href="/menus/recettes/nouvelle">＋ Recette</a></p>
-{{- range .Recettes}}
-<details class="carte bloc recette">
-  <summary><b>{{.Nom}}</b> <small class="aide">{{pluriel .NbIngr "ingrédient" "ingrédients"}} · {{if .Compte}}prévu {{pluriel .Compte "fois" "fois"}}{{else}}jamais prévu{{end}}{{if .Preparation}} · 📝 préparation{{end}}</small></summary>
-  {{- if .Lignes}}
-  <p class="ingredients-titre">Ingrédients</p>
-  <ul class="ingredients-recette">{{range .Lignes}}<li>{{.}}</li>{{end}}</ul>
-  {{- end}}
-  {{- if .Preparation}}
-  <section class="preparation"><h3>Préparation</h3><div class="contenu-note">{{riche .Preparation}}</div></section>
-  {{- end}}
-  <form class="prevoir" method="post" action="/menus/recettes/prevoir">
-    {{template "jeton" $c.CSRF}}<input type="hidden" name="cle" value="{{.Cle}}">
-    <label class="champ"><span>Jour</span><input type="date" name="jour" value="{{$.Donnees.Jour}}" min="{{$.Donnees.Min}}" required></label>
-    <label class="champ"><span>Repas</span>
-      <select name="moment"><option value="midi"{{if eq $.Donnees.Moment "midi"}} selected{{end}}>☀️ Midi</option><option value="soir"{{if eq $.Donnees.Moment "soir"}} selected{{end}}>🌙 Soir</option></select></label>
-    <button class="bouton petit">📅 Prévoir ce plat</button>
+{{/* Reprise d'un site de cuisine (voir internal/menus/importer.go). */}}
+<details class="carte bloc importer-recette">
+  <summary>🌐 Reprendre la recette d'un site</summary>
+  <form class="ajout" method="post" action="/menus/recettes/importer">
+    {{template "jeton" $c.CSRF}}
+    <input name="lien" type="url" inputmode="url" placeholder="https://…" maxlength="2000" required aria-label="Adresse de la page de la recette">
+    <button class="bouton">Reprendre</button>
   </form>
-  <div class="boutons">
-    <a class="bouton petit secondaire" href="/menus/recettes/modifier?cle={{.Cle}}">✏️ Modifier</a>
-    {{if $c.EstParent}}
-    <form method="post" action="/menus/recettes/oublier" hx-confirm="Oublier « {{.Nom}} » ? Elle ne sera plus proposée (les repas prévus restent).">
-      {{template "jeton" $c.CSRF}}<input type="hidden" name="cle" value="{{.Cle}}"><button class="bouton petit danger">Oublier</button>
-    </form>
-    {{end}}
-  </div>
+  <p class="aide">Collez l'adresse de la page : nom, ingrédients, étapes et photo sont repris (quelques secondes). Depuis le téléphone, « Partager » vers FamilyCocon marche aussi.</p>
 </details>
+{{- if .Donnees}}
+<div class="carte bloc">
+  {{- range .Donnees}}
+  <a class="ligne" href="/menus/recettes/voir?cle={{.Cle}}">
+    {{if .Photo}}<img class="vignette-recette" src="/menus/recettes/photo?cle={{.Cle}}&amp;f={{.Photo}}" alt="" loading="lazy">{{else}}<span class="vignette-recette" aria-hidden="true">🍽️</span>{{end}}
+    <span class="quoi">{{.Nom}}
+      <small>{{pluriel .NbIngr "ingrédient" "ingrédients"}}{{if .Personnes}} · {{pluriel .Personnes "personne" "personnes"}}{{end}}{{if .Duree}} · {{.Duree}}{{end}} · {{if .Compte}}prévu {{pluriel .Compte "fois" "fois"}}{{else}}jamais prévu{{end}}</small></span>
+    <span class="fleche-droite">›</span>
+  </a>
+  {{- end}}
+</div>
 {{- else}}
 <div class="carte vide bloc"><span class="emoji">📖</span>Les plats prévus dans les menus seront retenus ici, avec leurs ingrédients. Ou ajoutez une recette avec « ＋ Recette ».</div>
 {{- end}}
-{{end}}
 {{end}}

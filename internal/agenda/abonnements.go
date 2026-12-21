@@ -7,18 +7,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
-	"net"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"runtime/debug"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"familycocon/internal/appli"
+	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
 )
 
@@ -27,11 +23,8 @@ import (
 // 6 heures et met ses événements dans l'agenda, en lecture seule. Supprimer
 // l'abonnement les retire.
 //
-// Le serveur va chercher une adresse donnée par un utilisateur : il ne doit
-// pas pouvoir servir à lire le réseau interne (box, NAS, autres services du
-// serveur). D'où : http ou https seulement, aucune adresse privée ou locale
-// (vérifiée au moment de la connexion, redirections comprises), pas de
-// proxy, 20 s et 2 Mo au plus.
+// Lecture protégée (jamais le réseau interne) : voir internal/dehors ;
+// 20 s et 2 Mo au plus.
 
 const (
 	abonnementsMax   = 10                     // par famille
@@ -43,145 +36,28 @@ const (
 	icsMoisApres     = 18                     // … 18 mois en avant
 	icsParMinute     = 5                      // relectures au plus par minute (tâche de fond)
 	icsNomMax        = 60                     // nom de l'abonnement
-	icsURLMax        = 2000                   // longueur du lien
 	icsAgentUtilisat = "FamilyCocon (agenda)" // en-tête User-Agent
 )
 
 // icsPermettreLocal : les tests lisent un serveur sur 127.0.0.1.
 var icsPermettreLocal = false
 
-// errAdresseInterne : l'adresse visée est privée ou locale.
-var errAdresseInterne = errors.New("adresse interne refusée")
-
-// adresseInterdite : boucle locale, réseau privé, lien local, CGNAT,
-// multicast, réservées… Seules les adresses publiques sont permises.
-func adresseInterdite(a netip.Addr) bool {
-	a = a.Unmap()
-	if !a.IsValid() || a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
-		a.IsInterfaceLocalMulticast() || a.IsMulticast() || a.IsUnspecified() {
-		return true
-	}
-	for _, p := range plagesInterdites {
-		if p.Contains(a) {
-			return true
-		}
-	}
-	return false
-}
-
-var plagesInterdites = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"),      // « ce réseau »
-	netip.MustParsePrefix("100.64.0.0/10"),  // CGNAT (et Tailscale)
-	netip.MustParsePrefix("192.0.0.0/24"),   // réservé IETF
-	netip.MustParsePrefix("198.18.0.0/15"),  // bancs de test
-	netip.MustParsePrefix("240.0.0.0/4"),    // réservé, et 255.255.255.255
-	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64 (peut viser une adresse privée)
-	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 local
-	netip.MustParsePrefix("2002::/16"),      // 6to4 (idem)
-}
-
-// clientICS : client HTTP qui refuse les adresses internes. Le contrôle se
-// fait sur l'adresse réellement jointe (après la résolution DNS) : un nom
-// qui pointe vers 192.168.x.x est refusé, même après une redirection.
-// permettreLocal sert aux tests (serveur sur 127.0.0.1).
-func clientICS(permettreLocal bool) *http.Client {
-	d := &net.Dialer{Timeout: 10 * time.Second, Control: func(_, adresse string, _ syscall.RawConn) error {
-		ap, err := netip.ParseAddrPort(adresse)
-		if err != nil {
-			return errAdresseInterne
-		}
-		if !permettreLocal && adresseInterdite(ap.Addr()) {
-			return errAdresseInterne
-		}
-		return nil
-	}}
-	t := &http.Transport{
-		Proxy:                 nil, // pas de proxy : il contournerait le contrôle des adresses
-		DialContext:           d.DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 15 * time.Second,
-		MaxIdleConns:          1,
-		IdleConnTimeout:       30 * time.Second,
-	}
-	return &http.Client{Transport: t, Timeout: icsDelai, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 3 {
-			return errors.New("trop de redirections")
-		}
-		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
-			return errors.New("redirection refusée")
-		}
-		return nil
-	}}
-}
-
 // lienICS : vérifie et normalise le lien collé (webcal:// devient https://).
 func lienICS(s string) (string, string) {
-	s = strings.TrimSpace(s)
-	if s == "" || len(s) > icsURLMax {
+	if s = strings.TrimSpace(s); s == "" || len(s) > dehors.LienMax {
 		return "", "Collez le lien de l'agenda (il finit souvent par .ics)."
 	}
-	u, err := url.Parse(s)
-	if err != nil || u.Host == "" {
-		return "", "Ce lien n'est pas valide."
-	}
-	switch strings.ToLower(u.Scheme) {
-	case "webcal", "webcals":
-		u.Scheme = "https"
-	case "http", "https":
-		u.Scheme = strings.ToLower(u.Scheme)
-	default:
-		return "", "Le lien doit commencer par https://, http:// ou webcal://."
-	}
-	if a, err := netip.ParseAddr(u.Hostname()); err == nil && adresseInterdite(a) && !icsPermettreLocal {
-		return "", "Les adresses du réseau local ne sont pas permises."
-	}
-	if strings.EqualFold(u.Hostname(), "localhost") {
-		return "", "Les adresses du réseau local ne sont pas permises."
-	}
-	u.Fragment = ""
-	return u.String(), ""
-}
-
-// hote : le nom du site, seul montré et écrit au journal (le chemin peut
-// contenir un jeton secret).
-func hote(lien string) string {
-	if u, err := url.Parse(lien); err == nil {
-		return u.Hostname()
-	}
-	return "?"
+	return dehors.Lien(s, icsPermettreLocal)
 }
 
 // telechargerICS : le fichier, ou un message d'erreur compréhensible.
 func (m *Module) telechargerICS(ctx context.Context, lien string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, lien, nil)
-	if err != nil {
-		return nil, errors.New("lien invalide")
-	}
-	req.Header.Set("User-Agent", icsAgentUtilisat)
-	req.Header.Set("Accept", "text/calendar, */*;q=0.5")
-	rep, err := m.clientICS.Do(req)
-	if err != nil {
-		var dns *net.DNSError
-		switch {
-		case errors.Is(err, errAdresseInterne):
-			return nil, errAdresseInterne
-		case errors.As(err, &dns):
-			return nil, errors.New("site introuvable")
-		case errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), "Timeout"):
-			return nil, errors.New("le site ne répond pas")
-		}
-		return nil, errors.New("connexion impossible")
-	}
-	defer rep.Body.Close()
-	if rep.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("le site a répondu %d", rep.StatusCode)
-	}
-	corps, err := io.ReadAll(io.LimitReader(rep.Body, icsTailleMax+1))
-	if err != nil {
-		return nil, errors.New("lecture interrompue")
-	}
-	if len(corps) > icsTailleMax {
+	corps, err := dehors.Lire(ctx, m.clientICS, lien, icsAgentUtilisat, "text/calendar, */*;q=0.5", icsTailleMax)
+	if errors.Is(err, dehors.ErrTropGros) {
 		return nil, errors.New("fichier trop gros (plus de 2 Mo)")
+	}
+	if err != nil {
+		return nil, err
 	}
 	debut := strings.TrimSpace(strings.TrimPrefix(string(corps[:min(len(corps), 64)]), "\ufeff"))
 	if !strings.HasPrefix(strings.ToUpper(debut), "BEGIN:VCALENDAR") {
@@ -198,7 +74,7 @@ func (m *Module) relire(ctx context.Context, ab donnees.AgendaAbonnement, lieu *
 		return q.NoterLectureIcs(ctx, donnees.NoterLectureIcsParams{LuLe: lu.Unix(), Erreur: erreur, Nb: nb, ID: ab.ID})
 	}
 	echec := func(err error) error {
-		m.a.Journal.Warn("agenda externe : lecture impossible", "abonnement", ab.ID, "site", hote(ab.Url), "erreur", err)
+		m.a.Journal.Warn("agenda externe : lecture impossible", "abonnement", ab.ID, "site", dehors.Hote(ab.Url), "erreur", err)
 		// lu_le reculé : nouvel essai dans icsReessai.
 		if e := noter(m.a.Q, err.Error(), ab.Nb, maintenant.Add(icsReessai-icsRelecture)); e != nil {
 			m.a.Journal.Error("agenda externe", "erreur", e)
@@ -325,7 +201,7 @@ func (m *Module) afficherAbonnements(w http.ResponseWriter, r *http.Request, c *
 				}
 			}
 		}
-		x := ligneAbonnement{ID: ab.ID, Nom: ab.Nom, Site: hote(ab.Url), Nb: ab.Nb, Erreur: ab.Erreur}
+		x := ligneAbonnement{ID: ab.ID, Nom: ab.Nom, Site: dehors.Hote(ab.Url), Nb: ab.Nb, Erreur: ab.Erreur}
 		if ab.LuLe > 0 && ab.Erreur == "" {
 			t := c.Heure(ab.LuLe)
 			x.LuLe = appli.Minuscule(appli.DateLongue(t)) + " à " + t.Format("15:04")
@@ -364,7 +240,7 @@ func (m *Module) creerAbonnement(w http.ResponseWriter, r *http.Request, c *appl
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Journal.Info("agenda externe ajouté", "membre", c.Membre.ID, "site", hote(lien))
+	m.a.Journal.Info("agenda externe ajouté", "membre", c.Membre.ID, "site", dehors.Hote(lien))
 	m.relireEtDire(w, r, c, ab)
 }
 

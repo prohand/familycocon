@@ -75,6 +75,7 @@
 | Revue des bugs et de la sécurité du 21/12/2026 : ~65 corrections (agendas et courriels piégés, redirection S3, notes et tâches des parents, budget, menus, véhicules, affichage à 320 px) (SPEC « Revue des bugs et de la sécurité (21/12/2026) ») | **fait** (make verif, make test -race, govulncheck ; tours Chromium : toutes les pages en 320, 390 et 1280 px, clair et sombre, parent et enfant) |
 | Affichage : accueil, courses, tâches, menus, tablette, taille du texte (SPEC « Affichage : 6 améliorations ») | **fait** (tests ; captures Chromium) |
 | Agenda : vacances scolaires (zone A, B, C, Corse) et jours fériés (SPEC « vacances scolaires et jours fériés ») | **fait** (tests avec un faux serveur, vrai calendrier de la zone A relu par le code ; à essayer sur ton serveur) |
+| Recettes : fiche, photo, nombre de personnes, reprise depuis un site (SPEC « Recettes complètes ») | **fait** (tests ; captures Chromium ; import : voir « Non vérifié ici ») |
 | Projets : épargne (objectif, versements, barre, budget) (SPEC « Épargne d'un projet ») | **fait** (tests ; captures Chromium) |
 | Courses : prix, total estimé, envoi au budget (SPEC « Prix aux courses ») | **fait** (tests ; captures Chromium) |
 | Essai de restauration de la sauvegarde, chaque semaine, copie S3 comprise (SPEC « Essai de restauration ») | **fait** (tests avec un faux service S3) |
@@ -123,6 +124,9 @@ Notes :
   faux service. À essayer sur un vrai téléphone, en HTTPS.
 - Agendas externes : lu avec un faux serveur ; à essayer avec le vrai lien
   .ics de l'école (formats variés selon les logiciels).
+- Recettes d'un site : la lecture est essayée avec de vraies pages de cinq sites
+  de cuisine enregistrées à la main (un sixième refuse les robots) ; le
+  chargement par le serveur, avec un faux site. À essayer chez vous.
 - Import CSV : formats inventés d'après les banques courantes ; à essayer
   avec un vrai relevé.
 - Sauvegarde S3 : envoi testé avec un faux service et signature vérifiée

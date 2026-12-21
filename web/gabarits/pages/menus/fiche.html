@@ -1,0 +1,66 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/menus/recettes">‹ Recettes</a>
+  <h1>📖 {{.R.Nom}}</h1>
+  <p>{{if .Duree}}⏱️ {{.Duree}} · {{end}}{{if .R.Compte}}prévu {{pluriel .R.Compte "fois" "fois"}}{{else}}jamais prévu{{end}}
+    {{- if .Site}} · <a href="{{.R.Source}}" target="_blank" rel="noopener noreferrer">{{.Site}}</a>{{end}}</p>
+</section>
+
+{{if .R.Photo}}
+<figure class="photo-recette"><img src="/menus/recettes/photo?cle={{.R.Cle}}&amp;f={{.R.Photo}}" alt="{{.R.Nom}}"></figure>
+{{end}}
+
+<section class="carte bloc recette" id="ingredients">
+  <div class="section-titre"><h2>🧺 Ingrédients</h2>
+  {{- if .Pour}}
+    {{/* Les quantités s'adaptent (calcul du serveur) : « Prévoir » suit. */}}
+    <div class="pour-combien" role="group" aria-label="Nombre de personnes">
+      {{if .Moins}}<a class="bouton petit secondaire" href="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Moins}}" aria-label="Une personne de moins"
+        hx-get="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Moins}}" hx-select="#ingredients" hx-select-oob="#pour-repas" hx-target="#ingredients" hx-swap="outerHTML">−</a>{{end}}
+      <b>{{pluriel .Pour "personne" "personnes"}}</b>
+      {{if .Plus}}<a class="bouton petit secondaire" href="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Plus}}" aria-label="Une personne de plus"
+        hx-get="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Plus}}" hx-select="#ingredients" hx-select-oob="#pour-repas" hx-target="#ingredients" hx-swap="outerHTML">+</a>{{end}}
+    </div>
+  {{- end}}</div>
+  {{if .Lignes}}<ul class="ingredients-recette">{{range .Lignes}}<li>{{.}}</li>{{end}}</ul>
+  {{else}}<p class="aide">Aucun ingrédient noté.</p>{{end}}
+  {{if .Adapte}}<p class="aide">Quantités adaptées et arrondies (recette pour {{.R.Personnes}}).</p>{{end}}
+</section>
+
+{{if .R.Preparation}}
+<section class="carte bloc preparation-recette">
+  <h2>👩‍🍳 Préparation</h2>
+  <div class="contenu-note">{{riche .R.Preparation}}</div>
+</section>
+{{end}}
+
+<section class="carte bloc">
+  <h2>📅 Prévoir ce plat</h2>
+  <form class="prevoir" method="post" action="/menus/recettes/prevoir">
+    {{template "jeton" $c.CSRF}}<input type="hidden" name="cle" value="{{.R.Cle}}">
+    <label class="champ"><span>Jour</span><input type="date" name="jour" value="{{.Jour}}" min="{{.Min}}" required></label>
+    <label class="champ"><span>Repas</span>
+      <select name="moment"><option value="midi"{{if eq .Moment "midi"}} selected{{end}}>☀️ Midi</option><option value="soir"{{if eq .Moment "soir"}} selected{{end}}>🌙 Soir</option></select></label>
+    {{if .Pour}}<label class="champ" id="pour-repas"><span>Pour combien ?</span><input type="number" name="pour" value="{{.Pour}}" min="1" max="50" inputmode="numeric"></label>{{end}}
+    <button class="bouton petit">Prévoir</button>
+  </form>
+</section>
+
+<div class="boutons">
+  <a class="bouton secondaire" href="/menus/recettes/modifier?cle={{.R.Cle}}">✏️ Modifier</a>
+  <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/menus/recettes/photo?cle={{urlquery .R.Cle}}" hidden><span>📷 {{if .R.Photo}}Changer la photo{{else}}Ajouter une photo{{end}}</span></label>
+  {{if .R.Photo}}
+  <form method="post" action="/menus/recettes/photo/retirer" hx-confirm="Retirer la photo ?">
+    {{template "jeton" $c.CSRF}}<input type="hidden" name="cle" value="{{.R.Cle}}"><button class="bouton secondaire">Retirer la photo</button>
+  </form>
+  {{end}}
+  {{if $c.EstParent}}
+  <form method="post" action="/menus/recettes/oublier" hx-confirm="Oublier « {{.R.Nom}} » ? Elle ne sera plus proposée (les repas prévus restent).">
+    {{template "jeton" $c.CSRF}}<input type="hidden" name="cle" value="{{.R.Cle}}"><button class="bouton danger">Oublier</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{end}}

@@ -169,6 +169,46 @@ func (q *Queries) ChercherProjets(ctx context.Context, arg ChercherProjetsParams
 	return items, nil
 }
 
+const chercherRecettes = `-- name: ChercherRecettes :many
+SELECT cle, nom FROM recettes
+WHERE famille_id = ?1
+  AND (instr(plier(nom), plier(?2)) > 0 OR instr(plier(ingredients), plier(?2)) > 0)
+ORDER BY compte DESC, vu_le DESC LIMIT 8
+`
+
+type ChercherRecettesParams struct {
+	FamilleID int64
+	Motif     interface{}
+}
+
+type ChercherRecettesRow struct {
+	Cle string
+	Nom string
+}
+
+func (q *Queries) ChercherRecettes(ctx context.Context, arg ChercherRecettesParams) ([]ChercherRecettesRow, error) {
+	rows, err := q.db.QueryContext(ctx, chercherRecettes, arg.FamilleID, arg.Motif)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChercherRecettesRow{}
+	for rows.Next() {
+		var i ChercherRecettesRow
+		if err := rows.Scan(&i.Cle, &i.Nom); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const chercherRepas = `-- name: ChercherRepas :many
 SELECT jour, moment, nom FROM repas
 WHERE famille_id = ?1

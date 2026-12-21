@@ -25,6 +25,7 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/contacts"
+	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
 )
@@ -55,7 +56,7 @@ const mod = "agenda"
 
 // Brancher ajoute les routes du module.
 func Brancher(a *appli.App) {
-	m := &Module{a: a, clientICS: clientICS(icsPermettreLocal)}
+	m := &Module{a: a, clientICS: dehors.Client(icsPermettreLocal, icsDelai)}
 	a.Route("GET /agenda", mod, appli.Membre, m.page)
 	a.Route("GET /agenda/contenu", mod, appli.Membre, m.contenu)
 	a.Route("GET /agenda/nouveau", mod, appli.Membre, m.formulaire)

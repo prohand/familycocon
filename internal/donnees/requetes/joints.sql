@@ -64,4 +64,5 @@ ORDER BY j.id;
 -- name: FichiersConnus :many
 SELECT famille_id, fichier FROM pieces
 UNION ALL SELECT famille_id, fichier FROM photos_notes
-UNION ALL SELECT famille_id, fichier FROM pieces_jointes;
+UNION ALL SELECT famille_id, fichier FROM pieces_jointes
+UNION ALL SELECT famille_id, photo FROM recettes WHERE photo <> '';

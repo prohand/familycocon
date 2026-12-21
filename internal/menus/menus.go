@@ -16,23 +16,29 @@ import (
 	"html/template"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	"familycocon/internal/appli"
 	"familycocon/internal/courses"
+	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
 )
 
 // Module : le module Menus.
-type Module struct{ a *appli.App }
+type Module struct {
+	a       *appli.App
+	client  *http.Client // lecture d'une recette sur un site (voir importer.go)
+	import1 sync.Mutex   // une lecture à la fois
+}
 
 const mod = "menus"
 
 // Brancher ajoute les routes du module.
 func Brancher(a *appli.App) {
-	m := &Module{a: a}
+	m := &Module{a: a, client: dehors.Client(importPermettreLocal, importDelai)}
 	a.Route("GET /menus", mod, appli.Membre, m.page)
 	a.AjouterRecherche(mod, m.chercher)
 	a.Route("GET /menus/contenu", mod, appli.Membre, m.contenu)
@@ -222,6 +228,7 @@ type formRepas struct {
 	Listes      []donnees.Liste // listes de courses (choix s'il y en a plusieurs)
 	Liste       int64           // la dernière choisie sur cet appareil
 	Preparation string          // préparation de la recette du plat (texte mis en forme)
+	Recette     string          // clé de la recette du plat (lien vers sa fiche)
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -239,7 +246,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		f.Listes, f.Liste = m.listes(r, c)
 		// La préparation de la recette, sous la main pour cuisiner.
 		if rec, err := m.a.Q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(rp.Nom)}); err == nil {
-			f.Preparation = rec.Preparation
+			f.Preparation, f.Recette = rec.Preparation, rec.Cle
 		}
 	}
 	f.Titre = appli.TitreJour(j) + ", " + moment
@@ -281,12 +288,18 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	if ingr == "" && connue {
 		ingr = rec.Ingredients
 	}
-	if _, err := m.a.Q.EnregistrerRepas(ctx, donnees.EnregistrerRepasParams{
+	rp, err := m.a.Q.EnregistrerRepas(ctx, donnees.EnregistrerRepasParams{
 		FamilleID: c.Famille.ID, Jour: repetition.CleJour(j), Moment: moment, Nom: nom, Ingredients: ingr,
 		CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
-	}); err != nil {
+	})
+	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
+	}
+	// Repas prévu pour un autre nombre de personnes : ses quantités adaptées
+	// ne remplacent pas celles de la recette.
+	if connue && rp.Personnes != 0 && rp.Personnes != rec.Personnes {
+		ingr = rec.Ingredients
 	}
 	// La recette est retenue (une nouvelle : seulement s'il reste de la place).
 	retenir := connue

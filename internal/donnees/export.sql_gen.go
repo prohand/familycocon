@@ -959,7 +959,7 @@ func (q *Queries) ExportProjets(ctx context.Context, arg ExportProjetsParams) ([
 }
 
 const exportRecettes = `-- name: ExportRecettes :many
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation FROM recettes WHERE famille_id = ?
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo FROM recettes WHERE famille_id = ?
 `
 
 func (q *Queries) ExportRecettes(ctx context.Context, familleID int64) ([]Recette, error) {
@@ -979,6 +979,10 @@ func (q *Queries) ExportRecettes(ctx context.Context, familleID int64) ([]Recett
 			&i.Compte,
 			&i.VuLe,
 			&i.Preparation,
+			&i.Personnes,
+			&i.Minutes,
+			&i.Source,
+			&i.Photo,
 		); err != nil {
 			return nil, err
 		}
@@ -1081,7 +1085,7 @@ func (q *Queries) ExportRecurrences(ctx context.Context, arg ExportRecurrencesPa
 }
 
 const exportRepas = `-- name: ExportRepas :many
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ?
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes, personnes FROM repas WHERE famille_id = ?
 `
 
 func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, error) {
@@ -1104,6 +1108,7 @@ func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, er
 			&i.CreePar,
 			&i.CreeLe,
 			&i.Envoyes,
+			&i.Personnes,
 		); err != nil {
 			return nil, err
 		}

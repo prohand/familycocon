@@ -29,5 +29,12 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 		}
 		out = append(out, appli.Resultat{Emoji: "🍽️", Titre: r.Nom, Detail: detail, URL: "/menus?date=" + r.Jour})
 	}
+	recettes, err := m.a.Q.ChercherRecettes(ctx, donnees.ChercherRecettesParams{FamilleID: c.Famille.ID, Motif: q})
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range recettes {
+		out = append(out, appli.Resultat{Emoji: "📖", Titre: x.Nom, Detail: "Recette", URL: adresseRecette(x.Cle)})
+	}
 	return out, nil
 }

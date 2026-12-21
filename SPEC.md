@@ -1777,6 +1777,24 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
 - Montants vus par les parents et par le propriétaire d'un projet privé (un
   enfant peut économiser dans le sien). Les autres voient la barre et le « % ».
 
+## Recettes complètes (21/12/2026)
+- Chaque recette a sa **fiche** (`/menus/recettes/voir`) : photo, temps total,
+  ingrédients, étapes, « Prévoir ce plat ». La liste ne montre que des lignes.
+- **Nombre de personnes** (`recettes.personnes`, `repas.personnes`, migration
+  0073) : − / + sur la fiche, les quantités sont recalculées par le serveur et
+  arrondies (jamais 1,37 œuf). Une ligne sans quantité ne change pas. Le repas
+  prévu garde son nombre, et les courses reçoivent les quantités adaptées.
+- **Reprendre la recette d'un site** (adresse collée, ou « Partager » du
+  téléphone) : le serveur lit les données « schema.org/Recipe » que les sites de
+  cuisine mettent dans leurs pages (`encoding/json`, sans dépendance). Pas de
+  lecture du texte de la page : un site sans ces données est refusé avec un
+  message. Lien du site gardé sur la fiche.
+- **Protection** : paquet `internal/dehors`, commun avec les agendas externes
+  (adresses du réseau interne refusées, y compris après redirection ou par le
+  DNS). Une lecture à la fois, page de 4 Mo et photo de 8 Mo au plus, 15 s.
+- **Photo** : redessinée en JPEG (données cachées retirées). WebP non lu (pas
+  dans la bibliothèque standard) : la recette est reprise sans photo.
+
 ## Prix aux courses (21/12/2026)
 - Prix facultatif (crayon d'un produit), pour un seul ; quantité avec une unité
   (« 500 g ») : prix de la ligne. Retenu avec le produit (`produits_connus.prix`),

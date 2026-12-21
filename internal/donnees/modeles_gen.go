@@ -530,6 +530,10 @@ type Recette struct {
 	Compte      int64
 	VuLe        int64
 	Preparation string
+	Personnes   int64
+	Minutes     int64
+	Source      string
+	Photo       string
 }
 
 type Recompense struct {
@@ -575,6 +579,7 @@ type Repas struct {
 	CreePar     sql.NullInt64
 	CreeLe      int64
 	Envoyes     string
+	Personnes   int64
 }
 
 type SanteMesure struct {

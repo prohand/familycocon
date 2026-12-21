@@ -12,9 +12,11 @@
            hx-get="/menus/ingredients" hx-trigger="change" hx-include="[name=ingredients],[name=ingredients_avant]" hx-target="#champ-ingredients" hx-swap="outerHTML"></label>
   <datalist id="recettes">{{range .Recettes}}<option value="{{.}}">{{end}}</datalist>
   {{template "champ-ingredients" (dict "Donnees" (dict "Texte" .Ingredients "Avant" .Ingredients))}}
+  {{with .Creneau.Repas}}{{if .Personnes}}<p class="aide">Quantités pour {{pluriel .Personnes "personne" "personnes"}} (la recette, elle, ne change pas).</p>{{end}}{{end}}
   <p class="aide">Un plat déjà fait ? Choisissez-le : ses ingrédients reviennent. <a href="/menus/recettes">📖 Les recettes</a></p>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
+{{if .Recette}}<p class="centre"><a class="bouton petit secondaire" href="/menus/recettes/voir?cle={{.Recette}}">📖 Voir la recette</a></p>{{end}}
 {{if .Preparation}}
 <details class="carte bloc recette">
   <summary><b>📝 Préparation</b></summary>
