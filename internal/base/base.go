@@ -400,6 +400,32 @@ func Restaurer(ctx context.Context, source, dossier string) (string, error) {
 	return ancienne, os.Rename(temp, cible)
 }
 
+// EssayerRestauration restaure la sauvegarde source dans un dossier à part
+// (vide au départ), comme le ferait l'administrateur, puis l'ouvre : schéma
+// mis à jour, au moins une famille et un membre dedans. L'appelant efface le
+// dossier.
+func EssayerRestauration(ctx context.Context, source, dossier string) error {
+	if _, err := Restaurer(ctx, source, dossier); err != nil {
+		return err
+	}
+	db, err := Ouvrir(filepath.Join(dossier, NomFichier))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if _, err := Migrer(ctx, db, dossier); err != nil {
+		return err
+	}
+	var familles, membres int
+	if err := db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM familles), (SELECT count(*) FROM membres)`).Scan(&familles, &membres); err != nil {
+		return err
+	}
+	if familles == 0 || membres == 0 {
+		return errors.New("base restaurée vide")
+	}
+	return nil
+}
+
 // copierFichier copie source vers cible (droits 600) sans tout charger en
 // mémoire, et attend que le disque ait tout écrit.
 func copierFichier(source, cible string) error {

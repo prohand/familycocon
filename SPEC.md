@@ -1766,6 +1766,17 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   sens, catégorie du bon sens, 400 lignes au plus). Corps limité à 1 Mio
   par le serveur (un an de relevé fait moins de 200 Ko).
 
+## Essai de restauration (21/12/2026)
+- Une fois par semaine, après la sauvegarde de la nuit : elle est restaurée
+  dans `sauvegardes/essai` (même code que `-restaurer`), ouverte, mise à jour,
+  puis effacée. Après un échec, nouvel essai la nuit suivante.
+- Avec S3 : la copie est aussi retéléchargée et déchiffrée. Une clé S3 sans
+  droit de lecture (403) n'est pas une panne : seule la copie locale compte.
+- Résultat dans Ma famille → Serveur. Échec (essai ou sauvegarde) : notification
+  aux parents le matin (jamais la nuit), serveur d'une seule famille seulement.
+- Place : le temps de l'essai, une à deux fois la taille de la base. Les
+  photos ne sont pas relues.
+
 ## Sauvegarde hors de la maison (S3) (20/12/2026)
 - Facultatif (`FC_S3_*`, voir `.env.exemple`). Après la sauvegarde de nuit,
   la base est compressée (gzip rapide), **chiffrée** puis déposée dans un

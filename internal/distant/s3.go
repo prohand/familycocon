@@ -78,6 +78,54 @@ func Envoyer(ctx context.Context, s *config.S3, cle []byte, cheminBase, dossier 
 	return nom, nil
 }
 
+// ErrLectureInterdite : la clé d'accès a le droit d'écrire, pas de relire
+// (réglage prudent et courant : l'essai de relecture est alors impossible).
+var ErrLectureInterdite = errors.New("lecture interdite par le service S3")
+
+// Relire télécharge une sauvegarde déposée (nom rendu par Envoyer) et la
+// déchiffre dans sortie. Le fichier provisoire est écrit dans dossier puis
+// effacé. tailleMax : octets lus au plus.
+func Relire(ctx context.Context, s *config.S3, cle []byte, nom, sortie, dossier string, tailleMax int64) error {
+	u, err := adresseObjet(s, strings.TrimPrefix(s.Prefixe+nom, "/"))
+	if err != nil {
+		return err
+	}
+	ctx, fin := context.WithTimeout(ctx, 30*time.Minute)
+	defer fin()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return err
+	}
+	vide := sha256.Sum256(nil)
+	signer(req, s, hex.EncodeToString(vide[:]), time.Now())
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	rep, err := client.Do(req)
+	if err != nil {
+		return errors.New("service S3 injoignable")
+	}
+	defer rep.Body.Close()
+	switch rep.StatusCode {
+	case http.StatusOK:
+	case http.StatusForbidden:
+		return ErrLectureInterdite
+	default:
+		return fmt.Errorf("S3 a répondu %d", rep.StatusCode)
+	}
+	if err := os.MkdirAll(dossier, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dossier, "envoi-*.tmp") // même nom que les envois : effacé au démarrage s'il reste
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = io.Copy(tmp, io.LimitReader(rep.Body, tailleMax))
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		return errors.New("lecture coupée")
+	}
+	return Dechiffrer(tmp.Name(), sortie, cle)
+}
+
 // preparer : base → gzip → chiffrement → fichier provisoire, avec
 // l'empreinte SHA-256 de ce qui sera envoyé (demandée par la signature).
 func preparer(cheminBase, dossier string, cle []byte) (chemin, empreinte string, taille int64, err error) {

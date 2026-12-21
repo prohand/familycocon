@@ -47,7 +47,7 @@ sur le téléphone de chacun.
   les tâches ménagères du jour y apparaissent en petit (toutes, les miennes, ou masquées) ;
   un événement peut citer des contacts (rendez-vous chez le dentiste, goûter chez Léo) ;
   « Me le rappeler », « Annuler cette fois seulement », échéances des autres modules en petit ;
-  lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule).
+  lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule) ;
   vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
   agendas externes (.ics de l'école, du club), en lecture seule.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
@@ -185,7 +185,7 @@ Au démarrage, la base est migrée toute seule. Avant toute migration, une copie
 
 La base SQLite est copiée **à chaud**, le serveur continue de tourner (`VACUUM INTO`). Chaque copie est vérifiée (`PRAGMA integrity_check`).
 
-**1. Sauvegarde automatique** : chaque jour à `FC_SAUVEGARDE_HEURE`, dans le volume (`/donnees/sauvegardes/auto-….db`), avec rotation. Les photos du carnet (`/donnees/pieces`) sont copiées dans `/donnees/sauvegardes/pieces`. Une photo effacée de l'appli passe dans `/donnees/sauvegardes/pieces-effacees/<date>`, gardée autant de jours que les sauvegardes de la base.
+**1. Sauvegarde automatique** : chaque jour à `FC_SAUVEGARDE_HEURE`, dans le volume (`/donnees/sauvegardes/auto-….db`), avec rotation. Les photos du carnet (`/donnees/pieces`) sont copiées dans `/donnees/sauvegardes/pieces`. Une photo effacée de l'appli passe dans `/donnees/sauvegardes/pieces-effacees/<date>`, gardée autant de jours que les sauvegardes de la base. Une fois par semaine, la sauvegarde est restaurée pour de vrai dans un dossier à part, vérifiée puis effacée : résultat dans Ma famille → Serveur, notification aux parents si elle ne se relit pas.
 
 **2. Sauvegarde vers l'hôte** (recommandée, à mettre dans cron) :
 

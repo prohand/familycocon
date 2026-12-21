@@ -204,6 +204,7 @@ const finRattrapage = 20
 func (a *App) rappelsQuotidiens(ctx context.Context) {
 	a.envoyerRappelsA(ctx, time.Now(), true)
 	a.envoyerSemaineA(ctx, time.Now(), true)
+	a.envoyerAlerte(ctx, time.Now())
 	for {
 		maintenant := time.Now()
 		minuteur := time.NewTimer(maintenant.Truncate(time.Hour).Add(time.Hour).Sub(maintenant))
@@ -214,6 +215,7 @@ func (a *App) rappelsQuotidiens(ctx context.Context) {
 		case t := <-minuteur.C:
 			a.envoyerRappelsA(ctx, t, true)
 			a.envoyerSemaineA(ctx, t, true)
+			a.envoyerAlerte(ctx, t)
 		}
 	}
 }

@@ -225,58 +225,66 @@ func (a *App) sauvegardesAuto(ctx context.Context) {
 			return
 		case <-minuteur.C:
 		}
-		func() {
-			defer a.rattraper("sauvegarde automatique")
-			debut := time.Now()
-			chemin, err := base.SauvegardeAuto(ctx, a.DB, dossier, a.Config.SauvegardeNb)
-			if err != nil {
-				a.Journal.Error("sauvegarde automatique ratée", "erreur", err)
-				// Montrée aux parents et à la supervision (sans le chemin).
-				a.noterSauvegarde(ctx, EtatSauvegarde{Le: time.Now().Unix(), Erreur: "la sauvegarde a échoué : voir le journal du serveur"})
-				return
-			}
-			etat := EtatSauvegarde{Le: time.Now().Unix(), OK: true}
-			if fi, err := os.Stat(chemin); err == nil {
-				etat.Taille = fi.Size()
-			}
-			// Copie chiffrée hors de la maison (stockage S3), si réglée.
-			if a.Config.S3 != nil {
-				etat.Distant = a.envoyerDistant(ctx, chemin, dossier)
-			}
-			a.noterSauvegarde(ctx, etat)
-			// Les photos jointes (tickets) sont des fichiers à côté de la base :
-			// les nouvelles sont copiées dans sauvegardes/pieces.
-			if n, err := CopierNouveaux(a.DossierPieces(), filepath.Join(dossier, "pieces")); err != nil {
-				a.Journal.Error("sauvegarde des photos ratée", "erreur", err)
-			} else if n > 0 {
-				a.Journal.Info("photos sauvegardées", "nouvelles", n)
-			}
-			// Celles effacées de l'appli quittent la sauvegarde, gardées encore
-			// autant de jours que les copies de la base qui peuvent les citer.
-			if n, err := RangerEffaces(a.DossierPieces(), filepath.Join(dossier, "pieces"), filepath.Join(dossier, "pieces-effacees"),
-				a.Config.SauvegardeNb, time.Now()); err != nil {
-				a.Journal.Error("ménage des photos sauvegardées raté", "erreur", err)
-			} else if n > 0 {
-				a.Journal.Info("photos effacées rangées à part dans la sauvegarde", "nombre", n)
-			}
-			a.Journal.Info("sauvegarde automatique faite", "fichier", chemin, "duree_ms", time.Since(debut).Milliseconds())
-		}()
+		a.sauvegarder(ctx, dossier)
 	}
 }
 
+// sauvegarder : la sauvegarde du jour (base, photos, copie distante), puis
+// l'essai de restauration de la semaine.
+func (a *App) sauvegarder(ctx context.Context, dossier string) {
+	defer a.rattraper("sauvegarde automatique")
+	debut := time.Now()
+	chemin, err := base.SauvegardeAuto(ctx, a.DB, dossier, a.Config.SauvegardeNb)
+	if err != nil {
+		a.Journal.Error("sauvegarde automatique ratée", "erreur", err)
+		// Montrée aux parents et à la supervision (sans le chemin).
+		a.noterSauvegarde(ctx, EtatSauvegarde{Le: time.Now().Unix(), Erreur: "la sauvegarde a échoué : voir le journal du serveur"})
+		a.prevenirParents(ctx, "⚠️ La sauvegarde de cette nuit a échoué")
+		return
+	}
+	etat := EtatSauvegarde{Le: time.Now().Unix(), OK: true}
+	if fi, err := os.Stat(chemin); err == nil {
+		etat.Taille = fi.Size()
+	}
+	// Copie chiffrée hors de la maison (stockage S3), si réglée.
+	nomDistant := ""
+	if a.Config.S3 != nil {
+		etat.Distant, nomDistant = a.envoyerDistant(ctx, chemin, dossier)
+	}
+	a.noterSauvegarde(ctx, etat)
+	// Les photos jointes (tickets) sont des fichiers à côté de la base :
+	// les nouvelles sont copiées dans sauvegardes/pieces.
+	if n, err := CopierNouveaux(a.DossierPieces(), filepath.Join(dossier, "pieces")); err != nil {
+		a.Journal.Error("sauvegarde des photos ratée", "erreur", err)
+	} else if n > 0 {
+		a.Journal.Info("photos sauvegardées", "nouvelles", n)
+	}
+	// Celles effacées de l'appli quittent la sauvegarde, gardées encore
+	// autant de jours que les copies de la base qui peuvent les citer.
+	if n, err := RangerEffaces(a.DossierPieces(), filepath.Join(dossier, "pieces"), filepath.Join(dossier, "pieces-effacees"),
+		a.Config.SauvegardeNb, time.Now()); err != nil {
+		a.Journal.Error("ménage des photos sauvegardées raté", "erreur", err)
+	} else if n > 0 {
+		a.Journal.Info("photos effacées rangées à part dans la sauvegarde", "nombre", n)
+	}
+	a.Journal.Info("sauvegarde automatique faite", "fichier", chemin, "duree_ms", time.Since(debut).Milliseconds())
+	a.essayerSiBesoin(ctx, dossier, chemin, nomDistant)
+}
+
 // envoyerDistant : copie la sauvegarde de la base vers le stockage S3.
-// Renvoie « ok » ou un message court (montré aux parents, sans secret).
+// Renvoie « ok » ou un message court (montré aux parents, sans secret), et le
+// nom du fichier déposé.
 // Les photos jointes ne partent pas : trop lourdes chaque nuit (voir SPEC).
-func (a *App) envoyerDistant(ctx context.Context, chemin, dossier string) string {
+func (a *App) envoyerDistant(ctx context.Context, chemin, dossier string) (etat, nom string) {
 	debut := time.Now()
 	nom, err := distant.Envoyer(ctx, a.Config.S3, a.Config.CleSauvegarde, chemin, filepath.Join(dossier, "envoi"), nil)
 	if err != nil {
 		a.Journal.Error("copie distante de la sauvegarde ratée", "seau", a.Config.S3.Seau, "erreur", err)
-		return "copie hors de la maison ratée : " + err.Error()
+		return "copie hors de la maison ratée : " + err.Error(), ""
 	}
 	a.Journal.Info("sauvegarde copiée hors de la maison", "seau", a.Config.S3.Seau, "fichier", nom,
 		"duree_ms", time.Since(debut).Milliseconds())
-	return "ok"
+	return "ok", nom
 }
 
 // RangerEffaces : les fichiers de la sauvegarde dst qui n'existent plus
@@ -347,6 +355,10 @@ func (a *App) EffacerProvisoires() {
 	} {
 		m, _ := filepath.Glob(motif)
 		l = append(l, m...)
+	}
+	// Essai de restauration coupé : une copie de la base, à ne pas laisser.
+	if err := os.RemoveAll(filepath.Join(a.Config.Donnees, "sauvegardes", "essai")); err != nil {
+		a.Journal.Warn("essai de restauration non effacé", "erreur", err)
 	}
 	for _, f := range l {
 		if err := os.Remove(f); err != nil {
