@@ -101,6 +101,7 @@
 | 20/12/2026 | visuel + 8 fonctions (modèles, papiers, santé, tirelire, journal, .ics, import CSV, S3) | 23,1 Mo (amd64, `-s -w`), contre 22,8 mesurés au même moment pour la version d'avant (+0,3 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 47 Mio (RSS) au démarrage, base neuve, contre 45 pour la version d'avant | 53 Mio après 3 parcours de 18 pages, contre 50 ; base existante migrée de 63 à 68 (en deux fois) sans erreur |
 | 20/12/2026 | revue des bugs du 20/12 | 23,2 Mo (amd64, `-s -w`), +0,04 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 59 Mio après 3 parcours (53 pages) ; base existante migrée de 68 à 69 sans erreur |
 | 21/12/2026 | revue des bugs et de la sécurité du 21/12 | 23,2 Mo (amd64, `-s -w`), +0,07 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 49 Mio après 100 pages de connexion, comme avant (49) ; pas de migration |
+| 21/12/2026 | visuel + 6 fonctions (vacances, essai de restauration, prix, épargne, recettes, corbeille) | 23,5 Mo (amd64, `-s -w`), +0,3 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 48 | 50 Mio après 100 pages ; base existante migrée de 69 à 74 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

@@ -18,10 +18,10 @@
     {{/* Les quantités s'adaptent (calcul du serveur) : « Prévoir » suit. */}}
     <div class="pour-combien" role="group" aria-label="Nombre de personnes">
       {{if .Moins}}<a class="bouton petit secondaire" href="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Moins}}" aria-label="Une personne de moins"
-        hx-get="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Moins}}" hx-select="#ingredients" hx-select-oob="#pour-repas" hx-target="#ingredients" hx-swap="outerHTML">−</a>{{end}}
+        hx-get="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Moins}}" hx-select="#ingredients" hx-select-oob="#pour-repas" hx-disinherit="*" hx-target="#ingredients" hx-swap="outerHTML">−</a>{{end}}
       <b>{{pluriel .Pour "personne" "personnes"}}</b>
       {{if .Plus}}<a class="bouton petit secondaire" href="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Plus}}" aria-label="Une personne de plus"
-        hx-get="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Plus}}" hx-select="#ingredients" hx-select-oob="#pour-repas" hx-target="#ingredients" hx-swap="outerHTML">+</a>{{end}}
+        hx-get="/menus/recettes/voir?cle={{.R.Cle}}&amp;pour={{.Plus}}" hx-select="#ingredients" hx-select-oob="#pour-repas" hx-disinherit="*" hx-target="#ingredients" hx-swap="outerHTML">+</a>{{end}}
     </div>
   {{- end}}</div>
   {{if .Lignes}}<ul class="ingredients-recette">{{range .Lignes}}<li>{{.}}</li>{{end}}</ul>
