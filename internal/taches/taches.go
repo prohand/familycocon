@@ -289,6 +289,7 @@ type vueTaches struct {
 	// d'être choisi (il est dans l'adresse) ; Resume : les filtres actifs.
 	FiltresOuverts bool
 	Resume         string
+	NbFiltres      int
 	NomPour        string // membre filtré (« Ajouter une tâche pour Léa… »)
 }
 

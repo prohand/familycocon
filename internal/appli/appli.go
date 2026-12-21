@@ -113,7 +113,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 	a.Route("GET /direct", "", Membre, a.direct)
 	a.routesPush()
 	a.Route("POST /annuler/{jeton}", "", Membre, a.annuler)
-	a.AjouterBloc(BlocAccueil{Module: "", Ordre: 0, Rendre: a.blocAVenir})
+	a.AjouterBloc(BlocAccueil{Module: "", Ordre: 3, Rendre: a.blocAVenir})
 	a.routesMFA()
 	a.routesJoints()
 	a.Mux.HandleFunc("GET /hors-ligne", func(w http.ResponseWriter, r *http.Request) {

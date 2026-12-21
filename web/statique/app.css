@@ -197,11 +197,14 @@
 :focus-visible { outline: 3px solid var(--corail); outline-offset: 2px; }
 
 html { -webkit-text-size-adjust: 100%; }
+/* Taille du texte choisie dans Moi : toutes les tailles sont en rem. */
+html[data-texte="grand"] { font-size: 112.5%; }
+html[data-texte="tres-grand"] { font-size: 128%; }
 
 body {
   margin: 0;
   font-family: var(--police);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.45;
   color: var(--texte);
   background: var(--fond);
@@ -637,7 +640,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .produit input:checked + .coche::after { transform: rotate(45deg) scale(1); }
 .produit input:focus-visible + .coche { outline: 3px solid var(--corail); outline-offset: 2px; }
 
-.p-emoji { font-size: var(--t-gros-titre); width: 32px; text-align: center; flex: none; }
+.p-emoji { font-size: var(--t-gros-titre); width: 2rem; text-align: center; flex: none; }
 .p-nom { flex: 1; min-width: 0; font-weight: 700; transition: opacity .2s; }
 .p-nom small { display: block; font-weight: 600; font-size: var(--t-tres-petit); color: var(--texte-doux); }
 
@@ -1001,6 +1004,7 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
 
 /* ---------- Courses ---------- */
 .avancement { margin: 4px 0 0; color: var(--texte-doux); font-weight: 700; }
+.nouvelle-liste { text-align: center; margin: 4px 0 14px; }
 .nouvelle-liste > summary {
   list-style: none;
   cursor: pointer;
@@ -1143,9 +1147,10 @@ button.coche:hover { border-color: var(--taches-t); }
 .ligne.evt .heure small { display: block; font-weight: 600; font-size: var(--t-mini); }
 .ligne.evt:hover .quoi { color: var(--agenda-t); }
 .pastilles { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 45%; }
-/* Téléphone : sans place à droite du titre, les prénoms passent dessous (au
-   lieu de couper les mots du titre). */
-@media (max-width: 599px) {
+/* Téléphone et tablette : sans place à droite du titre, les prénoms passent
+   dessous (au lieu de couper les mots du titre). À partir de 1000 px, la
+   semaine est en colonnes (plus haut). */
+@media (max-width: 999px) {
   .ligne.evt { flex-wrap: wrap; row-gap: 4px; }
   .ligne.evt .quoi { flex: 1 1 9.5em; }
   .ligne.evt .pastilles, .tableau-ligne .pastilles { max-width: 100%; margin-left: auto; }
@@ -1220,7 +1225,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .creneau.rempli .plat:hover { color: var(--menus-t); }
 /* Menus : boutons du haut sur plusieurs lignes au besoin (320 px). */
 .actions-menus { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 12px; }
-.actions-menus + .choix-liste { margin-bottom: 14px; }
+.envoi-semaine { margin: 18px 0 8px; text-align: center; }
 .actions-menus .bouton { padding: 9px 14px; font-size: var(--t-moyen); max-width: 100%; }
 /* Jours déjà passés de la semaine en cours : repliés sur téléphone. */
 .jours-passes { margin: 0 0 12px; }
@@ -2106,8 +2111,10 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .description-tache .contenu-note > :last-child { margin-bottom: 0; }
 /* Tâches : filtres repliés (« 🔎 Filtrer »), ajout rapide, tour passé. */
 .filtres-taches { margin-bottom: 4px; }
-.filtres-taches > summary { cursor: pointer; margin: 6px 0 8px; }
-.filtres-taches > summary small { font-weight: 600; }
+.filtres-taches > summary { cursor: pointer; margin: 6px 0 8px; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.filtres-taches > summary::-webkit-details-marker { display: none; }
+.filtres-taches > summary small { font-weight: 700; color: var(--texte-doux); }
+.nb-filtres { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; border-radius: 999px; background: var(--bouton); color: var(--sur-bouton); font-size: var(--t-mini); }
 .filtres-taches .pilules.petites.voir { margin: 0 0 6px; }
 .filtres-taches .pilules .aide { margin: 0; }
 .ajout-tache { margin: 6px 0 14px; }
@@ -2171,6 +2178,9 @@ details.partie[open] { padding-bottom: 16px; }
 .documents > .sous-titre { margin-top: 0; }
 /* Accueil : blocs du jour repliables (choix gardé par membre). Replié : le
    nombre d'éléments à côté du titre. */
+.suite-a-venir > summary { list-style: none; cursor: pointer; padding: 10px 0 2px; text-align: center; color: var(--corail-texte); font-weight: 800; font-size: var(--t-moyen); }
+.suite-a-venir > summary::-webkit-details-marker { display: none; }
+.suite-a-venir[open] .si-ferme, .suite-a-venir:not([open]) .si-ouvert { display: none; }
 .bloc-pliable > summary { list-style: none; cursor: pointer; }
 .bloc-pliable > summary::-webkit-details-marker { display: none; }
 .bloc-pliable > summary h2::after { content: "▾"; margin-left: 6px; font-size: .8em; color: var(--texte-doux); }

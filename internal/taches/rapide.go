@@ -57,7 +57,7 @@ func (v *vueTaches) resumer() {
 	if n, ok := nomsVoir[v.Voir]; ok {
 		t = append(t, n)
 	}
-	v.Resume = strings.Join(t, " · ")
+	v.Resume, v.NbFiltres = strings.Join(t, " · "), len(t)
 }
 
 // filtreDansAdresse : un filtre autre que celui par défaut est dans

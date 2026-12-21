@@ -5,6 +5,7 @@ package appli
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"familycocon/internal/donnees"
@@ -175,6 +176,8 @@ type Vue struct {
 	// Theme : « clair » ou « sombre » choisi dans Moi ; vide : celui du
 	// téléphone (attribut data-theme de la page).
 	Theme string
+	// Texte : « grand » ou « tres-grand » choisi dans Moi ; vide : normal.
+	Texte string
 }
 
 // Gauche, Droite : les deux moitiés de la barre du bas.
@@ -206,7 +209,7 @@ func (v *Vue) DansBarre() bool {
 // NouvelleVue prépare la mise en page. w peut être nil (fragment : pas de
 // notification « flash » à lire).
 func (a *App) NouvelleVue(w http.ResponseWriter, r *http.Request, c *Contexte, titre, module string) *Vue {
-	v := &Vue{Titre: titre, Module: module, C: c, Chemin: r.URL.Path, Adresse: r.URL.RequestURI(), Theme: a.theme(r)}
+	v := &Vue{Titre: titre, Module: module, C: c, Chemin: r.URL.Path, Adresse: r.URL.RequestURI(), Theme: a.theme(r), Texte: a.tailleTexte(r)}
 	if w == nil {
 		return v // fragment : ni en-tête ni barre
 	}
@@ -220,6 +223,17 @@ func (a *App) NouvelleVue(w http.ResponseWriter, r *http.Request, c *Contexte, t
 
 // Themes : choix possibles (vide : automatique).
 var Themes = []string{"clair", "sombre"}
+
+// TaillesTexte : choix possibles (vide : normale).
+var TaillesTexte = []string{"grand", "tres-grand"}
+
+// tailleTexte : la taille choisie sur cet appareil, vide : normale.
+func (a *App) tailleTexte(r *http.Request) string {
+	if t := a.LirePreference(r, "texte"); slices.Contains(TaillesTexte, t) {
+		return t
+	}
+	return ""
+}
 
 // theme : le thème choisi sur cet appareil (cookie), vide : automatique.
 func (a *App) theme(r *http.Request) string {

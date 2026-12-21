@@ -110,7 +110,7 @@ func (a *App) profilMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	a.Rediriger(w, r, "/moi")
 }
 
-// themeMoi : clair, sombre ou automatique, gardé par cet appareil (un
+// themeMoi : clair, sombre ou automatique, et taille du texte, gardés par cet appareil (un
 // téléphone partagé peut avoir un autre réglage qu'un ordinateur).
 func (a *App) themeMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	t := r.PostFormValue("theme")
@@ -118,8 +118,14 @@ func (a *App) themeMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		a.Echec(w, r, http.StatusBadRequest, "Thème inconnu.")
 		return
 	}
+	texte := r.PostFormValue("texte")
+	if texte != "" && !slices.Contains(TaillesTexte, texte) {
+		a.Echec(w, r, http.StatusBadRequest, "Taille de texte inconnue.")
+		return
+	}
 	a.PoserPreference(w, "theme", t)
-	a.Flash(w, "Thème enregistré ✓")
+	a.PoserPreference(w, "texte", texte)
+	a.Flash(w, "Affichage enregistré ✓")
 	a.RedirigerComplet(w, r, "/moi") // toute la page change de couleurs
 }
 

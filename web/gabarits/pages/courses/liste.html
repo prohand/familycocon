@@ -14,14 +14,6 @@
   {{- end}}
 </nav>
 {{end}}
-<details class="nouvelle-liste">
-  <summary>＋ Nouvelle liste</summary>
-  <form class="ajout" method="post" action="/courses/listes">
-    {{template "jeton" $c.CSRF}}
-    <input name="nom" placeholder="Ex. : Anniversaire, Drive…" maxlength="40" required aria-label="Nom de la nouvelle liste">
-    <button class="bouton petit">Créer</button>
-  </form>
-</details>
 
 <form class="ajout" method="post" action="/courses/liste/{{.Liste.ID}}/produits"
       hx-post="/courses/liste/{{.Liste.ID}}/produits" hx-target="#liste-courses" hx-swap="outerHTML" data-vider>
@@ -46,6 +38,16 @@
 {{template "liste" $}}
 {{/* Imprimer : utile dans l'appli installée, où le téléphone n'a pas de menu « Imprimer ». */}}
 <p class="centre non-imprime"><button class="bouton discret" type="button" data-imprimer>🖨️ Imprimer la liste</button></p>
+
+{{/* En bas de page : en haut, ce champ se confondait avec « Ajouter un produit ». */}}
+<details class="nouvelle-liste">
+  <summary>＋ Nouvelle liste</summary>
+  <form class="ajout" method="post" action="/courses/listes">
+    {{template "jeton" $c.CSRF}}
+    <input name="nom" placeholder="Ex. : Anniversaire, Drive…" maxlength="40" required aria-label="Nom de la nouvelle liste">
+    <button class="bouton petit">Créer</button>
+  </form>
+</details>
 
 {{if $c.EstParent}}
 <details class="reglages-liste carte bloc">

@@ -1,5 +1,5 @@
 {{define "base.html"}}<!doctype html>
-<html lang="fr"{{with .Theme}} data-theme="{{.}}"{{end}}>
+<html lang="fr"{{with .Theme}} data-theme="{{.}}"{{end}}{{with .Texte}} data-texte="{{.}}"{{end}}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -144,6 +144,14 @@ type ligneAVenir struct {
 	Proche bool // aujourd'hui ou demain
 }
 
+// aVenirMax : lignes du bloc « À venir », repliées comprises.
+const aVenirMax = 20
+
+type blocAVenirDonnees struct {
+	Lignes, Suite []ligneAVenir
+	Total         int
+}
+
 // blocAVenir : bloc de l'accueil, les 30 prochains jours.
 func (a *App) blocAVenir(ctx context.Context, c *Contexte) (template.HTML, error) {
 	auj := minuitDe(c.Maintenant())
@@ -156,14 +164,26 @@ func (a *App) blocAVenir(ctx context.Context, c *Contexte) (template.HTML, error
 	if len(ech) == 0 {
 		return "", nil
 	}
-	if len(ech) > 6 {
-		ech = ech[:6]
+	if len(ech) > aVenirMax {
+		ech = ech[:aVenirMax]
 	}
-	var lignes []ligneAVenir
-	for _, e := range ech {
-		lignes = append(lignes, ligneAVenir{Echeance: e, Quand: Quand(e.Jour, auj), Proche: e.Jour.Before(auj.AddDate(0, 0, 2))})
+	// Les 3 premières lignes, et tout ce qui tombe aujourd'hui ou demain ; le
+	// reste est replié (« Voir les 5 autres »).
+	var d blocAVenirDonnees
+	for i, e := range ech {
+		l := ligneAVenir{Echeance: e, Quand: Quand(e.Jour, auj), Proche: e.Jour.Before(auj.AddDate(0, 0, 2))}
+		if i < 3 || l.Proche {
+			d.Lignes = append(d.Lignes, l)
+		} else {
+			d.Suite = append(d.Suite, l)
+		}
 	}
-	return a.RendreBloc("accueil", "a-venir", c, lignes)
+	// Une seule ligne cachée prendrait autant de place que son bouton.
+	if len(d.Suite) == 1 {
+		d.Lignes, d.Suite = append(d.Lignes, d.Suite...), nil
+	}
+	d.Total = len(ech)
+	return a.RendreBloc("accueil", "a-venir", c, d)
 }
 
 // heureRappels : l'heure des rappels, dans le fuseau de chaque famille.

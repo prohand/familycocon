@@ -5,6 +5,7 @@ package appli
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,5 +52,18 @@ func TestMinuscule(t *testing.T) {
 		if m := Minuscule(s); m != v {
 			t.Errorf("%q : %q", s, m)
 		}
+	}
+}
+
+// Taille du texte choisie dans Moi : posée sur la page, gardée avec le thème.
+func TestTailleTexte(t *testing.T) {
+	_, _, marie := familleTest(t)
+	marie.get("/moi")
+	marie.post("/moi/theme", map[string]string{"theme": "", "texte": "grand"})
+	if _, page := marie.get("/"); !strings.Contains(page, `<html lang="fr" data-texte="grand">`) {
+		t.Fatal("texte grand non appliqué")
+	}
+	if code, _ := marie.post("/moi/theme", map[string]string{"theme": "", "texte": "geant"}); code != 400 {
+		t.Fatalf("taille inconnue acceptée : %d", code)
 	}
 }

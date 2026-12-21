@@ -40,13 +40,19 @@
 </details>
 
 <details class="carte bloc partie">
-  <summary><span>🌗 Thème<small>{{if eq $.Theme "clair"}}☀️ Clair{{else if eq $.Theme "sombre"}}🌙 Sombre{{else}}🌓 Automatique{{end}}</small></span></summary>
+  <summary><span>🌗 Affichage<small>{{if eq $.Theme "clair"}}☀️ Clair{{else if eq $.Theme "sombre"}}🌙 Sombre{{else}}🌓 Automatique{{end}}{{if eq $.Texte "grand"}} · texte grand{{else if eq $.Texte "tres-grand"}} · texte très grand{{end}}</small></span></summary>
   <form method="post" action="/moi/theme">
     {{template "jeton" $c.CSRF}}
     <div class="pilules-choix">
       <label><input type="radio" name="theme" value=""{{if eq $.Theme ""}} checked{{end}}><span>🌓 Automatique</span></label>
       <label><input type="radio" name="theme" value="clair"{{if eq $.Theme "clair"}} checked{{end}}><span>☀️ Clair</span></label>
       <label><input type="radio" name="theme" value="sombre"{{if eq $.Theme "sombre"}} checked{{end}}><span>🌙 Sombre</span></label>
+    </div>
+    <p class="aide">Taille du texte :</p>
+    <div class="pilules-choix">
+      <label><input type="radio" name="texte" value=""{{if eq $.Texte ""}} checked{{end}}><span>Normale</span></label>
+      <label><input type="radio" name="texte" value="grand"{{if eq $.Texte "grand"}} checked{{end}}><span>Grande</span></label>
+      <label><input type="radio" name="texte" value="tres-grand"{{if eq $.Texte "tres-grand"}} checked{{end}}><span>Très grande</span></label>
     </div>
     <p class="aide">Automatique : clair ou sombre selon le réglage de l'appareil (téléphone ou ordinateur). Gardé sur cet appareil.</p>
     <button class="bouton">Enregistrer</button>
