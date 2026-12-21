@@ -76,6 +76,10 @@ SELECT * FROM projets WHERE famille_id = ? AND perso_de IN (0, sqlc.arg(membre))
 SELECT e.* FROM projet_etapes e JOIN projets p ON p.id = e.projet_id
 WHERE e.famille_id = ? AND p.perso_de IN (0, sqlc.arg(membre));
 
+-- name: ExportVersements :many
+SELECT v.* FROM projet_versements v JOIN projets p ON p.id = v.projet_id
+WHERE v.famille_id = ? AND p.perso_de IN (0, sqlc.arg(membre));
+
 -- name: ExportProduits :many
 SELECT produits.* FROM produits JOIN listes ON listes.id = produits.liste_id WHERE listes.famille_id = ?;
 

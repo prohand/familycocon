@@ -104,7 +104,8 @@ func (m *Module) versBudget(w http.ResponseWriter, r *http.Request, c *appli.Con
 	var cree bool
 	var pris []donnees.Produit
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) (err error) {
-		if op, cree, err = budget.Depenser(ctx, q, c, montant, "courses", libelle); err != nil || !cree || r.PostFormValue("retirer") != "1" {
+		if op, cree, err = budget.Ecrire(ctx, q, c, budget.Ecriture{Montant: montant, Categorie: "courses", Libelle: libelle,
+			Jour: c.Maintenant().Format("2006-01-02")}); err != nil || !cree || r.PostFormValue("retirer") != "1" {
 			return err
 		}
 		pris, err = retirerPris(ctx, q, liste.ID)

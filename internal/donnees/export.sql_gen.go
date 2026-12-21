@@ -914,7 +914,7 @@ func (q *Queries) ExportProjetEtapes(ctx context.Context, arg ExportProjetEtapes
 }
 
 const exportProjets = `-- name: ExportProjets :many
-SELECT id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de FROM projets WHERE famille_id = ? AND perso_de IN (0, ?2)
+SELECT id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de, epargne FROM projets WHERE famille_id = ? AND perso_de IN (0, ?2)
 `
 
 type ExportProjetsParams struct {
@@ -943,6 +943,7 @@ func (q *Queries) ExportProjets(ctx context.Context, arg ExportProjetsParams) ([
 			&i.TermineLe,
 			&i.CreeLe,
 			&i.PersoDe,
+			&i.Epargne,
 		); err != nil {
 			return nil, err
 		}
@@ -1302,6 +1303,48 @@ func (q *Queries) ExportVehicules(ctx context.Context, familleID int64) ([]Vehic
 			&i.VenduLe,
 			&i.Budget,
 			&i.BudgetPersoDe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportVersements = `-- name: ExportVersements :many
+SELECT v.id, v.projet_id, v.famille_id, v.montant, v.jour, v.membre_id, v.operation_id, v.cree_le FROM projet_versements v JOIN projets p ON p.id = v.projet_id
+WHERE v.famille_id = ? AND p.perso_de IN (0, ?2)
+`
+
+type ExportVersementsParams struct {
+	FamilleID int64
+	Membre    int64
+}
+
+func (q *Queries) ExportVersements(ctx context.Context, arg ExportVersementsParams) ([]ProjetVersement, error) {
+	rows, err := q.db.QueryContext(ctx, exportVersements, arg.FamilleID, arg.Membre)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjetVersement{}
+	for rows.Next() {
+		var i ProjetVersement
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjetID,
+			&i.FamilleID,
+			&i.Montant,
+			&i.Jour,
+			&i.MembreID,
+			&i.OperationID,
+			&i.CreeLe,
 		); err != nil {
 			return nil, err
 		}

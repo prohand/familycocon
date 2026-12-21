@@ -15,7 +15,9 @@
   <div class="rangee">
     <label class="champ"><span>Objectif (date)</span><input type="date" name="objectif" value="{{.P.Objectif}}"></label>
     {{if $c.EstParent}}<label class="champ"><span>Budget prévu</span><input name="budget" value="{{.Budget}}" inputmode="decimal" placeholder="0,00"></label>{{end}}
+    {{if .VoitEpargne}}<label class="champ"><span>À mettre de côté</span><input name="epargne" value="{{.Epargne}}" inputmode="decimal" placeholder="0,00"></label>{{end}}
   </div>
+  {{if and .Nouveau (not $c.EstParent)}}<p class="aide">« À mettre de côté » : seulement pour un projet privé.</p>{{end}}
   <label class="champ"><span>Description (facultatif)</span><textarea name="description" rows="3" maxlength="2000" data-riche>{{.P.Description}}</textarea><template data-editeur-contenu>{{richeEdition .P.Description}}</template></label>
   {{if or .Nouveau .P.PersoDe}}
   <label class="interrupteur">

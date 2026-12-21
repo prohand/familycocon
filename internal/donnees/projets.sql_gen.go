@@ -54,6 +54,34 @@ func (q *Queries) AjouterEtape(ctx context.Context, arg AjouterEtapeParams) (Pro
 	return i, err
 }
 
+const ajouterVersement = `-- name: AjouterVersement :exec
+INSERT INTO projet_versements (projet_id, famille_id, montant, jour, membre_id, operation_id, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type AjouterVersementParams struct {
+	ProjetID    int64
+	FamilleID   int64
+	Montant     int64
+	Jour        string
+	MembreID    sql.NullInt64
+	OperationID sql.NullInt64
+	CreeLe      int64
+}
+
+func (q *Queries) AjouterVersement(ctx context.Context, arg AjouterVersementParams) error {
+	_, err := q.db.ExecContext(ctx, ajouterVersement,
+		arg.ProjetID,
+		arg.FamilleID,
+		arg.Montant,
+		arg.Jour,
+		arg.MembreID,
+		arg.OperationID,
+		arg.CreeLe,
+	)
+	return err
+}
+
 const cocherEtape = `-- name: CocherEtape :exec
 UPDATE projet_etapes SET faite_le = ?, faite_par = ? WHERE id = ? AND famille_id = ?
 `
@@ -119,8 +147,8 @@ func (q *Queries) CompterProjetsEnCours(ctx context.Context, arg CompterProjetsE
 }
 
 const creerProjet = `-- name: CreerProjet :one
-INSERT INTO projets (famille_id, perso_de, nom, emoji, couleur, description, objectif, budget, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de
+INSERT INTO projets (famille_id, perso_de, nom, emoji, couleur, description, objectif, budget, epargne, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de, epargne
 `
 
 type CreerProjetParams struct {
@@ -132,6 +160,7 @@ type CreerProjetParams struct {
 	Description string
 	Objectif    string
 	Budget      int64
+	Epargne     int64
 	CreeLe      int64
 }
 
@@ -145,6 +174,7 @@ func (q *Queries) CreerProjet(ctx context.Context, arg CreerProjetParams) (Proje
 		arg.Description,
 		arg.Objectif,
 		arg.Budget,
+		arg.Epargne,
 		arg.CreeLe,
 	)
 	var i Projet
@@ -160,6 +190,7 @@ func (q *Queries) CreerProjet(ctx context.Context, arg CreerProjetParams) (Proje
 		&i.TermineLe,
 		&i.CreeLe,
 		&i.PersoDe,
+		&i.Epargne,
 	)
 	return i, err
 }
@@ -316,7 +347,7 @@ func (q *Queries) ModifierEtape(ctx context.Context, arg ModifierEtapeParams) er
 }
 
 const modifierProjet = `-- name: ModifierProjet :exec
-UPDATE projets SET nom = ?, emoji = ?, couleur = ?, description = ?, objectif = ?, budget = ?, perso_de = ? WHERE id = ? AND famille_id = ?
+UPDATE projets SET nom = ?, emoji = ?, couleur = ?, description = ?, objectif = ?, budget = ?, epargne = ?, perso_de = ? WHERE id = ? AND famille_id = ?
 `
 
 type ModifierProjetParams struct {
@@ -326,6 +357,7 @@ type ModifierProjetParams struct {
 	Description string
 	Objectif    string
 	Budget      int64
+	Epargne     int64
 	PersoDe     int64
 	ID          int64
 	FamilleID   int64
@@ -339,6 +371,7 @@ func (q *Queries) ModifierProjet(ctx context.Context, arg ModifierProjetParams) 
 		arg.Description,
 		arg.Objectif,
 		arg.Budget,
+		arg.Epargne,
 		arg.PersoDe,
 		arg.ID,
 		arg.FamilleID,
@@ -396,7 +429,7 @@ func (q *Queries) ObjectifsPeriode(ctx context.Context, arg ObjectifsPeriodePara
 }
 
 const projetParID = `-- name: ProjetParID :one
-SELECT id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de FROM projets WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de, epargne FROM projets WHERE id = ? AND famille_id = ?
 `
 
 type ProjetParIDParams struct {
@@ -419,6 +452,7 @@ func (q *Queries) ProjetParID(ctx context.Context, arg ProjetParIDParams) (Proje
 		&i.TermineLe,
 		&i.CreeLe,
 		&i.PersoDe,
+		&i.Epargne,
 	)
 	return i, err
 }
@@ -428,7 +462,8 @@ const projetsFamille = `-- name: ProjetsFamille :many
 SELECT p.id, p.nom, p.emoji, p.couleur, p.objectif, p.budget, p.termine_le, p.perso_de,
   (SELECT COUNT(*) FROM projet_etapes e WHERE e.projet_id = p.id) AS nb_etapes,
   (SELECT COUNT(*) FROM projet_etapes e WHERE e.projet_id = p.id AND e.faite_le > 0) AS nb_faites,
-  CAST((SELECT coalesce(sum(k.montant), 0) FROM carnet k WHERE k.famille_id = p.famille_id AND k.module = 'projets' AND k.objet_id = p.id) AS INTEGER) AS depense
+  CAST((SELECT coalesce(sum(k.montant), 0) FROM carnet k WHERE k.famille_id = p.famille_id AND k.module = 'projets' AND k.objet_id = p.id) AS INTEGER) AS depense,
+  p.epargne, CAST((SELECT coalesce(sum(v.montant), 0) FROM projet_versements v WHERE v.projet_id = p.id) AS INTEGER) AS epargnes
 FROM projets p WHERE p.famille_id = ? AND p.perso_de IN (0, ?2)
 ORDER BY p.termine_le > 0, p.termine_le DESC, p.objectif = '', p.objectif, p.nom COLLATE NOCASE
 `
@@ -450,6 +485,8 @@ type ProjetsFamilleRow struct {
 	NbEtapes  int64
 	NbFaites  int64
 	Depense   int64
+	Epargne   int64
+	Epargnes  int64
 }
 
 // Projets et leurs etapes.
@@ -475,6 +512,8 @@ func (q *Queries) ProjetsFamille(ctx context.Context, arg ProjetsFamilleParams) 
 			&i.NbEtapes,
 			&i.NbFaites,
 			&i.Depense,
+			&i.Epargne,
+			&i.Epargnes,
 		); err != nil {
 			return nil, err
 		}
@@ -574,6 +613,20 @@ func (q *Queries) SupprimerProjet(ctx context.Context, arg SupprimerProjetParams
 	return err
 }
 
+const supprimerVersement = `-- name: SupprimerVersement :exec
+DELETE FROM projet_versements WHERE id = ? AND famille_id = ?
+`
+
+type SupprimerVersementParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) SupprimerVersement(ctx context.Context, arg SupprimerVersementParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerVersement, arg.ID, arg.FamilleID)
+	return err
+}
+
 const terminerProjet = `-- name: TerminerProjet :exec
 UPDATE projets SET termine_le = ? WHERE id = ? AND famille_id = ?
 `
@@ -587,4 +640,122 @@ type TerminerProjetParams struct {
 func (q *Queries) TerminerProjet(ctx context.Context, arg TerminerProjetParams) error {
 	_, err := q.db.ExecContext(ctx, terminerProjet, arg.TermineLe, arg.ID, arg.FamilleID)
 	return err
+}
+
+const totalVersements = `-- name: TotalVersements :one
+SELECT CAST(coalesce(sum(montant), 0) AS INTEGER) AS total, count(*) AS nombre
+FROM projet_versements WHERE projet_id = ? AND famille_id = ?
+`
+
+type TotalVersementsParams struct {
+	ProjetID  int64
+	FamilleID int64
+}
+
+type TotalVersementsRow struct {
+	Total  int64
+	Nombre int64
+}
+
+func (q *Queries) TotalVersements(ctx context.Context, arg TotalVersementsParams) (TotalVersementsRow, error) {
+	row := q.db.QueryRowContext(ctx, totalVersements, arg.ProjetID, arg.FamilleID)
+	var i TotalVersementsRow
+	err := row.Scan(&i.Total, &i.Nombre)
+	return i, err
+}
+
+const versementIdentiqueRecent = `-- name: VersementIdentiqueRecent :one
+SELECT count(*) FROM projet_versements
+WHERE projet_id = ? AND famille_id = ? AND montant = ? AND jour = ? AND membre_id = ? AND cree_le >= ?
+`
+
+type VersementIdentiqueRecentParams struct {
+	ProjetID  int64
+	FamilleID int64
+	Montant   int64
+	Jour      string
+	MembreID  sql.NullInt64
+	CreeLe    int64
+}
+
+// Double envoi (double clic) : le meme versement ecrit a l'instant.
+func (q *Queries) VersementIdentiqueRecent(ctx context.Context, arg VersementIdentiqueRecentParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, versementIdentiqueRecent,
+		arg.ProjetID,
+		arg.FamilleID,
+		arg.Montant,
+		arg.Jour,
+		arg.MembreID,
+		arg.CreeLe,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const versementParID = `-- name: VersementParID :one
+SELECT id, projet_id, famille_id, montant, jour, membre_id, operation_id, cree_le FROM projet_versements WHERE id = ? AND famille_id = ?
+`
+
+type VersementParIDParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) VersementParID(ctx context.Context, arg VersementParIDParams) (ProjetVersement, error) {
+	row := q.db.QueryRowContext(ctx, versementParID, arg.ID, arg.FamilleID)
+	var i ProjetVersement
+	err := row.Scan(
+		&i.ID,
+		&i.ProjetID,
+		&i.FamilleID,
+		&i.Montant,
+		&i.Jour,
+		&i.MembreID,
+		&i.OperationID,
+		&i.CreeLe,
+	)
+	return i, err
+}
+
+const versementsProjet = `-- name: VersementsProjet :many
+SELECT id, projet_id, famille_id, montant, jour, membre_id, operation_id, cree_le FROM projet_versements WHERE projet_id = ? AND famille_id = ? ORDER BY jour DESC, id DESC
+`
+
+type VersementsProjetParams struct {
+	ProjetID  int64
+	FamilleID int64
+}
+
+// Epargne d'un projet : versements, les plus recents d'abord.
+func (q *Queries) VersementsProjet(ctx context.Context, arg VersementsProjetParams) ([]ProjetVersement, error) {
+	rows, err := q.db.QueryContext(ctx, versementsProjet, arg.ProjetID, arg.FamilleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjetVersement{}
+	for rows.Next() {
+		var i ProjetVersement
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjetID,
+			&i.FamilleID,
+			&i.Montant,
+			&i.Jour,
+			&i.MembreID,
+			&i.OperationID,
+			&i.CreeLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

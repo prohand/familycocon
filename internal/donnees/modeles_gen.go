@@ -495,6 +495,7 @@ type Projet struct {
 	TermineLe   int64
 	CreeLe      int64
 	PersoDe     int64
+	Epargne     int64
 }
 
 type ProjetEtape struct {
@@ -508,6 +509,17 @@ type ProjetEtape struct {
 	FaitePar  sql.NullInt64
 	CreeLe    int64
 	Rang      int64
+}
+
+type ProjetVersement struct {
+	ID          int64
+	ProjetID    int64
+	FamilleID   int64
+	Montant     int64
+	Jour        string
+	MembreID    sql.NullInt64
+	OperationID sql.NullInt64
+	CreeLe      int64
 }
 
 type Recette struct {

@@ -654,19 +654,31 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisie
 	return s, ""
 }
 
-// Depenser : une dépense du jour sur le compte commun, payée par le membre
-// (utilisé par les courses). cree faux : la même vient d'être écrite (double
-// envoi), rien n'est ajouté.
-func Depenser(ctx context.Context, q *donnees.Queries, c *appli.Contexte, montant int64, categorie, libelle string) (o donnees.Operation, cree bool, err error) {
-	qui := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
-	jour, maintenant := c.Maintenant().Format("2006-01-02"), time.Now().Unix()
-	deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, Sens: "depense",
-		Montant: montant, Categorie: categorie, Libelle: libelle, Jour: jour, CreePar: qui, CreeLe: maintenant - 10})
+// Ecriture : une opération écrite par un autre module (courses, épargne
+// d'un projet).
+type Ecriture struct {
+	Compte    int64  // 0 : compte commun ; sinon le budget perso du membre
+	Montant   int64  // centimes, positif
+	Categorie string // donne le sens (dépense ou revenu)
+	Libelle   string
+	Jour      string // AAAA-MM-JJ
+}
+
+// Ecrire : écrit l'opération, payée par le membre. cree faux : la même vient
+// d'être écrite (double envoi), rien n'est ajouté.
+func Ecrire(ctx context.Context, q *donnees.Queries, c *appli.Contexte, e Ecriture) (o donnees.Operation, cree bool, err error) {
+	cat, ok := CategorieFormulaire(e.Categorie)
+	if !ok {
+		return o, false, errors.New("budget : catégorie inconnue " + e.Categorie)
+	}
+	qui, maintenant := sql.NullInt64{Int64: c.Membre.ID, Valid: true}, time.Now().Unix()
+	deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens,
+		Montant: e.Montant, Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, CreePar: qui, CreeLe: maintenant - 10})
 	if err != nil || deja > 0 {
 		return o, false, err
 	}
-	o, err = q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, Sens: "depense", Montant: montant,
-		Categorie: categorie, Libelle: libelle, Jour: jour, MembreID: qui, CreePar: qui, CreeLe: maintenant})
+	o, err = q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens, Montant: e.Montant,
+		Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, MembreID: qui, CreePar: qui, CreeLe: maintenant})
 	return o, err == nil, err
 }
 

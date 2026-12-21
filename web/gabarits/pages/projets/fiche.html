@@ -58,6 +58,48 @@
   </details>
 </section>
 
+{{with .Epargne}}
+<section class="carte bloc epargne-projet">
+  <div class="section-titre"><h2>🐷 Épargne</h2><span class="aide">{{.Pourcent}} %</span></div>
+  <progress class="progres projets" max="{{.Cible}}" value="{{.Barre}}" aria-label="Argent mis de côté">{{.Pourcent}} %</progress>
+  {{if .Montants}}
+  <p><b>{{montant .Total $d.Devise}}</b> de côté sur {{montant .Cible $d.Devise}}</p>
+  <p class="aide">{{if .Atteint}}🎉 Objectif atteint !{{else}}Encore {{montant .Reste $d.Devise}}
+    {{- if .Rythme}} : {{montant .Rythme $d.Devise}} {{if eq .Mois 1}}ce mois-ci{{else}}par mois pendant {{.Mois}} mois{{end}} pour y arriver à temps{{end}}.{{end}}</p>
+  <details class="ajout-echeance">
+    <summary class="lien-ajout">＋ Mettre de côté</summary>
+    <form method="post" action="/projets/{{$d.P.ID}}/epargne">
+      {{template "jeton" $c.CSRF}}
+      <div class="rangee">
+        <label class="champ"><span>Quoi ?</span>
+          <select name="sens"><option value="verser">Mettre de côté</option><option value="reprendre">Reprendre de l'argent</option></select></label>
+        <label class="champ"><span>Montant</span><input name="montant" inputmode="decimal" placeholder="0,00" required></label>
+        <label class="champ"><span>Le</span><input type="date" name="jour" value="{{.Aujourdhui}}" required></label>
+      </div>
+      {{if .PeutBudget}}
+      <label class="champ"><span>Écrire aussi au budget (catégorie Épargne)</span>
+        <select name="budget"><option value="">Non</option><option value="commun">Oui, compte commun</option><option value="perso">Oui, mon budget perso</option></select></label>
+      {{end}}
+      <button class="bouton petit">Enregistrer</button>
+    </form>
+  </details>
+  {{if .Versements}}
+  <details class="ajout-echeance versements">
+    <summary class="lien-ajout">Voir les versements</summary>
+    {{- range .Versements}}
+    <div class="ligne">
+      <span class="quoi">{{if .Retire}}− {{else}}+ {{end}}{{montant .Valeur $d.Devise}}<small>{{.Date}}{{if .Retire}} · repris{{end}}{{if .OperationID.Valid}} · au budget{{end}}</small></span>
+      {{if .Membre}}{{template "avatar-petit" .Membre}}{{end}}
+      <form method="post" action="/projets/versements/{{.ID}}/supprimer" hx-confirm="Supprimer cette ligne{{if .OperationID.Valid}}, et l'opération du budget{{end}} ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer">🗑️</button></form>
+    </div>
+    {{- end}}
+    {{if .Plus}}<p class="aide">… et {{.Plus}} plus anciens (ils comptent dans le total).</p>{{end}}
+  </details>
+  {{end}}
+  {{else if .Atteint}}<p class="aide">🎉 Objectif atteint !</p>{{end}}
+</section>
+{{end}}
+
 <section class="carte bloc">
   <h2 class="sous-titre">📎 Pièces jointes <small class="aide">(devis, factures, plans…)</small></h2>
   {{template "pieces-jointes" .Joints}}
@@ -81,7 +123,7 @@
     <button class="bouton secondaire">{{if .P.TermineLe}}↩️ Rouvrir{{else}}🎉 Terminer le projet{{end}}</button>
   </form>
   {{if .PeutSupprimer}}
-  <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes et la liste de ses dépenses ? Celles déjà ajoutées au budget y restent.">
+  <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes, ses dépenses et ses versements ? Ce qui est déjà au budget y reste.">
     {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
   </form>
   {{end}}

@@ -1766,6 +1766,17 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   sens, catégorie du bon sens, 400 lignes au plus). Corps limité à 1 Mio
   par le serveur (un an de relevé fait moins de 200 Ko).
 
+## Épargne d'un projet (21/12/2026)
+- Champ « À mettre de côté » du projet ; carte « Épargne » : barre, reste à
+  mettre, somme par mois pour tenir la date visée. Migration 0072
+  (`projets.epargne`, `projet_versements`).
+- C'est un suivi : aucun argent ne bouge. Au choix, un parent écrit aussi le
+  versement au budget (dépense « Épargne ») ou la reprise (« Autre revenu »),
+  compte commun ou perso ; versement supprimé : l'écriture part avec lui.
+  Projet supprimé : le budget reste.
+- Montants vus par les parents et par le propriétaire d'un projet privé (un
+  enfant peut économiser dans le sien). Les autres voient la barre et le « % ».
+
 ## Prix aux courses (21/12/2026)
 - Prix facultatif (crayon d'un produit), pour un seul ; quantité avec une unité
   (« 500 g ») : prix de la ligne. Retenu avec le produit (`produits_connus.prix`),

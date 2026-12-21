@@ -77,6 +77,8 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 	a.Route("POST /projets/etapes/{id}/modifier", mod, appli.Membre, m.modifierEtape)
 	a.Route("POST /projets/etapes/{id}/cocher", mod, appli.Membre, m.cocher)
 	a.Route("POST /projets/etapes/{id}/supprimer", mod, appli.Membre, m.supprimerEtape)
+	a.Route("POST /projets/{id}/epargne", mod, appli.Membre, m.verser)
+	a.Route("POST /projets/versements/{id}/supprimer", mod, appli.Membre, m.supprimerVersement)
 
 	// Dépenses : le carnet commun, sans échéances (les étapes en tiennent lieu).
 	s.Enregistrer(suivi.Objet{
@@ -206,6 +208,7 @@ type vueFiche struct {
 	Devise           string
 	Joints           appli.VueJoints
 	PeutSupprimer    bool // projet et étapes (voir peutSupprimer)
+	Epargne          *vueEpargne
 }
 
 func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -258,6 +261,10 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	if v.Depasse {
 		v.Restant = -v.Restant
 	}
+	if v.Epargne, err = m.epargne(ctx, c, p, v.Membres); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	if v.Joints, err = m.a.Joints(ctx, c, mod, p.ID, true, "/projets/"+strconv.FormatInt(p.ID, 10)); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -272,6 +279,10 @@ type formProjet struct {
 	P       donnees.Projet
 	Emojis  []string
 	Budget  string
+	Epargne string
+	// VoitEpargne : le champ « À mettre de côté » (voir voitEpargne ; un
+	// enfant l'a dans un nouveau projet, qui peut être privé).
+	VoitEpargne bool
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -286,7 +297,11 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		if p.Budget > 0 {
 			f.Budget = budget.MontantSaisie(p.Budget)
 		}
+		if p.Epargne > 0 {
+			f.Epargne = budget.MontantSaisie(p.Epargne)
+		}
 	}
+	f.VoitEpargne = f.Nouveau || voitEpargne(c, f.P)
 	m.a.Afficher(w, r, c, "projets/formulaire", "Projet", mod, f)
 }
 
@@ -320,6 +335,14 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		}
 		montant = v
 	}
+	// À mettre de côté (vide ou « 0 » : pas d'épargne).
+	var cible int64
+	if e := strings.TrimSpace(r.PostFormValue("epargne")); e != "" {
+		if cible, err = budget.LireMontantOuZero(e); err != nil {
+			m.a.Echec(w, r, http.StatusBadRequest, "Montant à mettre de côté invalide.")
+			return
+		}
+	}
 	couleur, _ := strconv.ParseInt(r.PostFormValue("couleur"), 10, 64)
 	if couleur < 1 || couleur > 8 {
 		couleur = 1
@@ -341,8 +364,11 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Trop de projets (%d au plus) : supprimez-en d'abord.", ProjetsMax))
 			return
 		}
+		if perso == 0 && !c.EstParent() {
+			cible = 0 // projet partagé : l'épargne est l'affaire des parents
+		}
 		p, err := m.a.Q.CreerProjet(ctx, donnees.CreerProjetParams{FamilleID: c.Famille.ID, PersoDe: perso, Nom: nom, Emoji: emoji, Couleur: couleur,
-			Description: desc, Objectif: objectif, Budget: montant, CreeLe: time.Now().Unix()})
+			Description: desc, Objectif: objectif, Budget: montant, Epargne: cible, CreeLe: time.Now().Unix()})
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
@@ -369,8 +395,13 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 				montant = p.Budget
 			}
 		}
+		// Même règle pour l'épargne, que voit aussi le propriétaire d'un projet
+		// privé (et qu'il garde s'il le partage).
+		if _, envoye := r.PostForm["epargne"]; !envoye || !voitEpargne(c, avant) {
+			cible = avant.Epargne
+		}
 		if err := m.a.Q.ModifierProjet(ctx, donnees.ModifierProjetParams{Nom: nom, Emoji: emoji, Couleur: couleur, Description: desc,
-			Objectif: objectif, Budget: montant, PersoDe: perso, ID: id, FamilleID: c.Famille.ID}); err != nil {
+			Objectif: objectif, Budget: montant, Epargne: cible, PersoDe: perso, ID: id, FamilleID: c.Famille.ID}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

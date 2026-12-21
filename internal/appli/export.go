@@ -104,6 +104,9 @@ var sectionsExport = []sectionExport{
 	sm("projets_etapes", (*donnees.Queries).ExportProjetEtapes, func(f, m int64) donnees.ExportProjetEtapesParams {
 		return donnees.ExportProjetEtapesParams{FamilleID: f, Membre: m}
 	}),
+	sm("projets_versements", (*donnees.Queries).ExportVersements, func(f, m int64) donnees.ExportVersementsParams {
+		return donnees.ExportVersementsParams{FamilleID: f, Membre: m}
+	}),
 }
 
 // exporter : le fichier, écrit section par section (pas tout en mémoire).

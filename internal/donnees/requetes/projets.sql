@@ -5,7 +5,8 @@
 SELECT p.id, p.nom, p.emoji, p.couleur, p.objectif, p.budget, p.termine_le, p.perso_de,
   (SELECT COUNT(*) FROM projet_etapes e WHERE e.projet_id = p.id) AS nb_etapes,
   (SELECT COUNT(*) FROM projet_etapes e WHERE e.projet_id = p.id AND e.faite_le > 0) AS nb_faites,
-  CAST((SELECT coalesce(sum(k.montant), 0) FROM carnet k WHERE k.famille_id = p.famille_id AND k.module = 'projets' AND k.objet_id = p.id) AS INTEGER) AS depense
+  CAST((SELECT coalesce(sum(k.montant), 0) FROM carnet k WHERE k.famille_id = p.famille_id AND k.module = 'projets' AND k.objet_id = p.id) AS INTEGER) AS depense,
+  p.epargne, CAST((SELECT coalesce(sum(v.montant), 0) FROM projet_versements v WHERE v.projet_id = p.id) AS INTEGER) AS epargnes
 FROM projets p WHERE p.famille_id = ? AND p.perso_de IN (0, sqlc.arg(membre))
 ORDER BY p.termine_le > 0, p.termine_le DESC, p.objectif = '', p.objectif, p.nom COLLATE NOCASE;
 
@@ -13,11 +14,11 @@ ORDER BY p.termine_le > 0, p.termine_le DESC, p.objectif = '', p.objectif, p.nom
 SELECT * FROM projets WHERE id = ? AND famille_id = ?;
 
 -- name: CreerProjet :one
-INSERT INTO projets (famille_id, perso_de, nom, emoji, couleur, description, objectif, budget, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO projets (famille_id, perso_de, nom, emoji, couleur, description, objectif, budget, epargne, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierProjet :exec
-UPDATE projets SET nom = ?, emoji = ?, couleur = ?, description = ?, objectif = ?, budget = ?, perso_de = ? WHERE id = ? AND famille_id = ?;
+UPDATE projets SET nom = ?, emoji = ?, couleur = ?, description = ?, objectif = ?, budget = ?, epargne = ?, perso_de = ? WHERE id = ? AND famille_id = ?;
 
 -- name: TerminerProjet :exec
 UPDATE projets SET termine_le = ? WHERE id = ? AND famille_id = ?;
@@ -82,3 +83,26 @@ SELECT count(*) FROM projet_etapes WHERE projet_id = ? AND famille_id = ?;
 -- name: ModifierEtape :exec
 UPDATE projet_etapes SET texte = sqlc.arg(texte), jour = sqlc.arg(jour), membre_id = sqlc.arg(membre_id)
 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
+
+-- Epargne d'un projet : versements, les plus recents d'abord.
+-- name: VersementsProjet :many
+SELECT * FROM projet_versements WHERE projet_id = ? AND famille_id = ? ORDER BY jour DESC, id DESC;
+
+-- name: VersementParID :one
+SELECT * FROM projet_versements WHERE id = ? AND famille_id = ?;
+
+-- name: TotalVersements :one
+SELECT CAST(coalesce(sum(montant), 0) AS INTEGER) AS total, count(*) AS nombre
+FROM projet_versements WHERE projet_id = ? AND famille_id = ?;
+
+-- Double envoi (double clic) : le meme versement ecrit a l'instant.
+-- name: VersementIdentiqueRecent :one
+SELECT count(*) FROM projet_versements
+WHERE projet_id = ? AND famille_id = ? AND montant = ? AND jour = ? AND membre_id = ? AND cree_le >= ?;
+
+-- name: AjouterVersement :exec
+INSERT INTO projet_versements (projet_id, famille_id, montant, jour, membre_id, operation_id, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: SupprimerVersement :exec
+DELETE FROM projet_versements WHERE id = ? AND famille_id = ?;
