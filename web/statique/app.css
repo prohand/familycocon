@@ -907,6 +907,19 @@ details.membre .reglages-membre { padding: 0 0 14px 46px; }
   background: var(--fond);
   color: var(--texte-doux);
 }
+/* Agenda : jour férié et vacances scolaires, à côté de la date. */
+.etiquette.ferie { background: var(--corail-doux); color: var(--corail-texte); }
+.etiquette.vacances { background: var(--menus); color: var(--menus-t); }
+.jour-entete h3 .etiquette { display: inline-block; }
+@media (min-width: 1000px) {
+  .jour-semaine .jour-entete { align-items: flex-start; }
+  .jour-semaine .jour-entete .etiquette.vacances { border-radius: 8px; padding: 2px 6px; font-size: .7rem; line-height: 1.3; }
+  .jour-semaine .jour-entete h3 { min-width: 0; }
+}
+.case.vacances { background: color-mix(in srgb, var(--menus) 45%, transparent); }
+.case.vacances.choisie { background: var(--agenda); }
+.case.ferie .num { color: var(--corail-texte); text-decoration: underline; text-underline-offset: 3px; }
+.case.ferie.aujourdhui .num { color: var(--carte); }
 
 /* Lien d'invitation à copier */
 .lien-copie { display: flex; gap: 8px; margin-top: 10px; }
@@ -1134,7 +1147,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .jour-entete { display: flex; align-items: center; justify-content: space-between; }
 .jour-entete h3 { font-size: var(--t-normal); }
 .ajout-jour {
-  width: 32px; height: 32px; border-radius: 50%;
+  width: 32px; height: 32px; border-radius: 50%; flex: none;
   display: grid; place-items: center;
   background: var(--agenda); color: var(--agenda-t); font-weight: 800;
   /* Bord visible aussi en sombre (le fond seul se confondait avec la carte). */

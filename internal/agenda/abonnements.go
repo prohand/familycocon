@@ -298,10 +298,12 @@ type ligneAbonnement struct {
 }
 
 type vueAbonnements struct {
-	Abonnements []ligneAbonnement
-	Plein       bool
-	Nom, Lien   string // saisie à garder après une erreur
-	Erreur      string
+	Abonnements   []ligneAbonnement
+	Plein         bool
+	Nom, Lien     string // saisie à garder après une erreur
+	Erreur        string
+	Zone          string // zone des vacances choisie (« a », « » : aucune)
+	Zones, Feries any    // choix proposés
 }
 
 func (m *Module) pageAbonnements(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -314,7 +316,15 @@ func (m *Module) afficherAbonnements(w http.ResponseWriter, r *http.Request, c *
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	v.Zones, v.Feries = zonesVacances, choixFeries
 	for _, ab := range l {
+		if ab.Genre == genreVacances {
+			for _, z := range zonesVacances {
+				if strings.HasSuffix(ab.Url, "/"+z.Fichier) {
+					v.Zone = z.Cle
+				}
+			}
+		}
 		x := ligneAbonnement{ID: ab.ID, Nom: ab.Nom, Site: hote(ab.Url), Nb: ab.Nb, Erreur: ab.Erreur}
 		if ab.LuLe > 0 && ab.Erreur == "" {
 			t := c.Heure(ab.LuLe)
@@ -323,7 +333,7 @@ func (m *Module) afficherAbonnements(w http.ResponseWriter, r *http.Request, c *
 		v.Abonnements = append(v.Abonnements, x)
 	}
 	v.Plein = len(l) >= abonnementsMax
-	m.a.Afficher(w, r, c, "agenda/abonnements", "Agendas externes", mod, v)
+	m.a.Afficher(w, r, c, "agenda/abonnements", "Vacances et agendas externes", mod, v)
 }
 
 func (m *Module) creerAbonnement(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

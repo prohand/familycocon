@@ -67,7 +67,9 @@ func Brancher(a *appli.App) {
 	a.Route("POST /agenda/abonnements", mod, appli.Parent, m.creerAbonnement)
 	a.Route("POST /agenda/abonnements/{id}/relire", mod, appli.Parent, m.relireAbonnement)
 	a.Route("POST /agenda/abonnements/{id}/supprimer", mod, appli.Parent, m.supprimerAbonnement)
+	a.Route("POST /agenda/vacances", mod, appli.Parent, m.reglerVacances)
 	a.AjouterMinute(m.relireEnFond)
+	a.AjouterMention(mod, m.mentions)
 	// Flux iCalendar : sans session, le lien secret suffit.
 	a.Mux.HandleFunc("GET /ical/{jeton}", m.flux)
 	a.Route("POST /agenda", mod, appli.Membre, m.creer)
@@ -282,6 +284,8 @@ type Jour struct {
 	Occurrences []Occurrence
 	Plus        int                 // vue mois : événements non montrés
 	Elements    []appli.ElementJour // tâches du jour (en petit)
+	Ferie       string              // « Noël »
+	Vacances    string              // « Vacances de Noël »
 }
 
 type vueAgenda struct {
@@ -362,6 +366,10 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 			elements[e.Jour] = append(elements[e.Jour], e)
 		}
 	}
+	vacances, err := m.vacances(ctx, c, debut, fin)
+	if err != nil {
+		return nil, err
+	}
 	choisi := q.Get("jour")
 	if choisi == "" {
 		choisi = v.Aujourdhui
@@ -369,7 +377,8 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 	for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
 		cle := repetition.CleJour(j)
 		jour := Jour{Date: j, Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: j.Equal(aujourdhui),
-			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle]}
+			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle],
+			Ferie: ferie(j, c.Famille.Feries), Vacances: vacances[cle]}
 		v.Jours = append(v.Jours, jour)
 	}
 	if v.Vue == "mois" {

@@ -38,6 +38,7 @@ type AgendaAbonnement struct {
 	Nb        int64
 	CreePar   sql.NullInt64
 	CreeLe    int64
+	Genre     string
 }
 
 type AgendaIcal struct {
@@ -242,6 +243,7 @@ type Famille struct {
 	Devise  string
 	Modules string
 	CreeLe  int64
+	Feries  string
 }
 
 type Garantie struct {

@@ -36,7 +36,7 @@ func (q *Queries) CompterParents(ctx context.Context, familleID int64) (int64, e
 
 const creerFamille = `-- name: CreerFamille :one
 INSERT INTO familles (nom, fuseau, devise, modules, cree_le) VALUES (?, ?, ?, ?, ?)
-RETURNING id, nom, fuseau, devise, modules, cree_le
+RETURNING id, nom, fuseau, devise, modules, cree_le, feries
 `
 
 type CreerFamilleParams struct {
@@ -63,6 +63,7 @@ func (q *Queries) CreerFamille(ctx context.Context, arg CreerFamilleParams) (Fam
 		&i.Devise,
 		&i.Modules,
 		&i.CreeLe,
+		&i.Feries,
 	)
 	return i, err
 }
@@ -179,7 +180,7 @@ func (q *Queries) EnfantsAvecPin(ctx context.Context, familleID int64) ([]Membre
 }
 
 const familleParID = `-- name: FamilleParID :one
-SELECT id, nom, fuseau, devise, modules, cree_le FROM familles WHERE id = ?
+SELECT id, nom, fuseau, devise, modules, cree_le, feries FROM familles WHERE id = ?
 `
 
 func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
@@ -192,6 +193,7 @@ func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
 		&i.Devise,
 		&i.Modules,
 		&i.CreeLe,
+		&i.Feries,
 	)
 	return i, err
 }
@@ -555,6 +557,20 @@ func (q *Queries) ParentsDeFamille(ctx context.Context, familleID int64) ([]int6
 	return items, nil
 }
 
+const reglerFeries = `-- name: ReglerFeries :exec
+UPDATE familles SET feries = ? WHERE id = ?
+`
+
+type ReglerFeriesParams struct {
+	Feries string
+	ID     int64
+}
+
+func (q *Queries) ReglerFeries(ctx context.Context, arg ReglerFeriesParams) error {
+	_, err := q.db.ExecContext(ctx, reglerFeries, arg.Feries, arg.ID)
+	return err
+}
+
 const retirerMembre = `-- name: RetirerMembre :exec
 UPDATE membres SET actif = 0, identifiant = NULL, mdp = NULL, pin = NULL, totp = '', totp_dernier = 0
 WHERE id = ? AND famille_id = ?
@@ -589,7 +605,7 @@ func (q *Queries) SupprimerInvitationsDe(ctx context.Context, arg SupprimerInvit
 }
 
 const toutesFamilles = `-- name: ToutesFamilles :many
-SELECT id, nom, fuseau, devise, modules, cree_le FROM familles ORDER BY id
+SELECT id, nom, fuseau, devise, modules, cree_le, feries FROM familles ORDER BY id
 `
 
 func (q *Queries) ToutesFamilles(ctx context.Context) ([]Famille, error) {
@@ -608,6 +624,7 @@ func (q *Queries) ToutesFamilles(ctx context.Context) ([]Famille, error) {
 			&i.Devise,
 			&i.Modules,
 			&i.CreeLe,
+			&i.Feries,
 		); err != nil {
 			return nil, err
 		}

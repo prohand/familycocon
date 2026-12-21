@@ -13,7 +13,7 @@
 </div>
 {{template "agenda" $}}
 <p class="boutons centre-boutons bloc"><a class="bouton secondaire petit" href="/agenda/calendrier">📱 Voir l'agenda dans le calendrier du téléphone</a>
-{{- if $.C.EstParent}} <a class="bouton secondaire petit" href="/agenda/abonnements">📥 Agendas externes (école…)</a>{{end}}</p>
+{{- if $.C.EstParent}} <a class="bouton secondaire petit" href="/agenda/abonnements">🏖️ Vacances, école, club…</a>{{end}}</p>
 {{end}}
 {{end}}
 
@@ -42,7 +42,7 @@
     {{- $vide := and (not .Occurrences) (not .Elements)}}
     <section class="carte jour-semaine{{if .Aujourdhui}} aujourdhui{{end}}{{if $vide}} vide{{end}}">
       <div class="jour-entete">
-        <h3>{{.Titre}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}</h3>
+        <h3>{{.Titre}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}{{template "mentions-jour" .}}</h3>
         {{if $vide}}<span class="rien-jour">rien de prévu</span>{{end}}
         <a class="ajout-jour" href="/agenda/nouveau?date={{.Cle}}" aria-label="Ajouter le {{.Titre}}">＋</a>
       </div>
@@ -55,9 +55,9 @@
   <div class="calendrier" role="grid">
     {{- range .NomsJours}}<div class="nom-jour" role="columnheader">{{.}}</div>{{end}}
     {{- range .Jours}}
-    <a class="case{{if not .DansMois}} hors-mois{{end}}{{if .Aujourdhui}} aujourdhui{{end}}{{$cle := .Cle}}{{with $.Donnees.Choisi}}{{if eq .Cle $cle}} choisie{{end}}{{end}}"
+    <a class="case{{if not .DansMois}} hors-mois{{end}}{{if .Aujourdhui}} aujourdhui{{end}}{{if .Vacances}} vacances{{end}}{{if .Ferie}} ferie{{end}}{{$cle := .Cle}}{{with $.Donnees.Choisi}}{{if eq .Cle $cle}} choisie{{end}}{{end}}"
        href="/agenda?vue=mois&amp;date={{.Cle}}&amp;jour={{.Cle}}" role="gridcell"
-       aria-label="{{.Titre}} {{$.Donnees.Titre}} : {{pluriel (ajouter (len .Occurrences) .Plus) "événement" "événements"}}">
+       aria-label="{{.Titre}} {{$.Donnees.Titre}} : {{with .Ferie}}{{.}}, {{end}}{{with .Vacances}}{{.}}, {{end}}{{pluriel (ajouter (len .Occurrences) .Plus) "événement" "événements"}}"{{if or .Ferie .Vacances}} title="{{.Ferie}}{{if and .Ferie .Vacances}} · {{end}}{{.Vacances}}"{{end}}>
       <span class="num">{{.Date.Day}}</span>
       {{- range .Occurrences}}
       <span class="evt-mini {{if .Membres}}c{{(index .Membres 0).Couleur}}{{else}}ctous{{end}}">{{.Evt.Titre}}</span>
@@ -70,7 +70,7 @@
   {{with .Choisi}}
   <section class="carte bloc">
     <div class="jour-entete">
-      <h3>{{.Titre}}</h3>
+      <h3>{{.Titre}}{{template "mentions-jour" .}}</h3>
       <a class="ajout-jour" href="/agenda/nouveau?date={{.Cle}}" aria-label="Ajouter le {{.Titre}}">＋</a>
     </div>
     {{- range .Occurrences}}{{template "ligne-evt" .}}{{else}}{{if not .Elements}}<p class="rien">Rien de prévu.</p>{{end}}{{end}}
@@ -81,6 +81,9 @@
 </div>
 {{end}}
 {{end}}
+
+{{/* Jour férié et vacances : à côté de la date. */}}
+{{define "mentions-jour"}}{{with .Ferie}} <span class="etiquette ferie">🎉 {{.}}</span>{{end}}{{with .Vacances}} <span class="etiquette vacances">🏖️ {{.}}</span>{{end}}{{end}}
 
 {{/* Tâches du jour : en petit, sous les événements. */}}
 {{define "elements-jour"}}

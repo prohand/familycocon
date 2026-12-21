@@ -48,6 +48,8 @@ sur le téléphone de chacun.
   un événement peut citer des contacts (rendez-vous chez le dentiste, goûter chez Léo) ;
   « Me le rappeler », « Annuler cette fois seulement », échéances des autres modules en petit ;
   lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule).
+  vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
+  agendas externes (.ics de l'école, du club), en lecture seule.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
   toutes les 2 semaines, chaque mois), qui a fait quoi ; cochées depuis l'accueil.
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic

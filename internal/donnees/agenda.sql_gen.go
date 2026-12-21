@@ -317,9 +317,11 @@ func (q *Queries) EvenementsJournee(ctx context.Context, familleID int64) ([]Eve
 const evenementsPeriode = `-- name: EvenementsPeriode :many
 
 SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id, abonnement_id FROM evenements
-WHERE famille_id = ?1 AND debut < ?2
+WHERE evenements.famille_id = ?1 AND debut < ?2
   AND (fin >= ?3
        OR (repetition <> '' AND (repetition_fin = '' OR repetition_fin >= ?4)))
+  -- Vacances scolaires : a part (voir VacancesPeriode).
+  AND NOT EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances')
 ORDER BY debut
 `
 
@@ -984,6 +986,50 @@ DELETE FROM agenda_ical WHERE membre_id = ?
 func (q *Queries) SupprimerIcal(ctx context.Context, membreID int64) error {
 	_, err := q.db.ExecContext(ctx, supprimerIcal, membreID)
 	return err
+}
+
+const vacancesPeriode = `-- name: VacancesPeriode :many
+SELECT e.titre, e.debut, e.fin FROM evenements e
+JOIN agenda_abonnements a ON a.id = e.abonnement_id
+WHERE a.famille_id = ?1 AND a.genre = 'vacances'
+  AND e.debut < ?2 AND e.fin >= ?3
+ORDER BY e.debut
+`
+
+type VacancesPeriodeParams struct {
+	FamilleID    int64
+	FinPeriode   int64
+	DebutPeriode int64
+}
+
+type VacancesPeriodeRow struct {
+	Titre string
+	Debut int64
+	Fin   int64
+}
+
+// Vacances scolaires (agenda externe de genre " vacances ").
+func (q *Queries) VacancesPeriode(ctx context.Context, arg VacancesPeriodeParams) ([]VacancesPeriodeRow, error) {
+	rows, err := q.db.QueryContext(ctx, vacancesPeriode, arg.FamilleID, arg.FinPeriode, arg.DebutPeriode)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VacancesPeriodeRow{}
+	for rows.Next() {
+		var i VacancesPeriodeRow
+		if err := rows.Scan(&i.Titre, &i.Debut, &i.Fin); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const viderParticipants = `-- name: ViderParticipants :exec

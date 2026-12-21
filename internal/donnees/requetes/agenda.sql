@@ -2,10 +2,20 @@
 
 -- name: EvenementsPeriode :many
 SELECT * FROM evenements
-WHERE famille_id = sqlc.arg(famille_id) AND debut < sqlc.arg(fin_periode)
+WHERE evenements.famille_id = sqlc.arg(famille_id) AND debut < sqlc.arg(fin_periode)
   AND (fin >= sqlc.arg(debut_periode)
        OR (repetition <> '' AND (repetition_fin = '' OR repetition_fin >= sqlc.arg(jour_min))))
+  -- Vacances scolaires : a part (voir VacancesPeriode).
+  AND NOT EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances')
 ORDER BY debut;
+
+-- Vacances scolaires (agenda externe de genre " vacances ").
+-- name: VacancesPeriode :many
+SELECT e.titre, e.debut, e.fin FROM evenements e
+JOIN agenda_abonnements a ON a.id = e.abonnement_id
+WHERE a.famille_id = sqlc.arg(famille_id) AND a.genre = 'vacances'
+  AND e.debut < sqlc.arg(fin_periode) AND e.fin >= sqlc.arg(debut_periode)
+ORDER BY e.debut;
 
 -- name: CompterEvenements :one
 SELECT count(*) FROM evenements WHERE famille_id = ?;

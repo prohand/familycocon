@@ -1972,3 +1972,29 @@ aucune dépendance ajoutée. Choix faits :
 
 **Non changé**
 - Relevé CSV avec des guillemets mal fermés : lu au mieux.
+
+## Affichage : 6 améliorations (21/12/2026)
+- **Accueil** : « Aujourd'hui », puis « Tâches du jour », puis « À venir » (avant :
+  en premier). « À venir » montre 3 lignes et tout ce qui tombe aujourd'hui ou
+  demain ; le reste (20 au plus) derrière « Voir les N autres ».
+- **Courses** : un seul champ en haut ; « Nouvelle liste » en bas de page.
+- **Tâches** : « Filtrer » est un bouton, avec le nombre de filtres actifs.
+- **Menus** : la semaine d'abord, l'envoi aux courses après.
+- **Agenda, tablette** : prénoms sous le titre quand la place manque (jusqu'à
+  999 px).
+- **Taille du texte** (Moi → Affichage) : normale, grande (112,5 %) ou très
+  grande (128 %), par appareil (cookie `fc_pref_texte`, attribut `data-texte`).
+
+## Agenda : vacances scolaires et jours fériés (21/12/2026)
+- Un parent choisit la zone (A, B, C, Corse) et les jours fériés (France,
+  Alsace-Moselle, aucun) dans Agenda → « Vacances, école, club… ».
+- **Vacances** : le calendrier officiel (.ics) du ministère, publié en données
+  ouvertes (`fr.ftp.opendatasoft.com`), lu comme un agenda externe (mêmes
+  protections, relu toutes les 6 h). Choix : pas de dates écrites dans le code,
+  qui seraient à refaire chaque année. Le serveur doit donc pouvoir sortir en
+  https vers cette adresse, mais seulement si une zone est choisie.
+- Genre « vacances » (`agenda_abonnements.genre`, migration 0070) : montré en
+  étiquette du jour (semaine, mois, date de l'accueil et du tableau de cuisine),
+  jamais comme un événement ni dans le flux .ics de la famille.
+- **Jours fériés** : calculés (Pâques : Meeus), sans internet
+  (`familles.feries`, « france » au départ).

@@ -59,6 +59,7 @@ type App struct {
 	creationsJoints map[string]bool
 	blocs           []BlocAccueil
 	tableaux        []BlocAccueil // blocs du tableau de cuisine (AjouterTableau)
+	mentions        []mention     // à côté de la date du jour (AjouterMention)
 	ajouts          []Ajout
 	partages        []Partage
 	recherches      map[string]RechercheFunc

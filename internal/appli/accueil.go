@@ -59,6 +59,30 @@ func (a *App) AjouterBloc(b BlocAccueil) {
 	sort.SliceStable(a.blocs, func(i, j int) bool { return a.blocs[i].Ordre < a.blocs[j].Ordre })
 }
 
+// MentionFunc : ce qui se dit à côté de la date du jour (« 🎉 Noël »).
+type MentionFunc func(ctx context.Context, c *Contexte) []string
+
+type mention struct {
+	module string
+	f      MentionFunc
+}
+
+// AjouterMention : le module complète la date, sur l'accueil et le tableau.
+func (a *App) AjouterMention(module string, f MentionFunc) {
+	a.mentions = append(a.mentions, mention{module, f})
+}
+
+// dateDuJour : « Vendredi 25 décembre · 🎉 Noël ».
+func (a *App) dateDuJour(ctx context.Context, c *Contexte) string {
+	l := []string{DateLongue(c.Maintenant())}
+	for _, x := range a.mentions {
+		if c.Voit(x.module) {
+			l = append(l, x.f(ctx, c)...)
+		}
+	}
+	return strings.Join(l, " · ")
+}
+
 // AjouterAction : le module ajoute une action au bouton « + ».
 func (a *App) AjouterAction(aj Ajout) { a.ajouts = append(a.ajouts, aj) }
 
@@ -110,7 +134,7 @@ func (a *App) routesAccueil() {
 
 func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	ctx := r.Context()
-	d := donneesAccueil{Date: DateLongue(c.Maintenant()), JourHaut: c.Membre.AccueilJourHaut == 1, Compact: c.Membre.AccueilCompact == 1}
+	d := donneesAccueil{Date: a.dateDuJour(ctx, c), JourHaut: c.Membre.AccueilJourHaut == 1, Compact: c.Membre.AccueilCompact == 1}
 	if c.Membre.Mdp.Valid && c.Membre.Totp == "" {
 		n, err := a.Q.CompterPasskeys(ctx, c.Membre.ID)
 		d.ConseilSecurite = err == nil && n == 0

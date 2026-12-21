@@ -73,6 +73,8 @@
 | Sauvegarde chiffrée hors de la maison, stockage S3 (SPEC « Sauvegarde hors de la maison ») | **fait** (tests avec faux service S3 ; signature vérifiée sur l'exemple AWS ; à essayer avec un vrai compartiment) |
 | Revue des bugs du 20/12/2026 : ~45 bugs corrigés (départs d'un membre, argent de poche, import CSV, agendas .ics, courses, notes, interface) (SPEC « Revue des bugs (20/12/2026) ») | **fait** (make verif, make test -race ; essais Chromium : 53 pages sans erreur, cases des notes, éditeur, rechargement automatique, défilement) |
 | Revue des bugs et de la sécurité du 21/12/2026 : ~65 corrections (agendas et courriels piégés, redirection S3, notes et tâches des parents, budget, menus, véhicules, affichage à 320 px) (SPEC « Revue des bugs et de la sécurité (21/12/2026) ») | **fait** (make verif, make test -race, govulncheck ; tours Chromium : toutes les pages en 320, 390 et 1280 px, clair et sombre, parent et enfant) |
+| Affichage : accueil, courses, tâches, menus, tablette, taille du texte (SPEC « Affichage : 6 améliorations ») | **fait** (tests ; captures Chromium) |
+| Agenda : vacances scolaires (zone A, B, C, Corse) et jours fériés (SPEC « vacances scolaires et jours fériés ») | **fait** (tests avec un faux serveur, vrai calendrier de la zone A relu par le code ; à essayer sur ton serveur) |
 
 ## Mesures
 
