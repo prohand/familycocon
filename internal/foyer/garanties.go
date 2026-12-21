@@ -107,7 +107,7 @@ func etatGarantie(x donnees.Garantie, maintenant time.Time) string {
 	case !ok:
 		return ""
 	case finie(fin, maintenant):
-		return "Garantie finie (" + appli.DateLongue(fin) + " " + strconv.Itoa(fin.Year()) + ")"
+		return "Garantie finie (" + appli.Minuscule(appli.DateLongue(fin)) + " " + strconv.Itoa(fin.Year()) + ")"
 	}
 	return "Garanti jusqu'au " + strings.ToLower(appli.DateLongue(fin)[:1]) + appli.DateLongue(fin)[1:] + " " + strconv.Itoa(fin.Year())
 }
@@ -144,7 +144,7 @@ func (m *Module) ficheGarantie(w http.ResponseWriter, r *http.Request, c *appli.
 		v.Infos = append(v.Infos, "🛡️ "+e)
 	}
 	if a, err := time.Parse("2006-01-02", x.Achat); err == nil {
-		info := "🛒 Acheté le " + appli.DateLongue(a) + " " + strconv.Itoa(a.Year())
+		info := "🛒 Acheté le " + appli.Minuscule(appli.DateLongue(a)) + " " + strconv.Itoa(a.Year())
 		if x.Prix > 0 && c.EstParent() {
 			info += " · " + appli.Montant(x.Prix, c.Famille.Devise)
 		}
@@ -201,7 +201,7 @@ func (m *Module) enregistrerGarantie(w http.ResponseWriter, r *http.Request, c *
 		return
 	}
 	achat := r.PostFormValue("achat")
-	if t, err := time.Parse("2006-01-02", achat); achat != "" && (err != nil || t.After(time.Now().AddDate(0, 0, 1)) || t.Year() < 1950) {
+	if t, err := time.Parse("2006-01-02", achat); achat != "" && (err != nil || t.Format("2006-01-02") > c.Maintenant().Format("2006-01-02") || t.Year() < 1950) {
 		m.a.Echec(w, r, http.StatusBadRequest, "Date d'achat invalide.")
 		return
 	}
@@ -224,8 +224,8 @@ func (m *Module) enregistrerGarantie(w http.ResponseWriter, r *http.Request, c *
 			prix = x.Prix
 		}
 	}
-	magasinID := m.lireContact(r, c, "magasin_id")
 	id := idDe(r)
+	var ancien donnees.Garantie
 	if r.PathValue("id") == "" {
 		if n, err := m.a.Q.CompterGaranties(ctx, c.Famille.ID); err != nil {
 			m.a.ErreurInterne(w, r, err)
@@ -234,10 +234,13 @@ func (m *Module) enregistrerGarantie(w http.ResponseWriter, r *http.Request, c *
 			m.a.Echec(w, r, http.StatusBadRequest, "Trop d'achats (500 au plus).")
 			return
 		}
-	} else if _, ok := m.garantie(r, c); !ok {
+	} else if x, ok := m.garantie(r, c); !ok {
 		m.a.Echec(w, r, http.StatusNotFound, "Achat introuvable.")
 		return
+	} else {
+		ancien = x
 	}
+	magasinID := m.lireContact(r, c, "magasin_id", ancien.MagasinID)
 	// L'achat et son échéance « Fin de garantie » changent ensemble.
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		var x donnees.Garantie
@@ -254,14 +257,18 @@ func (m *Module) enregistrerGarantie(w http.ResponseWriter, r *http.Request, c *
 				GarantieMois: mois, Magasin: magasin, MagasinID: magasinID, Facture: facture, Notes: notes, ID: id, FamilleID: c.Famille.ID}); err != nil {
 				return err
 			}
-			x = donnees.Garantie{Achat: achat, GarantieMois: mois}
+			// Même achat, même durée : l'échéance reste comme elle est (faite
+			// ou reportée, elle ne revient pas en corrigeant une note).
+			if ancien.Achat == achat && ancien.GarantieMois == mois {
+				return nil
+			}
 		}
 		if err := q.SupprimerEcheanceLibelle(ctx, donnees.SupprimerEcheanceLibelleParams{FamilleID: c.Famille.ID, Module: modGaranties,
 			ObjetID: id, Libelle: libelleFinGarantie}); err != nil {
 			return err
 		}
 		x.Achat, x.GarantieMois = achat, mois
-		if fin, ok := finGarantie(x); ok && !fin.Before(c.Maintenant().AddDate(0, 0, -1)) {
+		if fin, ok := finGarantie(x); ok && !finie(fin, c.Maintenant()) {
 			_, err := q.CreerEcheance(ctx, donnees.CreerEcheanceParams{FamilleID: c.Famille.ID, Module: modGaranties, ObjetID: id,
 				Libelle: libelleFinGarantie, Jour: fin.Format("2006-01-02"), CreeLe: time.Now().Unix()})
 			return err

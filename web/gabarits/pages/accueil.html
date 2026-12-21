@@ -53,14 +53,22 @@
 {{define "a-venir"}}
 {{/* Repliable ; le choix est gardé (voir app.js, /moi/accueil/replie). */}}
 <details class="bloc-pliable" data-bloc="a-venir"{{if $.C.Replie "a-venir"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
-<summary class="section-titre"><h2>⏰ À venir <small class="nb-replie">{{len .Donnees}}</small></h2></summary>
+<summary class="section-titre"><h2>⏰ À venir <small class="nb-replie">{{.Donnees.Total}}</small></h2></summary>
 <div class="carte">
-  {{- range .Donnees}}
+  {{- range .Donnees.Lignes}}{{template "ligne-a-venir" .}}{{end}}
+  {{- with .Donnees.Suite}}
+  <details class="suite-a-venir">
+    <summary><span class="si-ferme">Voir les {{len .}} autres ▾</span><span class="si-ouvert">Voir moins ▴</span></summary>
+    {{- range .}}{{template "ligne-a-venir" .}}{{end}}
+  </details>
+  {{- end}}
+</div>
+</details>
+{{end}}
+
+{{define "ligne-a-venir"}}
   <a class="ligne{{if .Proche}} proche{{end}}" href="{{.URL}}">
     <span class="p-emoji">{{emoji .Emoji}}</span>
     <span class="quoi">{{.Titre}}<small>{{.Quand}}</small></span>
   </a>
-  {{- end}}
-</div>
-</details>
 {{end}}

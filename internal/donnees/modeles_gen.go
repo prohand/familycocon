@@ -38,6 +38,7 @@ type AgendaAbonnement struct {
 	Nb        int64
 	CreePar   sql.NullInt64
 	CreeLe    int64
+	Genre     string
 }
 
 type AgendaIcal struct {
@@ -155,6 +156,24 @@ type Contact struct {
 	Groupes    string
 }
 
+type Corbeille struct {
+	ID          int64
+	FamilleID   int64
+	Genre       string
+	Titre       string
+	PriveDe     int64
+	SupprimePar sql.NullInt64
+	SupprimeLe  int64
+	Contenu     string
+}
+
+type CorbeilleFichier struct {
+	CorbeilleID int64
+	FamilleID   int64
+	Fichier     string
+	Taille      int64
+}
+
 type Echange struct {
 	ID           int64
 	RecompenseID int64
@@ -242,6 +261,7 @@ type Famille struct {
 	Devise  string
 	Modules string
 	CreeLe  int64
+	Feries  string
 }
 
 type Garantie struct {
@@ -467,6 +487,7 @@ type Produit struct {
 	PrisPar   sql.NullInt64
 	CreeLe    int64
 	PrisLe    sql.NullInt64
+	Prix      int64
 }
 
 type ProduitsConnu struct {
@@ -477,6 +498,7 @@ type ProduitsConnu struct {
 	Emoji     string
 	Compte    int64
 	VuLe      int64
+	Prix      int64
 }
 
 type Projet struct {
@@ -491,6 +513,7 @@ type Projet struct {
 	TermineLe   int64
 	CreeLe      int64
 	PersoDe     int64
+	Epargne     int64
 }
 
 type ProjetEtape struct {
@@ -506,6 +529,17 @@ type ProjetEtape struct {
 	Rang      int64
 }
 
+type ProjetVersement struct {
+	ID          int64
+	ProjetID    int64
+	FamilleID   int64
+	Montant     int64
+	Jour        string
+	MembreID    sql.NullInt64
+	OperationID sql.NullInt64
+	CreeLe      int64
+}
+
 type Recette struct {
 	FamilleID   int64
 	Cle         string
@@ -514,6 +548,10 @@ type Recette struct {
 	Compte      int64
 	VuLe        int64
 	Preparation string
+	Personnes   int64
+	Minutes     int64
+	Source      string
+	Photo       string
 }
 
 type Recompense struct {
@@ -559,6 +597,7 @@ type Repas struct {
 	CreePar     sql.NullInt64
 	CreeLe      int64
 	Envoyes     string
+	Personnes   int64
 }
 
 type SanteMesure struct {

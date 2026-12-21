@@ -54,12 +54,19 @@ type Objet struct {
 	Noms func(ctx context.Context, famille int64) (map[int64]string, error)
 	// NoterKm (facultatif) : un kilométrage saisi au carnet met la fiche à jour.
 	NoterKm func(ctx context.Context, famille, id, km int64) error
+	// CorrigerKm (facultatif) : la ligne du carnet qui donnait le compteur
+	// (ancien) est corrigée ou supprimée : il revient au plus haut
+	// kilométrage encore noté au carnet.
+	CorrigerKm func(ctx context.Context, famille, id, ancien int64) error
 	// Categorie : catégorie du budget des dépenses du carnet (« transport »…) ;
 	// vide : pas de case « Ajouter aussi au budget ».
 	Categorie string
 	// Voit (facultatif) : ce membre voit-il l'objet {id} ? (projet privé :
 	// son propriétaire seul). Absent : tous ceux qui ouvrent le module.
 	Voit func(ctx context.Context, c *appli.Contexte, id int64) bool
+	// Possede (facultatif) : l'objet {id} est à ce membre (projet privé d'un
+	// enfant) : il supprime les lignes de son carnet, comme un parent.
+	Possede func(ctx context.Context, c *appli.Contexte, id int64) bool
 	// Budget (facultatif) : le réglage de l'objet {id} (BudgetNon,
 	// BudgetCommun, BudgetPerso et le parent du budget perso). Il pré-règle
 	// « Ajouter aussi au budget » des formulaires d'ajout.
@@ -70,6 +77,11 @@ type Objet struct {
 // un autre) ?
 func (s *Suivi) permis(ctx context.Context, c *appli.Contexte, o Objet, objet int64) bool {
 	return c.Voit(o.Module) && (o.Voit == nil || o.Voit(ctx, c, objet))
+}
+
+// peutSupprimer : un parent, ou le membre à qui est l'objet.
+func peutSupprimer(ctx context.Context, c *appli.Contexte, o Objet, objet int64) bool {
+	return c.EstParent() || (o.Possede != nil && o.Possede(ctx, c, objet))
 }
 
 // Plafonds par objet (garde-fous : la base ne grossit pas sans fin).
@@ -91,7 +103,7 @@ func Brancher(a *appli.App) *Suivi {
 	a.Route("POST /suivi/{module}/{objet}/carnet", "", appli.Membre, s.ajouterCarnet)
 	a.Route("POST /suivi/echeances/{id}/faite", "", appli.Membre, s.faite)
 	a.Route("POST /suivi/echeances/{id}/supprimer", "", appli.Parent, s.supprimerEcheance)
-	a.Route("POST /suivi/carnet/{id}/supprimer", "", appli.Parent, s.supprimerCarnet)
+	a.Route("POST /suivi/carnet/{id}/supprimer", "", appli.Membre, s.supprimerCarnet) // un parent, ou à qui est l'objet
 	a.Route("POST /suivi/carnet/{id}", "", appli.Membre, s.modifierCarnet)
 	a.Route("POST /suivi/echeances/{id}", "", appli.Membre, s.modifierEcheance)
 	a.Route("POST /suivi/echeances/{id}/reporter", "", appli.Membre, s.reporter)
@@ -173,6 +185,7 @@ type Bloc struct {
 	AvecKm        bool
 	Devise        string
 	Aujourdhui    string
+	PeutSupprimer bool                      // lignes du carnet : parents, ou à qui est l'objet
 	PeutBudget    bool                      // case « Ajouter aussi au budget » (parent, budget activé)
 	BudgetPerso   bool                      // proposer le budget perso d'abord (projet privé)
 	BudgetDefaut  string                    // choix pré-réglé : « » (non), « 1 » (commun), « perso »
@@ -234,6 +247,7 @@ func (s *Suivi) Bloc(ctx context.Context, c *appli.Contexte, module string, obje
 		return nil, err
 	}
 	b.Total, b.TotalAnnee = t.Total, t.Annee
+	b.PeutSupprimer = peutSupprimer(ctx, c, o, objet)
 	b.PeutBudget = o.Categorie != "" && c.EstParent() && c.Actif("budget")
 	// Réglage de l'objet (véhicule) : le choix est déjà fait. Le budget perso
 	// d'un autre parent n'est pas proposé (il n'y écrit pas).
@@ -321,15 +335,9 @@ func quand(jour string, c *appli.Contexte) (texte string, retard, proche bool) {
 	auj := c.Maintenant()
 	minuit := time.Date(auj.Year(), auj.Month(), auj.Day(), 0, 0, 0, 0, c.Lieu)
 	if j.Before(minuit) {
-		return "En retard (" + appli.DateLongue(j) + ")", true, false
+		return "En retard (" + appli.Minuscule(appli.DateLongueAn(j, auj)) + ")", true, false
 	}
 	return appli.Quand(j, minuit), false, j.Sub(minuit) <= 30*24*time.Hour
-}
-
-// minuscule : « Dans 3 jours » → « dans 3 jours » (au milieu d'une phrase).
-func minuscule(s string) string {
-	r, n := utf8.DecodeRuneInString(s)
-	return strings.ToLower(string(r)) + s[n:]
 }
 
 // Alertes : pour chaque objet du module, sa première échéance si elle est en
@@ -343,14 +351,14 @@ func (s *Suivi) Alertes(ctx context.Context, c *appli.Contexte, module string) (
 	out := map[int64]string{}
 	for _, e := range l {
 		if texte, retard, proche := quand(e.Jour, c); texte != "" && (retard || proche) {
-			out[e.ObjetID] = "⏰ " + e.Libelle + " : " + minuscule(texte)
+			out[e.ObjetID] = "⏰ " + e.Libelle + " : " + appli.Minuscule(texte)
 		}
 	}
 	return out, nil
 }
 
 // SupprimerObjet : efface les échéances, le carnet et les photos d'un objet
-// supprimé.
+// supprimé (dans la transaction q).
 func (s *Suivi) SupprimerObjet(ctx context.Context, q *donnees.Queries, famille int64, module string, objet int64) error {
 	if err := q.SupprimerSuiviObjet(ctx, donnees.SupprimerSuiviObjetParams{FamilleID: famille, Module: module, ObjetID: objet}); err != nil {
 		return err
@@ -362,7 +370,9 @@ func (s *Suivi) SupprimerObjet(ctx context.Context, q *donnees.Queries, famille 
 	if err := q.SupprimerCarnetObjet(ctx, donnees.SupprimerCarnetObjetParams{FamilleID: famille, Module: module, ObjetID: objet}); err != nil {
 		return err
 	}
-	s.effacerFichiers(pieces) // les lignes des pièces partent avec le carnet
+	// Les lignes des pièces partent avec le carnet ; leurs fichiers, une fois
+	// la transaction réussie.
+	s.a.ApresTransaction(q, func() { s.effacerFichiers(pieces) })
 	return nil
 }
 
@@ -490,14 +500,20 @@ func lireCarnet(r *http.Request, c *appli.Contexte) (jour, libelle, note string,
 		}
 		montant = v
 	}
-	if k := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("km"), " ", "")); k != "" {
-		v, err := strconv.ParseInt(k, 10, 64)
-		if err != nil || v < 0 || v > 5_000_000 {
-			return "", "", "", 0, 0, "Kilométrage invalide."
-		}
-		km = v
+	if km, ok = LireKm(r.PostFormValue("km")); !ok {
+		return "", "", "", 0, 0, "Kilométrage invalide."
 	}
 	return jour, libelle, note, montant, km, ""
+}
+
+// LireKm : un kilométrage écrit à la main (« 45 000 km » ; vide : 0).
+func LireKm(s string) (int64, bool) {
+	s = strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "", "km", "", "KM", "", "Km", "").Replace(strings.TrimSpace(s))
+	if s == "" {
+		return 0, true
+	}
+	km, err := strconv.ParseInt(s, 10, 64)
+	return km, err == nil && km >= 0 && km <= 5_000_000
 }
 
 // ecrireCarnet : la ligne du carnet et, si demandé (parent, budget activé,
@@ -530,6 +546,16 @@ func (s *Suivi) noterKm(ctx context.Context, c *appli.Contexte, o Objet, objet, 
 	if km > 0 && o.NoterKm != nil {
 		if err := o.NoterKm(ctx, c.Famille.ID, objet, km); err != nil {
 			s.a.Journal.Error("suivi : kilométrage non noté", "module", o.Module, "objet", objet, "erreur", err)
+		}
+	}
+}
+
+// corrigerKm : une ligne du carnet corrigée ou supprimée ne laisse pas au
+// compteur un kilométrage faux (« 850 000 » tapé au lieu de « 85 000 »).
+func (s *Suivi) corrigerKm(ctx context.Context, c *appli.Contexte, o Objet, objet, ancien int64) {
+	if ancien > 0 && o.CorrigerKm != nil {
+		if err := o.CorrigerKm(ctx, c.Famille.ID, objet, ancien); err != nil {
+			s.a.Journal.Error("suivi : compteur non corrigé", "module", o.Module, "objet", objet, "erreur", err)
 		}
 	}
 }
@@ -660,11 +686,14 @@ func (s *Suivi) faite(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	case e.RepetitionMois > 0:
 		s.noterKm(ctx, c, o, e.ObjetID, km)
 		s.publier(c, o)
-		s.a.Flash(w, fmt.Sprintf("Fait ✓ Prochaine fois : %s", appli.DateLongue(suivante)))
+		s.a.Flash(w, fmt.Sprintf("Fait ✓ Prochaine fois : %s", appli.Minuscule(appli.DateLongueAn(suivante, c.Maintenant()))))
 	default:
 		s.noterKm(ctx, c, o, e.ObjetID, km)
 		s.publier(c, o)
 		s.a.Flash(w, "Fait ✓")
+	}
+	if err == nil && x.budget && x.montant > 0 && !o.SansCarnet {
+		s.a.Publier(c, "budget", "")
 	}
 	s.a.Rediriger(w, r, o.URL(e.ObjetID))
 }
@@ -715,6 +744,10 @@ func (s *Suivi) supprimerCarnet(w http.ResponseWriter, r *http.Request, c *appli
 		s.a.Echec(w, r, http.StatusNotFound, "Ligne introuvable.")
 		return
 	}
+	if !peutSupprimer(r.Context(), c, o, l.ObjetID) {
+		s.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer cette ligne.")
+		return
+	}
 	// La dépense ajoutée au budget en même temps part avec elle, et ses photos.
 	pieces, err := s.a.Q.PiecesLigne(r.Context(), donnees.PiecesLigneParams{CarnetID: l.ID, FamilleID: c.Famille.ID})
 	if err != nil {
@@ -735,6 +768,7 @@ func (s *Suivi) supprimerCarnet(w http.ResponseWriter, r *http.Request, c *appli
 		return
 	}
 	s.effacerFichiers(pieces)
+	s.corrigerKm(r.Context(), c, o, l.ObjetID, l.Km)
 	s.publier(c, o)
 	if suit {
 		s.a.Publier(c, "budget", "")
@@ -773,7 +807,9 @@ func (s *Suivi) modifierCarnet(w http.ResponseWriter, r *http.Request, c *appli.
 	// Pas encore au budget et un coût ajouté : il y va si l'objet est réglé
 	// pour (véhicule « Compte commun » ou « Mon budget perso »).
 	persoAuto, auto := s.compteAuto(ctx, c, o, l.ObjetID)
-	auto = auto && !l.OperationID.Valid && x.montant > 0
+	// Un coût déjà là sans dépense liée : elle a été retirée du budget
+	// exprès, elle n'y revient pas en corrigeant une note.
+	auto = auto && !l.OperationID.Valid && l.Montant == 0 && x.montant > 0
 	err = s.a.Transaction(ctx, func(q *donnees.Queries) error {
 		if err := q.ModifierCarnet(ctx, donnees.ModifierCarnetParams{Jour: x.jour, Libelle: x.libelle, Montant: x.montant, Km: x.km,
 			Litres: x.litres, Carburant: x.carburant, Note: x.note, ID: l.ID, FamilleID: c.Famille.ID}); err != nil {
@@ -804,6 +840,9 @@ func (s *Suivi) modifierCarnet(w http.ResponseWriter, r *http.Request, c *appli.
 	if err != nil {
 		s.a.ErreurInterne(w, r, err)
 		return
+	}
+	if x.km != l.Km {
+		s.corrigerKm(ctx, c, o, l.ObjetID, l.Km)
 	}
 	s.noterKm(ctx, c, o, l.ObjetID, x.km)
 	s.publier(c, o)
@@ -871,6 +910,6 @@ func (s *Suivi) reporter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		return
 	}
 	s.publier(c, o)
-	s.a.Flash(w, "Reportée au "+appli.DateLongue(suivante))
+	s.a.Flash(w, "Reportée au "+appli.Minuscule(appli.DateLongueAn(suivante, c.Maintenant())))
 	s.a.Rediriger(w, r, o.URL(e.ObjetID))
 }

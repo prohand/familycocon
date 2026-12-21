@@ -57,7 +57,14 @@ func (x fuelioRetour) message() string {
 	}
 	t := "Fuelio : rien de nouveau"
 	if len(l) > 0 {
+		// Accord : « 1 plein repris », « 1 dépense reprise », « 2 dépenses reprises ».
 		t = "Fuelio : " + strings.Join(l, " et ") + " repris"
+		if x.pleins == 0 {
+			t += "e"
+			if x.depenses > 1 {
+				t += "s"
+			}
+		}
 	}
 	if x.deja > 0 {
 		t += fmt.Sprintf(" · %d déjà là", x.deja)

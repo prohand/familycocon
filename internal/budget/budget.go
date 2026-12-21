@@ -654,6 +654,34 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisie
 	return s, ""
 }
 
+// Ecriture : une opération écrite par un autre module (courses, épargne
+// d'un projet).
+type Ecriture struct {
+	Compte    int64  // 0 : compte commun ; sinon le budget perso du membre
+	Montant   int64  // centimes, positif
+	Categorie string // donne le sens (dépense ou revenu)
+	Libelle   string
+	Jour      string // AAAA-MM-JJ
+}
+
+// Ecrire : écrit l'opération, payée par le membre. cree faux : la même vient
+// d'être écrite (double envoi), rien n'est ajouté.
+func Ecrire(ctx context.Context, q *donnees.Queries, c *appli.Contexte, e Ecriture) (o donnees.Operation, cree bool, err error) {
+	cat, ok := CategorieFormulaire(e.Categorie)
+	if !ok {
+		return o, false, errors.New("budget : catégorie inconnue " + e.Categorie)
+	}
+	qui, maintenant := sql.NullInt64{Int64: c.Membre.ID, Valid: true}, time.Now().Unix()
+	deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens,
+		Montant: e.Montant, Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, CreePar: qui, CreeLe: maintenant - 10})
+	if err != nil || deja > 0 {
+		return o, false, err
+	}
+	o, err = q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens, Montant: e.Montant,
+		Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, MembreID: qui, CreePar: qui, CreeLe: maintenant})
+	return o, err == nil, err
+}
+
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	s, msg := m.lire(r, c, "")
 	if msg != "" {
@@ -677,10 +705,13 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		}
 		// Opération qui revient : la récurrence écrit elle-même les occurrences
 		// passées ou du jour ; les suivantes viendront à leur date.
-		if _, err := m.a.Q.CreerRecurrence(ctx, donnees.CreerRecurrenceParams{
-			FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
-			MembreID: s.membre, Frequence: s.frequence, Debut: s.jour, Fin: s.fin, CreePar: auteur, CreeLe: time.Now().Unix(),
-			AConfirmer: s.aConfirmer,
+		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			_, _, err := CreerUneFois(ctx, q, donnees.CreerRecurrenceParams{
+				FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
+				MembreID: s.membre, Frequence: s.frequence, Debut: s.jour, Fin: s.fin, CreePar: auteur, CreeLe: time.Now().Unix(),
+				AConfirmer: s.aConfirmer,
+			})
+			return err
 		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return

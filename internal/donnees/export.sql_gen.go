@@ -794,7 +794,7 @@ func (q *Queries) ExportOperations(ctx context.Context, arg ExportOperationsPara
 }
 
 const exportProduits = `-- name: ExportProduits :many
-SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le FROM produits JOIN listes ON listes.id = produits.liste_id WHERE listes.famille_id = ?
+SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le, produits.prix FROM produits JOIN listes ON listes.id = produits.liste_id WHERE listes.famille_id = ?
 `
 
 func (q *Queries) ExportProduits(ctx context.Context, familleID int64) ([]Produit, error) {
@@ -818,6 +818,7 @@ func (q *Queries) ExportProduits(ctx context.Context, familleID int64) ([]Produi
 			&i.PrisPar,
 			&i.CreeLe,
 			&i.PrisLe,
+			&i.Prix,
 		); err != nil {
 			return nil, err
 		}
@@ -833,7 +834,7 @@ func (q *Queries) ExportProduits(ctx context.Context, familleID int64) ([]Produi
 }
 
 const exportProduitsConnus = `-- name: ExportProduitsConnus :many
-SELECT famille_id, cle, nom, rayon, emoji, compte, vu_le FROM produits_connus WHERE famille_id = ?
+SELECT famille_id, cle, nom, rayon, emoji, compte, vu_le, prix FROM produits_connus WHERE famille_id = ?
 `
 
 func (q *Queries) ExportProduitsConnus(ctx context.Context, familleID int64) ([]ProduitsConnu, error) {
@@ -853,6 +854,7 @@ func (q *Queries) ExportProduitsConnus(ctx context.Context, familleID int64) ([]
 			&i.Emoji,
 			&i.Compte,
 			&i.VuLe,
+			&i.Prix,
 		); err != nil {
 			return nil, err
 		}
@@ -912,7 +914,7 @@ func (q *Queries) ExportProjetEtapes(ctx context.Context, arg ExportProjetEtapes
 }
 
 const exportProjets = `-- name: ExportProjets :many
-SELECT id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de FROM projets WHERE famille_id = ? AND perso_de IN (0, ?2)
+SELECT id, famille_id, nom, emoji, couleur, description, objectif, budget, termine_le, cree_le, perso_de, epargne FROM projets WHERE famille_id = ? AND perso_de IN (0, ?2)
 `
 
 type ExportProjetsParams struct {
@@ -941,6 +943,7 @@ func (q *Queries) ExportProjets(ctx context.Context, arg ExportProjetsParams) ([
 			&i.TermineLe,
 			&i.CreeLe,
 			&i.PersoDe,
+			&i.Epargne,
 		); err != nil {
 			return nil, err
 		}
@@ -956,7 +959,7 @@ func (q *Queries) ExportProjets(ctx context.Context, arg ExportProjetsParams) ([
 }
 
 const exportRecettes = `-- name: ExportRecettes :many
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation FROM recettes WHERE famille_id = ?
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo FROM recettes WHERE famille_id = ?
 `
 
 func (q *Queries) ExportRecettes(ctx context.Context, familleID int64) ([]Recette, error) {
@@ -976,6 +979,10 @@ func (q *Queries) ExportRecettes(ctx context.Context, familleID int64) ([]Recett
 			&i.Compte,
 			&i.VuLe,
 			&i.Preparation,
+			&i.Personnes,
+			&i.Minutes,
+			&i.Source,
+			&i.Photo,
 		); err != nil {
 			return nil, err
 		}
@@ -1078,7 +1085,7 @@ func (q *Queries) ExportRecurrences(ctx context.Context, arg ExportRecurrencesPa
 }
 
 const exportRepas = `-- name: ExportRepas :many
-SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes FROM repas WHERE famille_id = ?
+SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes, personnes FROM repas WHERE famille_id = ?
 `
 
 func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, error) {
@@ -1101,6 +1108,7 @@ func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, er
 			&i.CreePar,
 			&i.CreeLe,
 			&i.Envoyes,
+			&i.Personnes,
 		); err != nil {
 			return nil, err
 		}
@@ -1300,6 +1308,48 @@ func (q *Queries) ExportVehicules(ctx context.Context, familleID int64) ([]Vehic
 			&i.VenduLe,
 			&i.Budget,
 			&i.BudgetPersoDe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportVersements = `-- name: ExportVersements :many
+SELECT v.id, v.projet_id, v.famille_id, v.montant, v.jour, v.membre_id, v.operation_id, v.cree_le FROM projet_versements v JOIN projets p ON p.id = v.projet_id
+WHERE v.famille_id = ? AND p.perso_de IN (0, ?2)
+`
+
+type ExportVersementsParams struct {
+	FamilleID int64
+	Membre    int64
+}
+
+func (q *Queries) ExportVersements(ctx context.Context, arg ExportVersementsParams) ([]ProjetVersement, error) {
+	rows, err := q.db.QueryContext(ctx, exportVersements, arg.FamilleID, arg.Membre)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjetVersement{}
+	for rows.Next() {
+		var i ProjetVersement
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjetID,
+			&i.FamilleID,
+			&i.Montant,
+			&i.Jour,
+			&i.MembreID,
+			&i.OperationID,
+			&i.CreeLe,
 		); err != nil {
 			return nil, err
 		}

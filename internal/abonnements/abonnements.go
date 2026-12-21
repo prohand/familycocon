@@ -324,9 +324,9 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			return
 		}
 		err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
-			rec, err := q.CreerRecurrence(ctx, donnees.CreerRecurrenceParams{FamilleID: c.Famille.ID, PersoDe: perso, Sens: "depense", Montant: montant,
+			rec, cree, err := budget.CreerUneFois(ctx, q, donnees.CreerRecurrenceParams{FamilleID: c.Famille.ID, PersoDe: perso, Sens: "depense", Montant: montant,
 				Categorie: cat.Cle, Libelle: nom, MembreID: membre, Frequence: freq, Debut: prochain, CreePar: auteur, CreeLe: time.Now().Unix()})
-			if err != nil {
+			if err != nil || !cree { // !cree : double envoi, déjà écrit
 				return err
 			}
 			_, err = q.CreerAbonnement(ctx, donnees.CreerAbonnementParams{FamilleID: c.Famille.ID, RecurrenceID: rec.ID, Emoji: emoji,
@@ -337,6 +337,12 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		ab, rec, ok := m.abonnement(r, c)
 		if !ok {
 			m.a.Echec(w, r, http.StatusNotFound, "Abonnement introuvable.")
+			return
+		}
+		// Une date de fin est déjà prévue (« Jusqu'au », dans le budget) : une
+		// date plus tardive l'arrêterait sans le dire.
+		if rec.Fin != "" && prochain > rec.Fin {
+			m.a.Echec(w, r, http.StatusBadRequest, "Cet abonnement s'arrête le "+dateFin(rec.Fin)+" : le prochain prélèvement doit être avant.")
 			return
 		}
 		// Nouvelle date ou nouvelle fréquence : on repart de la date donnée
@@ -397,6 +403,15 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	m.a.Rediriger(w, r, "/abonnements")
 }
 
+// dateFin : « 2027-01-05 » → « 05/01/2027 ».
+func dateFin(j string) string {
+	t, err := time.Parse("2006-01-02", j)
+	if err != nil {
+		return j
+	}
+	return t.Format("02/01/2006")
+}
+
 // resilier : plus de prélèvement après aujourd'hui ; l'abonnement reste
 // dans la liste des résiliés (et ses dépenses passées dans le budget).
 func (m *Module) resilier(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -410,7 +425,7 @@ func (m *Module) resilier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if err := m.a.Q.ArreterRecurrence(ctx, donnees.ArreterRecurrenceParams{Fin: repetition.CleJour(c.Maintenant()), ID: rec.ID, FamilleID: c.Famille.ID}); err != nil {
+	if err := m.a.Q.ArreterRecurrence(ctx, donnees.ArreterRecurrenceParams{Fin: budget.FinArret(rec, c.Maintenant()), ID: rec.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

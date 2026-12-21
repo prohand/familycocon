@@ -14,14 +14,6 @@
   {{- end}}
 </nav>
 {{end}}
-<details class="nouvelle-liste">
-  <summary>＋ Nouvelle liste</summary>
-  <form class="ajout" method="post" action="/courses/listes">
-    {{template "jeton" $c.CSRF}}
-    <input name="nom" placeholder="Ex. : Anniversaire, Drive…" maxlength="40" required aria-label="Nom de la nouvelle liste">
-    <button class="bouton petit">Créer</button>
-  </form>
-</details>
 
 <form class="ajout" method="post" action="/courses/liste/{{.Liste.ID}}/produits"
       hx-post="/courses/liste/{{.Liste.ID}}/produits" hx-target="#liste-courses" hx-swap="outerHTML" data-vider>
@@ -46,6 +38,16 @@
 {{template "liste" $}}
 {{/* Imprimer : utile dans l'appli installée, où le téléphone n'a pas de menu « Imprimer ». */}}
 <p class="centre non-imprime"><button class="bouton discret" type="button" data-imprimer>🖨️ Imprimer la liste</button></p>
+
+{{/* En bas de page : en haut, ce champ se confondait avec « Ajouter un produit ». */}}
+<details class="nouvelle-liste">
+  <summary>＋ Nouvelle liste</summary>
+  <form class="ajout" method="post" action="/courses/listes">
+    {{template "jeton" $c.CSRF}}
+    <input name="nom" placeholder="Ex. : Anniversaire, Drive…" maxlength="40" required aria-label="Nom de la nouvelle liste">
+    <button class="bouton petit">Créer</button>
+  </form>
+</details>
 
 {{if $c.EstParent}}
 <details class="reglages-liste carte bloc">
@@ -97,6 +99,11 @@
   {{if .Total}}
   <p class="avancement">{{.Pris}} pris sur {{.Total}}</p>
   <progress class="progres" max="{{.Total}}" value="{{.Pris}}">{{.Pris}} / {{.Total}}</progress>
+  {{- if .Cout}}
+  <p class="total-courses">Total estimé <b>{{montant .Cout $c.Famille.Devise}}</b>
+    {{- if and .CoutPris (lt .CoutPris .Cout)}}, dont {{montant .CoutPris $c.Famille.Devise}} déjà pris{{end}}
+    {{- if .SansPrix}} <small>({{pluriel .SansPrix "produit" "produits"}} sans prix)</small>{{end}}</p>
+  {{- end}}
   {{- range .Rayons}}
   {{- /* Rayon fini (tout est pris) : replié, en bas, « ✓ Boulangerie 2/2 » ;
          ouvert quand même si un de ses produits est en modification. */}}
@@ -115,7 +122,7 @@
                  hx-trigger="change" hx-target="#liste-courses" hx-swap="outerHTML">
           <span class="coche"></span>
           <span class="p-emoji">{{.Emoji}}</span>
-          <span class="p-nom">{{.Nom}}{{if .Quantite}}<small>{{.Quantite}}</small>{{end}}</span>
+          <span class="p-nom">{{.Nom}}{{if or .Quantite .Cout}}<small>{{.Quantite}}{{if and .Quantite .Cout}} · {{end}}{{if .Cout}}{{montant .Cout $c.Famille.Devise}}{{end}}</small>{{end}}</span>
           {{with .Auteur}}<span class="avatar petit c{{.Couleur}}" title="Ajouté par {{.Nom}}">{{visage .}}</span>{{end}}
         </label>
         <button class="crayon" type="button" aria-label="Modifier {{.Nom}}"
@@ -127,9 +134,25 @@
   </details>
   {{- end}}
   {{if and $c.EstParent .Pris}}
+  {{if .VersBudget}}
+  <form class="edition-produit vers-budget" hx-post="/courses/liste/{{.Liste.ID}}/budget" hx-target="#liste-courses" hx-swap="outerHTML">
+    <div class="rangee">
+      <label class="champ etroit"><span>Ticket</span><input name="montant" inputmode="decimal" placeholder="0,00" value="{{if .CoutPris}}{{montantSaisie .CoutPris}}{{end}}" required autofocus></label>
+      <label class="champ"><span>Libellé</span><input name="libelle" value="{{.LibelleBudget}}" maxlength="80"></label>
+    </div>
+    <label class="interrupteur"><span class="nom">Retirer les produits pris de la liste</span><input type="checkbox" name="retirer" value="1" checked><span class="glissiere"></span></label>
+    <p class="aide">Dépense « Courses » du compte commun, à la date du jour.</p>
+    <div class="boutons">
+      <button class="bouton petit">Mettre au budget</button>
+      <button class="bouton petit secondaire" type="button" hx-get="/courses/liste/{{.Liste.ID}}/contenu" hx-target="#liste-courses" hx-swap="outerHTML">Annuler</button>
+    </div>
+  </form>
+  {{else}}
   <p class="centre">
+    {{if $c.Voit "budget"}}<button class="bouton petit secondaire" hx-get="/courses/liste/{{.Liste.ID}}/budget" hx-target="#liste-courses" hx-swap="outerHTML">💶 Mettre au budget</button>{{end}}
     <button class="bouton discret" hx-post="/courses/liste/{{.Liste.ID}}/vider" hx-target="#liste-courses" hx-swap="outerHTML">🧹 Retirer les produits pris</button>
   </p>
+  {{end}}
   {{end}}
   {{else}}
   <div class="carte vide"><span class="emoji">🧺</span>La liste est vide. Ajoutez le premier produit !</div>
@@ -144,6 +167,7 @@
   <div class="rangee">
     <label class="champ"><span>Produit</span><input name="nom" value="{{.P.Nom}}" maxlength="80" required></label>
     <label class="champ etroit"><span>Quantité</span><input name="quantite" value="{{.P.Quantite}}" maxlength="20"></label>
+    <label class="champ etroit"><span title="Prix d'un seul ; pour « 500 g » ou « 1 kg », prix du tout">Prix</span><input name="prix" inputmode="decimal" placeholder="0,00" value="{{if .P.Prix}}{{montantSaisie .P.Prix}}{{end}}" maxlength="12"></label>
   </div>
   <label class="champ"><span>Rayon</span>
     <select name="rayon">{{range .Rayons}}<option value="{{.Cle}}"{{if eq .Cle $.P.Rayon}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}</select></label>

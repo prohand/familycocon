@@ -2,7 +2,7 @@
 {{$c := .C}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/menus/recettes">‹ Recettes</a>
+  <a class="retour" href="/menus/recettes{{if not .Nouvelle}}/voir?cle={{.Recette.Cle}}{{end}}">‹ {{if .Nouvelle}}Recettes{{else}}Retour{{end}}</a>
   <h1>📖 {{if .Nouvelle}}Nouvelle recette{{else}}{{.Recette.Nom}}{{end}}</h1>
   {{if .Nouvelle}}<p>Retenue pour plus tard, sans prévoir de repas</p>{{end}}
 </section>
@@ -10,9 +10,13 @@
   {{template "jeton" $c.CSRF}}
   {{if not .Nouvelle}}<input type="hidden" name="cle" value="{{.Recette.Cle}}">{{end}}
   <label class="champ"><span>Nom</span><input name="nom" value="{{.Recette.Nom}}" maxlength="80" placeholder="Ex. : Gratin dauphinois" required{{if .Nouvelle}} autofocus{{end}}></label>
+  <div class="rangee">
+    <label class="champ"><span>Pour combien ? <small class="aide">(personnes)</small></span><input type="number" name="personnes" value="{{if .Recette.Personnes}}{{.Recette.Personnes}}{{end}}" min="1" max="50" inputmode="numeric"></label>
+    <label class="champ"><span>Temps total <small class="aide">(minutes)</small></span><input type="number" name="minutes" value="{{if .Recette.Minutes}}{{.Recette.Minutes}}{{end}}" min="1" max="10080" inputmode="numeric"></label>
+  </div>
   <label class="champ"><span>Ingrédients (un par ligne)</span>
     <textarea name="ingredients" rows="6" placeholder="1 kg de pommes de terre&#10;50 cl de crème&#10;Gruyère râpé">{{.Recette.Ingredients}}</textarea></label>
-  <label class="champ"><span>Préparation <small class="aide">(facultatif)</small></span><textarea name="preparation" rows="6" maxlength="5000" data-riche>{{.Recette.Preparation}}</textarea><template data-editeur-contenu>{{richeEdition .Recette.Preparation}}</template></label>
+  <label class="champ"><span>Préparation <small class="aide">(facultatif ; « 1. » en début de ligne : une étape)</small></span><textarea name="preparation" rows="6" maxlength="5000" data-riche>{{.Recette.Preparation}}</textarea><template data-editeur-contenu>{{richeEdition .Recette.Preparation}}</template></label>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
 {{end}}

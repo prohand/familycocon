@@ -40,7 +40,7 @@ func TestPeriode(t *testing.T) {
 		t.Errorf("avant 2026 : %s %s %q", f(a), f(b), nom)
 	}
 	d, fi, _, _ = periode("3m", "", "", auj, "")
-	if a, b, _, ok := avant("3m", d, fi); !ok || f(a) != "2026-06-01" || f(b) != "2026-08-31" {
+	if a, b, _, ok := avant("3m", d, fi); !ok || f(a) != "2026-06-01" || f(b) != "2026-08-23" {
 		t.Errorf("avant 3 mois : %s %s", f(a), f(b))
 	}
 	if _, _, _, ok := avant("tout", d, fi); ok {

@@ -318,6 +318,13 @@ func lire(r *http.Request) (saisie, string) {
 	switch s.format {
 	case "qr", "pdf417", "aztec", "datamatrix", "code39", "code93":
 		s.numero = strings.TrimSpace(r.PostFormValue("numero"))
+	case "code128":
+		// Code 128 : des chiffres en groupes sont recollés ; avec des
+		// lettres, les espaces font partie du code (carte scannée).
+		s.numero = strings.TrimSpace(r.PostFormValue("numero"))
+		if colle := strings.Join(strings.Fields(s.numero), ""); strings.Trim(colle, "0123456789") == "" {
+			s.numero = colle
+		}
 	default:
 		s.numero = strings.Join(strings.Fields(r.PostFormValue("numero")), "")
 	}

@@ -4,6 +4,7 @@ package agenda
 
 import (
 	"bufio"
+	"bytes"
 	"io"
 	"sort"
 	"strconv"
@@ -11,7 +12,6 @@ import (
 	"time"
 	"unicode"
 
-	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
 )
 
@@ -31,6 +31,7 @@ type evtExterne struct {
 	Repetition string // même codage que la colonne evenements.repetition
 	RepFin     string // « 2027-06-30 » ou ""
 	Exclus     []string
+	decalage   int    // jours entre la date écrite et celle de la famille (fuseaux)
 	annule     bool   // STATUS:CANCELLED
 	recurrence string // RECURRENCE-ID : jour de la fois remplacée
 	regle      bool   // une RRULE, même trop compliquée pour l'agenda
@@ -43,7 +44,14 @@ const (
 	icsTitreMax      = 200
 	icsLieuMax       = 200
 	icsNoteMax       = 2000
+	icsExclusMax     = 500   // fois annulées par événement
+	icsExclusTotal   = 10000 // et pour tout le fichier
 )
+
+// icsUtiles : les propriétés lues ; les autres ne sont pas gardées en mémoire.
+var icsUtiles = map[string]bool{"BEGIN": true, "END": true, "UID": true, "SUMMARY": true, "LOCATION": true,
+	"DESCRIPTION": true, "STATUS": true, "DTSTART": true, "DTEND": true, "DURATION": true, "RRULE": true,
+	"EXDATE": true, "RECURRENCE-ID": true}
 
 // ligneICS : une propriété (« DTSTART;TZID=Europe/Paris:20270105T083000 »).
 type ligneICS struct {
@@ -53,29 +61,31 @@ type ligneICS struct {
 }
 
 // lignesICS : déplie les lignes coupées (une ligne qui commence par une
-// espace continue la précédente) et découpe chaque propriété.
+// espace continue la précédente) et découpe chaque propriété. La suite d'une
+// ligne dépliée plus longue que icsMaxLigne est ignorée.
 func lignesICS(r io.Reader) ([]ligneICS, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 4096), icsMaxLigne)
-	var brutes []string
-	for sc.Scan() {
-		l := strings.TrimRight(sc.Text(), "\r")
-		if l != "" && (l[0] == ' ' || l[0] == '\t') && len(brutes) > 0 {
-			brutes[len(brutes)-1] += l[1:]
-			continue
-		}
-		brutes = append(brutes, l)
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
-	out := make([]ligneICS, 0, len(brutes))
-	for _, b := range brutes {
-		if l, ok := decouperICS(b); ok {
+	var out []ligneICS
+	var courante []byte // la ligne en cours, dépliée
+	ajouter := func() {
+		if l, ok := decouperICS(string(courante)); ok && icsUtiles[l.nom] {
 			out = append(out, l)
 		}
 	}
-	return out, nil
+	for sc.Scan() {
+		l := bytes.TrimRight(sc.Bytes(), "\r")
+		if len(l) > 0 && (l[0] == ' ' || l[0] == '\t') {
+			if len(courante)+len(l) <= icsMaxLigne {
+				courante = append(courante, l[1:]...)
+			}
+			continue
+		}
+		ajouter()
+		courante = append(courante[:0], l...)
+	}
+	ajouter()
+	return out, sc.Err()
 }
 
 // decouperICS : « NOM;P1=v;P2="v:x":valeur ». Les deux-points entre
@@ -95,9 +105,12 @@ func decouperICS(s string) (ligneICS, bool) {
 		return ligneICS{}, false
 	}
 	tete := strings.Split(s[:fin], ";")
-	l := ligneICS{nom: strings.ToUpper(tete[0]), valeur: s[fin+1:], params: map[string]string{}}
+	l := ligneICS{nom: strings.ToUpper(tete[0]), valeur: s[fin+1:]}
 	for _, p := range tete[1:] {
 		if k, v, ok := strings.Cut(p, "="); ok {
+			if l.params == nil {
+				l.params = map[string]string{}
+			}
 			l.params[strings.ToUpper(k)] = strings.Trim(v, `"`)
 		}
 	}
@@ -198,7 +211,11 @@ var joursICS = map[string]int{"MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA":
 // que l'agenda ne sait pas suivre exactement (BYSETPOS, toutes les heures,
 // certains mois seulement, « le 5e vendredi »…) rend "" : seule la
 // première fois est gardée (plutôt que des fois à de mauvaises dates).
-func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin string) {
+//
+// decalage : les jours de la règle sont ceux du fuseau du fichier. « Le lundi
+// à 20 h » à New York est le mardi à 2 h à Paris : decalage = 1.
+func regleICS(rrule string, debut time.Time, decalage int, lieu *time.Location) (rep, fin string) {
+	origine := debut.AddDate(0, 0, -decalage) // la date écrite dans le fichier
 	p := map[string]string{}
 	for _, x := range strings.Split(strings.ToUpper(rrule), ";") {
 		if k, v, ok := strings.Cut(x, "="); ok {
@@ -212,11 +229,11 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 	}
 	// Certains mois seulement (« de septembre à juin ») : l'agenda ne sait
 	// pas. Seul le mois de la première fois, pour une règle annuelle, passe.
-	if m := p["BYMONTH"]; m != "" && (p["FREQ"] != "YEARLY" || m != strconv.Itoa(int(debut.Month()))) {
+	if m := p["BYMONTH"]; m != "" && (p["FREQ"] != "YEARLY" || m != strconv.Itoa(int(origine.Month()))) {
 		return "", ""
 	}
 	// Le jour du mois : seulement celui de la première fois (« le 15 »).
-	if j := p["BYMONTHDAY"]; j != "" && (p["FREQ"] != "MONTHLY" && p["FREQ"] != "YEARLY" || j != strconv.Itoa(debut.Day())) {
+	if j := p["BYMONTHDAY"]; j != "" && (p["FREQ"] != "MONTHLY" && p["FREQ"] != "YEARLY" || j != strconv.Itoa(origine.Day())) {
 		return "", ""
 	}
 	intervalle := 1
@@ -246,7 +263,7 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 		if !ok {
 			return "", ""
 		}
-		jours = append(jours, n)
+		jours = append(jours, (n-1+decalage+7)%7+1)
 	}
 	sort.Ints(jours)
 	plusieurs := len(jours) > 1
@@ -263,11 +280,14 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 		rep = joursTexte(jours) // « le mardi » (la première fois peut être un autre jour)
 	case p["FREQ"] == "WEEKLY" && intervalle <= 2 && (len(jours) == 0 || jours[0] == jourDebut):
 		rep = map[int]string{1: "semaine", 2: "2semaines"}[intervalle]
-	case p["FREQ"] == "MONTHLY" && intervalle == 1 && aRang && jours[0] == jourDebut && rangICS(rang, debut):
+	case p["FREQ"] == "MONTHLY" && intervalle == 1 && aRang && decalage == 0 && jours[0] == jourDebut && rangICS(rang, debut):
 		rep = "mois-rang"
-	case p["FREQ"] == "MONTHLY" && len(jours) == 0:
+	// Le 29, le 30 et le 31 : la norme saute les mois trop courts, l'agenda
+	// prend leur dernier jour. Pas la même chose : pas de répétition. Pareil
+	// si le décalage fait changer de mois.
+	case p["FREQ"] == "MONTHLY" && len(jours) == 0 && debut.Day() <= 28 && origine.Day() <= 28 && debut.Month() == origine.Month():
 		rep = map[int]string{1: "mois", 2: "2mois", 3: "trimestre", 6: "semestre"}[intervalle]
-	case p["FREQ"] == "YEARLY" && intervalle == 1 && len(jours) == 0:
+	case p["FREQ"] == "YEARLY" && intervalle == 1 && len(jours) == 0 && !(debut.Month() == time.February && debut.Day() == 29):
 		rep = "an"
 	}
 	if rep == "" {
@@ -294,11 +314,7 @@ func regleICS(rrule string, debut time.Time, lieu *time.Location) (rep, fin stri
 		}
 		// La dernière fois, comptée avec les règles de l'agenda (les jours
 		// cochés, le 2e mardi de chaque mois…).
-		d, ok := niemeFois(rep, debut, min(n, 5000), lieu)
-		if !ok {
-			return "", ""
-		}
-		fin = repetition.CleJour(d)
+		fin = repetition.CleJour(niemeFois(rep, debut, min(n, 5000), lieu))
 	}
 	return rep, fin
 }
@@ -318,27 +334,44 @@ func rangICS(n int, debut time.Time) bool {
 }
 
 // niemeFois : le début de la n-ième fois (la première : debut) d'une
-// répétition de l'agenda.
-func niemeFois(rep string, debut time.Time, n int, lieu *time.Location) (time.Time, bool) {
-	e := donnees.Evenement{Debut: debut.Unix(), Fin: debut.Unix() + 60, Repetition: rep}
-	de, vu := debut, 0
-	for tour := 0; tour < 100; tour++ {
-		l := deplier(e, lieu, de, de.AddDate(3, 0, 0))
-		avance := false
-		for _, f := range l {
-			if f[0].Before(de) {
-				continue // déjà comptée
+// répétition de l'agenda. Calculé directement (sans les dérouler une à une) :
+// un fichier peut en contenir des milliers.
+func niemeFois(rep string, debut time.Time, n int, lieu *time.Location) time.Time {
+	k := n - 1
+	r := lireRegle(rep)
+	switch r.Type {
+	case "jour":
+		return debut.AddDate(0, 0, k)
+	case "semaine":
+		return debut.AddDate(0, 0, 7*k)
+	case "2semaines":
+		return debut.AddDate(0, 0, 14*k)
+	case "jours":
+		parSemaine := 0
+		for _, coche := range r.Jours {
+			if coche {
+				parSemaine++
 			}
-			if vu++; vu == n {
-				return f[0], true
+		}
+		if parSemaine == 0 {
+			return debut
+		}
+		// Les semaines entières d'un coup, puis les jours restants.
+		d, reste := debut.AddDate(0, 0, 7*(k/parSemaine)), k%parSemaine
+		for ; ; d = d.AddDate(0, 0, 1) {
+			if r.Jours[repetition.NumeroJour(d)] {
+				if reste == 0 {
+					return d
+				}
+				reste--
 			}
-			de, avance = f[0].Add(time.Second), true
 		}
-		if !avance {
-			return time.Time{}, false
-		}
+	case "mois-rang":
+		return rangDecale(debut, k, lieu)
+	case "":
+		return debut
 	}
-	return time.Time{}, false
+	return moisDecale(debut, k*moisEntre(r.Type), lieu)
 }
 
 // joursTexte : « jours:1,3 ».
@@ -362,6 +395,7 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 	var e *evtExterne
 	var rrule string
 	var dtend, duree *ligneICS
+	exclus := 0     // fois annulées lues dans tout le fichier
 	profondeur := 0 // composant dans le VEVENT (VALARM) : ignoré
 	for i := range lignes {
 		l := lignes[i]
@@ -400,6 +434,12 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 		case "DTSTART":
 			if t, j, ok := dateICS(l, lieu); ok {
 				e.Debut, e.Journee = t, j
+				e.decalage = 0
+				if v := strings.TrimSpace(l.valeur); len(v) >= 8 {
+					if ecrit, err := time.Parse("20060102", v[:8]); err == nil {
+						e.decalage = int(numeroJour(t) - numeroJour(ecrit))
+					}
+				}
 			}
 		case "DTEND":
 			dtend = &lignes[i]
@@ -411,8 +451,12 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 			for _, v := range strings.Split(l.valeur, ",") {
 				x := l
 				x.valeur = v
+				if len(e.Exclus) >= icsExclusMax || exclus >= icsExclusTotal {
+					break
+				}
 				if t, _, ok := dateICS(x, lieu); ok {
 					e.Exclus = append(e.Exclus, repetition.CleJour(t))
+					exclus++
 				}
 			}
 		case "RECURRENCE-ID":
@@ -500,7 +544,7 @@ func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Lo
 	}
 	if rrule != "" && e.recurrence == "" {
 		e.regle = true
-		e.Repetition, e.RepFin = regleICS(rrule, e.Debut, lieu)
+		e.Repetition, e.RepFin = regleICS(rrule, e.Debut, e.decalage, lieu)
 		// Une fois plus longue que l'écart entre deux fois : on ne garde
 		// que la première (l'agenda refuse aussi ces répétitions).
 		if e.Repetition != "" && e.Fin.Sub(e.Debut) > dureeMax(lireRegle(e.Repetition).Type)+time.Hour {

@@ -64,7 +64,7 @@
 <div class="boutons">
   <a class="bouton" href="{{.Modifier}}">✏️ Modifier</a>
   {{if $c.EstParent}}
-  <form method="post" action="{{.Supprimer}}" hx-confirm="Supprimer {{.Nom}} et tout son historique ?">
+  <form method="post" action="{{.Supprimer}}" hx-confirm="Supprimer {{.Nom}} et tout son historique ?{{if .Corbeille}} Tout reste 30 jours dans la corbeille.{{end}}{{if and ($c.Actif "budget") .Suivi (not .Suivi.SansCarnet)}} Ses dépenses déjà au budget y restent.{{end}}">
     {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
   </form>
   {{end}}

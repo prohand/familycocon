@@ -44,6 +44,7 @@ const (
 	piecesMax     = 50
 	partiesMax    = 500       // parties parcourues : au-delà, le reste est ignoré
 	entetesMax    = 256 << 10 // octets d'en-têtes du message
+	enteteMax     = 16 << 10  // octets d'un en-tête analysé (type, nom…), ou d'une balise <img>
 	imageMin      = 16        // pixels : plus petit, une image est un « espaceur » ou un mouchard
 	distantesMax  = 40        // images d'Internet repérées dans le texte
 	adresseMax    = 2048      // longueur d'une adresse d'image d'Internet
@@ -214,6 +215,11 @@ var ErrEntetes = errors.New("en-têtes du message trop longs")
 // fichier de 10 Mo fait d'en-têtes prenait plus de 130 Mo (conteneur tué).
 func lireEntetes(r io.Reader) (*mail.Message, error) {
 	br := bufio.NewReaderSize(r, entetesMax)
+	// Marque de début de texte (BOM) : retirée, sinon le premier en-tête
+	// serait perdu.
+	if b, _ := br.Peek(3); string(b) == "\xef\xbb\xbf" {
+		_, _ = br.Discard(3)
+	}
 	debut, _ := br.Peek(entetesMax)
 	// La ligne vide qui sépare les en-têtes du texte doit être dans les
 	// 256 premiers Kio.
@@ -256,17 +262,19 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 		l.fini = true
 		return
 	}
+	// En-tête de partie trop long (fichier piégé) : comme s'il n'y était
+	// pas. L'analyser prenait plus de 500 Mo de mémoire (conteneur tué).
 	get := func(k string) string {
-		if v := h[k]; len(v) > 0 {
+		if v := h[k]; len(v) > 0 && len(v[0]) <= enteteMax {
 			return v[0]
 		}
 		return ""
 	}
-	typ, params, err := mime.ParseMediaType(get("Content-Type"))
-	if err != nil || typ == "" {
+	typ, params := typeMedia(get("Content-Type"))
+	if typ == "" {
 		typ, params = "text/plain", map[string]string{}
 	}
-	disposition, dparams, _ := mime.ParseMediaType(get("Content-Disposition"))
+	disposition, dparams := typeMedia(get("Content-Disposition"))
 	nom := dparams["filename"]
 	if nom == "" {
 		nom = params["name"]
@@ -334,6 +342,37 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 	if l.piece(p, decodeur(get("Content-Transfer-Encoding"), corps)) {
 		l.fini = true
 	}
+}
+
+// typeMedia : le type et ses réglages (« text/plain; charset=utf-8 »).
+// Beaucoup de messages oublient les guillemets (« name=Mon billet.pdf ») :
+// Go rend alors le type sans aucun réglage ; ils sont relus ici, morceau
+// par morceau (sinon la pièce jointe perdait son nom, ou disparaissait).
+func typeMedia(v string) (string, map[string]string) {
+	typ, params, err := mime.ParseMediaType(v)
+	if err == nil {
+		return typ, params
+	}
+	if !errors.Is(err, mime.ErrInvalidMediaParameter) {
+		return "", map[string]string{}
+	}
+	params = map[string]string{}
+	guillemets := false
+	morceaux := strings.FieldsFunc(v, func(r rune) bool {
+		if r == '"' {
+			guillemets = !guillemets
+		}
+		return r == ';' && !guillemets
+	})
+	for i, m := range morceaux {
+		cle, val, ok := strings.Cut(m, "=")
+		cle = strings.ToLower(strings.TrimSpace(cle))
+		if i == 0 || !ok || params[cle] != "" {
+			continue
+		}
+		params[cle] = strings.Trim(strings.TrimSpace(val), `"`)
+	}
+	return typ, params
 }
 
 // decodeur : base64 ou quoted-printable ; le reste est lu tel quel.
@@ -505,6 +544,9 @@ func texteSeul(m []Morceau) string {
 // montrer à la demande. Ignorée : autre adresse (cid:, data:…), image
 // cachée, ou de moins de 16 pixels (mouchard, petite icône).
 func imageDistante(balise string) (Morceau, bool) {
+	if len(balise) > enteteMax { // balise piégée : des millions d'attributs
+		return Morceau{}, false
+	}
 	at := map[string]string{}
 	for _, a := range reAttribut.FindAllStringSubmatch(balise, -1) {
 		k := strings.ToLower(a[1])

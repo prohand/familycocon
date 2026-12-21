@@ -17,6 +17,7 @@ package contacts
 import (
 	"html/template"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"familycocon/internal/appli"
@@ -77,6 +78,22 @@ func Brancher(a *appli.App) {
 	a.Route("POST /contacts/{id}/supprimer", "", appli.Parent, m.supprimer)
 	a.Route("POST /contacts/{id}/fusionner", "", appli.Parent, m.fusionner)
 
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: modContacts, Emoji: "👤", Nom: "Contact", Module: modContacts, Table: "contacts", Max: ContactsMax,
+		Parties: []appli.PartieCorbeille{
+			{Table: "evenements_contacts", Colonne: "contact_id", De: "contacts"},
+			// Suivi des interventions d'un prestataire.
+			{Table: "echeances", Colonne: "objet_id", De: "contacts", Module: modPrestataires},
+			{Table: "carnet", Colonne: "objet_id", De: "contacts", Module: modPrestataires},
+			{Table: "pieces", Colonne: "carnet_id", De: "carnet"},
+			{Table: "pieces_jointes", Colonne: "objet_id", De: "carnet", Module: "carnet"},
+		},
+		Citations: []appli.CitationCorbeille{
+			{Table: "vehicules", Colonne: "garage_id"}, {Table: "vehicules", Colonne: "assureur_id"},
+			{Table: "animaux", Colonne: "veterinaire_id"}, {Table: "garanties", Colonne: "magasin_id"},
+		},
+		Voir: actif,
+		URL:  func(id int64) string { return "/contacts/" + strconv.FormatInt(id, 10) }})
+
 	a.AjouterResume(modContacts, m.resumeContacts)
 	a.AjouterResume(modAdresses, m.resumeAdresses)
 	a.AjouterResume(modAnniv, m.resumeAnniv)
@@ -102,7 +119,11 @@ func carnetActif(c *appli.Contexte) bool {
 }
 
 // LienTel : « 06 12 34 56 78 » → « 0612345678 » (chiffres et + au début).
+// « +33 (0)6 12… » : le (0) ne se compose pas depuis un numéro international.
 func LienTel(t string) string {
+	if s := strings.Join(strings.Fields(t), ""); strings.HasPrefix(s, "+") || strings.HasPrefix(s, "(+") || strings.HasPrefix(s, "00") {
+		t = strings.Replace(s, "(0)", "", 1)
+	}
 	var b []rune
 	for _, r := range t {
 		if (r >= '0' && r <= '9') || (r == '+' && len(b) == 0) {

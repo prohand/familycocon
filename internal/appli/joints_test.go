@@ -52,7 +52,9 @@ func TestEffacerProvisoires(t *testing.T) {
 	a := nouvelleAppTest(t, map[string]string{"FC_URL_PUBLIQUE": "http://localhost:8080"})
 	dossier := filepath.Join(a.DossierPieces(), "1")
 	_ = os.MkdirAll(dossier, 0o750)
-	provisoires := []string{filepath.Join(a.Config.Donnees, "fuelio-123.tmp"), filepath.Join(dossier, "abc.pdf.tmp")}
+	essai := filepath.Join(a.Config.Donnees, "sauvegardes", "essai", "ici")
+	_ = os.MkdirAll(essai, 0o700)
+	provisoires := []string{filepath.Join(a.Config.Donnees, "fuelio-123.tmp"), filepath.Join(dossier, "abc.pdf.tmp"), filepath.Join(essai, "familycocon.db")}
 	gardes := []string{filepath.Join(dossier, "abc.pdf"), filepath.Join(a.Config.Donnees, "familycocon.db")}
 	for _, f := range append(provisoires, gardes[0]) {
 		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {

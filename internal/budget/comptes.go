@@ -167,9 +167,12 @@ func (m *Module) virer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			m.a.Echec(w, r, http.StatusBadRequest, msg)
 			return
 		}
-		if _, err := m.a.Q.CreerRecurrence(ctx, donnees.CreerRecurrenceParams{FamilleID: c.Famille.ID, PersoDe: c.Membre.ID, Virement: 1,
-			Sens: "depense", Montant: montant, Categorie: "virement", Libelle: libelle, MembreID: auteur, Frequence: f, Debut: jour,
-			CreePar: auteur, CreeLe: time.Now().Unix()}); err != nil {
+		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			_, _, err := CreerUneFois(ctx, q, donnees.CreerRecurrenceParams{FamilleID: c.Famille.ID, PersoDe: c.Membre.ID, Virement: 1,
+				Sens: "depense", Montant: montant, Categorie: "virement", Libelle: libelle, MembreID: auteur, Frequence: f, Debut: jour,
+				CreePar: auteur, CreeLe: time.Now().Unix()})
+			return err
+		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
@@ -178,6 +181,13 @@ func (m *Module) virer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			return
 		}
 	} else if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Double envoi (double clic, réseau lent) : le même virement, écrit
+		// par la même personne dans les 10 dernières secondes, n'est pas répété.
+		deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, PersoDe: c.Membre.ID,
+			Sens: "depense", Montant: montant, Categorie: "virement", Libelle: libelle, Jour: jour, CreePar: auteur, CreeLe: time.Now().Unix() - 10})
+		if err != nil || deja > 0 {
+			return err
+		}
 		return ecrireVirement(ctx, q, c.Famille.ID, c.Membre.ID, c.Membre.Nom, montant, jour, libelle, sql.NullInt64{}, auteur)
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)

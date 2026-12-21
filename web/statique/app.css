@@ -94,10 +94,13 @@
 /* ---------- Variables : mode sombre ----------
    Automatique (réglage du téléphone), sauf si le membre a choisi « Clair »
    ou « Sombre » dans Moi (attribut data-theme posé par le serveur). Chaque
-   règle sombre existe donc deux fois : dans la requête média, et forcée. */
+   règle sombre existe donc deux fois : dans la requête média, et forcée.
+   À l'écran seulement : sur le papier, toujours les couleurs claires. */
 :root[data-theme="clair"] { color-scheme: light; }
-:root[data-theme="sombre"] { color-scheme: dark; }
-@media (prefers-color-scheme: dark) {
+@media screen {
+  :root[data-theme="sombre"] { color-scheme: dark; }
+}
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) {
     --icone-trait: #D9DEE7;
     --corail: #F0826A;
@@ -141,7 +144,8 @@
     --ombre-forte: 0 6px 14px rgba(0, 0, 0, .35), 0 18px 40px rgba(0, 0, 0, .35);
   }
 }
-:root[data-theme="sombre"] {
+@media screen {
+  :root[data-theme="sombre"] {
     --icone-trait: #D9DEE7;
     --corail: #F0826A;
     --corail-fonce: #E8735A;
@@ -183,6 +187,7 @@
     --ombre: 0 2px 6px rgba(0, 0, 0, .25), 0 8px 24px rgba(0, 0, 0, .25);
     --ombre-forte: 0 6px 14px rgba(0, 0, 0, .35), 0 18px 40px rgba(0, 0, 0, .35);
   }
+}
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -192,11 +197,14 @@
 :focus-visible { outline: 3px solid var(--corail); outline-offset: 2px; }
 
 html { -webkit-text-size-adjust: 100%; }
+/* Taille du texte choisie dans Moi : toutes les tailles sont en rem. */
+html[data-texte="grand"] { font-size: 112.5%; }
+html[data-texte="tres-grand"] { font-size: 128%; }
 
 body {
   margin: 0;
   font-family: var(--police);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.45;
   color: var(--texte);
   background: var(--fond);
@@ -429,7 +437,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .ligne + .ligne { border-top: 1px solid var(--bordure); }
 .ligne .heure { font-weight: 800; font-size: var(--t-petit); color: var(--texte-doux); width: 46px; flex: none; }
-.ligne .quoi { font-weight: 700; flex: 1; min-width: 0; }
+.ligne .quoi { font-weight: 700; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ligne .quoi small { display: block; font-weight: 600; color: var(--texte-doux); }
 
 /* Pastille d'événement colorée par personne */
@@ -632,9 +640,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .produit input:checked + .coche::after { transform: rotate(45deg) scale(1); }
 .produit input:focus-visible + .coche { outline: 3px solid var(--corail); outline-offset: 2px; }
 
-.p-emoji { font-size: var(--t-gros-titre); width: 32px; text-align: center; flex: none; }
+.p-emoji { font-size: var(--t-gros-titre); width: 2rem; text-align: center; flex: none; }
 .p-nom { flex: 1; min-width: 0; font-weight: 700; transition: opacity .2s; }
 .p-nom small { display: block; font-weight: 600; font-size: var(--t-tres-petit); color: var(--texte-doux); }
+
+.total-courses { margin: 8px 0 0; font-weight: 700; }
+.total-courses small { font-weight: 600; color: var(--texte-doux); }
 
 /* Produit pris : barré et estompé */
 .produit:has(input:checked) .p-nom { opacity: .45; text-decoration: line-through; text-decoration-thickness: 2px; }
@@ -899,6 +910,19 @@ details.membre .reglages-membre { padding: 0 0 14px 46px; }
   background: var(--fond);
   color: var(--texte-doux);
 }
+/* Agenda : jour férié et vacances scolaires, à côté de la date. */
+.etiquette.ferie { background: var(--corail-doux); color: var(--corail-texte); }
+.etiquette.vacances { background: var(--menus); color: var(--menus-t); }
+.jour-entete h3 .etiquette { display: inline-block; }
+@media (min-width: 1000px) {
+  .jour-semaine .jour-entete { align-items: flex-start; }
+  .jour-semaine .jour-entete .etiquette.vacances { border-radius: 8px; padding: 2px 6px; font-size: .7rem; line-height: 1.3; }
+  .jour-semaine .jour-entete h3 { min-width: 0; }
+}
+.case.vacances { background: color-mix(in srgb, var(--menus) 45%, transparent); }
+.case.vacances.choisie { background: var(--agenda); }
+.case.ferie .num { color: var(--corail-texte); text-decoration: underline; text-underline-offset: 3px; }
+.case.ferie.aujourdhui .num { color: var(--carte); }
 
 /* Lien d'invitation à copier */
 .lien-copie { display: flex; gap: 8px; margin-top: 10px; }
@@ -996,6 +1020,7 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
 
 /* ---------- Courses ---------- */
 .avancement { margin: 4px 0 0; color: var(--texte-doux); font-weight: 700; }
+.nouvelle-liste { text-align: center; margin: 4px 0 14px; }
 .nouvelle-liste > summary {
   list-style: none;
   cursor: pointer;
@@ -1097,7 +1122,8 @@ button.coche:hover { border-color: var(--taches-t); }
   font-size: var(--t-gros-titre); font-weight: 800; color: var(--agenda-t);
 }
 .centre-petit { text-align: center; margin: 4px 0 8px; }
-.semaine { display: grid; gap: 12px; }
+/* minmax(0, …) : un titre long ne pousse pas la carte hors de l'écran. */
+.semaine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* Jour sans rien : une ligne fine. */
 .jour-semaine.vide { padding: 8px 18px; }
 .jour-semaine.vide h3 { font-size: var(--t-moyen); color: var(--texte-doux); }
@@ -1124,7 +1150,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .jour-entete { display: flex; align-items: center; justify-content: space-between; }
 .jour-entete h3 { font-size: var(--t-normal); }
 .ajout-jour {
-  width: 32px; height: 32px; border-radius: 50%;
+  width: 32px; height: 32px; border-radius: 50%; flex: none;
   display: grid; place-items: center;
   background: var(--agenda); color: var(--agenda-t); font-weight: 800;
   /* Bord visible aussi en sombre (le fond seul se confondait avec la carte). */
@@ -1137,6 +1163,14 @@ button.coche:hover { border-color: var(--taches-t); }
 .ligne.evt .heure small { display: block; font-weight: 600; font-size: var(--t-mini); }
 .ligne.evt:hover .quoi { color: var(--agenda-t); }
 .pastilles { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 45%; }
+/* Téléphone et tablette : sans place à droite du titre, les prénoms passent
+   dessous (au lieu de couper les mots du titre). À partir de 1000 px, la
+   semaine est en colonnes (plus haut). */
+@media (max-width: 999px) {
+  .ligne.evt { flex-wrap: wrap; row-gap: 4px; }
+  .ligne.evt .quoi { flex: 1 1 9.5em; }
+  .ligne.evt .pastilles, .tableau-ligne .pastilles { max-width: 100%; margin-left: auto; }
+}
 
 .calendrier {
   display: grid;
@@ -1206,7 +1240,8 @@ button.coche:hover { border-color: var(--taches-t); }
 .creneau .vide-plat { color: var(--menus-t); font-weight: 700; }
 .creneau.rempli .plat:hover { color: var(--menus-t); }
 /* Menus : boutons du haut sur plusieurs lignes au besoin (320 px). */
-.actions-menus { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 0; }
+.actions-menus { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 12px; }
+.envoi-semaine { margin: 18px 0 8px; text-align: center; }
 .actions-menus .bouton { padding: 9px 14px; font-size: var(--t-moyen); max-width: 100%; }
 /* Jours déjà passés de la semaine en cours : repliés sur téléphone. */
 .jours-passes { margin: 0 0 12px; }
@@ -1229,6 +1264,15 @@ button.coche:hover { border-color: var(--taches-t); }
 }
 /* Recettes */
 .entete-recettes { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.vignette-recette { width: 52px; height: 52px; flex: none; border-radius: 12px; object-fit: cover; background: var(--fond); display: grid; place-items: center; font-size: var(--t-grand); }
+.photo-recette { margin: 0; }
+.photo-recette img { display: block; width: 100%; max-width: 640px; max-height: 340px; object-fit: cover; border-radius: var(--rayon); }
+.recette .section-titre { margin: 0 0 10px; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pour-combien { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.section-titre .pour-combien .bouton { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; font-size: var(--t-grand); color: var(--texte); }
+.importer-recette > summary { cursor: pointer; font-weight: 800; }
+.importer-recette form { margin-top: 12px; }
+.preparation-recette li { margin-bottom: 8px; }
 .recette > summary small { display: block; }
 .recette .ingredients-recette { margin: 10px 0 0; padding-left: 20px; }
 .recette .preparation { margin-top: 12px; }
@@ -1236,7 +1280,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .prevoir { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--bordure); }
 .prevoir .champ { margin: 0; flex: 1 1 130px; min-width: 0; }
 .prevoir .champ input, .prevoir .champ select { width: 100%; }
-.mini {
+.mini:not(.avatar) {
   border: 0; cursor: pointer; border-radius: 999px; padding: 6px 10px;
   background: var(--courses); color: var(--courses-t); font-weight: 800; font-size: var(--t-tres-petit);
 }
@@ -1297,6 +1341,8 @@ details.attente + details.attente { border-top: 1px solid var(--bordure); }
 .mois-prevu.en-cours { background: color-mix(in srgb, var(--budget) 55%, transparent); }
 .nom-mois { font-weight: 800; min-width: 0; }
 .nom-mois small, .reste-mois small { display: block; font-weight: 600; font-size: var(--t-mini); color: var(--texte-doux); }
+/* Toujours la dernière colonne, même sans barre (mois sans opération). */
+.reste-mois { grid-column: 3; }
 .barre-prevu { width: 100%; height: 10px; }
 .barre-prevu .fond-reste { fill: color-mix(in srgb, var(--budget-t) 35%, var(--carte)); }
 .barre-prevu .prelev { fill: var(--corail); }
@@ -1410,18 +1456,20 @@ progress.progres.enfants::-moz-progress-bar { background: linear-gradient(90deg,
 .mission.cat-devoirs { --fond-m: #D6E4FF; }
 .mission.cat-routine { --fond-m: #FFE0EC; }
 .mission.cat-autre { --fond-m: #FFF0C2; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) .mission { --fond-m: #3A3218; }
   :root:not([data-theme="clair"]) .mission.cat-menage { --fond-m: #1D3A2E; }
   :root:not([data-theme="clair"]) .mission.cat-devoirs { --fond-m: #1F2B47; }
   :root:not([data-theme="clair"]) .mission.cat-routine { --fond-m: #43222F; }
   :root:not([data-theme="clair"]) .mission.cat-autre { --fond-m: #3B3319; }
 }
-:root[data-theme="sombre"] .mission { --fond-m: #3A3218; }
-:root[data-theme="sombre"] .mission.cat-menage { --fond-m: #1D3A2E; }
-:root[data-theme="sombre"] .mission.cat-devoirs { --fond-m: #1F2B47; }
-:root[data-theme="sombre"] .mission.cat-routine { --fond-m: #43222F; }
-:root[data-theme="sombre"] .mission.cat-autre { --fond-m: #3B3319; }
+@media screen {
+  :root[data-theme="sombre"] .mission { --fond-m: #3A3218; }
+  :root[data-theme="sombre"] .mission.cat-menage { --fond-m: #1D3A2E; }
+  :root[data-theme="sombre"] .mission.cat-devoirs { --fond-m: #1F2B47; }
+  :root[data-theme="sombre"] .mission.cat-routine { --fond-m: #43222F; }
+  :root[data-theme="sombre"] .mission.cat-autre { --fond-m: #3B3319; }
+}
 .mission-emoji { font-size: 2.8rem; line-height: 1.1; }
 .mission h3 { font-size: var(--t-normal); }
 .mission-etoiles { margin: 0; font-size: var(--t-moyen); letter-spacing: 1px; }
@@ -1429,10 +1477,12 @@ progress.progres.enfants::-moz-progress-bar { background: linear-gradient(90deg,
 .mission .crayon { position: absolute; top: 6px; right: 6px; }
 .mission.attente { opacity: .85; }
 .mission.validee { background: linear-gradient(160deg, #FFE27A, #FFB86B); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) .mission.validee { background: linear-gradient(160deg, #6B5410, #7A4A14); }
 }
-:root[data-theme="sombre"] .mission.validee { background: linear-gradient(160deg, #6B5410, #7A4A14); }
+@media screen {
+  :root[data-theme="sombre"] .mission.validee { background: linear-gradient(160deg, #6B5410, #7A4A14); }
+}
 .mission.refusee { outline: 3px dashed var(--enfants-t); }
 /* Mission pas faite : étoiles retirées par un parent */
 .mission.pasfaite { opacity: .7; }
@@ -1520,7 +1570,7 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 /* ---------- Notes ---------- */
 .n1 { --fond-n: #FFF1B8; } .n2 { --fond-n: #FFDCD2; } .n3 { --fond-n: #D3F1E1; }
 .n4 { --fond-n: #D7E6FB; } .n5 { --fond-n: #E6DEFA; } .n6 { --fond-n: #FFFFFF; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) .n1 { --fond-n: #3A3215; }
   :root:not([data-theme="clair"]) .n2 { --fond-n: #43271F; }
   :root:not([data-theme="clair"]) .n3 { --fond-n: #1E3A2D; }
@@ -1528,12 +1578,14 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
   :root:not([data-theme="clair"]) .n5 { --fond-n: #2C2546; }
   :root:not([data-theme="clair"]) .n6 { --fond-n: #24201E; }
 }
-:root[data-theme="sombre"] .n1 { --fond-n: #3A3215; }
-:root[data-theme="sombre"] .n2 { --fond-n: #43271F; }
-:root[data-theme="sombre"] .n3 { --fond-n: #1E3A2D; }
-:root[data-theme="sombre"] .n4 { --fond-n: #1D2C44; }
-:root[data-theme="sombre"] .n5 { --fond-n: #2C2546; }
-:root[data-theme="sombre"] .n6 { --fond-n: #24201E; }
+@media screen {
+  :root[data-theme="sombre"] .n1 { --fond-n: #3A3215; }
+  :root[data-theme="sombre"] .n2 { --fond-n: #43271F; }
+  :root[data-theme="sombre"] .n3 { --fond-n: #1E3A2D; }
+  :root[data-theme="sombre"] .n4 { --fond-n: #1D2C44; }
+  :root[data-theme="sombre"] .n5 { --fond-n: #2C2546; }
+  :root[data-theme="sombre"] .n6 { --fond-n: #24201E; }
+}
 .recherche input { padding: 10px 14px; }
 .sous-titre { font-size: var(--t-normal); color: var(--texte-doux); margin: 18px 0 10px; }
 .mur-notes { columns: 2 160px; column-gap: 12px; }
@@ -1576,7 +1628,9 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
    fichier ne dépasse pas du cadre. */
 .barre-actions .recherche input { min-width: 0; width: 100%; }
 .barre-actions > .bouton { flex-shrink: 0; white-space: nowrap; }
-input[type=file] { max-width: 100%; min-width: 0; }
+input[type=file] { max-width: 100%; min-width: 0; font: inherit; font-size: var(--t-petit); }
+input[type=file]::file-selector-button { font: inherit; font-weight: 800; cursor: pointer; margin-right: 10px; padding: 7px 14px;
+  border: 1.5px solid var(--bordure-forte); border-radius: 999px; background: var(--carte); color: var(--texte); }
 .interrupteur.etroit { flex: 0 1 auto; padding: 6px 0; }
 
 
@@ -1591,9 +1645,10 @@ input[type=file] { max-width: 100%; min-width: 0; }
 }
 .carte-fidelite:hover { transform: translateY(-2px); }
 /* Aux couleurs de l'enseigne (--c, --c2, --t : /fidelite/enseignes.css) :
-   sa couleur, et une bande en biais de sa seconde couleur. */
+   sa couleur, et une bande en biais de sa seconde couleur, dans le coin en
+   haut à droite : elle passait sur le prénom et le numéro (blanc sur blanc). */
 .carte-fidelite.marque { color: var(--t, #fff);
-  background: linear-gradient(135deg, var(--c) 0 64%, var(--c2) 64% 72%, color-mix(in srgb, var(--c) 80%, #000) 72%); }
+  background: linear-gradient(45deg, var(--c) 0 78%, var(--c2) 78% 86%, color-mix(in srgb, var(--c) 80%, #000) 86%); }
 .entete-caisse.marque { color: var(--t, #fff); background: linear-gradient(100deg, var(--c) 0 82%, var(--c2) 82% 88%, var(--c) 88%); }
 .carte-fidelite b { font-size: var(--t-grand); overflow-wrap: anywhere; }
 .carte-fidelite small { font-weight: 700; opacity: .85; letter-spacing: .05em; }
@@ -2081,8 +2136,10 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .description-tache .contenu-note > :last-child { margin-bottom: 0; }
 /* Tâches : filtres repliés (« 🔎 Filtrer »), ajout rapide, tour passé. */
 .filtres-taches { margin-bottom: 4px; }
-.filtres-taches > summary { cursor: pointer; margin: 6px 0 8px; }
-.filtres-taches > summary small { font-weight: 600; }
+.filtres-taches > summary { cursor: pointer; margin: 6px 0 8px; list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.filtres-taches > summary::-webkit-details-marker { display: none; }
+.filtres-taches > summary small { font-weight: 700; color: var(--texte-doux); }
+.nb-filtres { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; border-radius: 999px; background: var(--bouton); color: var(--sur-bouton); font-size: var(--t-mini); }
 .filtres-taches .pilules.petites.voir { margin: 0 0 6px; }
 .filtres-taches .pilules .aide { margin: 0; }
 .ajout-tache { margin: 6px 0 14px; }
@@ -2119,7 +2176,12 @@ details.partie[open] { padding-bottom: 16px; }
 .ligne-accueil { display: flex; align-items: center; gap: 10px; }
 .ligne-accueil + .ligne-accueil { border-top: 1px solid var(--bordure); }
 .ligne-accueil .interrupteur { flex: 1; min-width: 0; border: 0; gap: 8px; }
-.ligne-accueil .interrupteur .nom { min-width: 0; overflow-wrap: anywhere; }
+.ligne-accueil .interrupteur .nom { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+/* « Abonnements », « Anniversaires » en entier sur un téléphone. */
+@media (max-width: 420px) {
+  .ligne-accueil { gap: 6px; }
+  .ligne-accueil .interrupteur { gap: 6px; font-size: var(--t-petit); }
+}
 .ligne-accueil .fleches { display: flex; gap: 4px; }
 .ligne-accueil .fleches .bouton { padding: 6px 10px; }
 @media (max-width: 360px) { .ligne-accueil .fleches .bouton { padding: 5px 7px; } .ligne-accueil .interrupteur .emoji { display: none; } }
@@ -2141,6 +2203,9 @@ details.partie[open] { padding-bottom: 16px; }
 .documents > .sous-titre { margin-top: 0; }
 /* Accueil : blocs du jour repliables (choix gardé par membre). Replié : le
    nombre d'éléments à côté du titre. */
+.suite-a-venir > summary { list-style: none; cursor: pointer; padding: 10px 0 2px; text-align: center; color: var(--corail-texte); font-weight: 800; font-size: var(--t-moyen); }
+.suite-a-venir > summary::-webkit-details-marker { display: none; }
+.suite-a-venir[open] .si-ferme, .suite-a-venir:not([open]) .si-ouvert { display: none; }
 .bloc-pliable > summary { list-style: none; cursor: pointer; }
 .bloc-pliable > summary::-webkit-details-marker { display: none; }
 .bloc-pliable > summary h2::after { content: "▾"; margin-left: 6px; font-size: .8em; color: var(--texte-doux); }
@@ -2263,7 +2328,10 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .tableau-large { grid-column: 1 / -1; }
 .tableau-ligne { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-top: 1px solid var(--bordure); }
 .tableau-ligne:first-of-type { border-top: 0; }
-.tableau-ligne .quoi { flex: 1; min-width: 0; font-weight: 700; }
+/* Petit écran : l'heure et les pastilles passent à la ligne au lieu
+   d'écraser le titre. */
+.tableau-ligne { flex-wrap: wrap; }
+.tableau-ligne .quoi { flex: 1 1 6em; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
 .tableau-ligne .quoi small { display: block; font-size: .75em; font-weight: 600; color: var(--texte-doux); }
 .tableau-quand { flex-shrink: 0; min-width: 4.2em; font-weight: 800; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
 .tableau-ligne .pastille { font-size: .7em; }
@@ -2276,3 +2344,11 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .import-releve select { display: block; margin-top: 4px; width: 100%; font-size: var(--t-petit); }
 .import-releve .ligne.deja { opacity: .6; }
 .import-releve .montant { white-space: nowrap; }
+/* Onglets d'un véhicule : les trois tiennent sur un téléphone. */
+@media (max-width: 420px) { .pilules.onglets { gap: 6px; } .pilules.onglets .pilule { padding: 8px 11px; font-size: var(--t-petit); } }
+
+/* Corbeille : le bouton passe sous le texte quand la place manque. */
+.ligne-corbeille { flex-wrap: wrap; }
+.ligne-corbeille .quoi { flex: 1 1 9.5em; }
+.ligne-corbeille .bientot { color: var(--rouge); }
+.actions-corbeille { display: flex; align-items: center; gap: 4px; margin-left: auto; }

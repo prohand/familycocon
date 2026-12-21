@@ -144,7 +144,7 @@ ON CONFLICT DO NOTHING;
 DELETE FROM etoiles_bonus WHERE mission_id = ? AND occurrence = ? AND famille_id = ?;
 
 -- name: PasFaitesOccurrences :many
-SELECT mission_id, occurrence, etoiles FROM etoiles_bonus
+SELECT mission_id, occurrence, etoiles, le FROM etoiles_bonus
 WHERE famille_id = ? AND mission_id IS NOT NULL AND occurrence IN (sqlc.slice('occurrences'));
 
 -- Un parent valide directement une mission (sans que l'enfant l'ait cochee) :
@@ -201,8 +201,13 @@ SELECT * FROM poche_regles WHERE enfant_id = ? AND famille_id = ?;
 -- Regle modifiee : le dernier versement fait est garde (un versement deja
 -- fait ce jour-la n'est pas refait).
 -- name: EcrireReglePoche :exec
-INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, '')
+INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis;
+
+-- Le jour du dernier versement automatique (regle arretee puis remise : il
+-- n'est pas refait).
+-- name: DernierVersementPoche :one
+SELECT CAST(coalesce(max(jour), '') AS TEXT) FROM poche WHERE famille_id = ? AND enfant_id = ? AND auto = 1;
 
 -- name: SupprimerReglePoche :exec
 DELETE FROM poche_regles WHERE enfant_id = ? AND famille_id = ?;

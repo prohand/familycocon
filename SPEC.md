@@ -1766,6 +1766,80 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   sens, catégorie du bon sens, 400 lignes au plus). Corps limité à 1 Mio
   par le serveur (un an de relevé fait moins de 200 Ko).
 
+## Épargne d'un projet (21/12/2026)
+- Champ « À mettre de côté » du projet ; carte « Épargne » : barre, reste à
+  mettre, somme par mois pour tenir la date visée. Migration 0072
+  (`projets.epargne`, `projet_versements`).
+- C'est un suivi : aucun argent ne bouge. Au choix, un parent écrit aussi le
+  versement au budget (dépense « Épargne ») ou la reprise (« Autre revenu »),
+  compte commun ou perso ; versement supprimé : l'écriture part avec lui.
+  Projet supprimé : le budget reste.
+- Montants vus par les parents et par le propriétaire d'un projet privé (un
+  enfant peut économiser dans le sien). Les autres voient la barre et le « % ».
+
+## Corbeille de 30 jours (21/12/2026)
+- Une note, un événement, un contact ou un véhicule supprimé va dans **Moi →
+  Corbeille**, avec tout ce qui lui appartient (photos, documents, participants,
+  dates modifiées, carnet, échéances). « Remettre » ou effacer pour de bon ; après
+  30 jours, le ménage de chaque heure efface.
+- **Choix** : les lignes sont copiées en JSON dans la table `corbeille`
+  (migration 0074), puis vraiment supprimées. Écarté : une colonne « supprimé »
+  sur chaque table, que chaque requête devrait penser à filtrer (un oubli
+  montrerait une note supprimée).
+- **Remise** : l'ancien numéro est repris s'il est libre. Un lien vers autre
+  chose (catégorie, opération du budget, garage…) n'est refait que si c'est
+  toujours la même ligne : la date de création est comparée, car SQLite redonne
+  les numéros libérés.
+- **Droits** : une note privée n'est vue que par son auteur ; le reste, par les
+  parents. Une note cachée par sa catégorie « Parents seulement » reste cachée,
+  même si la catégorie a disparu entre-temps.
+- **Fichiers** : gardés avec l'élément (`corbeille_fichiers`), comptés dans les
+  2 Go de la famille. Membre qui part : sa corbeille privée est effacée.
+- 300 éléments par membre au plus (les plus anciens partent).
+- Module : `AjouterCorbeille` décrit ses tables ; `Jeter` remplace la suppression.
+- Pas concernés : tâches, projets, animaux, garanties, papiers, photo retirée
+  seule, contact réuni avec un autre (fusion).
+
+## Recettes complètes (21/12/2026)
+- Chaque recette a sa **fiche** (`/menus/recettes/voir`) : photo, temps total,
+  ingrédients, étapes, « Prévoir ce plat ». La liste ne montre que des lignes.
+- **Nombre de personnes** (`recettes.personnes`, `repas.personnes`, migration
+  0073) : − / + sur la fiche, les quantités sont recalculées par le serveur et
+  arrondies (jamais 1,37 œuf). Une ligne sans quantité ne change pas. Le repas
+  prévu garde son nombre, et les courses reçoivent les quantités adaptées.
+- **Reprendre la recette d'un site** (adresse collée, ou « Partager » du
+  téléphone) : le serveur lit les données « schema.org/Recipe » que les sites de
+  cuisine mettent dans leurs pages (`encoding/json`, sans dépendance). Pas de
+  lecture du texte de la page : un site sans ces données est refusé avec un
+  message. Lien du site gardé sur la fiche.
+- **Protection** : paquet `internal/dehors`, commun avec les agendas externes
+  (adresses du réseau interne refusées, y compris après redirection ou par le
+  DNS). Une lecture à la fois, page de 4 Mo et photo de 8 Mo au plus, 15 s.
+- **Photo** : redessinée en JPEG (données cachées retirées). WebP non lu (pas
+  dans la bibliothèque standard) : la recette est reprise sans photo.
+
+## Prix aux courses (21/12/2026)
+- Prix facultatif (crayon d'un produit), pour un seul ; quantité avec une unité
+  (« 500 g ») : prix de la ligne. Retenu avec le produit (`produits_connus.prix`),
+  repris à l'ajout suivant ; champ vidé : oublié. Migration 0071.
+- Total estimé en haut de la liste (nombre de produits sans prix indiqué) ;
+  rien n'est montré tant qu'aucun prix n'est saisi.
+- « Mettre au budget » (parents, dès qu'un produit est pris) : montant rempli
+  avec le total des produits pris, à corriger d'après le ticket ; dépense
+  « Courses » du compte commun à la date du jour, produits pris retirés au
+  choix. « Annuler » défait les deux. Double envoi bloqué 10 s.
+
+## Essai de restauration (21/12/2026)
+- Une fois par semaine, après la sauvegarde de la nuit : elle est restaurée
+  dans `sauvegardes/essai` (même code que `-restaurer`), ouverte, mise à jour,
+  puis effacée. Après un échec, nouvel essai la nuit suivante.
+- Avec S3 : la copie est aussi retéléchargée et déchiffrée. Une clé S3 sans
+  droit de lecture (403) n'est pas une panne : seule la copie locale compte.
+- Résultat dans Ma famille → Serveur. Échec (essai ou sauvegarde) : notification
+  aux parents le matin (jamais la nuit), serveur d'une seule famille seulement.
+- Place : le temps de l'essai, une à deux fois la taille de la base. Les
+  photos ne sont pas relues.
+
 ## Sauvegarde hors de la maison (S3) (20/12/2026)
 - Facultatif (`FC_S3_*`, voir `.env.exemple`). Après la sauvegarde de nuit,
   la base est compressée (gzip rapide), **chiffrée** puis déposée dans un
@@ -1897,3 +1971,104 @@ c'est possible). Choix faits :
   tour suit le numéro de la fois dans la nouvelle règle).
 - Éditeur riche : la limite de 10 000 caractères est vérifiée par le serveur
   (message clair), pas pendant la frappe.
+
+## Revue des bugs et de la sécurité (21/12/2026)
+Relecture de tout le code et parcours de toutes les pages dans Chromium
+(320, 390 et 1280 px ; clair et sombre ; parent et enfant). Aucune migration,
+aucune dépendance ajoutée. Choix faits :
+
+**Sécurité**
+- Agendas externes (.ics) : le calcul d'une série lointaine est direct (avant :
+  une boucle par fois) ; dépliage des lignes, dates annulées (500 par série,
+  10 000 en tout) bornés. Un fichier piégé ne bloque plus le serveur.
+- Flux .ics de la famille : 6 000 fois au plus, les plus proches
+  d'aujourd'hui ; écrit au fil de l'eau.
+- Courriels .eml : en-têtes et balises énormes ignorés (mémoire).
+- Sauvegarde S3 : une redirection est refusée (la sauvegarde et sa signature
+  ne partent pas vers un autre serveur).
+- Catégorie réservée aux parents supprimée : ses notes et ses tâches restent
+  réservées aux parents (avant : visibles des enfants).
+- Liste des parents illisible (erreur de base) : personne n'est prévenu
+  (avant : une annonce pouvait partir à toute la famille).
+- Note : la catégorie proposée par l'adresse (`?categorie=`) est vérifiée ;
+  la note et sa catégorie sont écrites dans la même transaction.
+- Fichiers effacés seulement quand la transaction a réussi
+  (`ApresTransaction`).
+- Texte lu d'un ticket (OCR) absent : réponse jamais gardée en cache.
+
+**Agenda et tâches**
+- Changement de fuseau : les journées entières restent le même jour ; un
+  événement à une heure précise garde son instant (choix).
+- Événement qui ne se répète plus : ses exceptions sont effacées. Rappel
+  changé : il est renvoyé au nouveau moment.
+- Séries .ics du 29 au 31 du mois et du 29 février : les mois sans ce jour
+  sont sautés ; BYDAY suit le fuseau d'origine.
+- Tâche déjà cochée : le vrai prénom est affiché. Filtre sur un membre
+  parti : toutes les tâches. Emoji deviné sur des mots entiers.
+
+**Budget, abonnements, projets**
+- Relevé : tabulations, colonne « Débit/Crédit » unique, « Valeur » (date ou
+  montant) ; les lignes au-delà de 400 sont annoncées.
+- Opération arrêtée alors qu'une fois attend « C'est passé » : bien finie.
+- Prochain prélèvement après la date de fin : refusé, avec la date.
+- Projet terminé : ses étapes ne sont plus « en retard ».
+
+**Véhicules, garanties, santé, contacts**
+- Kilométrage du carnet corrigé ou supprimé : le compteur suit.
+- Consommation : part toujours d'un plein complet.
+- Photos : tournées dans le bon sens (EXIF, `internal/photo/orientation.go`).
+- Carnet de contacts fermé : le garage, l'assureur ou le vétérinaire déjà
+  notés sont gardés. Garantie corrigée : son échéance faite ne revient pas.
+- Fusion de deux contacts : aucun numéro ni aucune note perdus.
+  « +33 (0)6 » s'appelle correctement.
+
+**Menus, courses, notes, enfants**
+- Menu renvoyé vers les courses : seule la différence de quantité est
+  ajoutée ; les repas passés sont ignorés.
+- Notes : adresses avec « _ » ou « * » intactes, pas de lien dans un lien.
+- Mission « une fois » marquée pas faite : archivée le lendemain. Argent de
+  poche : le jour de départ (le 31) est gardé, pas de double versement.
+- Code-barres Code 128 : les espaces sont gardés.
+
+**Interface**
+- Agenda et onglets lisibles à 320 px ; prénoms sous le titre sur téléphone ;
+  impression toujours en clair ; bouton de choix d'un fichier dessiné ;
+  majuscules au milieu d'une phrase corrigées ; singuliers (« 1 an »).
+- Formulaire envoyé par hx-boost : la page entière revient (`EstFragment`).
+
+**Double envoi et suppression**
+- Virement, opération qui revient, abonnement : le même envoi par la même
+  personne dans les 10 secondes n'est écrit qu'une fois (`CreerUneFois`),
+  comme les opérations simples.
+- Véhicule, animal… supprimé : ses dépenses déjà au budget y restent
+  (l'argent a été dépensé, les totaux passés ne bougent pas) ; la question
+  posée avant de supprimer le dit.
+
+**Non changé**
+- Relevé CSV avec des guillemets mal fermés : lu au mieux.
+
+## Affichage : 6 améliorations (21/12/2026)
+- **Accueil** : « Aujourd'hui », puis « Tâches du jour », puis « À venir » (avant :
+  en premier). « À venir » montre 3 lignes et tout ce qui tombe aujourd'hui ou
+  demain ; le reste (20 au plus) derrière « Voir les N autres ».
+- **Courses** : un seul champ en haut ; « Nouvelle liste » en bas de page.
+- **Tâches** : « Filtrer » est un bouton, avec le nombre de filtres actifs.
+- **Menus** : la semaine d'abord, l'envoi aux courses après.
+- **Agenda, tablette** : prénoms sous le titre quand la place manque (jusqu'à
+  999 px).
+- **Taille du texte** (Moi → Affichage) : normale, grande (112,5 %) ou très
+  grande (128 %), par appareil (cookie `fc_pref_texte`, attribut `data-texte`).
+
+## Agenda : vacances scolaires et jours fériés (21/12/2026)
+- Un parent choisit la zone (A, B, C, Corse) et les jours fériés (France,
+  Alsace-Moselle, aucun) dans Agenda → « Vacances, école, club… ».
+- **Vacances** : le calendrier officiel (.ics) du ministère, publié en données
+  ouvertes (`fr.ftp.opendatasoft.com`), lu comme un agenda externe (mêmes
+  protections, relu toutes les 6 h). Choix : pas de dates écrites dans le code,
+  qui seraient à refaire chaque année. Le serveur doit donc pouvoir sortir en
+  https vers cette adresse, mais seulement si une zone est choisie.
+- Genre « vacances » (`agenda_abonnements.genre`, migration 0070) : montré en
+  étiquette du jour (semaine, mois, date de l'accueil et du tableau de cuisine),
+  jamais comme un événement ni dans le flux .ics de la famille.
+- **Jours fériés** : calculés (Pâques : Meeus), sans internet
+  (`familles.feries`, « france » au départ).

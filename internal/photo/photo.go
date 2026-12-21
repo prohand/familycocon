@@ -40,8 +40,11 @@ var une sync.Mutex
 var ErrPhoto = errors.New("photo illisible")
 
 // Preparer : la photo (JPEG ou PNG) réduite et réécrite en JPEG.
-func Preparer(donnees []byte) ([]byte, error) {
-	return PreparerFlux(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(donnees)), nil })
+func Preparer(donnees []byte) ([]byte, error) { return PreparerCote(donnees, CoteMax) }
+
+// PreparerCote : comme Preparer, avec un côté le plus long de cote pixels.
+func PreparerCote(donnees []byte, cote int) ([]byte, error) {
+	return preparerFlux(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(donnees)), nil }, cote)
 }
 
 // fluxMax : taille lue au plus pour une photo (fichier compressé).
@@ -49,8 +52,12 @@ const fluxMax = 64 << 20
 
 // PreparerFlux : comme Preparer, mais la photo est lue par morceaux (dans
 // un ZIP, par exemple) au lieu d'être d'abord gardée en mémoire. ouvrir est
-// appelée deux fois : une pour la taille, une pour l'image.
+// appelée trois fois : pour la taille, le sens de la photo, et l'image.
 func PreparerFlux(ouvrir func() (io.ReadCloser, error)) ([]byte, error) {
+	return preparerFlux(ouvrir, CoteMax)
+}
+
+func preparerFlux(ouvrir func() (io.ReadCloser, error), cote int) ([]byte, error) {
 	r, err := ouvrir()
 	if err != nil {
 		return nil, err
@@ -63,6 +70,11 @@ func PreparerFlux(ouvrir func() (io.ReadCloser, error)) ([]byte, error) {
 	}
 	une.Lock()
 	defer une.Unlock()
+	if r, err = ouvrir(); err != nil {
+		return nil, err
+	}
+	sens := orientation(io.LimitReader(r, fluxMax))
+	_ = r.Close()
 	r, err = ouvrir()
 	if err != nil {
 		return nil, err
@@ -73,7 +85,7 @@ func PreparerFlux(ouvrir func() (io.ReadCloser, error)) ([]byte, error) {
 		return nil, ErrPhoto
 	}
 	var b bytes.Buffer
-	if err := jpeg.Encode(&b, Reduire(img, CoteMax), &jpeg.Options{Quality: qualite}); err != nil {
+	if err := jpeg.Encode(&b, tourner(Reduire(img, cote), sens), &jpeg.Options{Quality: qualite}); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

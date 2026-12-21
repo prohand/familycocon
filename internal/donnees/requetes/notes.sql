@@ -40,9 +40,6 @@ WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND texte = sqlc.a
 -- name: EpinglerNote :exec
 UPDATE notes SET epinglee = ? WHERE id = ? AND famille_id = ?;
 
--- name: SupprimerNote :exec
-DELETE FROM notes WHERE id = ? AND famille_id = ?;
-
 -- name: CompterNotes :one
 SELECT count(*) FROM notes n WHERE n.famille_id = sqlc.arg(famille_id) AND (n.auteur_id = sqlc.arg(membre_id) OR (n.privee = 0 AND (CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))));
 
@@ -167,3 +164,17 @@ ORDER BY n.titre COLLATE NOCASE LIMIT 30;
 
 -- name: ChangerModeleNote :exec
 UPDATE notes SET modele = sqlc.arg(modele) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
+
+-- Avant de supprimer une categorie " Parents seulement " : ses notes restent
+-- cachees aux enfants (sans elle, ils les verraient d'un coup).
+-- name: CacherNotesCategorie :exec
+UPDATE notes SET parents = 1
+WHERE notes.categorie_id = sqlc.arg(id) AND notes.famille_id = sqlc.arg(famille_id) AND notes.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = sqlc.arg(id) AND k.famille_id = sqlc.arg(famille_id) AND k.parents = 1);
+
+-- Meme chose pour une seule note, avant de la mettre a la corbeille : sa
+-- categorie peut disparaitre d'ici la.
+-- name: CacherNoteCategorie :exec
+UPDATE notes SET parents = 1
+WHERE notes.id = sqlc.arg(id) AND notes.famille_id = sqlc.arg(famille_id) AND notes.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = notes.categorie_id AND k.parents = 1);

@@ -177,7 +177,15 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 	id, _ := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
 	switch r.PostFormValue("action") {
 	case "supprimer":
-		if err := m.a.Q.SupprimerCategorieTache(ctx, donnees.SupprimerCategorieTacheParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)}); err != nil {
+		// Une catégorie réservée aux parents : ses tâches le restent.
+		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			if c.EstParent() {
+				if err := q.CacherTachesCategorie(ctx, donnees.CacherTachesCategorieParams{ID: sql.NullInt64{Int64: id, Valid: true}, FamilleID: c.Famille.ID}); err != nil {
+					return err
+				}
+			}
+			return q.SupprimerCategorieTache(ctx, donnees.SupprimerCategorieTacheParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)})
+		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

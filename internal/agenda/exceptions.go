@@ -91,8 +91,19 @@ func (m *Module) exception(w http.ResponseWriter, r *http.Request, c *appli.Cont
 			m.a.Echec(w, r, http.StatusBadRequest, "L'événement n'a pas lieu ce jour-là.")
 			return
 		}
-		if n, err := m.a.Q.CompterExceptions(ctx, e.ID); err != nil || n >= exceptionsMax {
-			m.a.Echec(w, r, http.StatusBadRequest, "Trop de fois annulées pour cet événement.")
+		// Une fois déjà modifiée peut être annulée même au plafond (sa
+		// ligne est remplacée, pas ajoutée).
+		existantes, err2 := m.a.Q.ExceptionsEvenement(ctx, e.ID)
+		if err2 != nil {
+			m.a.ErreurInterne(w, r, err2)
+			return
+		}
+		deja := false
+		for _, x := range existantes {
+			deja = deja || x.Jour == cle
+		}
+		if !deja && len(existantes) >= exceptionsMax {
+			m.a.Echec(w, r, http.StatusBadRequest, "Trop de fois annulées ou modifiées pour cet événement.")
 			return
 		}
 		err = m.a.Q.AjouterException(ctx, donnees.AjouterExceptionParams{EvenementID: e.ID, Jour: cle})
@@ -105,10 +116,10 @@ func (m *Module) exception(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	}
 	m.a.Publier(c, mod, "")
 	if annuler {
-		m.a.Flash(w, "« "+e.Titre+" » annulé le "+appli.DateLongue(jour))
+		m.a.Flash(w, "« "+e.Titre+" » annulé le "+appli.Minuscule(appli.DateLongue(jour)))
 		m.a.Rediriger(w, r, "/agenda?date="+cle)
 		return
 	}
-	m.a.Flash(w, "« "+e.Titre+" » rétabli le "+appli.DateLongue(jour))
+	m.a.Flash(w, "« "+e.Titre+" » rétabli le "+appli.Minuscule(appli.DateLongue(jour)))
 	m.a.Rediriger(w, r, "/agenda/"+strconv.FormatInt(e.ID, 10))
 }

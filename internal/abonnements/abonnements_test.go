@@ -349,3 +349,19 @@ func atoi(t *testing.T, s string) int64 {
 	}
 	return n
 }
+
+// Double clic sur « Enregistrer » : un seul abonnement.
+func TestAbonnementDoubleEnvoi(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/abonnements/nouveau")
+	box := map[string]string{"nom": "Box internet", "montant": "29,99", "frequence": "mois", "prochain": essai.Maintenant().Format("2006-01-02")}
+	marie.Post("/abonnements", box)
+	if code, _ := marie.Post("/abonnements", box); code != 200 {
+		t.Errorf("second envoi : %d", code)
+	}
+	var ab, rec, op int
+	if err := a.DB.QueryRow(`SELECT (SELECT count(*) FROM abonnements), (SELECT count(*) FROM recurrences), (SELECT count(*) FROM operations)`).Scan(&ab, &rec, &op); err != nil || ab != 1 || rec != 1 || op != 1 {
+		t.Fatalf("%d abonnements, %d récurrences, %d opérations (%v)", ab, rec, op, err)
+	}
+}

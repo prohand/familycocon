@@ -67,7 +67,7 @@ DELETE FROM evenements_contacts WHERE evenement_id = ?;
 SELECT id, nom FROM animaux WHERE famille_id = ? AND veterinaire_id = ? ORDER BY nom;
 
 -- name: CitesVehicules :many
-SELECT id, nom, CAST(garage_id = sqlc.arg(contact) AS INTEGER) AS garage FROM vehicules
+SELECT id, nom, CAST(coalesce(garage_id = sqlc.arg(contact), 0) AS INTEGER) AS garage, CAST(coalesce(assureur_id = sqlc.arg(contact), 0) AS INTEGER) AS assureur FROM vehicules
 WHERE famille_id = sqlc.arg(famille_id) AND (garage_id = sqlc.arg(contact) OR assureur_id = sqlc.arg(contact)) ORDER BY nom;
 
 -- name: CitesGaranties :many

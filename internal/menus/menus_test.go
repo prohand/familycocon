@@ -151,7 +151,7 @@ func TestRecettesEtSemaine(t *testing.T) {
 	if _, page := marie.Get("/menus/recettes"); !strings.Contains(page, "Gratin") || !strings.Contains(page, "3 ingrédients") {
 		t.Fatalf("page Recettes :\n%s", page)
 	}
-	marie.Post("/menus/recettes/oublier", map[string]string{"cle": essai.Trouver(t, mustPage(marie, "/menus/recettes"), `name="cle" value="([^"]+)"`)})
+	marie.Post("/menus/recettes/oublier", map[string]string{"cle": essai.Trouver(t, mustPage(marie, "/menus/recettes"), `voir\?cle=([^"]+)"`)})
 	if _, page := marie.Get("/menus/recettes"); strings.Contains(page, "Gratin") {
 		t.Fatal("recette non oubliée")
 	}

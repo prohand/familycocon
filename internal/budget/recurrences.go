@@ -177,7 +177,7 @@ func ValiderProchaine(prochaine string, rec *donnees.Recurrence, aujourdhui time
 	}
 	if derniere != "" && prochaine <= derniere {
 		d, _ := time.Parse("2006-01-02", derniere)
-		return "La prochaine date doit suivre la dernière déjà passée (" + appli.DateLongue(d) + ")."
+		return "La prochaine date doit suivre la dernière déjà passée (" + appli.Minuscule(appli.DateLongue(d)) + ")."
 	}
 	return ""
 }
@@ -196,6 +196,17 @@ func Prochaine(r donnees.Recurrence) (time.Time, bool) {
 		return j, false
 	}
 	return j, true
+}
+
+// FinArret : la date de fin à noter quand on arrête la récurrence :
+// aujourd'hui, ou la veille de la fois qui attend encore « C'est passé »
+// (sinon l'opération arrêtée resterait dans les actives, à confirmer).
+func FinArret(r donnees.Recurrence, aujourdhui time.Time) string {
+	fin := repetition.CleJour(aujourdhui)
+	if j, ok := Prochaine(r); r.AConfirmer == 1 && ok && repetition.CleJour(j) <= fin {
+		return repetition.CleJour(j.AddDate(0, 0, -1))
+	}
+	return fin
 }
 
 // MontantDu : le montant de l'occurrence du jour donné (« 2027-01-05 ») :
@@ -264,6 +275,20 @@ func PlaceRecurrence(ctx context.Context, a *appli.App, famille int64) (string, 
 		return "Trop d'opérations qui reviennent : arrêtez-en d'abord.", nil
 	}
 	return "", nil
+}
+
+// CreerUneFois : écrit la récurrence, sauf si la même personne vient d'écrire
+// la même dans les 10 dernières secondes (double clic, réseau lent).
+// cree faux : rien n'a été écrit. q : les requêtes d'une transaction.
+func CreerUneFois(ctx context.Context, q *donnees.Queries, p donnees.CreerRecurrenceParams) (rec donnees.Recurrence, cree bool, err error) {
+	deja, err := q.RecurrenceIdentiqueRecente(ctx, donnees.RecurrenceIdentiqueRecenteParams{FamilleID: p.FamilleID, PersoDe: p.PersoDe,
+		Virement: p.Virement, Sens: p.Sens, Montant: p.Montant, Categorie: p.Categorie, Libelle: p.Libelle, Frequence: p.Frequence,
+		Debut: p.Debut, CreePar: p.CreePar, CreeLe: p.CreeLe - 10})
+	if err != nil || deja > 0 {
+		return rec, false, err
+	}
+	rec, err = q.CreerRecurrence(ctx, p)
+	return rec, err == nil, err
 }
 
 // Replanifier : la date de départ et le compteur à enregistrer quand on
@@ -783,7 +808,7 @@ func (m *Module) arreterRecurrence(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if err := m.a.Q.ArreterRecurrence(r.Context(), donnees.ArreterRecurrenceParams{Fin: repetition.CleJour(c.Maintenant()), ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
+	if err := m.a.Q.ArreterRecurrence(r.Context(), donnees.ArreterRecurrenceParams{Fin: FinArret(x, c.Maintenant()), ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

@@ -19,7 +19,7 @@
 {{end}}
 
 <section class="carte bloc">
-  <h2>👥‍👧 Membres</h2>
+  <h2>👥 Membres</h2>
   {{- range $m := .Membres}}
   <details class="membre">
     <summary class="membre-ligne">
@@ -158,6 +158,9 @@
   <div class="ligne"><span class="quoi">Dernière sauvegarde</span>
     <b class="{{if and .Sauvegarde (not .SauvegardeOK)}}alerte{{end}}">{{if .Sauvegarde}}{{if .SauvegardeOK}}✅{{else}}❌{{end}} {{.Sauvegarde}}{{else if .SansAuto}}désactivée{{else}}pas encore{{end}}</b></div>
   {{if .Erreur}}<p class="aide alerte">{{.Erreur}}</p>{{end}}
+  <div class="ligne"><span class="quoi">Essai de restauration<small>chaque semaine, dans un dossier à part</small></span>
+    <b class="{{if and .Essai (not .EssaiOK)}}alerte{{end}}">{{if .Essai}}{{if .EssaiOK}}✅{{else}}❌{{end}} {{.Essai}}{{else if .SansAuto}}désactivé{{else}}pas encore{{end}}</b></div>
+  {{if .EssaiErreur}}<p class="aide alerte">{{.EssaiErreur}}</p>{{end}}
   <div class="ligne"><span class="quoi">Copie hors de la maison</span>
     <b class="{{if or (and .Distant (ne .Distant "ok")) (and .DistantRegle .SansAuto)}}alerte{{end}}">{{if not .DistantRegle}}non réglée{{else if .SansAuto}}❌ jamais : sauvegarde automatique désactivée{{else if eq .Distant "ok"}}✅ chiffrée, envoyée{{else if .Distant}}❌{{else}}pas encore{{end}}</b></div>
   {{if and .Distant (ne .Distant "ok")}}<p class="aide alerte">{{.Distant}}</p>{{end}}

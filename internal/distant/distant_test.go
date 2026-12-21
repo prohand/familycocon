@@ -141,3 +141,58 @@ func TestEnvoyerPuisDechiffrer(t *testing.T) {
 		t.Fatalf("erreur : %v", err)
 	}
 }
+
+// Relire : aller-retour avec un faux service ; mauvaise clé et lecture
+// interdite sont reconnues ; rien ne reste sur le disque.
+func TestRelire(t *testing.T) {
+	dossier := t.TempDir()
+	base := filepath.Join(dossier, "base.db")
+	contenu := bytes.Repeat([]byte("SQLite format 3\x00 famille Martin "), 5000)
+	os.WriteFile(base, contenu, 0o600)
+	cle := make([]byte, 32)
+	rand.Read(cle)
+	objets := map[string][]byte{}
+	interdit := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPut:
+			objets[r.URL.Path], _ = io.ReadAll(r.Body)
+		case interdit:
+			w.WriteHeader(http.StatusForbidden)
+		case objets[r.URL.Path] == nil:
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.Write(objets[r.URL.Path])
+		}
+	}))
+	defer srv.Close()
+	s := &config.S3{Adresse: srv.URL, Region: "fr-par", Seau: "cocon", Prefixe: "maison/", CleAcces: "AK", Secret: "essai"}
+	tmp := filepath.Join(dossier, "tmp")
+	nom, err := Envoyer(t.Context(), s, cle, base, tmp, srv.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sortie := filepath.Join(dossier, "relue.db")
+	if err := Relire(t.Context(), s, cle, nom, sortie, tmp, 1<<20); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(sortie); !bytes.Equal(b, contenu) {
+		t.Fatal("copie relue différente")
+	}
+	if err := Relire(t.Context(), s, make([]byte, 32), nom, filepath.Join(dossier, "b"), tmp, 1<<20); !errors.Is(err, ErrFichier) {
+		t.Errorf("mauvaise clé : %v", err)
+	}
+	if err := Relire(t.Context(), s, cle, nom, filepath.Join(dossier, "c"), tmp, 100); err == nil {
+		t.Error("fichier coupé accepté")
+	}
+	if err := Relire(t.Context(), s, cle, "absent", filepath.Join(dossier, "d"), tmp, 1<<20); err == nil {
+		t.Error("fichier absent accepté")
+	}
+	interdit = true
+	if err := Relire(t.Context(), s, cle, nom, filepath.Join(dossier, "e"), tmp, 1<<20); !errors.Is(err, ErrLectureInterdite) {
+		t.Errorf("lecture interdite : %v", err)
+	}
+	if l, _ := os.ReadDir(tmp); len(l) != 0 {
+		t.Error("fichier provisoire resté")
+	}
+}

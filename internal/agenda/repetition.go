@@ -117,6 +117,11 @@ func numeroJour(t time.Time) int64 {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC).Unix() / 86400
 }
 
+// moisEntre : les mois entre deux fois (« mois » et « mois-rang » : 1).
+func moisEntre(typ string) int {
+	return max(map[string]int{"2mois": 2, "trimestre": 3, "semestre": 6, "an": 12}[typ], 1)
+}
+
 // moisDecale : le jour d du mois (annee, mois+k), ou le dernier jour du mois s'il n'existe pas.
 func moisDecale(d0 time.Time, k int, lieu *time.Location) time.Time {
 	premier := time.Date(d0.Year(), d0.Month()+time.Month(k), 1, d0.Hour(), d0.Minute(), 0, 0, lieu)
@@ -167,6 +172,14 @@ func deplier(e donnees.Evenement, lieu *time.Location, debut, fin time.Time) [][
 		if e.Journee == 1 {
 			return time.Date(d.Year(), d.Month(), d.Day()+nbJours+1, 0, 0, 0, 0, lieu).Add(-time.Second)
 		}
+		// À l'heure de la montre aussi : « du vendredi 18 h au dimanche
+		// 18 h » finit à 18 h même si l'heure change dans la nuit.
+		if r.Type != "" && !d.Equal(d0) {
+			f := time.Date(d.Year(), d.Month(), d.Day()+nbJours, f0.Hour(), f0.Minute(), f0.Second(), 0, lieu)
+			if f.After(d) {
+				return f
+			}
+		}
 		return d.Add(duree)
 	}
 	var out [][2]time.Time
@@ -205,8 +218,7 @@ func deplier(e donnees.Evenement, lieu *time.Location, debut, fin time.Time) [][
 		}
 
 	case "mois", "2mois", "trimestre", "semestre", "mois-rang", "an":
-		pas := map[string]int{"2mois": 2, "trimestre": 3, "semestre": 6, "an": 12}[r.Type]
-		pas = max(pas, 1)
+		pas := moisEntre(r.Type)
 		// On commence un peu avant la période (événements de plusieurs jours).
 		k := ((debut.Year()-d0.Year())*12 + int(debut.Month()) - int(d0.Month()) - 2) / pas
 		k = max(k, 0)

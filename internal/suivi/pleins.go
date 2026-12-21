@@ -198,7 +198,9 @@ func consommations(pleins []donnees.PleinsPeriodeObjetRow) []consoPlein {
 				}
 			}
 		}
-		if !partiel || dernierKm == 0 {
+		// Seul un plein complet sert de départ : après un plein partiel, on ne
+		// sait pas ce qu'il restait dans le réservoir.
+		if !partiel {
 			dernierKm, cumul = x.Km, 0
 		}
 	}
@@ -261,10 +263,12 @@ func avant(cle string, debut, fin time.Time) (d, f time.Time, nom string, ok boo
 		return debut.AddDate(-1, 0, 0), fin.AddDate(-1, 0, 0), strconv.Itoa(a) + (map[bool]string{true: " (même période)"})[fin.Month() != 12 || fin.Day() != 31], true
 	case cle == PeriodeDates:
 		jours := int(fin.Sub(debut).Hours()/24+0.5) + 1
-		return debut.AddDate(0, 0, -jours), debut.AddDate(0, 0, -1), "la période d'avant", true
+		return debut.AddDate(0, 0, -jours), debut.AddDate(0, 0, -1), "à la période d'avant", true
 	}
 	n := map[string]int{Periode3Mois: 3, Periode6Mois: 6, Periode12Mois: 12}[cle]
-	return debut.AddDate(0, -n, 0), debut.AddDate(0, 0, -1), fmt.Sprintf("aux %d mois d'avant", n), true
+	// Le mois en cours n'est pas fini : on s'arrête au même jour, n mois plus
+	// tôt (sinon la période d'avant compte toujours quelques jours de plus).
+	return debut.AddDate(0, -n, 0), AjouterMois(fin, -n), fmt.Sprintf("aux %d mois d'avant", n), true
 }
 
 // ecart : « −4 % », « +12 % » (rien si pas de base).

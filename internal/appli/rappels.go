@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -124,7 +125,8 @@ func splitModules(s string) []string {
 
 // Quand : « Aujourd'hui », « Demain », « Dans 5 jours », « Samedi 12 décembre ».
 func Quand(jour, aujourdhui time.Time) string {
-	n := int(minuitDe(jour).Sub(minuitDe(aujourdhui)).Hours()/24 + 0.5)
+	// Arrondi : un jour de changement d'heure dure 23 ou 25 h.
+	n := int(math.Round(minuitDe(jour).Sub(minuitDe(aujourdhui)).Hours() / 24))
 	switch {
 	case n == 0:
 		return "Aujourd'hui"
@@ -133,13 +135,21 @@ func Quand(jour, aujourdhui time.Time) string {
 	case n > 1 && n <= 7:
 		return "Dans " + strconv.Itoa(n) + " jours"
 	}
-	return DateLongue(jour)
+	return DateLongueAn(jour, aujourdhui)
 }
 
 type ligneAVenir struct {
 	Echeance
 	Quand  string
 	Proche bool // aujourd'hui ou demain
+}
+
+// aVenirMax : lignes du bloc « À venir », repliées comprises.
+const aVenirMax = 20
+
+type blocAVenirDonnees struct {
+	Lignes, Suite []ligneAVenir
+	Total         int
 }
 
 // blocAVenir : bloc de l'accueil, les 30 prochains jours.
@@ -154,14 +164,26 @@ func (a *App) blocAVenir(ctx context.Context, c *Contexte) (template.HTML, error
 	if len(ech) == 0 {
 		return "", nil
 	}
-	if len(ech) > 6 {
-		ech = ech[:6]
+	if len(ech) > aVenirMax {
+		ech = ech[:aVenirMax]
 	}
-	var lignes []ligneAVenir
-	for _, e := range ech {
-		lignes = append(lignes, ligneAVenir{Echeance: e, Quand: Quand(e.Jour, auj), Proche: e.Jour.Sub(auj) < 48*time.Hour})
+	// Les 3 premières lignes, et tout ce qui tombe aujourd'hui ou demain ; le
+	// reste est replié (« Voir les 5 autres »).
+	var d blocAVenirDonnees
+	for i, e := range ech {
+		l := ligneAVenir{Echeance: e, Quand: Quand(e.Jour, auj), Proche: e.Jour.Before(auj.AddDate(0, 0, 2))}
+		if i < 3 || l.Proche {
+			d.Lignes = append(d.Lignes, l)
+		} else {
+			d.Suite = append(d.Suite, l)
+		}
 	}
-	return a.RendreBloc("accueil", "a-venir", c, lignes)
+	// Une seule ligne cachée prendrait autant de place que son bouton.
+	if len(d.Suite) == 1 {
+		d.Lignes, d.Suite = append(d.Lignes, d.Suite...), nil
+	}
+	d.Total = len(ech)
+	return a.RendreBloc("accueil", "a-venir", c, d)
 }
 
 // heureRappels : l'heure des rappels, dans le fuseau de chaque famille.
@@ -182,6 +204,7 @@ const finRattrapage = 20
 func (a *App) rappelsQuotidiens(ctx context.Context) {
 	a.envoyerRappelsA(ctx, time.Now(), true)
 	a.envoyerSemaineA(ctx, time.Now(), true)
+	a.envoyerAlerte(ctx, time.Now())
 	for {
 		maintenant := time.Now()
 		minuteur := time.NewTimer(maintenant.Truncate(time.Hour).Add(time.Hour).Sub(maintenant))
@@ -192,6 +215,7 @@ func (a *App) rappelsQuotidiens(ctx context.Context) {
 		case t := <-minuteur.C:
 			a.envoyerRappelsA(ctx, t, true)
 			a.envoyerSemaineA(ctx, t, true)
+			a.envoyerAlerte(ctx, t)
 		}
 	}
 }

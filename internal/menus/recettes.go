@@ -38,21 +38,34 @@ func (m *Module) brancherRecettes() {
 	a.Route("GET /menus/recettes/modifier", mod, appli.Membre, m.formulaireRecette)
 	a.Route("POST /menus/recettes/modifier", mod, appli.Membre, m.modifierRecette)
 	a.Route("POST /menus/recettes/prevoir", mod, appli.Membre, m.prevoirRecette)
+	a.Route("GET /menus/recettes/voir", mod, appli.Membre, m.voirRecette)
+	a.Route("GET /menus/recettes/photo", mod, appli.Membre, m.voirPhoto)
+	a.Route("POST /menus/recettes/photo", mod, appli.Membre, m.ajouterPhoto)
+	a.Route("POST /menus/recettes/photo/retirer", mod, appli.Membre, m.retirerPhoto)
+	a.Route("POST /menus/recettes/importer", mod, appli.Membre, m.importer)
+	a.AjouterPartage(appli.Partage{Module: mod, Emoji: "📖", Texte: "En recette (lien d'un site de cuisine)", URL: "/menus/recettes/importer", Poster: true})
 	a.Route("POST /menus/recettes/oublier", mod, appli.Parent, m.oublierRecette)
 }
 
 // ingredientsRecette : le champ « ingrédients », rempli avec ceux de la
-// recette choisie s'il est encore vide (rien n'est jamais écrasé).
+// recette choisie s'il est encore vide, ou s'il contient toujours ceux du
+// plat d'avant (« ingredients_avant », sans retouche) : sinon le nouveau plat
+// garderait les ingrédients de l'ancien, et sa recette avec. Un texte tapé à
+// la main n'est jamais écrasé.
 func (m *Module) ingredientsRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	q := r.URL.Query()
 	ingr := q.Get("ingredients")
-	if strings.TrimSpace(ingr) == "" {
-		if rec, err := m.a.Q.RecetteParCle(r.Context(), donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(q.Get("nom"))}); err == nil {
-			ingr = rec.Ingredients
+	avant := strings.Join(lignes(q.Get("ingredients_avant")), "\n")
+	if saisi := strings.Join(lignes(ingr), "\n"); saisi == "" || saisi == avant {
+		if rec, err := m.a.Q.RecetteParCle(r.Context(), donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(q.Get("nom"))}); err == nil && (saisi == "" || rec.Ingredients != "") {
+			ingr, avant = rec.Ingredients, rec.Ingredients
 		}
 	}
-	m.a.Fragment(w, r, c, "menus/repas", "champ-ingredients", ingr)
+	m.a.Fragment(w, r, c, "menus/repas", "champ-ingredients", champIngredients{ingr, avant})
 }
+
+// champIngredients : le texte du champ et ce qu'il contenait avant retouche.
+type champIngredients struct{ Texte, Avant string }
 
 // lignesChoisies : les ingrédients cochés (« pas déjà à la maison »),
 // seulement parmi ceux du repas. coches nil : tous.
@@ -89,7 +102,7 @@ func (m *Module) reprendreSemaine(w http.ResponseWriter, r *http.Request, c *app
 				continue
 			}
 			k, err := q.CopierRepas(ctx, donnees.CopierRepasParams{FamilleID: c.Famille.ID, Jour: repetition.CleJour(j.AddDate(0, 0, 7)),
-				Moment: rp.Moment, Nom: rp.Nom, Ingredients: rp.Ingredients, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()})
+				Moment: rp.Moment, Nom: rp.Nom, Ingredients: rp.Ingredients, Personnes: rp.Personnes, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()})
 			if err != nil {
 				return err
 			}
@@ -104,21 +117,14 @@ func (m *Module) reprendreSemaine(w http.ResponseWriter, r *http.Request, c *app
 	if n > 0 {
 		m.a.Publier(c, mod, "")
 	}
-	appli.Notifier(w, appli.Pluriel(int(n), "repas repris", "repas repris")+" de la semaine dernière", false)
+	m.dire(w, r, appli.Pluriel(int(n), "repas repris", "repas repris")+" de la semaine dernière")
 	m.renvoyer(w, r, c, ref)
 }
 
 type ligneRecette struct {
 	donnees.Recette
 	NbIngr int
-	Lignes []string // ingrédients, un par ligne
-}
-
-type vueRecettes struct {
-	Recettes []ligneRecette
-	// « Prévoir ce plat » : le premier repas encore libre, proposé par défaut.
-	Jour, Moment string
-	Min          string // pas de repas prévu dans le passé (champ date)
+	Duree  string
 }
 
 func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -127,12 +133,10 @@ func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	v := vueRecettes{Min: repetition.CleJour(c.Maintenant())}
+	v := make([]ligneRecette, 0, len(l))
 	for _, x := range l {
-		lg := lignes(x.Ingredients)
-		v.Recettes = append(v.Recettes, ligneRecette{Recette: x, NbIngr: len(lg), Lignes: lg})
+		v = append(v, ligneRecette{Recette: x, NbIngr: len(lignes(x.Ingredients)), Duree: duree(x.Minutes)})
 	}
-	v.Jour, v.Moment = m.premierLibre(r, c)
 	m.a.Afficher(w, r, c, "menus/recettes", "Recettes", mod, v)
 }
 
@@ -168,24 +172,42 @@ const (
 	preparationMax = 5000 // caractères (texte mis en forme)
 )
 
-// saisieRecette : nom, ingrédients (un par ligne) et préparation du
-// formulaire, vérifiés ; message : la raison d'un refus (vide : tout va bien).
-func saisieRecette(r *http.Request) (nom, ingr, prep, message string) {
-	nom = strings.TrimSpace(r.PostFormValue("nom"))
-	ingr = strings.Join(lignes(r.PostFormValue("ingredients")), "\n")
-	prep = strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("preparation"), "\r\n", "\n"))
-	if n := utf8.RuneCountInString(nom); n < 1 || n > 80 || utf8.RuneCountInString(ingr) > 2000 || len(lignes(ingr)) > ingredientsMax {
-		return "", "", "", "Nom (80 caractères) ou ingrédients (40 au plus) invalides."
+// saisie : les champs du formulaire d'une recette.
+type saisie struct {
+	nom, ingr, prep    string
+	personnes, minutes int64
+}
+
+// saisieRecette : nom, ingrédients (un par ligne), préparation, nombre de
+// personnes et temps du formulaire, vérifiés ; message : la raison d'un refus
+// (vide : tout va bien).
+func saisieRecette(r *http.Request) (s saisie, message string) {
+	s.nom = strings.TrimSpace(r.PostFormValue("nom"))
+	s.ingr = strings.Join(lignes(r.PostFormValue("ingredients")), "\n")
+	s.prep = strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("preparation"), "\r\n", "\n"))
+	if n := utf8.RuneCountInString(s.nom); n < 1 || n > 80 || utf8.RuneCountInString(s.ingr) > 2000 || len(lignes(s.ingr)) > ingredientsMax {
+		return s, "Nom (80 caractères) ou ingrédients (40 au plus) invalides."
 	}
-	if utf8.RuneCountInString(prep) > preparationMax {
-		return "", "", "", "Préparation trop longue (5000 caractères au plus)."
+	if utf8.RuneCountInString(s.prep) > preparationMax {
+		return s, "Préparation trop longue (5000 caractères au plus)."
 	}
-	for _, l := range lignes(ingr) {
+	for _, l := range lignes(s.ingr) {
 		if !courses.SaisieValide(l) {
-			return "", "", "", "Un ingrédient par ligne, de 80 caractères au plus."
+			return s, "Un ingrédient par ligne, de 80 caractères au plus."
 		}
 	}
-	return nom, ingr, prep, ""
+	var ok bool
+	if s.personnes, ok = lirePersonnes(r.PostFormValue("personnes")); !ok {
+		return s, fmt.Sprintf("Nombre de personnes : de 1 à %d.", personnesMax)
+	}
+	if t := strings.TrimSpace(r.PostFormValue("minutes")); t != "" {
+		n, err := strconv.ParseInt(t, 10, 64)
+		if err != nil || n < 0 || n > minutesMax {
+			return s, "Temps invalide (en minutes)."
+		}
+		s.minutes = n
+	}
+	return s, ""
 }
 
 type formRecette struct {
@@ -214,42 +236,55 @@ var (
 	errRecettesPlein = errors.New("trop de recettes")
 )
 
-// creerRecette : une recette retenue sans prévoir de repas (compte 0).
-func (m *Module) creerRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	nom, ingr, prep, message := saisieRecette(r)
-	if message != "" {
-		m.a.Echec(w, r, http.StatusBadRequest, message)
-		return
-	}
-	ctx := r.Context()
-	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		n, err := q.CompterRecettes(ctx, c.Famille.ID)
+// nouvelleRecette : enregistre une recette, sans jamais en écraser une autre
+// (errRecetteExiste) ni dépasser recettesMax (errRecettesPlein).
+func (m *Module) nouvelleRecette(ctx context.Context, p donnees.CreerRecetteParams) error {
+	return m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		n, err := q.CompterRecettes(ctx, p.FamilleID)
 		if err != nil {
 			return err
 		}
 		if n >= recettesMax {
 			return errRecettesPlein
 		}
-		k, err := q.CreerRecette(ctx, donnees.CreerRecetteParams{FamilleID: c.Famille.ID, Cle: courses.Cle(nom), Nom: nom,
-			Ingredients: ingr, Preparation: prep, VuLe: time.Now().Unix()})
+		k, err := q.CreerRecette(ctx, p)
 		if err == nil && k == 0 {
 			return errRecetteExiste
 		}
 		return err
 	})
+}
+
+// echecNouvelle : répond à l'erreur de nouvelleRecette (faux : pas d'erreur).
+func (m *Module) echecNouvelle(w http.ResponseWriter, r *http.Request, err error, nom string) bool {
 	switch {
+	case err == nil:
+		return false
 	case errors.Is(err, errRecetteExiste):
 		m.a.Echec(w, r, http.StatusConflict, "« "+nom+" » existe déjà : modifiez-la depuis la page Recettes.")
-		return
 	case errors.Is(err, errRecettesPlein):
 		m.a.Echec(w, r, http.StatusBadRequest, "Trop de recettes : demandez à un parent d'en oublier.")
-		return
-	case err != nil:
+	default:
 		m.a.ErreurInterne(w, r, err)
+	}
+	return true
+}
+
+// creerRecette : une recette retenue sans prévoir de repas (compte 0).
+func (m *Module) creerRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	s, message := saisieRecette(r)
+	if message != "" {
+		m.a.Echec(w, r, http.StatusBadRequest, message)
 		return
 	}
-	m.a.Flash(w, "Recette « "+nom+" » ajoutée ✓")
-	m.a.Rediriger(w, r, "/menus/recettes")
+	cle := courses.Cle(s.nom)
+	err := m.nouvelleRecette(r.Context(), donnees.CreerRecetteParams{FamilleID: c.Famille.ID, Cle: cle, Nom: s.nom,
+		Ingredients: s.ingr, Preparation: s.prep, Personnes: s.personnes, Minutes: s.minutes, VuLe: time.Now().Unix()})
+	if m.echecNouvelle(w, r, err, s.nom) {
+		return
+	}
+	m.a.Flash(w, "Recette « "+s.nom+" » ajoutée ✓")
+	m.a.Rediriger(w, r, adresseRecette(cle))
 }
 
 // prevoirRecette : « Prévoir ce plat » depuis une recette, au jour et au
@@ -267,6 +302,15 @@ func (m *Module) prevoirRecette(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.Echec(w, r, http.StatusBadRequest, "Choisissez un jour et un repas.")
 		return
 	}
+	// Pour combien ? Quantités adaptées si la recette dit pour combien elle est.
+	pour, ok := lirePersonnes(r.PostFormValue("pour"))
+	if !ok {
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Nombre de personnes : de 1 à %d.", personnesMax))
+		return
+	}
+	if rec.Personnes == 0 || pour == rec.Personnes {
+		pour = 0
+	}
 	jour := repetition.CleJour(j)
 	quand := appli.TitreJour(j) + ", " + moment
 	occupe := func(nom string) {
@@ -281,7 +325,7 @@ func (m *Module) prevoirRecette(w http.ResponseWriter, r *http.Request, c *appli
 		// CopierRepas n'écrit que dans un créneau vide (k = 0 sinon : prévu
 		// par quelqu'un d'autre entre-temps).
 		k, err = q.CopierRepas(ctx, donnees.CopierRepasParams{FamilleID: c.Famille.ID, Jour: jour, Moment: moment, Nom: rec.Nom,
-			Ingredients: rec.Ingredients, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()})
+			Ingredients: adapter(rec.Ingredients, rec.Personnes, pour), Personnes: pour, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()})
 		if err != nil || k == 0 {
 			return err
 		}
@@ -307,19 +351,19 @@ func (m *Module) prevoirRecette(w http.ResponseWriter, r *http.Request, c *appli
 // repas déjà prévus gardent leur texte.
 func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	cle := r.PostFormValue("cle")
-	nom, ingr, prep, message := saisieRecette(r)
+	s, message := saisieRecette(r)
 	if message != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, message)
 		return
 	}
 	ctx := r.Context()
-	nouvelle := courses.Cle(nom)
+	nouvelle := courses.Cle(s.nom)
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		if err := renommerRecette(ctx, q, c, cle, nouvelle, nom, ingr); err != nil {
+		if err := renommerRecette(ctx, q, c, cle, nouvelle, s.nom, s.ingr); err != nil {
 			return err
 		}
-		// La préparation suit la recette (sous sa nouvelle clé).
-		return q.ModifierPreparation(ctx, donnees.ModifierPreparationParams{Preparation: prep, FamilleID: c.Famille.ID, Cle: nouvelle})
+		// Le reste suit la recette (sous sa nouvelle clé).
+		return q.CompleterRecette(ctx, donnees.CompleterRecetteParams{Preparation: s.prep, Personnes: s.personnes, Minutes: s.minutes, FamilleID: c.Famille.ID, Cle: nouvelle})
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		m.a.Echec(w, r, http.StatusNotFound, "Recette introuvable.")
@@ -334,13 +378,16 @@ func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appl
 		return
 	}
 	m.a.Flash(w, "Recette enregistrée ✓")
-	m.a.Rediriger(w, r, "/menus/recettes")
+	m.a.Rediriger(w, r, adresseRecette(nouvelle))
 }
 
 // renommerRecette : nom et ingrédients de la recette cle ; nouvelle : la clé
 // du nouveau nom. Ce nom est déjà celui d'une autre recette : refusé
 // (errRecetteExiste), pour ne jamais écraser ses ingrédients ni sa préparation.
 func renommerRecette(ctx context.Context, q *donnees.Queries, c *appli.Contexte, cle, nouvelle, nom, ingr string) error {
+	if _, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle}); err != nil {
+		return err // recette introuvable (sql.ErrNoRows) : oubliée entre-temps
+	}
 	if nouvelle == cle {
 		return q.ModifierRecette(ctx, donnees.ModifierRecetteParams{Nom: nom, Ingredients: ingr, FamilleID: c.Famille.ID, Cle: cle})
 	}
@@ -349,19 +396,18 @@ func renommerRecette(ctx context.Context, q *donnees.Queries, c *appli.Contexte,
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if _, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle}); err != nil {
-		return err // recette introuvable (sql.ErrNoRows)
-	}
 	return q.RenommerRecette(ctx, donnees.RenommerRecetteParams{Nouvelle: nouvelle, Nom: nom, Ingredients: ingr,
 		FamilleID: c.Famille.ID, Cle: cle})
 }
 
 // oublierRecette : elle n'est plus proposée (faute de frappe…).
 func (m *Module) oublierRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	if err := m.a.Q.OublierRecette(r.Context(), donnees.OublierRecetteParams{FamilleID: c.Famille.ID, Cle: r.PostFormValue("cle")}); err != nil {
+	rec, connue := m.recette(r, c)
+	if err := m.a.Q.OublierRecette(r.Context(), donnees.OublierRecetteParams{FamilleID: c.Famille.ID, Cle: rec.Cle}); connue && err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	m.effacerPhoto(c.Famille.ID, rec.Photo)
 	m.a.Flash(w, "Recette oubliée")
 	m.a.Rediriger(w, r, "/menus/recettes")
 }

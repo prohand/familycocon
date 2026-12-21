@@ -99,7 +99,7 @@
 {{end}}
 {{end}}
 {{if .Supprimable}}
-<form class="bloc" method="post" action="/notes/{{.Note.ID}}/supprimer" hx-confirm="Supprimer cette {{if .Cases}}liste{{else}}note{{end}} ?">
+<form class="bloc" method="post" action="/notes/{{.Note.ID}}/supprimer" hx-confirm="Supprimer cette {{if .Cases}}liste{{else}}note{{end}} ? Elle reste 30 jours dans la corbeille.">
   {{template "jeton" $c.CSRF}}
   <button class="bouton danger">Supprimer la {{if .Cases}}liste{{else}}note{{end}}</button>
 </form>

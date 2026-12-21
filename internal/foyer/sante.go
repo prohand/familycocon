@@ -197,7 +197,7 @@ func (m *Module) ajouterMesure(w http.ResponseWriter, r *http.Request, c *appli.
 		return
 	}
 	jour := r.PostFormValue("jour")
-	if t, err := time.Parse("2006-01-02", jour); err != nil || t.After(c.Maintenant().AddDate(0, 0, 1)) || t.Year() < 1900 {
+	if t, err := time.Parse("2006-01-02", jour); err != nil || jour > c.Maintenant().Format("2006-01-02") || t.Year() < 1900 {
 		m.a.Echec(w, r, http.StatusBadRequest, "Date invalide.")
 		return
 	}

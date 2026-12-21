@@ -1,0 +1,26 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  <a class="retour" href="/moi">‹ Moi</a>
+  <h1>🗑️ Corbeille</h1>
+  <p>{{if $c.EstParent}}Notes, événements, contacts et véhicules supprimés{{else}}Vos notes privées supprimées{{end}} : gardés 30 jours</p>
+</section>
+{{if .Donnees}}
+<div class="carte bloc">
+  {{- range .Donnees}}
+  <div class="ligne ligne-corbeille">
+    <span class="p-emoji">{{emoji .Emoji}}</span>
+    <div class="quoi"><b>{{.Titre}}</b>
+      <small>{{if .Privee}}🔒 {{end}}{{.Nom}}{{if .Fichiers}} · 📎 {{.Fichiers}}{{end}} · {{.Quand}}{{with .Auteur}} par {{.Nom}}{{end}}</small>
+      <small{{if .Bientot}} class="bientot"{{end}}>{{.Reste}}</small></div>
+    <div class="actions-corbeille">
+      <form method="post" action="/corbeille/{{.ID}}/remettre">{{template "jeton" $c.CSRF}}<input type="hidden" name="le" value="{{.Le}}"><button class="bouton petit" aria-label="Remettre {{.Titre}}">↩︎ Remettre</button></form>
+      <form method="post" action="/corbeille/{{.ID}}/effacer" hx-confirm="Effacer « {{.Titre}} » pour de bon ? On ne pourra plus le remettre.">{{template "jeton" $c.CSRF}}<input type="hidden" name="le" value="{{.Le}}"><button class="crayon" aria-label="Effacer {{.Titre}} pour de bon">✕</button></form>
+    </div>
+  </div>
+  {{- end}}
+</div>
+{{else}}
+<div class="carte vide"><span class="emoji">🗑️</span>La corbeille est vide.</div>
+{{end}}
+{{end}}

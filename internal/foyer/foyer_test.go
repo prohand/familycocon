@@ -75,7 +75,7 @@ func TestVehicule(t *testing.T) {
 		t.Fatal("véhicule trouvé par la recherche d'un enfant")
 	}
 	code, page = marie.Post("/suivi/echeances/"+ech+"/faite", map[string]string{"jour": aujourdhui, "montant": "420,50", "km": "86000"})
-	if code != 200 || !strings.Contains(page, "86\u202f000 km") || !strings.Contains(page, "tous les 12 mois") {
+	if code != 200 || !strings.Contains(page, "86\u202f000 km") || !strings.Contains(page, "chaque année") {
 		t.Fatalf("faite : %d\n%s", code, page)
 	}
 	if _, page := marie.Get("/vehicules"); strings.Contains(page, "⏰") {
@@ -212,7 +212,7 @@ func TestCarnetAmeliore(t *testing.T) {
 	ech := essai.Trouver(t, page, `action="/suivi/echeances/(\d+)/reporter"`)
 	marie.Post("/suivi/echeances/"+ech, map[string]string{"libelle": "Vidange moteur", "jour": "2027-01-31", "repetition_mois": "24"})
 	marie.Post("/suivi/echeances/"+ech+"/reporter", nil)
-	if _, page = marie.Get("/vehicules/" + id); !strings.Contains(page, "Vidange moteur") || !strings.Contains(page, `value="2027-02-28"`) || !strings.Contains(page, "tous les 24 mois") {
+	if _, page = marie.Get("/vehicules/" + id); !strings.Contains(page, "Vidange moteur") || !strings.Contains(page, `value="2027-02-28"`) || !strings.Contains(page, "tous les 2 ans") {
 		t.Fatalf("échéance modifiée et reportée :\n%s", page)
 	}
 }

@@ -8,7 +8,7 @@
   {{- range $s.Echeances}}
   <div class="echeance{{if .Retard}} retard{{else if .Proche}} proche{{end}}">
     <div class="ligne">
-      <span class="quoi">{{.Libelle}}<small>{{.Quand}}{{if .RepetitionMois}} · tous les {{.RepetitionMois}} mois{{end}}</small></span>
+      <span class="quoi">{{.Libelle}}<small>{{.Quand}}{{if .RepetitionMois}} · {{minuscule (texteMois .RepetitionMois)}}{{end}}</small></span>
       {{if $p}}<form method="post" action="/suivi/echeances/{{.ID}}/supprimer" hx-confirm="Supprimer cette échéance ?">{{template "jeton" $j}}<button class="crayon" aria-label="Supprimer {{.Libelle}}">🗑️</button></form>{{end}}
     </div>
     <div class="actions-echeance">
@@ -110,9 +110,9 @@
 {{- with $l}}
   <div class="ligne">
     <span class="heure">{{slice .Jour 8 10}}/{{slice .Jour 5 7}}<small>{{slice .Jour 0 4}}</small></span>
-    <span class="quoi">{{.Libelle}}<small>{{if .Km}}{{milliers .Km}} km{{end}}{{if .Litres}} · {{litres .Litres}} L{{end}}{{if .Carburant}} · {{.Carburant}}{{end}}{{if and .Km .Note}} · {{end}}{{.Note}}</small></span>
+    <span class="quoi">{{.Libelle}}<small>{{if .Km}}{{milliers .Km}} km{{end}}{{if .Litres}}{{if .Km}} · {{end}}{{litres .Litres}} L{{end}}{{if .Carburant}} · {{.Carburant}}{{end}}{{if and (or .Km .Litres) .Note}} · {{end}}{{.Note}}</small></span>
     {{if and $p .Montant}}<b>{{montant .Montant $s.Devise}}{{if .OperationID.Valid}} <span title="Aussi dans le budget">💶</span>{{end}}</b>{{end}}
-    {{if $p}}<form method="post" action="/suivi/carnet/{{.ID}}/supprimer" hx-confirm="Supprimer cette ligne{{if .OperationID.Valid}} (et sa dépense du budget){{end}} ?">{{template "jeton" $j}}<button class="crayon" aria-label="Supprimer {{.Libelle}}">🗑️</button></form>{{end}}
+    {{if $s.PeutSupprimer}}<form method="post" action="/suivi/carnet/{{.ID}}/supprimer" hx-confirm="Supprimer cette ligne{{if .OperationID.Valid}} (et sa dépense du budget){{end}} ?">{{template "jeton" $j}}<button class="crayon" aria-label="Supprimer {{.Libelle}}">🗑️</button></form>{{end}}
   </div>
   {{- $id := $l.ID}}
   {{- $photos := index $s.Pieces .ID}}
@@ -214,13 +214,13 @@
 {{/* Un plein, sur une ligne ; touché, il s'ouvre : ticket, corriger, supprimer.
      dict "L" (ligne) "S" (*suivi.Bloc) "J" (jeton) "P" (parent ?). */}}
 {{define "ligne-plein"}}
-{{- $s := .S}}{{$j := .J}}{{$p := .P}}
+{{- $s := .S}}{{$j := .J}}{{$p := .P}}{{$l := .L}}
 {{- with .L}}
 {{- $photos := index $s.Pieces .ID}}
 <details class="ligne-plein">
   <summary class="ligne">
     <span class="heure">{{slice .Jour 8 10}}/{{slice .Jour 5 7}}<small>{{slice .Jour 0 4}}</small></span>
-    <span class="quoi">{{litres .Litres}} L{{with .Carburant}} · {{.}}{{end}}{{if ne .Libelle "Plein"}} · {{.Libelle}}{{end}}<small>{{if .Km}}{{milliers .Km}} km{{end}}{{with index $s.Pleins.Conso .ID}} · {{.}} L/100{{end}}{{with .Note}} · {{.}}{{end}}{{if $photos}} · 📎{{end}}</small></span>
+    <span class="quoi">{{litres .Litres}} L{{with .Carburant}} · {{.}}{{end}}{{if ne .Libelle "Plein"}} · {{.Libelle}}{{end}}{{$conso := index $s.Pleins.Conso .ID}}<small>{{if .Km}}{{milliers .Km}} km{{end}}{{with $conso}} · {{.}} L/100{{end}}{{with .Note}}{{if $l.Km}} · {{end}}{{.}}{{end}}{{if $photos}}{{if or $l.Km $l.Note}} · {{end}}📎{{end}}</small></span>
     {{if and $p .Montant}}<b>{{montant .Montant $s.Devise}}{{if .OperationID.Valid}} <span title="Aussi dans le budget">💶</span>{{end}}</b>{{end}}
   </summary>
   <div class="detail-plein">

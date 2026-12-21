@@ -4,7 +4,7 @@
 <section class="titre-page">
   <a class="retour" href="/budget/recurrences">‹ Qui reviennent</a>
   <h1>🔁 {{if .R.Libelle}}{{.R.Libelle}}{{else}}{{.R.Cat.Nom}}{{end}}</h1>
-  <p>{{.R.Frequence}} · {{if eq .R.Prochaine "Terminée"}}terminée{{else}}prochaine : {{.R.Prochaine}}{{end}}</p>
+  <p>{{.R.Frequence}} · {{if eq .R.Prochaine "Terminée"}}terminée{{else}}prochaine : {{minuscule .R.Prochaine}}{{end}}</p>
   {{if .R.NouveauDes}}<p>📅 {{montant .R.NouveauMontant .Devise}} à partir du {{.R.NouveauDes}}</p>{{end}}
 </section>
 {{if .R.Abonnement}}<p class="aide bloc">C'est un abonnement : vous pouvez aussi le modifier depuis la page <a href="/abonnements">Abonnements</a>.</p>{{end}}

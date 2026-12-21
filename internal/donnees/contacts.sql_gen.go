@@ -119,7 +119,7 @@ func (q *Queries) CitesGaranties(ctx context.Context, arg CitesGarantiesParams) 
 }
 
 const citesVehicules = `-- name: CitesVehicules :many
-SELECT id, nom, CAST(garage_id = ?1 AS INTEGER) AS garage FROM vehicules
+SELECT id, nom, CAST(coalesce(garage_id = ?1, 0) AS INTEGER) AS garage, CAST(coalesce(assureur_id = ?1, 0) AS INTEGER) AS assureur FROM vehicules
 WHERE famille_id = ?2 AND (garage_id = ?1 OR assureur_id = ?1) ORDER BY nom
 `
 
@@ -129,9 +129,10 @@ type CitesVehiculesParams struct {
 }
 
 type CitesVehiculesRow struct {
-	ID     int64
-	Nom    string
-	Garage int64
+	ID       int64
+	Nom      string
+	Garage   int64
+	Assureur int64
 }
 
 func (q *Queries) CitesVehicules(ctx context.Context, arg CitesVehiculesParams) ([]CitesVehiculesRow, error) {
@@ -143,7 +144,12 @@ func (q *Queries) CitesVehicules(ctx context.Context, arg CitesVehiculesParams) 
 	items := []CitesVehiculesRow{}
 	for rows.Next() {
 		var i CitesVehiculesRow
-		if err := rows.Scan(&i.ID, &i.Nom, &i.Garage); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nom,
+			&i.Garage,
+			&i.Assureur,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -40,7 +40,7 @@ type donneesTableau struct {
 func (a *App) pageTableau(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	ctx := r.Context()
 	maintenant := c.Maintenant()
-	d := donneesTableau{Date: DateLongue(maintenant), Heure: maintenant.Format("15:04")}
+	d := donneesTableau{Date: a.dateDuJour(ctx, c), Heure: maintenant.Format("15:04")}
 	for _, b := range a.tableaux {
 		if b.Module != "" && !c.Voit(b.Module) { // désactivé, caché ou réservé aux parents
 			continue

@@ -4,6 +4,7 @@ package foyer
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/http"
 	"time"
@@ -172,7 +173,7 @@ func (m *Module) enregistrerAnimal(w http.ResponseWriter, r *http.Request, c *ap
 		espece = "autre"
 	}
 	naissance := r.PostFormValue("naissance")
-	if t, err := time.Parse("2006-01-02", naissance); naissance != "" && (err != nil || t.After(time.Now()) || t.Year() < 1900) {
+	if t, err := time.Parse("2006-01-02", naissance); naissance != "" && (err != nil || t.Format("2006-01-02") > c.Maintenant().Format("2006-01-02") || t.Year() < 1900) {
 		m.a.Echec(w, r, http.StatusBadRequest, "Date de naissance invalide.")
 		return
 	}
@@ -186,19 +187,20 @@ func (m *Module) enregistrerAnimal(w http.ResponseWriter, r *http.Request, c *ap
 			return
 		}
 		x, err := m.a.Q.CreerAnimal(ctx, donnees.CreerAnimalParams{FamilleID: c.Famille.ID, Nom: nom, Espece: espece, Race: race,
-			Naissance: naissance, Puce: puce, Veterinaire: veto, VeterinaireID: m.lireContact(r, c, "veterinaire_id"), Notes: notes, CreeLe: time.Now().Unix()})
+			Naissance: naissance, Puce: puce, Veterinaire: veto, VeterinaireID: m.lireContact(r, c, "veterinaire_id", sql.NullInt64{}), Notes: notes, CreeLe: time.Now().Unix()})
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
 		id = x.ID
 	} else {
-		if _, ok := m.animal(r, c); !ok {
+		ancien, ok := m.animal(r, c)
+		if !ok {
 			m.a.Echec(w, r, http.StatusNotFound, "Animal introuvable.")
 			return
 		}
 		if err := m.a.Q.ModifierAnimal(ctx, donnees.ModifierAnimalParams{Nom: nom, Espece: espece, Race: race, Naissance: naissance,
-			Puce: puce, Veterinaire: veto, VeterinaireID: m.lireContact(r, c, "veterinaire_id"), Notes: notes, ID: id, FamilleID: c.Famille.ID}); err != nil {
+			Puce: puce, Veterinaire: veto, VeterinaireID: m.lireContact(r, c, "veterinaire_id", ancien.VeterinaireID), Notes: notes, ID: id, FamilleID: c.Famille.ID}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

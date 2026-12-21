@@ -10,8 +10,8 @@ SELECT * FROM agenda_abonnements WHERE id = ? AND famille_id = ?;
 SELECT count(*) FROM agenda_abonnements WHERE famille_id = ?;
 
 -- name: CreerAbonnementIcs :one
-INSERT INTO agenda_abonnements (famille_id, nom, url, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO agenda_abonnements (famille_id, nom, url, genre, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: SupprimerAbonnementIcs :exec
 DELETE FROM agenda_abonnements WHERE id = ? AND famille_id = ?;

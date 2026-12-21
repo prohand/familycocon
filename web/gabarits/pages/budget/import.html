@@ -10,6 +10,7 @@
 <form method="post" action="/budget/import/valider?compte={{.Compte}}">
   {{template "jeton" $c.CSRF}}
   <p class="aide">{{pluriel (len .Ops) "opération lue" "opérations lues"}}{{if .Deja}}, dont {{.Deja}} déjà notée{{if gt .Deja 1}}s{{end}} (décochée{{if gt .Deja 1}}s{{end}}){{end}}{{if .Ignorees}} · {{pluriel .Ignorees "ligne ignorée" "lignes ignorées"}} (solde, total…){{end}}. Vérifiez les catégories, puis enregistrez.</p>
+  {{if .Coupees}}<p class="message-erreur" role="alert">{{pluriel .Coupees "opération plus ancienne n'est pas montrée" "opérations plus anciennes ne sont pas montrées"}} ({{.Max}} au plus par import) : exportez-les à part, avec une période plus courte.</p>{{end}}
   <div class="carte import-releve">
     {{- range $i, $o := .Ops}}
     <div class="ligne{{if .Deja}} deja{{end}}">

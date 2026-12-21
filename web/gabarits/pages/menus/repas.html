@@ -9,12 +9,14 @@
   {{template "jeton" $c.CSRF}}
   <label class="champ"><span>Plat</span>
     <input name="nom" value="{{with .Creneau.Repas}}{{.Nom}}{{end}}" list="recettes" placeholder="Ex. : Gratin dauphinois" maxlength="80" required autofocus autocomplete="off"
-           hx-get="/menus/ingredients" hx-trigger="change" hx-include="[name=ingredients]" hx-target="#champ-ingredients" hx-swap="outerHTML"></label>
+           hx-get="/menus/ingredients" hx-trigger="change" hx-include="[name=ingredients],[name=ingredients_avant]" hx-target="#champ-ingredients" hx-swap="outerHTML"></label>
   <datalist id="recettes">{{range .Recettes}}<option value="{{.}}">{{end}}</datalist>
-  {{template "champ-ingredients" (dict "Donnees" .Ingredients)}}
+  {{template "champ-ingredients" (dict "Donnees" (dict "Texte" .Ingredients "Avant" .Ingredients))}}
+  {{with .Creneau.Repas}}{{if .Personnes}}<p class="aide">Quantités pour {{pluriel .Personnes "personne" "personnes"}} (la recette, elle, ne change pas).</p>{{end}}{{end}}
   <p class="aide">Un plat déjà fait ? Choisissez-le : ses ingrédients reviennent. <a href="/menus/recettes">📖 Les recettes</a></p>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
+{{if .Recette}}<p class="centre"><a class="bouton petit secondaire" href="/menus/recettes/voir?cle={{.Recette}}">📖 Voir la recette</a></p>{{end}}
 {{if .Preparation}}
 <details class="carte bloc recette">
   <summary><b>📝 Préparation</b></summary>
@@ -48,5 +50,6 @@
 {{/* Champ des ingrédients (rempli par htmx quand on choisit une recette connue). */}}
 {{define "champ-ingredients"}}
 <label class="champ" id="champ-ingredients"><span>Ingrédients (un par ligne)</span>
-  <textarea name="ingredients" rows="7" placeholder="1 kg de pommes de terre&#10;50 cl de crème&#10;Gruyère râpé">{{.Donnees}}</textarea></label>
+  <input type="hidden" name="ingredients_avant" value="{{.Donnees.Avant}}">
+  <textarea name="ingredients" rows="7" placeholder="1 kg de pommes de terre&#10;50 cl de crème&#10;Gruyère râpé">{{.Donnees.Texte}}</textarea></label>
 {{end}}

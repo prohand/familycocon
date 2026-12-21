@@ -293,8 +293,11 @@ document.addEventListener("input", function (e) {
   if (!choix) return;
   for (var i = 0; i < champ.list.options.length; i++) {
     var o = champ.list.options[i];
-    if (o.value === champ.value && choix.querySelector("option[value='" + o.getAttribute("data-mois") + "']")) {
-      choix.value = o.getAttribute("data-mois");
+    if (o.value === champ.value) {
+      // Fréquence absente de la liste : « Une fois » plutôt que celle du
+      // modèle choisi juste avant.
+      var mois = o.getAttribute("data-mois");
+      choix.value = choix.querySelector("option[value='" + mois + "']") ? mois : "0";
       return;
     }
   }
@@ -1234,6 +1237,7 @@ if ("serviceWorker" in navigator) {
     if (t === "A") {
       var h = c.getAttribute("href") || "", txt = enLigne(c);
       if (!/^(https?:\/\/|mailto:)[^\s"'<>]+$/.test(h)) return txt;
+      if (!c.textContent.trim()) return ""; // lien vidé : il ne revient pas
       return c.textContent.trim() === h ? h : "[" + txt + "](" + h + ")";
     }
     return enLigne(c);

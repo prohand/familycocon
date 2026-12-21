@@ -3,6 +3,8 @@
 package courses
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -143,6 +145,18 @@ func singulier(m string) string {
 		return m[:len(m)-1]
 	}
 	return m
+}
+
+// Les mots du dictionnaire sont cherchés par leur clé, au singulier : « chips »
+// doit y être aussi sous « chip », « houmous » sous « houmou ».
+func init() {
+	for _, mot := range slices.Collect(maps.Keys(dictionnaire)) {
+		if cle := Cle(mot); cle != mot {
+			if _, deja := dictionnaire[cle]; !deja {
+				dictionnaire[cle] = dictionnaire[mot]
+			}
+		}
+	}
 }
 
 // Deviner : rayon et emoji d'un produit d'après le dictionnaire (le nom

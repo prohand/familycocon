@@ -16,6 +16,9 @@ SELECT * FROM familles WHERE id = ?;
 -- name: ModifierFamille :exec
 UPDATE familles SET nom = ?, fuseau = ?, devise = ? WHERE id = ?;
 
+-- name: ReglerFeries :exec
+UPDATE familles SET feries = ? WHERE id = ?;
+
 -- name: ModifierModules :exec
 UPDATE familles SET modules = ? WHERE id = ?;
 

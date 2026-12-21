@@ -412,3 +412,43 @@ func TestGarderDernieresVersions(t *testing.T) {
 		t.Fatalf("copies gardées : %v", noms)
 	}
 }
+
+// Essai de restauration : une bonne sauvegarde passe, une base vide ou un
+// fichier abîmé sont refusés.
+func TestEssayerRestauration(t *testing.T) {
+	ctx := t.Context()
+	dossier := t.TempDir()
+	db, err := Ouvrir(filepath.Join(dossier, NomFichier))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := Migrer(ctx, db, dossier); err != nil {
+		t.Fatal(err)
+	}
+	sauv := filepath.Join(dossier, "sauvegardes")
+	vide, err := SauvegardeAuto(ctx, db, sauv, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := EssayerRestauration(ctx, vide, filepath.Join(dossier, "e1")); err == nil {
+		t.Error("base vide acceptée")
+	}
+	if _, err := db.Exec(`INSERT INTO familles(id, nom, cree_le) VALUES (1, 'Martin', 1);
+		INSERT INTO membres(famille_id, nom, role, cree_le) VALUES (1, 'Marie', 'parent', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	bonne, err := CopierVers(ctx, db, filepath.Join(sauv, "bonne.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := EssayerRestauration(ctx, bonne, filepath.Join(dossier, "e2")); err != nil {
+		t.Errorf("bonne sauvegarde refusée : %v", err)
+	}
+	b, _ := os.ReadFile(bonne)
+	coupee := filepath.Join(sauv, "coupee.db")
+	os.WriteFile(coupee, b[:len(b)/2], 0o600)
+	if err := EssayerRestauration(ctx, coupee, filepath.Join(dossier, "e3")); err == nil {
+		t.Error("sauvegarde coupée acceptée")
+	}
+}

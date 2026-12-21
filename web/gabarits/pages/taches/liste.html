@@ -11,7 +11,7 @@
 {{/* Filtres repliés : ouverts quand un filtre vient d'être choisi ; le
      résumé dit ceux qui sont actifs (le membre gardé par l'appareil aussi). */}}
 <details class="filtres-taches bloc"{{if .FiltresOuverts}} open{{end}}>
-  <summary class="sous-titre">🔎 Filtrer{{with .Resume}} <small>· {{.}}</small>{{end}}</summary>
+  <summary><span class="bouton secondaire petit">🔎 Filtrer{{with .NbFiltres}} <b class="nb-filtres">{{.}}</b>{{end}}</span>{{with .Resume}} <small>{{.}}</small>{{end}}</summary>
   <nav class="pilules petites voir" aria-label="Pour qui">
     <span class="aide">Pour :</span>
     <a class="pilule{{if eq .Pour 0}} active{{end}}" href="{{.Adresse 0 .Cat .Voir}}">Toutes</a>
@@ -150,7 +150,7 @@
 <div class="ligne tache faite">
   <span class="coche cochee" aria-hidden="true"></span>
   <span>{{.Donnees.Emoji}}</span>
-  <span class="quoi">{{.Donnees.Titre}}<small>Fait par {{.C.Membre.Nom}}</small></span>
+  <span class="quoi">{{.Donnees.Titre}}<small>{{if .Donnees.Par}}Fait par {{.Donnees.Par}}{{else}}Déjà faite{{end}}</small></span>
 </div>
 {{end}}
 

@@ -170,3 +170,10 @@ FROM taches_tours_passes p JOIN taches ON taches.id = p.tache_id
 WHERE taches.famille_id = sqlc.arg(famille_id) AND p.passe_le >= sqlc.arg(depuis)
   AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
 ORDER BY p.passe_le DESC LIMIT 50;
+
+-- Avant de supprimer une categorie " Parents seulement " : ses taches restent
+-- cachees aux enfants (sans elle, ils les verraient d'un coup).
+-- name: CacherTachesCategorie :exec
+UPDATE taches SET parents = 1
+WHERE taches.categorie_id = sqlc.arg(id) AND taches.famille_id = sqlc.arg(famille_id) AND taches.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = sqlc.arg(id) AND k.famille_id = sqlc.arg(famille_id) AND k.parents = 1);

@@ -189,7 +189,7 @@ func (m *Module) fichePapier(w http.ResponseWriter, r *http.Request, c *appli.Co
 	if x.Rangement != "" {
 		v.Infos = append(v.Infos, "📁 Rangé : "+x.Rangement)
 	}
-	if x.Fin != "" {
+	if x.Fin != "" && x.AvanceMois > 0 {
 		v.Infos = append(v.Infos, fmt.Sprintf("⏰ Renouvellement rappelé %d mois avant la fin", x.AvanceMois))
 	}
 	v.Notes = x.Notes
@@ -318,10 +318,9 @@ func echeancesPapier(ctx context.Context, q *donnees.Queries, c *appli.Contexte,
 	if err != nil {
 		return nil // sans date de fin : rien à rappeler
 	}
-	hier := c.Maintenant().AddDate(0, 0, -1)
 	auj, _ := time.Parse("2006-01-02", c.Maintenant().Format("2006-01-02"))
 	creer := func(libelle string, jour time.Time) error {
-		if jour.Before(hier) {
+		if jour.Before(auj) {
 			return nil
 		}
 		_, err := q.CreerEcheance(ctx, donnees.CreerEcheanceParams{FamilleID: c.Famille.ID, Module: modPapiers, ObjetID: id,

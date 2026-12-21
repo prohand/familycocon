@@ -25,6 +25,7 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/contacts"
+	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
 )
@@ -55,7 +56,7 @@ const mod = "agenda"
 
 // Brancher ajoute les routes du module.
 func Brancher(a *appli.App) {
-	m := &Module{a: a, clientICS: clientICS(icsPermettreLocal)}
+	m := &Module{a: a, clientICS: dehors.Client(icsPermettreLocal, icsDelai)}
 	a.Route("GET /agenda", mod, appli.Membre, m.page)
 	a.Route("GET /agenda/contenu", mod, appli.Membre, m.contenu)
 	a.Route("GET /agenda/nouveau", mod, appli.Membre, m.formulaire)
@@ -67,7 +68,9 @@ func Brancher(a *appli.App) {
 	a.Route("POST /agenda/abonnements", mod, appli.Parent, m.creerAbonnement)
 	a.Route("POST /agenda/abonnements/{id}/relire", mod, appli.Parent, m.relireAbonnement)
 	a.Route("POST /agenda/abonnements/{id}/supprimer", mod, appli.Parent, m.supprimerAbonnement)
+	a.Route("POST /agenda/vacances", mod, appli.Parent, m.reglerVacances)
 	a.AjouterMinute(m.relireEnFond)
+	a.AjouterMention(mod, m.mentions)
 	// Flux iCalendar : sans session, le lien secret suffit.
 	a.Mux.HandleFunc("GET /ical/{jeton}", m.flux)
 	a.Route("POST /agenda", mod, appli.Membre, m.creer)
@@ -84,6 +87,20 @@ func Brancher(a *appli.App) {
 		return q.LibererConducteur(ctx, donnees.LibererConducteurParams{FamilleID: famille,
 			ConducteurID: sql.NullInt64{Int64: membre, Valid: true}})
 	})
+
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "🗓️", Nom: "Événement", Module: mod, Table: "evenements", Max: evenementsMax,
+		Parties: []appli.PartieCorbeille{
+			{Table: "evenements_membres", Colonne: "evenement_id", De: "evenements"},
+			{Table: "evenements_contacts", Colonne: "evenement_id", De: "evenements"},
+			{Table: "evenements_exceptions", Colonne: "evenement_id", De: "evenements"},
+			// Rappels déjà partis : ils ne repartent pas après la remise.
+			{Table: "evenements_rappels", Colonne: "evenement_id", De: "evenements"},
+		},
+		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:  func(id int64) string { return "/agenda/" + strconv.FormatInt(id, 10) },
+		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			return q.OublierConducteurParti(ctx, donnees.OublierConducteurPartiParams{ID: id, FamilleID: famille})
+		}})
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
@@ -282,6 +299,8 @@ type Jour struct {
 	Occurrences []Occurrence
 	Plus        int                 // vue mois : événements non montrés
 	Elements    []appli.ElementJour // tâches du jour (en petit)
+	Ferie       string              // « Noël »
+	Vacances    string              // « Vacances de Noël »
 }
 
 type vueAgenda struct {
@@ -362,6 +381,10 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 			elements[e.Jour] = append(elements[e.Jour], e)
 		}
 	}
+	vacances, err := m.vacances(ctx, c, debut, fin)
+	if err != nil {
+		return nil, err
+	}
 	choisi := q.Get("jour")
 	if choisi == "" {
 		choisi = v.Aujourdhui
@@ -369,7 +392,8 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 	for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
 		cle := repetition.CleJour(j)
 		jour := Jour{Date: j, Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: j.Equal(aujourdhui),
-			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle]}
+			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle],
+			Ferie: ferie(j, c.Famille.Feries), Vacances: vacances[cle]}
 		v.Jours = append(v.Jours, jour)
 	}
 	if v.Vue == "mois" {
@@ -825,6 +849,20 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := m.enregistrerMembres(ctx, q, e.ID, s.membres); err != nil {
 			return err
 		}
+		// Plus de répétition : les fois annulées ou modifiées n'ont plus de
+		// sens (l'une d'elles pouvait cacher l'événement lui-même).
+		if s.repetition == "" && e.Repetition != "" {
+			if err := q.EffacerExceptions(ctx, e.ID); err != nil {
+				return err
+			}
+		}
+		// Rappel juste avant changé : celui déjà parti (« la veille ») ne doit
+		// pas empêcher le nouveau (« 15 min avant »).
+		if s.rappelAvant != e.RappelAvant {
+			if err := q.OublierRappelsEvenement(ctx, donnees.OublierRappelsEvenementParams{EvenementID: e.ID, Debut: time.Now().Unix()}); err != nil {
+				return err
+			}
+		}
 		if !s.carnet { // carnet désactivé : les contacts cités restent tels quels
 			return nil
 		}
@@ -853,12 +891,15 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusForbidden, "Cet événement vient d'un agenda externe : retirez l'agenda dans « Agendas externes ».")
 		return
 	}
-	if err := m.a.Q.SupprimerEvenement(r.Context(), donnees.SupprimerEvenementParams{ID: e.ID, FamilleID: c.Famille.ID}); err != nil {
+	ctx := r.Context()
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		return m.a.Jeter(ctx, q, c, appli.Jete{Genre: mod, ID: e.ID, Titre: e.Titre})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Événement « "+e.Titre+" » supprimé")
+	m.a.Flash(w, "« "+e.Titre+" » mis à la corbeille (30 jours)")
 	m.a.Rediriger(w, r, "/agenda")
 }
 

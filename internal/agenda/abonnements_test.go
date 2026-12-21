@@ -7,13 +7,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"familycocon/internal/dehors"
 	"familycocon/internal/essai"
 )
 
@@ -105,17 +105,17 @@ func TestRegleICS(t *testing.T) {
 		{"FREQ=WEEKLY;UNTIL=20270125", "semaine", "2027-01-25"},
 	}
 	for _, c := range cas {
-		rep, fin := regleICS(c.rrule, d, paris)
+		rep, fin := regleICS(c.rrule, d, 0, paris)
 		if rep != c.rep || fin != c.fin {
 			t.Errorf("%s : %q %q, attendu %q %q", c.rrule, rep, fin, c.rep, c.fin)
 		}
 	}
 	// « Le dernier vendredi » : suivi si la première fois est un 5e vendredi
 	// (l'agenda dit « le dernier ») ; un 4e vendredi qui est le dernier, non.
-	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 1, 29, 9, 0, 0, 0, paris), paris); rep != "mois-rang" {
+	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 1, 29, 9, 0, 0, 0, paris), 0, paris); rep != "mois-rang" {
 		t.Errorf("dernier vendredi (29 janvier) : %q", rep)
 	}
-	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 2, 26, 9, 0, 0, 0, paris), paris); rep != "" {
+	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 2, 26, 9, 0, 0, 0, paris), 0, paris); rep != "" {
 		t.Errorf("dernier vendredi (26 février) : %q", rep)
 	}
 }
@@ -150,17 +150,6 @@ func TestICSPremiereFoisEtDuree(t *testing.T) {
 
 // Le serveur ne doit pas pouvoir lire le réseau interne.
 func TestAdressesInterdites(t *testing.T) {
-	for _, a := range []string{"127.0.0.1", "10.1.2.3", "192.168.1.1", "172.16.0.1", "169.254.169.254", "100.64.0.1",
-		"0.0.0.0", "::1", "fe80::1", "fd00::1", "::ffff:192.168.1.1", "255.255.255.255"} {
-		if !adresseInterdite(netip.MustParseAddr(a)) {
-			t.Errorf("%s devrait être refusée", a)
-		}
-	}
-	for _, a := range []string{"8.8.8.8", "2a00:1450:4007:80e::200e", "91.198.174.192"} {
-		if adresseInterdite(netip.MustParseAddr(a)) {
-			t.Errorf("%s devrait être permise", a)
-		}
-	}
 	for lien, ok := range map[string]bool{"webcal://ecole.example/agenda.ics": true, "https://club.example/c.ics": true,
 		"ftp://x.example/a.ics": false, "file:///etc/passwd": false, "http://192.168.1.10/a.ics": false,
 		"http://localhost:8080/a.ics": false, "http://[::1]/a.ics": false, "": false} {
@@ -176,8 +165,8 @@ func TestAdressesInterdites(t *testing.T) {
 	// adresse interne, redirection) : ici un serveur sur 127.0.0.1.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(icsEcole)) }))
 	defer srv.Close()
-	m := &Module{clientICS: clientICS(false)}
-	if _, err := m.telechargerICS(context.Background(), srv.URL); !errors.Is(err, errAdresseInterne) {
+	m := &Module{clientICS: dehors.Client(false, icsDelai)}
+	if _, err := m.telechargerICS(context.Background(), srv.URL); !errors.Is(err, dehors.ErrAdresseInterne) {
 		t.Fatalf("adresse locale acceptée : %v", err)
 	}
 }

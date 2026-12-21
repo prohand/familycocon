@@ -14,6 +14,7 @@ INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_par, cree_le
 VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (famille_id, jour, moment) DO UPDATE SET
   nom = excluded.nom, ingredients = excluded.ingredients,
+  personnes = CASE WHEN repas.nom = excluded.nom THEN repas.personnes ELSE 0 END,
   dans_courses = CASE WHEN repas.ingredients = excluded.ingredients THEN repas.dans_courses ELSE 0 END,
   envoyes = CASE WHEN repas.nom <> excluded.nom AND repas.ingredients <> excluded.ingredients THEN '' ELSE repas.envoyes END
 RETURNING *;
@@ -61,16 +62,20 @@ DELETE FROM recettes WHERE famille_id = ? AND cle = ?;
 
 -- Reprendre la semaine derniere : seulement les creneaux encore vides.
 -- name: CopierRepas :execrows
-INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO repas (famille_id, jour, moment, nom, ingredients, personnes, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (famille_id, jour, moment) DO NOTHING;
 
 -- Recette creee depuis la page Recettes, sans repas prevu (compte 0).
 -- 0 ligne : une recette de ce nom existe deja.
 -- name: CreerRecette :execrows
-INSERT INTO recettes (famille_id, cle, nom, ingredients, preparation, compte, vu_le)
-VALUES (?, ?, ?, ?, ?, 0, ?)
+INSERT INTO recettes (famille_id, cle, nom, ingredients, preparation, personnes, minutes, source, compte, vu_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
 ON CONFLICT (famille_id, cle) DO NOTHING;
 
--- name: ModifierPreparation :exec
-UPDATE recettes SET preparation = ? WHERE famille_id = ? AND cle = ?;
+-- name: CompleterRecette :exec
+UPDATE recettes SET preparation = ?, personnes = ?, minutes = ? WHERE famille_id = ? AND cle = ?;
+
+-- Photo d'une recette ('' : aucune).
+-- name: PhotoRecette :execrows
+UPDATE recettes SET photo = ? WHERE famille_id = ? AND cle = ?;

@@ -53,11 +53,15 @@ func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Security-Policy", cspOCR)
 	h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	introuvable := func() {
+		h.Set("Cache-Control", "no-store") // un 404 gardé un an resterait après une mise à jour
+		http.NotFound(w, r)
+	}
 	// Le modèle de langue est déjà un .gz : le navigateur le décompresse lui-même.
 	if strings.HasSuffix(nom, ".traineddata.gz") {
 		f, err := racine.Open(nom)
 		if err != nil {
-			http.NotFound(w, r)
+			introuvable()
 			return
 		}
 		defer f.Close()
@@ -77,7 +81,7 @@ func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		http.NotFound(w, r)
+		introuvable()
 		return
 	}
 	defer f.Close()

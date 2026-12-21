@@ -148,6 +148,27 @@ func (q *Queries) CompterVehicules(ctx context.Context, familleID int64) (int64,
 	return count, err
 }
 
+const corrigerKilometrage = `-- name: CorrigerKilometrage :exec
+UPDATE vehicules SET kilometrage = (SELECT CAST(max(c.km) AS INTEGER) FROM carnet c
+  WHERE c.famille_id = ?1 AND c.module = 'vehicules' AND c.objet_id = ?2)
+WHERE vehicules.id = ?2 AND vehicules.famille_id = ?1 AND vehicules.kilometrage = ?3
+  AND EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = ?1 AND d.module = 'vehicules'
+    AND d.objet_id = ?2 AND d.km > 0)
+`
+
+type CorrigerKilometrageParams struct {
+	FamilleID int64
+	ID        int64
+	Ancien    int64
+}
+
+// Une ligne du carnet corrigee ou supprimee donnait le compteur : il revient
+// au plus haut kilometrage encore note (rien ne change sinon).
+func (q *Queries) CorrigerKilometrage(ctx context.Context, arg CorrigerKilometrageParams) error {
+	_, err := q.db.ExecContext(ctx, corrigerKilometrage, arg.FamilleID, arg.ID, arg.Ancien)
+	return err
+}
+
 const creerAnimal = `-- name: CreerAnimal :one
 INSERT INTO animaux (famille_id, nom, espece, race, naissance, puce, veterinaire, veterinaire_id, notes, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, nom, espece, race, naissance, puce, veterinaire, notes, cree_le, veterinaire_id
@@ -617,20 +638,6 @@ type SupprimerGarantieParams struct {
 
 func (q *Queries) SupprimerGarantie(ctx context.Context, arg SupprimerGarantieParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerGarantie, arg.ID, arg.FamilleID)
-	return err
-}
-
-const supprimerVehicule = `-- name: SupprimerVehicule :exec
-DELETE FROM vehicules WHERE id = ? AND famille_id = ?
-`
-
-type SupprimerVehiculeParams struct {
-	ID        int64
-	FamilleID int64
-}
-
-func (q *Queries) SupprimerVehicule(ctx context.Context, arg SupprimerVehiculeParams) error {
-	_, err := q.db.ExecContext(ctx, supprimerVehicule, arg.ID, arg.FamilleID)
 	return err
 }
 

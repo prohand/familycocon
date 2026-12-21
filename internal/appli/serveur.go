@@ -72,6 +72,9 @@ type carteServeur struct {
 	SansAuto     bool   // FC_SAUVEGARDE_HEURE=non
 	Distant      string // copie hors de la maison : « ok », erreur, ou vide (pas réglée)
 	DistantRegle bool
+	Essai        string // essai de restauration : « 23 novembre », vide : jamais
+	EssaiOK      bool
+	EssaiErreur  string
 }
 
 // etatServeur : la carte n'existe que sur un serveur d'une seule famille
@@ -88,6 +91,9 @@ func (a *App) etatServeur(ctx context.Context, c *Contexte) *carteServeur {
 		cs.Sauvegarde = DateLongue(t) + " à " + t.Format("15:04")
 		cs.SauvegardeOK, cs.Erreur = e.OK, e.Erreur
 		cs.Distant = e.Distant
+	}
+	if e, ok := a.dernierEssai(ctx); ok {
+		cs.Essai, cs.EssaiOK, cs.EssaiErreur = DateLongue(time.Unix(e.Le, 0).In(c.Lieu)), e.OK, e.Erreur
 	}
 	return cs
 }

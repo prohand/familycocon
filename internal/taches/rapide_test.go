@@ -36,24 +36,24 @@ func TestFiltresRepliesEtAjoutRapide(t *testing.T) {
 
 	// Sans filtre : bloc fermé, pas de résumé, champ d'ajout rapide.
 	_, p = marie.Get("/taches")
-	if !strings.Contains(p, `<details class="filtres-taches bloc">`) || !strings.Contains(p, `<summary class="sous-titre">🔎 Filtrer</summary>`) {
+	if !strings.Contains(p, `<details class="filtres-taches bloc">`) || !strings.Contains(p, `🔎 Filtrer</span></summary>`) {
 		t.Fatalf("filtres pas repliés :\n%s", p)
 	}
 	if !strings.Contains(p, `placeholder="Ajouter une tâche…"`) || !strings.Contains(p, `href="/taches/nouvelle"`) {
 		t.Fatal("ajout rapide ou formulaire complet absent")
 	}
 	// Catégorie choisie : ouvert, avec son nom dans le résumé.
-	if _, p = marie.Get("/taches?pour=0&cat=" + menage); !strings.Contains(p, `<details class="filtres-taches bloc" open>`) || !strings.Contains(p, "<small>· 🧹 Ménage</small>") {
+	if _, p = marie.Get("/taches?pour=0&cat=" + menage); !strings.Contains(p, `<details class="filtres-taches bloc" open>`) || !strings.Contains(p, "<small>🧹 Ménage</small>") {
 		t.Fatalf("filtre de catégorie :\n%s", p)
 	}
 	// Membre choisi : ouvert ; en revenant sans filtre dans l'adresse, le
 	// membre est gardé (cookie) : fermé, rappelé dans le résumé.
 	pour := strconv.FormatInt(idLea, 10)
-	if _, p = marie.Get("/taches?pour=" + pour); !strings.Contains(p, "filtres-taches bloc\" open") || !strings.Contains(p, "<small>· Léa</small>") {
+	if _, p = marie.Get("/taches?pour=" + pour); !strings.Contains(p, "filtres-taches bloc\" open") || !strings.Contains(p, "<small>Léa</small>") {
 		t.Fatal("filtre du membre")
 	}
 	_, p = marie.Get("/taches")
-	if !strings.Contains(p, `<details class="filtres-taches bloc">`) || !strings.Contains(p, "<small>· Léa</small>") || !strings.Contains(p, "Ajouter une tâche pour Léa…") {
+	if !strings.Contains(p, `<details class="filtres-taches bloc">`) || !strings.Contains(p, "<small>Léa</small>") || !strings.Contains(p, "Ajouter une tâche pour Léa…") {
 		t.Fatalf("membre gardé par l'appareil :\n%s", p)
 	}
 

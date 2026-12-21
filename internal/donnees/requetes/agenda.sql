@@ -2,10 +2,20 @@
 
 -- name: EvenementsPeriode :many
 SELECT * FROM evenements
-WHERE famille_id = sqlc.arg(famille_id) AND debut < sqlc.arg(fin_periode)
+WHERE evenements.famille_id = sqlc.arg(famille_id) AND debut < sqlc.arg(fin_periode)
   AND (fin >= sqlc.arg(debut_periode)
        OR (repetition <> '' AND (repetition_fin = '' OR repetition_fin >= sqlc.arg(jour_min))))
+  -- Vacances scolaires : a part (voir VacancesPeriode).
+  AND NOT EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances')
 ORDER BY debut;
+
+-- Vacances scolaires (agenda externe de genre " vacances ").
+-- name: VacancesPeriode :many
+SELECT e.titre, e.debut, e.fin FROM evenements e
+JOIN agenda_abonnements a ON a.id = e.abonnement_id
+WHERE a.famille_id = sqlc.arg(famille_id) AND a.genre = 'vacances'
+  AND e.debut < sqlc.arg(fin_periode) AND e.fin >= sqlc.arg(debut_periode)
+ORDER BY e.debut;
 
 -- name: CompterEvenements :one
 SELECT count(*) FROM evenements WHERE famille_id = ?;
@@ -24,9 +34,6 @@ WHERE id = ? AND famille_id = ?;
 -- Un membre quitte la famille : il n'emmene plus personne.
 -- name: LibererConducteur :exec
 UPDATE evenements SET conducteur_id = NULL WHERE famille_id = ? AND conducteur_id = ?;
-
--- name: SupprimerEvenement :exec
-DELETE FROM evenements WHERE id = ? AND famille_id = ?;
 
 -- name: ParticipantsDeFamille :many
 SELECT evenements_membres.* FROM evenements_membres
@@ -88,8 +95,29 @@ ORDER BY x.nouveau_debut;
 -- name: RetirerException :exec
 DELETE FROM evenements_exceptions WHERE evenement_id = ? AND jour = ?;
 
--- name: CompterExceptions :one
-SELECT count(*) FROM evenements_exceptions WHERE evenement_id = ?;
+-- L'evenement n'est plus repete : ses fois annulees ou modifiees partent.
+-- name: EffacerExceptions :exec
+DELETE FROM evenements_exceptions WHERE evenement_id = ?;
+
+-- Rappel juste avant change : les prochains sont a refaire.
+-- name: OublierRappelsEvenement :exec
+DELETE FROM evenements_rappels WHERE evenement_id = ? AND debut > ?;
+
+-- Fuseau de la famille change : une journee entiere va de minuit a minuit,
+-- elle garde sa date dans le nouveau fuseau.
+-- name: EvenementsJournee :many
+SELECT id, debut, fin FROM evenements WHERE famille_id = ? AND journee = 1;
+
+-- name: DeplacerEvenementJournee :exec
+UPDATE evenements SET debut = ?, fin = ? WHERE id = ?;
+
+-- name: FoisJournee :many
+SELECT x.evenement_id, x.jour, x.nouveau_debut, x.nouveau_fin
+FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id
+WHERE e.famille_id = ? AND x.modifiee = 1 AND x.nouvelle_journee = 1;
+
+-- name: DeplacerFoisJournee :exec
+UPDATE evenements_exceptions SET nouveau_debut = ?, nouveau_fin = ? WHERE evenement_id = ? AND jour = ?;
 
 -- Rappel juste avant (15 min, 1 h, la veille a 18 h).
 
@@ -135,3 +163,10 @@ UPDATE agenda_ical SET lu_le = ? WHERE membre_id = ?;
 
 -- name: SupprimerIcal :exec
 DELETE FROM agenda_ical WHERE membre_id = ?;
+
+-- Evenement remis de la corbeille : un conducteur parti entre-temps
+-- n'emmene plus personne.
+-- name: OublierConducteurParti :exec
+UPDATE evenements SET conducteur_id = NULL
+WHERE evenements.id = sqlc.arg(id) AND evenements.famille_id = sqlc.arg(famille_id)
+  AND EXISTS (SELECT 1 FROM membres m WHERE m.id = evenements.conducteur_id AND m.actif = 0);

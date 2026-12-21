@@ -4,6 +4,7 @@ package foyer
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -46,6 +47,7 @@ func (m *Module) brancherVehicules() {
 	a.Route("POST /vehicules/{id}/fuelio", modVehicules, appli.Parent, m.importerFuelio)
 	a.Route("POST /vehicules/fuelio", modVehicules, appli.Parent, m.importerFuelioTous)
 	a.Route("POST /vehicules/{id}/supprimer", modVehicules, appli.Parent, m.supprimerVehicule)
+	m.corbeilleVehicules()
 
 	m.s.Enregistrer(suivi.Objet{
 		Module: modVehicules, Emoji: "🚗", AvecKm: true, Categorie: "transport",
@@ -73,6 +75,9 @@ func (m *Module) brancherVehicules() {
 		},
 		NoterKm: func(ctx context.Context, famille, id, km int64) error {
 			return a.Q.NoterKilometrage(ctx, donnees.NoterKilometrageParams{Kilometrage: km, ID: id, FamilleID: famille, Kilometrage_2: km})
+		},
+		CorrigerKm: func(ctx context.Context, famille, id, ancien int64) error {
+			return a.Q.CorrigerKilometrage(ctx, donnees.CorrigerKilometrageParams{FamilleID: famille, ID: id, Ancien: ancien})
 		},
 	})
 	a.AjouterResume(modVehicules, func(ctx context.Context, c *appli.Contexte) appli.Resume {
@@ -176,7 +181,7 @@ func (m *Module) ficheVehicule(w http.ResponseWriter, r *http.Request, c *appli.
 	}
 	v := vueFiche{Retour: "/vehicules", TitreRetour: "Véhicules", Emoji: emojiGenre(x.Genre), Nom: x.Nom, Sous: x.Modele,
 		TitreSuivi: "Échéances", TitreCarnet: "Carnet d'entretien",
-		Modifier: fmt.Sprintf("/vehicules/%d/modifier", x.ID), Supprimer: fmt.Sprintf("/vehicules/%d/supprimer", x.ID)}
+		Modifier: fmt.Sprintf("/vehicules/%d/modifier", x.ID), Supprimer: fmt.Sprintf("/vehicules/%d/supprimer", x.ID), Corbeille: true}
 	if x.VenduLe != "" {
 		v.Infos = append(v.Infos, "🏁 Ancien véhicule : plus à nous depuis le "+dateFR(x.VenduLe)+" (plus de rappels)")
 	}
@@ -270,21 +275,22 @@ func (m *Module) enregistrerVehicule(w http.ResponseWriter, r *http.Request, c *
 			return
 		}
 		v, err := m.a.Q.CreerVehicule(ctx, donnees.CreerVehiculeParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genre,
-			Immatriculation: immat, Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id"),
-			AssureurID: m.lireContact(r, c, "assureur_id"), CreeLe: time.Now().Unix()})
+			Immatriculation: immat, Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id", sql.NullInt64{}),
+			AssureurID: m.lireContact(r, c, "assureur_id", sql.NullInt64{}), CreeLe: time.Now().Unix()})
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
 		id = v.ID
 	} else {
-		if _, ok := m.vehicule(r, c); !ok {
+		ancien, ok := m.vehicule(r, c)
+		if !ok {
 			m.a.Echec(w, r, http.StatusNotFound, "Véhicule introuvable.")
 			return
 		}
 		if err := m.a.Q.ModifierVehicule(ctx, donnees.ModifierVehiculeParams{Nom: nom, Genre: genre, Immatriculation: immat,
-			Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id"),
-			AssureurID: m.lireContact(r, c, "assureur_id"), ID: id, FamilleID: c.Famille.ID}); err != nil {
+			Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id", ancien.GarageID),
+			AssureurID: m.lireContact(r, c, "assureur_id", ancien.AssureurID), ID: id, FamilleID: c.Famille.ID}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
@@ -354,9 +360,30 @@ func (m *Module) supprimerVehicule(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.Echec(w, r, http.StatusNotFound, "Véhicule introuvable.")
 		return
 	}
-	m.supprimerObjet(w, r, c, modVehicules, x.ID, x.Nom, "/vehicules", func(ctx context.Context, q *donnees.Queries) error {
-		return q.SupprimerVehicule(ctx, donnees.SupprimerVehiculeParams{ID: x.ID, FamilleID: c.Famille.ID})
-	})
+	ctx := r.Context()
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		return m.a.Jeter(ctx, q, c, appli.Jete{Genre: modVehicules, ID: x.ID, Titre: x.Nom})
+	}); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	m.a.Publier(c, modVehicules, "")
+	m.a.Flash(w, "« "+x.Nom+" » mis à la corbeille (30 jours)")
+	m.a.Rediriger(w, r, "/vehicules")
+}
+
+// corbeilleVehicules : un véhicule part avec son suivi, ses photos et ses documents.
+func (m *Module) corbeilleVehicules() {
+	m.a.AjouterCorbeille(appli.GenreCorbeille{Cle: modVehicules, Emoji: "🚗", Nom: "Véhicule", Module: modVehicules, Table: "vehicules", Max: ObjetsMax,
+		Parties: []appli.PartieCorbeille{
+			{Table: "echeances", Colonne: "objet_id", De: "vehicules", Module: modVehicules},
+			{Table: "carnet", Colonne: "objet_id", De: "vehicules", Module: modVehicules},
+			{Table: "pieces", Colonne: "carnet_id", De: "carnet"},
+			{Table: "pieces_jointes", Colonne: "objet_id", De: "vehicules", Module: modVehicules},
+			{Table: "pieces_jointes", Colonne: "objet_id", De: "carnet", Module: "carnet"},
+		},
+		Voir: func(c *appli.Contexte) bool { return c.Voit(modVehicules) },
+		URL:  func(id int64) string { return fmt.Sprintf("/vehicules/%d", id) }})
 }
 
 func firstErr(errs ...error) error {

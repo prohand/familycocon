@@ -40,6 +40,7 @@ sur le téléphone de chacun.
   - listes partagées en temps réel, produits rangés par rayon, avec un emoji ;
   - « 2 baguettes » et « 1 kg de pommes » sont compris tout seuls ; un produit ajouté deux fois ne fait qu'une ligne ;
   - le rayon choisi pour un produit est retenu ; « Souvent achetés » : un toucher pour les remettre ;
+  - prix facultatif par produit, retenu d'une fois sur l'autre : total estimé, puis « Mettre au budget » (parents) ;
   - « Annuler » après une suppression ; la dernière liste reste lisible sans réseau (au magasin).
 - **Agenda** : vue semaine et vue mois, couleur par personne ; répétitions : chaque jour, certains jours,
   chaque semaine, toutes les 2 semaines, chaque mois (même date ou « le 2e mardi »), tous les 2 mois,
@@ -47,11 +48,15 @@ sur le téléphone de chacun.
   les tâches ménagères du jour y apparaissent en petit (toutes, les miennes, ou masquées) ;
   un événement peut citer des contacts (rendez-vous chez le dentiste, goûter chez Léo) ;
   « Me le rappeler », « Annuler cette fois seulement », échéances des autres modules en petit ;
-  lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule).
+  lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule) ;
+  vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
+  agendas externes (.ics de l'école, du club), en lecture seule.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
   toutes les 2 semaines, chaque mois), qui a fait quoi ; cochées depuis l'accueil.
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
-  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière » ; page Recettes.
+  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière ».
+- **Recettes** : photo, étapes, temps, quantités adaptées au nombre de personnes ; reprise d'une recette
+  depuis l'adresse d'un site de cuisine (le serveur doit pouvoir sortir en https vers ce site).
 - **Budget** (parents) :
   - compte commun et budget perso de chaque parent (privé), virements de l'un à l'autre (une fois ou chaque mois) ;
   - « reste à vivre » du mois et courbe des dépenses ;
@@ -86,7 +91,10 @@ sur le téléphone de chacun.
   - véhicule : reprise d'une sauvegarde Fuelio (pleins, dépenses et leurs photos) ;
   - plein : scan du ticket avec le téléphone (date, litres, prix remplis tout seuls ; lecture dans le téléphone, rien n'est envoyé ailleurs).
 - **Garanties** : appareils achetés, fin de garantie rappelée, où est rangée la facture, réparations.
-- **Projets** (privés au choix) : étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses.
+- **Projets** (privés au choix) : étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses,
+  épargne avec une barre qui avance (versements, somme à mettre de côté chaque mois).
+- **Corbeille** : une note, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
+  (Moi → Corbeille).
 - **Rappels** : bloc « À venir » sur l'accueil (30 jours) et notification chaque matin à 9 h
   (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours).
 - **Personnalisation** :
@@ -183,7 +191,7 @@ Au démarrage, la base est migrée toute seule. Avant toute migration, une copie
 
 La base SQLite est copiée **à chaud**, le serveur continue de tourner (`VACUUM INTO`). Chaque copie est vérifiée (`PRAGMA integrity_check`).
 
-**1. Sauvegarde automatique** : chaque jour à `FC_SAUVEGARDE_HEURE`, dans le volume (`/donnees/sauvegardes/auto-….db`), avec rotation. Les photos du carnet (`/donnees/pieces`) sont copiées dans `/donnees/sauvegardes/pieces`. Une photo effacée de l'appli passe dans `/donnees/sauvegardes/pieces-effacees/<date>`, gardée autant de jours que les sauvegardes de la base.
+**1. Sauvegarde automatique** : chaque jour à `FC_SAUVEGARDE_HEURE`, dans le volume (`/donnees/sauvegardes/auto-….db`), avec rotation. Les photos du carnet (`/donnees/pieces`) sont copiées dans `/donnees/sauvegardes/pieces`. Une photo effacée de l'appli passe dans `/donnees/sauvegardes/pieces-effacees/<date>`, gardée autant de jours que les sauvegardes de la base. Une fois par semaine, la sauvegarde est restaurée pour de vrai dans un dossier à part, vérifiée puis effacée : résultat dans Ma famille → Serveur, notification aux parents si elle ne se relit pas.
 
 **2. Sauvegarde vers l'hôte** (recommandée, à mettre dans cron) :
 

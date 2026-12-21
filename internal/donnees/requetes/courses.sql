@@ -23,8 +23,8 @@ SELECT produits.* FROM produits JOIN listes ON listes.id = produits.liste_id
 WHERE produits.id = ? AND listes.famille_id = ?;
 
 -- name: AjouterProduit :one
-INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, ajoute_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: CocherProduit :exec
 UPDATE produits SET pris = ?, pris_par = ?, pris_le = ? WHERE id = ?;
@@ -91,8 +91,19 @@ DELETE FROM produits_connus WHERE famille_id = ? AND cle = ?;
 
 -- Produit remis apres une suppression annulee (bouton "Annuler").
 -- name: RemettreProduit :exec
-INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, ajoute_par, pris, pris_par, pris_le, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, pris, pris_par, pris_le, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Prix d'un produit (centimes, 0 : aucun), sur sa ligne et pour la prochaine fois.
+-- name: PrixProduit :exec
+UPDATE produits SET prix = ? WHERE id = ?;
+
+-- name: RetenirPrix :exec
+UPDATE produits_connus SET prix = ? WHERE famille_id = ? AND cle = ?;
+
+-- Deux lignes reunies : le prix de celle qui disparait n'est pas perdu.
+-- name: CompleterPrix :exec
+UPDATE produits SET prix = ? WHERE id = ? AND prix = 0;
 
 -- Produit deplace vers une autre liste de la famille (verifiee en Go).
 -- name: DeplacerProduit :exec

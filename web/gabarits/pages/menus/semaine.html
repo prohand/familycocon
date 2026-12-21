@@ -21,13 +21,6 @@
     <button class="bouton discret" hx-post="/menus/semaine/reprendre" hx-vals='{"date": "{{.Ref}}"}' hx-target="#menus" hx-swap="outerHTML">🔁 Reprendre la semaine dernière</button>
     <a class="bouton discret" href="/menus/recettes">📖 Recettes</a>
   </p>
-  {{if and .Courses .AjoutPossible}}
-  <form class="centre choix-liste" hx-post="/menus/semaine/courses" hx-target="#menus" hx-swap="outerHTML">
-    <input type="hidden" name="date" value="{{.Ref}}">
-    {{template "choix-liste" .}}
-    <button class="bouton">🛒 Tous les ingrédients de la semaine aux courses</button>
-  </form>
-  {{end}}
   {{- /* Jours passés de la semaine en cours : cachés sur téléphone tant que
          ce repli est fermé (CSS : .jours-passes:not([open]) + .semaine). */}}
   {{if .Passes}}
@@ -44,6 +37,14 @@
     </section>
     {{- end}}
   </div>
+  {{/* Après la semaine : on prévoit les repas d'abord. */}}
+  {{if and .Courses .AjoutPossible}}
+  <form class="choix-liste envoi-semaine" hx-post="/menus/semaine/courses" hx-target="#menus" hx-swap="outerHTML">
+    <input type="hidden" name="date" value="{{.Ref}}">
+    {{template "choix-liste" .}}
+    <button class="bouton secondaire">🛒 Ingrédients de la semaine aux courses</button>
+  </form>
+  {{end}}
 </div>
 {{end}}
 {{end}}

@@ -104,6 +104,13 @@ var sectionsExport = []sectionExport{
 	sm("projets_etapes", (*donnees.Queries).ExportProjetEtapes, func(f, m int64) donnees.ExportProjetEtapesParams {
 		return donnees.ExportProjetEtapesParams{FamilleID: f, Membre: m}
 	}),
+	sm("projets_versements", (*donnees.Queries).ExportVersements, func(f, m int64) donnees.ExportVersementsParams {
+		return donnees.ExportVersementsParams{FamilleID: f, Membre: m}
+	}),
+	// Corbeille : sans les notes privées des autres.
+	sm("corbeille", (*donnees.Queries).ExportCorbeille, func(f, m int64) donnees.ExportCorbeilleParams {
+		return donnees.ExportCorbeilleParams{FamilleID: f, Membre: m}
+	}),
 }
 
 // exporter : le fichier, écrit section par section (pas tout en mémoire).
@@ -131,6 +138,7 @@ func (a *App) exporter(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		b, err := json.Marshal(lignes)
 		if err != nil {
 			a.Journal.Error("export", "section", sec.nom, "erreur", err)
+			_, _ = w.Write([]byte(`,"erreur":"export incomplet"}`))
 			return
 		}
 		_, _ = w.Write([]byte("," + strconv.Quote(sec.nom) + ":"))

@@ -223,11 +223,14 @@ func (a *App) Appeler(c *Contexte, module, texte, url string) {
 }
 
 // Parents : les identifiants des parents de la famille (destinataires
-// d'une notification « à valider »).
+// d'une notification « à valider »). En cas d'erreur de lecture : le membre
+// 0, qui n'existe pas. Surtout pas une liste vide : elle veut dire « toute
+// la famille », et un message réservé aux parents irait aux enfants.
 func (a *App) Parents(ctx context.Context, c *Contexte) []int64 {
 	membres, err := a.Membres(ctx, c)
 	if err != nil {
-		return nil
+		a.Journal.Error("notification : parents illisibles", "erreur", err)
+		return []int64{0}
 	}
 	var out []int64
 	for _, m := range membres {

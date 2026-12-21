@@ -78,7 +78,7 @@ func TestNouvelleRecetteEtPrevoir(t *testing.T) {
 	// Repas déjà prévu : pas écrasé.
 	marie.Post("/menus/recettes", map[string]string{"nom": "Soupe"})
 	_, page = marie.Get("/menus/recettes")
-	soupe := essai.Trouver(t, page, `name="cle" value="(soupe)"`)
+	soupe := essai.Trouver(t, page, `voir\?cle=(soupe)"`)
 	if code, _ := marie.Post("/menus/recettes/prevoir", map[string]string{"cle": soupe, "jour": "2026-12-02", "moment": "soir"}); code != http.StatusConflict {
 		t.Fatalf("repas écrasé : %d", code)
 	}
@@ -95,7 +95,7 @@ func TestNouvelleRecetteEtPrevoir(t *testing.T) {
 	}
 	marie.Post("/menus/recettes/modifier", map[string]string{"cle": cle, "nom": "Gratin du dimanche",
 		"ingredients": "Pommes de terre", "preparation": "_Au four_"})
-	if _, page := marie.Get("/menus/recettes"); !strings.Contains(page, "Gratin du dimanche") || !strings.Contains(page, "<em>Au four</em>") {
+	if _, page := marie.Get("/menus/recettes/voir?cle=" + url.QueryEscape("gratin du dimanche")); !strings.Contains(page, "Gratin du dimanche") || !strings.Contains(page, "<em>Au four</em>") {
 		t.Fatal("préparation non modifiée")
 	}
 	if code, _ := marie.Get("/menus/recettes/modifier?cle=inconnue"); code != http.StatusNotFound {
