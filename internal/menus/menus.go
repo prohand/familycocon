@@ -110,20 +110,21 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 	if err != nil {
 		return nil, err
 	}
+	aujourdhui := repetition.CleJour(c.Maintenant())
 	trouver := func(jour, moment string) Creneau {
 		cr := Creneau{Jour: jour, Moment: moment}
 		for i := range repas {
 			if repas[i].Jour == jour && repas[i].Moment == moment {
 				cr.Repas = &repas[i]
 				cr.NbIngr = len(lignes(repas[i].Ingredients))
-				if cr.NbIngr > 0 && repas[i].DansCourses == 0 {
+				// Un repas déjà passé n'a plus besoin de courses.
+				if cr.NbIngr > 0 && repas[i].DansCourses == 0 && jour >= aujourdhui {
 					v.AjoutPossible++
 				}
 			}
 		}
 		return cr
 	}
-	aujourdhui := repetition.CleJour(c.Maintenant())
 	// Semaine en cours : les jours déjà passés se replient (« Lundi, mardi :
 	// passés ▸ ») pour que le jour courant se voie sans défiler. Une semaine
 	// passée, ouverte exprès, reste entière.
@@ -177,8 +178,8 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 }
 
 func (m *Module) renvoyer(w http.ResponseWriter, r *http.Request, c *appli.Contexte, ref time.Time) {
-	if !appli.EstHtmx(r) {
-		http.Redirect(w, r, "/menus?date="+repetition.CleJour(ref), http.StatusSeeOther)
+	if !appli.EstFragment(r) {
+		m.a.Rediriger(w, r, "/menus?date="+repetition.CleJour(ref))
 		return
 	}
 	v, err := m.vue(r.Context(), c, ref)
@@ -188,6 +189,16 @@ func (m *Module) renvoyer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	v.Listes, v.Liste = m.listes(r, c)
 	m.a.Fragment(w, r, c, "menus/semaine", "menus", v)
+}
+
+// dire : le petit message de l'action ; il suit la redirection si la page
+// entière est rechargée.
+func (m *Module) dire(w http.ResponseWriter, r *http.Request, texte string) {
+	if appli.EstFragment(r) {
+		appli.Notifier(w, texte, false)
+		return
+	}
+	m.a.Flash(w, texte)
 }
 
 func (m *Module) contenu(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -323,7 +334,32 @@ func ajouterAuxCourses(ctx context.Context, q *donnees.Queries, c *appli.Context
 	if err != nil || marques == 0 {
 		return 0, err
 	}
-	return courses.AjouterProduitsDans(ctx, q, c, liste, nouvelles(lignesChoisies(rp.Ingredients, choisis), rp.Envoyes))
+	return courses.AjouterProduitsDans(ctx, q, c, liste, resteAEnvoyer(nouvelles(lignesChoisies(rp.Ingredients, choisis), rp.Envoyes), rp.Envoyes))
+}
+
+// resteAEnvoyer : pour un produit déjà envoyé dont la quantité a changé,
+// seulement la différence (2 oignons envoyés, 3 maintenant : 1 de plus, pas
+// 3 ; moins qu'avant : rien).
+func resteAEnvoyer(lg []string, envoyes string) []string {
+	avant := map[string]string{}
+	for _, l := range lignes(envoyes) {
+		nom, qte := courses.Analyser(l)
+		avant[courses.Cle(nom)] = qte
+	}
+	var out []string
+	for _, l := range lg {
+		nom, qte := courses.Analyser(l)
+		if q0, ok := avant[courses.Cle(nom)]; ok {
+			if d, ok := courses.Difference(q0, qte); ok {
+				if d == "" {
+					continue
+				}
+				l = d + " " + nom
+			}
+		}
+		out = append(out, l)
+	}
+	return out
 }
 
 // nouvelles : les lignes d'ingrédients qui n'étaient pas dans envoyes (les
@@ -392,7 +428,7 @@ func (m *Module) auxCourses(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.Publier(c, "courses", fmt.Sprintf("%s a ajouté les ingrédients de « %s » aux courses 🛒", c.Membre.Nom, rp.Nom))
 	}
 	m.a.Publier(c, mod, "")
-	appli.Notifier(w, appli.Pluriel(n, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒", false)
+	m.dire(w, r, appli.Pluriel(n, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒")
 	m.renvoyer(w, r, c, j)
 }
 
@@ -407,6 +443,7 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 	liste := m.listeChoisie(w, r)
 	// Lecture et ajouts dans une seule transaction : toute la semaine, ou rien.
 	total := 0
+	aujourdhui := repetition.CleJour(c.Maintenant())
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		total = 0
 		repas, err := q.RepasPeriode(ctx, donnees.RepasPeriodeParams{FamilleID: c.Famille.ID, Du: repetition.CleJour(lundi), Au: repetition.CleJour(lundi.AddDate(0, 0, 6))})
@@ -414,7 +451,7 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 			return err
 		}
 		for _, rp := range repas {
-			if rp.DansCourses == 1 || rp.Ingredients == "" {
+			if rp.DansCourses == 1 || rp.Ingredients == "" || rp.Jour < aujourdhui {
 				continue
 			}
 			n, err := ajouterAuxCourses(ctx, q, c, rp, nil, liste)
@@ -433,7 +470,7 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.Publier(c, "courses", fmt.Sprintf("%s a ajouté les ingrédients de la semaine aux courses 🛒", c.Membre.Nom))
 		m.a.Publier(c, mod, "")
 	}
-	appli.Notifier(w, appli.Pluriel(total, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒", false)
+	m.dire(w, r, appli.Pluriel(total, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒")
 	m.renvoyer(w, r, c, ref)
 }
 

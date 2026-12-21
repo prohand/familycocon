@@ -68,7 +68,7 @@ func decoder128(t *testing.T, l []int) string {
 }
 
 func TestCode128(t *testing.T) {
-	for _, s := range []string{"FC-2026-0042", "123456", "ab cd", "1234567"} {
+	for _, s := range []string{"FC-2026-0042", "123456", "ab cd", "1234567", "12 34 AB"} {
 		l, err := Code128(s)
 		if err != nil {
 			t.Fatal(err)

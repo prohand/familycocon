@@ -89,7 +89,7 @@ func (a *App) Route(motif, module string, acces Acces, h Gestionnaire) {
 // navigateur (en-tête HX-Current-URL), pas le fragment lui-même : sinon on
 // arriverait sur un morceau de page sans mise en page.
 func suiteDemandee(r *http.Request) string {
-	if !EstHtmx(r) || r.Header.Get("HX-Boosted") == "true" {
+	if !EstFragment(r) {
 		return r.URL.RequestURI()
 	}
 	if u, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && strings.HasPrefix(u.Path, "/") {
@@ -100,6 +100,11 @@ func suiteDemandee(r *http.Request) string {
 
 // EstHtmx : requête envoyée par htmx (et pas un chargement de page complet).
 func EstHtmx(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
+
+// EstFragment : htmx attend un morceau de page. Faux pour un formulaire
+// simple envoyé par htmx à la place du navigateur (« hx-boost ») : sa réponse
+// remplace toute la page, un morceau seul la laisserait sans menu ni titre.
+func EstFragment(r *http.Request) bool { return EstHtmx(r) && r.Header.Get("HX-Boosted") != "true" }
 
 // Rediriger : redirection qui marche avec et sans htmx.
 func (a *App) Rediriger(w http.ResponseWriter, r *http.Request, url string) {

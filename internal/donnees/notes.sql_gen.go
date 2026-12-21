@@ -47,6 +47,24 @@ func (q *Queries) AjouterPhotoNote(ctx context.Context, arg AjouterPhotoNotePara
 	return i, err
 }
 
+const cacherNotesCategorie = `-- name: CacherNotesCategorie :exec
+UPDATE notes SET parents = 1
+WHERE notes.categorie_id = ?1 AND notes.famille_id = ?2 AND notes.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = ?1 AND k.famille_id = ?2 AND k.parents = 1)
+`
+
+type CacherNotesCategorieParams struct {
+	ID        sql.NullInt64
+	FamilleID int64
+}
+
+// Avant de supprimer une categorie " Parents seulement " : ses notes restent
+// cachees aux enfants (sans elle, ils les verraient d'un coup).
+func (q *Queries) CacherNotesCategorie(ctx context.Context, arg CacherNotesCategorieParams) error {
+	_, err := q.db.ExecContext(ctx, cacherNotesCategorie, arg.ID, arg.FamilleID)
+	return err
+}
+
 const categorieNoteExiste = `-- name: CategorieNoteExiste :one
 SELECT count(*) FROM categories_notes
 WHERE id = ?1 AND famille_id = ?2 AND (parents = 0 OR CAST(?3 AS INTEGER) = 1)

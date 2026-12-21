@@ -155,7 +155,7 @@ func (m *Module) changerTexte(r *http.Request, c *appli.Contexte, n *donnees.Not
 
 // repondreCases : la liste rechargée seule (htmx), sinon la page de la note.
 func (m *Module) repondreCases(w http.ResponseWriter, r *http.Request, c *appli.Contexte, n donnees.Note) {
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		m.a.Rediriger(w, r, "/notes/"+strconv.FormatInt(n.ID, 10))
 		return
 	}

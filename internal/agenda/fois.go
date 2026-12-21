@@ -48,6 +48,9 @@ func (m *Module) lesFois(ctx context.Context, famille int64, lieu *time.Location
 	}
 	var out []fois
 	for _, e := range evts {
+		if e.Repetition == "" {
+			delete(exc, e.ID) // n'est plus répété : ses anciennes fois annulées ne comptent plus
+		}
 		for _, d := range deplierSans(e, lieu, debut, fin, exc[e.ID]) {
 			f := fois{evt: e, debut: d[0], fin: d[1]}
 			if e.Repetition != "" {

@@ -74,7 +74,13 @@ func (m *Module) lireCategorie(r *http.Request, c *appli.Contexte) int64 {
 	if err != nil || id <= 0 {
 		return 0
 	}
-	if n, err := m.a.Q.CategorieNoteExiste(r.Context(), donnees.CategorieNoteExisteParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)}); err != nil || n == 0 {
+	return m.categorieOuverte(r.Context(), c, id)
+}
+
+// categorieOuverte : id si c'est une catégorie de la famille que ce membre
+// voit, sinon 0.
+func (m *Module) categorieOuverte(ctx context.Context, c *appli.Contexte, id int64) int64 {
+	if n, err := m.a.Q.CategorieNoteExiste(ctx, donnees.CategorieNoteExisteParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)}); err != nil || n == 0 {
 		return 0
 	}
 	return id
@@ -95,9 +101,9 @@ func (m *Module) categorieParents(ctx context.Context, cat sql.NullInt64) bool {
 }
 
 // ranger : la note dans sa catégorie (0 : sans catégorie).
-func (m *Module) ranger(ctx context.Context, c *appli.Contexte, note, categorie int64) error {
+func ranger(ctx context.Context, q *donnees.Queries, c *appli.Contexte, note, categorie int64) error {
 	v := sqlNul(categorie)
-	return m.a.Q.ChangerCategorieNote(ctx, donnees.ChangerCategorieNoteParams{CategorieID: v, ID: note, FamilleID: c.Famille.ID})
+	return q.ChangerCategorieNote(ctx, donnees.ChangerCategorieNoteParams{CategorieID: v, ID: note, FamilleID: c.Famille.ID})
 }
 
 // vueCategories : la page « Catégories ».
@@ -139,7 +145,15 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 	id, _ := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
 	switch r.PostFormValue("action") {
 	case "supprimer":
-		if err := m.a.Q.SupprimerCategorieNote(ctx, donnees.SupprimerCategorieNoteParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)}); err != nil {
+		// Une catégorie réservée aux parents : ses notes le restent.
+		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			if c.EstParent() {
+				if err := q.CacherNotesCategorie(ctx, donnees.CacherNotesCategorieParams{ID: sqlNul(id), FamilleID: c.Famille.ID}); err != nil {
+					return err
+				}
+			}
+			return q.SupprimerCategorieNote(ctx, donnees.SupprimerCategorieNoteParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)})
+		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

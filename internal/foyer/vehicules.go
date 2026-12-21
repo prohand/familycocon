@@ -4,6 +4,7 @@ package foyer
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -73,6 +74,9 @@ func (m *Module) brancherVehicules() {
 		},
 		NoterKm: func(ctx context.Context, famille, id, km int64) error {
 			return a.Q.NoterKilometrage(ctx, donnees.NoterKilometrageParams{Kilometrage: km, ID: id, FamilleID: famille, Kilometrage_2: km})
+		},
+		CorrigerKm: func(ctx context.Context, famille, id, ancien int64) error {
+			return a.Q.CorrigerKilometrage(ctx, donnees.CorrigerKilometrageParams{FamilleID: famille, ID: id, Ancien: ancien})
 		},
 	})
 	a.AjouterResume(modVehicules, func(ctx context.Context, c *appli.Contexte) appli.Resume {
@@ -270,21 +274,22 @@ func (m *Module) enregistrerVehicule(w http.ResponseWriter, r *http.Request, c *
 			return
 		}
 		v, err := m.a.Q.CreerVehicule(ctx, donnees.CreerVehiculeParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genre,
-			Immatriculation: immat, Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id"),
-			AssureurID: m.lireContact(r, c, "assureur_id"), CreeLe: time.Now().Unix()})
+			Immatriculation: immat, Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id", sql.NullInt64{}),
+			AssureurID: m.lireContact(r, c, "assureur_id", sql.NullInt64{}), CreeLe: time.Now().Unix()})
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
 		id = v.ID
 	} else {
-		if _, ok := m.vehicule(r, c); !ok {
+		ancien, ok := m.vehicule(r, c)
+		if !ok {
 			m.a.Echec(w, r, http.StatusNotFound, "Véhicule introuvable.")
 			return
 		}
 		if err := m.a.Q.ModifierVehicule(ctx, donnees.ModifierVehiculeParams{Nom: nom, Genre: genre, Immatriculation: immat,
-			Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id"),
-			AssureurID: m.lireContact(r, c, "assureur_id"), ID: id, FamilleID: c.Famille.ID}); err != nil {
+			Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id", ancien.GarageID),
+			AssureurID: m.lireContact(r, c, "assureur_id", ancien.AssureurID), ID: id, FamilleID: c.Famille.ID}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

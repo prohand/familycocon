@@ -167,3 +167,10 @@ ORDER BY n.titre COLLATE NOCASE LIMIT 30;
 
 -- name: ChangerModeleNote :exec
 UPDATE notes SET modele = sqlc.arg(modele) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
+
+-- Avant de supprimer une categorie " Parents seulement " : ses notes restent
+-- cachees aux enfants (sans elle, ils les verraient d'un coup).
+-- name: CacherNotesCategorie :exec
+UPDATE notes SET parents = 1
+WHERE notes.categorie_id = sqlc.arg(id) AND notes.famille_id = sqlc.arg(famille_id) AND notes.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = sqlc.arg(id) AND k.famille_id = sqlc.arg(famille_id) AND k.parents = 1);

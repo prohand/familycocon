@@ -89,7 +89,9 @@ func lireCSV(s string, sep rune) ([][]string, error) {
 	lc.Comma = sep
 	lc.FieldsPerRecord = -1
 	lc.LazyQuotes = true
-	lc.TrimLeadingSpace = true
+	// Tabulations : elles comptent comme des espaces, et une case vide (débit
+	// d'un virement reçu) décalerait les colonnes.
+	lc.TrimLeadingSpace = sep != '\t'
 	return lc.ReadAll()
 }
 
@@ -141,6 +143,9 @@ func montantReleve(s string) (int64, bool) {
 	if s == "" {
 		return 0, false
 	}
+	if _, date := dateReleve(s); date { // « 02.01.2026 » n'est pas 2 012 026 €
+		return 0, false
+	}
 	signe := int64(1)
 	switch {
 	case strings.HasPrefix(s, "-"):
@@ -172,6 +177,7 @@ func trouverTitres(lignes [][]string) (int, colonnes, bool) {
 	for i := range min(15, len(lignes)) {
 		c := colonnes{-1, -1, -1, -1, -1}
 		valeur := false // une date « de valeur » prise faute de mieux
+		colValeur := -1 // colonne « Valeur » : un montant, ou une date de valeur
 		for j, brut := range lignes[i] {
 			t := txt.Plier(strings.TrimSpace(brut))
 			switch {
@@ -180,20 +186,30 @@ func trouverTitres(lignes [][]string) (int, colonnes, bool) {
 				if c.date < 0 || (valeur && !strings.Contains(t, "valeur")) {
 					c.date, valeur = j, strings.Contains(t, "valeur")
 				}
+			case strings.Contains(t, "debit") && strings.Contains(t, "credit"):
+				// « Débit/Crédit » : une seule colonne, montant signé.
+				if c.montant < 0 {
+					c.montant = j
+				}
 			case strings.Contains(t, "debit"):
 				c.debit = j
 			case strings.Contains(t, "credit"):
 				c.credit = j
-			case strings.Contains(t, "montant") || t == "amount" || t == "somme" || t == "valeur":
+			case strings.Contains(t, "montant") || t == "amount" || t == "somme":
 				if c.montant < 0 {
 					c.montant = j
 				}
+			case t == "valeur":
+				colValeur = j
 			case strings.Contains(t, "libelle") || t == "label" || strings.Contains(t, "intitule") ||
 				t == "description" || t == "nature" || t == "operation" || t == "detail":
 				if c.libelle < 0 {
 					c.libelle = j
 				}
 			}
+		}
+		if c.montant < 0 && c.debit < 0 && c.credit < 0 {
+			c.montant = colValeur
 		}
 		if c.date >= 0 && c.libelle >= 0 && (c.montant >= 0 || c.debit >= 0 || c.credit >= 0) {
 			return i, c, true
@@ -351,10 +367,6 @@ func lireReleve(r io.Reader) (ops []ligneReleve, ignorees int, msg string) {
 	}
 	// Les plus récentes d'abord (les banques rangent dans un sens ou l'autre).
 	trierReleve(ops)
-	if len(ops) > releveMax {
-		ignorees += len(ops) - releveMax
-		ops = ops[:releveMax]
-	}
 	return ops, ignorees, ""
 }
 

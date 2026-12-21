@@ -270,8 +270,27 @@ func (m *Module) reglePoche(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.Echec(w, r, http.StatusBadRequest, "Premier versement : aujourd'hui ou plus tard (un an au plus).")
 		return
 	}
+	// Même fréquence, et la date est le prochain versement proposé (seul le
+	// montant change) : le jour de départ est gardé. Sinon « le 31 », réglé
+	// de nouveau en février, passerait au 28 pour toujours.
+	if ancienne, err := m.a.Q.ReglePoche(ctx, donnees.ReglePocheParams{EnfantID: e.ID, FamilleID: c.Famille.ID}); err == nil && ancienne.Frequence == frequence {
+		if debut, err := time.Parse("2006-01-02", ancienne.Depuis); err == nil {
+			if _, p := versementsDus(debut, frequence, ancienne.Dernier, c.Maintenant().Format("2006-01-02")); p == depuis {
+				depuis = ancienne.Depuis
+			}
+		}
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	// Règle arrêtée puis remise le même jour : pas un second versement.
+	dernier, err := m.a.Q.DernierVersementPoche(ctx, donnees.DernierVersementPocheParams{FamilleID: c.Famille.ID, EnfantID: e.ID})
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	if err := m.a.Q.EcrireReglePoche(ctx, donnees.EcrireReglePocheParams{EnfantID: e.ID, FamilleID: c.Famille.ID, Montant: montant,
-		Frequence: frequence, Depuis: depuis}); err != nil {
+		Frequence: frequence, Depuis: depuis, Dernier: dernier}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

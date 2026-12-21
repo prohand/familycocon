@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"familycocon/internal/appli"
@@ -182,8 +183,8 @@ var emojis = []struct{ mot, emoji string }{
 	{"poubelle", "🗑️"}, {"vaisselle", "🍽️"}, {"lave-vaisselle", "🍽️"}, {"table", "🍽️"},
 	{"linge", "🧺"}, {"lessive", "🧺"}, {"repass", "👕"}, {"aspirateur", "🧹"}, {"balai", "🧹"},
 	{"serpill", "🧽"}, {"menage", "🧽"}, {"ménage", "🧽"}, {"salle de bain", "🛁"}, {"toilette", "🚽"},
-	{"lit", "🛏️"}, {"chambre", "🧸"}, {"jouet", "🧸"}, {"range", "📦"}, {"courses", "🛒"},
-	{"chien", "🐕"}, {"chat", "🐈"}, {"litière", "🐈"}, {"poisson", "🐠"}, {"plante", "🪴"},
+	{"litière", "🐈"}, {"litiere", "🐈"}, {"lit", "🛏️"}, {"chambre", "🧸"}, {"jouet", "🧸"}, {"range", "📦"}, {"courses", "🛒"},
+	{"chien", "🐕"}, {"chat", "🐈"}, {"chaton", "🐈"}, {"poisson", "🐠"}, {"plante", "🪴"},
 	{"arros", "🪴"}, {"jardin", "🌳"}, {"tondre", "🌱"}, {"devoir", "📚"}, {"lecture", "📖"},
 	{"lire", "📖"}, {"dent", "🪥"}, {"douche", "🚿"}, {"bain", "🛁"}, {"cuisine", "🍳"},
 	{"repas", "🍝"}, {"voiture", "🚗"}, {"vitre", "🪟"}, {"poussière", "🪶"}, {"frigo", "🧊"},
@@ -194,11 +195,34 @@ var emojis = []struct{ mot, emoji string }{
 func DevinerEmoji(titre string) string {
 	t := strings.ToLower(titre)
 	for _, e := range emojis {
-		if strings.Contains(t, e.mot) {
+		if commenceMot(t, e.mot) {
 			return e.emoji
 		}
 	}
 	return "✅"
+}
+
+// motsEntiers : mots trop courts pour être cherchés au début d'un autre
+// (« lit » dans « litre », « chat » dans « chatouille »).
+var motsEntiers = map[string]bool{"lit": true, "chat": true}
+
+// commenceMot : un mot de t commence-t-il par mot ? (« achats » n'est pas un
+// chat, « politesse » n'est pas un lit.)
+func commenceMot(t, mot string) bool {
+	for de := 0; ; {
+		i := strings.Index(t[de:], mot)
+		if i < 0 {
+			return false
+		}
+		i += de
+		avant, _ := utf8.DecodeLastRuneInString(t[:i])
+		suite := strings.TrimPrefix(t[i+len(mot):], "s")
+		apres, _ := utf8.DecodeRuneInString(suite)
+		if !unicode.IsLetter(avant) && (!motsEntiers[mot] || !unicode.IsLetter(apres)) {
+			return true
+		}
+		de = i + len(mot)
+	}
 }
 
 // ligneTache : une tâche et son état pour la période en cours.
@@ -490,6 +514,11 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, vo
 	if err != nil {
 		return nil, err
 	}
+	// Filtre gardé par l'appareil sur un membre qui a quitté la famille :
+	// tout le monde (sinon une liste vide, sans pastille allumée).
+	if pour != 0 && parID[pour] == nil {
+		pour = 0
+	}
 	v := &vueTaches{Pour: pour, Categorie: cat, Cat: paramCategorie(cat), Voir: voir, Categories: cats, Membres: membres, Nombres: map[string]int{}}
 	aujourdhui := repetition.CleJour(c.Maintenant())
 	for _, l := range lignes {
@@ -614,7 +643,7 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 }
 
 func (m *Module) renvoyer(w http.ResponseWriter, r *http.Request, c *appli.Contexte, pour, cat int64, voir string) {
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		http.Redirect(w, r, "/taches", http.StatusSeeOther)
 		return
 	}
@@ -910,11 +939,29 @@ func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		appli.Notifier(w, "Bravo "+c.Membre.Nom+" ! 🎉", false)
 	}
 	// Cochée depuis l'accueil : seule la ligne change.
-	if r.PostFormValue("depuis") == "accueil" && appli.EstHtmx(r) {
-		m.a.Fragment(w, r, c, "taches/liste", "accueil-tache-faite", t)
+	if r.PostFormValue("depuis") == "accueil" && appli.EstFragment(r) {
+		// Cochée juste avant par quelqu'un d'autre : son nom à elle ou lui.
+		par := c.Membre.Nom
+		if n == 0 {
+			par = m.faitePar(r.Context(), c, t.ID, cle)
+		}
+		m.a.Fragment(w, r, c, "taches/liste", "accueil-tache-faite", struct{ Emoji, Titre, Par string }{t.Emoji, t.Titre, par})
 		return
 	}
 	m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c))
+}
+
+// faitePar : le prénom de qui a coché cette tâche ("" : membre parti).
+func (m *Module) faitePar(ctx context.Context, c *appli.Contexte, tache int64, occurrence string) string {
+	x, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: tache, Occurrence: occurrence})
+	if err != nil || !x.FaitPar.Valid {
+		return ""
+	}
+	mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: x.FaitPar.Int64, FamilleID: c.Famille.ID})
+	if err != nil {
+		return ""
+	}
+	return mb.Nom
 }
 
 func lirePourForm(r *http.Request) int64 {

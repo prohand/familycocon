@@ -130,7 +130,9 @@ func (m *Module) anniversaires(ctx context.Context, c *appli.Contexte, f donnees
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Date.Before(out[j].Date) })
 	for i := range out {
 		out[i].Quand = appli.Quand(out[i].Date, auj)
-		out[i].Proche = out[i].Date.Sub(auj) <= 7*24*time.Hour
+		// En jours, pas en heures : la semaine du passage à l'heure d'hiver
+		// en compte 169.
+		out[i].Proche = !out[i].Date.After(auj.AddDate(0, 0, 7))
 	}
 	return out, nil
 }
@@ -149,7 +151,7 @@ func minuit(t time.Time) time.Time {
 
 func titreAnniv(a Anniversaire) string {
 	if a.Age > 0 {
-		return fmt.Sprintf("Anniversaire de %s (%d ans)", a.Nom, a.Age)
+		return fmt.Sprintf("Anniversaire de %s (%s)", a.Nom, appli.Pluriel(a.Age, "an", "ans"))
 	}
 	return "Anniversaire de " + a.Nom
 }

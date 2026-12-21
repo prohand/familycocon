@@ -101,7 +101,11 @@ type ContactCite struct {
 
 // contactsChoix : les contacts du carnet, pour les listes de choix (nom et
 // métier seulement). En cas d'erreur : liste vide, et une ligne au journal.
+// Vide aussi si aucun module ouvert à ce membre ne montre le carnet.
 func (m *Module) contactsChoix(ctx context.Context, c *appli.Contexte) []donnees.ContactsChoixRow {
+	if !montreCarnet(c) {
+		return nil
+	}
 	l, err := m.a.Q.ContactsChoix(ctx, c.Famille.ID)
 	if err != nil {
 		m.a.Journal.Error("foyer : liste des contacts", "erreur", err)
@@ -112,8 +116,18 @@ func (m *Module) contactsChoix(ctx context.Context, c *appli.Contexte) []donnees
 // ObjetsMax : véhicules ou animaux par famille (garde-fou).
 const ObjetsMax = 100
 
+// montreCarnet : un module qui montre le carnet de contacts est-il ouvert ?
+func montreCarnet(c *appli.Contexte) bool {
+	return c.Actif("contacts") || c.Actif("adresses") || c.Actif("prestataires")
+}
+
 // lireContact : le contact choisi dans le champ (seulement de la famille).
-func (m *Module) lireContact(r *http.Request, c *appli.Contexte, champ string) sql.NullInt64 {
+// Pas de champ dans le formulaire (carnet fermé à ce membre) : l'ancien
+// contact est gardé.
+func (m *Module) lireContact(r *http.Request, c *appli.Contexte, champ string, ancien sql.NullInt64) sql.NullInt64 {
+	if _, envoye := r.PostForm[champ]; !envoye || !montreCarnet(c) {
+		return ancien
+	}
 	id, _ := strconv.ParseInt(r.PostFormValue(champ), 10, 64)
 	if id <= 0 {
 		return sql.NullInt64{}
@@ -127,7 +141,7 @@ func (m *Module) lireContact(r *http.Request, c *appli.Contexte, champ string) s
 // citer : le contact id (s'il existe encore), pour la fiche.
 func (m *Module) citer(ctx context.Context, c *appli.Contexte, role string, id sql.NullInt64) (ContactCite, bool) {
 	// Rien si aucun module ne montre le carnet.
-	if !id.Valid || !(c.Actif("contacts") || c.Actif("adresses") || c.Actif("prestataires")) {
+	if !id.Valid || !montreCarnet(c) {
 		return ContactCite{}, false
 	}
 	x, err := m.a.Q.ContactParID(ctx, donnees.ContactParIDParams{ID: id.Int64, FamilleID: c.Famille.ID})
@@ -280,11 +294,4 @@ func texte(r *http.Request, champ string, max int) (string, error) {
 
 // lireKm : « 45 000 », « 45000 km » → 45000. Vide : 0 (inconnu). ok = faux
 // si ce n'est pas un nombre entre 0 et 5 millions.
-func lireKm(s string) (int64, bool) {
-	s = strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "", "km", "", "KM", "", "Km", "").Replace(strings.TrimSpace(s))
-	if s == "" {
-		return 0, true
-	}
-	km, err := strconv.ParseInt(s, 10, 64)
-	return km, err == nil && km >= 0 && km <= 5_000_000
-}
+func lireKm(s string) (int64, bool) { return suivi.LireKm(s) }

@@ -314,11 +314,23 @@ func LigneSimple(l string) string {
 
 // Echapper : du texte simple (un élément ajouté à une liste) gardé tel
 // quel : les signes de mise en forme sont précédés d'un « \ » (comme le
-// fait l'éditeur).
+// fait l'éditeur), sauf dans les adresses : elles se lisent telles quelles.
 func Echapper(s string) string {
-	r := strings.NewReplacer(`\`, `\\`, `*`, `\*`, `_`, `\_`, "`", "\\`", `[`, `\[`, `~~`, `\~\~`, `++`, `\+\+`)
-	return r.Replace(s)
+	var b strings.Builder
+	fin := 0
+	for _, p := range reAdresse.FindAllStringIndex(s, -1) {
+		b.WriteString(echapper.Replace(s[fin:p[0]]))
+		b.WriteString(s[p[0]:p[1]])
+		fin = p[1]
+	}
+	b.WriteString(echapper.Replace(s[fin:]))
+	return b.String()
 }
+
+var (
+	reAdresse = regexp.MustCompile(`https?://[^\s<>"]+`)
+	echapper  = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `_`, `\_`, "`", "\\`", `[`, `\[`, `~~`, `\~\~`, `++`, `\+\+`)
+)
 
 // adresseOK : un lien sûr (pas de javascript:…).
 func adresseOK(u string) bool {
@@ -333,7 +345,11 @@ func lien(u, texte string) string {
 
 // enLigne : la mise en forme d'une ligne (gras, italique, liens…), en HTML
 // (tout le texte échappé) ou en texte simple (signes enlevés).
-func enLigne(s string, html bool) string {
+func enLigne(s string, html bool) string { return miseEnForme(s, html, false) }
+
+// miseEnForme : voir enLigne. dansLien : s est le texte d'un lien (une
+// adresse y reste du texte : pas de lien dans un lien).
+func miseEnForme(s string, html, dansLien bool) string {
 	var b strings.Builder
 	esc := func(t string) {
 		if html {
@@ -344,9 +360,9 @@ func enLigne(s string, html bool) string {
 	}
 	balise := func(tag, dedans string) {
 		if html {
-			b.WriteString("<" + tag + ">" + enLigne(dedans, true) + "</" + tag + ">")
+			b.WriteString("<" + tag + ">" + miseEnForme(dedans, true, dansLien) + "</" + tag + ">")
 		} else {
-			b.WriteString(enLigne(dedans, false))
+			b.WriteString(miseEnForme(dedans, false, dansLien))
 		}
 	}
 	// Recherches déjà faites, par signe : d'où partait la dernière
@@ -406,7 +422,9 @@ func enLigne(s string, html bool) string {
 				u = strings.TrimSuffix(u, ")")
 			}
 			if adresseOK(u) {
-				if html {
+				if html && dansLien {
+					esc(u)
+				} else if html {
 					b.WriteString(lien(u, template.HTMLEscapeString(u)))
 				} else {
 					b.WriteString(u)
@@ -455,11 +473,11 @@ func enLigne(s string, html bool) string {
 			if j := ferme(reste, 1, "]("); j > 1 {
 				if k := chercher(reste[j+2:], ')'); k > 0 {
 					u := reste[j+2 : j+2+k]
-					if adresseOK(u) {
+					if adresseOK(u) && !dansLien {
 						if html {
-							b.WriteString(lien(u, enLigne(reste[1:j], true)))
+							b.WriteString(lien(u, miseEnForme(reste[1:j], true, true)))
 						} else {
-							b.WriteString(enLigne(reste[1:j], false))
+							b.WriteString(miseEnForme(reste[1:j], false, true))
 						}
 						i += j + 3 + k
 						continue

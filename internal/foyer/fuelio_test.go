@@ -415,10 +415,10 @@ func TestFuelioLignesIdentiques(t *testing.T) {
 	}
 	url, fiche := "/vehicules/"+id+"/fuelio", "/vehicules/"+id
 	// La base en a déjà un : seul le second du fichier est ajouté.
-	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(1)); !strings.Contains(p, "1 dépense repris") {
+	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(1)); !strings.Contains(p, "1 dépense reprise") {
 		t.Fatal("premier péage non repris")
 	}
-	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(2)); !strings.Contains(p, "1 dépense repris · 1 déjà là") {
+	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(2)); !strings.Contains(p, "1 dépense reprise · 1 déjà là") {
 		t.Fatal("second péage identique écarté")
 	}
 	if p := envoyerFuelio(t, marie, srv.URL, url, fiche, csv(2)); !strings.Contains(p, "rien de nouveau · 2 déjà là") {

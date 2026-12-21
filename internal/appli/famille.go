@@ -169,12 +169,57 @@ func (a *App) reglagesFamille(w http.ResponseWriter, r *http.Request, c *Context
 		a.Echec(w, r, http.StatusBadRequest, "Monnaie inconnue.")
 		return
 	}
-	if err := a.Q.ModifierFamille(r.Context(), donnees.ModifierFamilleParams{Nom: nom, Fuseau: fuseau, Devise: devise, ID: c.Famille.ID}); err != nil {
+	ctx := r.Context()
+	err := a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := q.ModifierFamille(ctx, donnees.ModifierFamilleParams{Nom: nom, Fuseau: fuseau, Devise: devise, ID: c.Famille.ID}); err != nil {
+			return err
+		}
+		if fuseau == c.Famille.Fuseau {
+			return nil
+		}
+		return changerFuseau(ctx, q, c.Famille.ID, c.Lieu, fuseau)
+	})
+	if err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}
+	a.Publier(c, ModuleFamille, "") // nom, heures et monnaie changent partout
 	a.Flash(w, "Réglages enregistrés ✓")
 	a.Rediriger(w, r, "/famille")
+}
+
+// changerFuseau : les événements sur toute la journée gardent leur date (de
+// minuit à minuit dans le nouveau fuseau). Ceux à une heure précise gardent
+// leur instant.
+func changerFuseau(ctx context.Context, q *donnees.Queries, famille int64, avant *time.Location, fuseau string) error {
+	apres, err := time.LoadLocation(fuseau)
+	if err != nil {
+		return err
+	}
+	memeHeure := func(unix int64) int64 {
+		t := time.Unix(unix, 0).In(avant)
+		return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, apres).Unix()
+	}
+	evts, err := q.EvenementsJournee(ctx, famille)
+	if err != nil {
+		return err
+	}
+	for _, e := range evts {
+		if err := q.DeplacerEvenementJournee(ctx, donnees.DeplacerEvenementJourneeParams{Debut: memeHeure(e.Debut), Fin: memeHeure(e.Fin), ID: e.ID}); err != nil {
+			return err
+		}
+	}
+	lf, err := q.FoisJournee(ctx, famille)
+	if err != nil {
+		return err
+	}
+	for _, x := range lf {
+		if err := q.DeplacerFoisJournee(ctx, donnees.DeplacerFoisJourneeParams{NouveauDebut: memeHeure(x.NouveauDebut),
+			NouveauFin: memeHeure(x.NouveauFin), EvenementID: x.EvenementID, Jour: x.Jour}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *App) modulesFamille(w http.ResponseWriter, r *http.Request, c *Contexte) {

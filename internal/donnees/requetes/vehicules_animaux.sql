@@ -17,6 +17,15 @@ WHERE id = ? AND famille_id = ?;
 -- name: NoterKilometrage :exec
 UPDATE vehicules SET kilometrage = ? WHERE id = ? AND famille_id = ? AND kilometrage < ?;
 
+-- Une ligne du carnet corrigee ou supprimee donnait le compteur : il revient
+-- au plus haut kilometrage encore note (rien ne change sinon).
+-- name: CorrigerKilometrage :exec
+UPDATE vehicules SET kilometrage = (SELECT CAST(max(c.km) AS INTEGER) FROM carnet c
+  WHERE c.famille_id = sqlc.arg(famille_id) AND c.module = 'vehicules' AND c.objet_id = sqlc.arg(id))
+WHERE vehicules.id = sqlc.arg(id) AND vehicules.famille_id = sqlc.arg(famille_id) AND vehicules.kilometrage = sqlc.arg(ancien)
+  AND EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = sqlc.arg(famille_id) AND d.module = 'vehicules'
+    AND d.objet_id = sqlc.arg(id) AND d.km > 0);
+
 -- name: SupprimerVehicule :exec
 DELETE FROM vehicules WHERE id = ? AND famille_id = ?;
 

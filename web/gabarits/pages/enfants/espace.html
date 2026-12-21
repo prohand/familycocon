@@ -143,7 +143,7 @@
     <div class="section-titre"><h2>📜 Historique</h2></div>
     <div class="carte">
       {{- range .Bonus}}
-      <div class="ligne"><span class="p-emoji">{{if gt .Etoiles 0}}🌟{{else}}⚠️{{end}}</span><span class="quoi">{{.Motif}}<small>Donné par un parent</small></span><b class="{{if gt .Etoiles 0}}gain{{else}}perte{{end}}">{{if gt .Etoiles 0}}+{{end}}{{.Etoiles}} ⭐</b></div>
+      <div class="ligne"><span class="p-emoji">{{if gt .Etoiles 0}}🌟{{else}}⚠️{{end}}</span><span class="quoi">{{.Motif}}<small>{{if gt .Etoiles 0}}Données{{else}}Retirées{{end}} par un parent</small></span><b class="{{if gt .Etoiles 0}}gain{{else}}perte{{end}}">{{if gt .Etoiles 0}}+{{end}}{{.Etoiles}} ⭐</b></div>
       {{- end}}
       {{- range .Recents}}
       <div class="ligne"><span class="p-emoji">{{.Emoji}}</span><span class="quoi">{{.Titre}}</span><b class="gain">+{{.Etoiles}} ⭐</b></div>

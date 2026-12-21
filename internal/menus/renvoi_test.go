@@ -7,16 +7,20 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"familycocon/internal/essai"
 )
+
+// jourAVenir : un jour futur (les repas passés ne partent plus aux courses).
+func jourAVenir() string { return time.Now().AddDate(0, 0, 2).Format("2006-01-02") }
 
 // Repas modifié après un envoi aux courses : seule la ligne nouvelle part ;
 // les quantités déjà sur la liste ne doublent pas et un produit pris le reste.
 func TestRenvoiApresModification(t *testing.T) {
 	a, srv := essai.NouvelleApp(t, brancher)
 	marie := essai.Famille(t, srv)
-	jour := "2026-11-24"
+	jour := jourAVenir()
 	marie.Get("/menus/" + jour + "/soir")
 	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Soupe", "ingredients": "2 oignons\nCarottes"})
 	marie.Htmx = true
@@ -72,7 +76,7 @@ func TestListePleine(t *testing.T) {
 		INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, cree_le) SELECT ?, 'P' || i, '', 'autre', '🛍️', 0 FROM n`, liste); err != nil {
 		t.Fatal(err)
 	}
-	jour := "2026-11-24"
+	jour := jourAVenir()
 	marie.Get("/menus/" + jour + "/soir")
 	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Soupe", "ingredients": "Poireaux"})
 	code, page := marie.Post("/menus/"+jour+"/soir/courses", nil)
@@ -93,7 +97,7 @@ func TestListePleine(t *testing.T) {
 func TestAutrePlatApresEnvoi(t *testing.T) {
 	_, srv := essai.NouvelleApp(t, brancher)
 	marie := essai.Famille(t, srv)
-	jour := "2026-11-24"
+	jour := jourAVenir()
 	marie.Get("/menus/" + jour + "/soir")
 	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Pâtes bolo", "ingredients": "Pâtes\nTomates"})
 	marie.Htmx = true

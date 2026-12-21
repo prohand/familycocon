@@ -102,7 +102,11 @@ func carnetActif(c *appli.Contexte) bool {
 }
 
 // LienTel : « 06 12 34 56 78 » → « 0612345678 » (chiffres et + au début).
+// « +33 (0)6 12… » : le (0) ne se compose pas depuis un numéro international.
 func LienTel(t string) string {
+	if s := strings.Join(strings.Fields(t), ""); strings.HasPrefix(s, "+") || strings.HasPrefix(s, "(+") || strings.HasPrefix(s, "00") {
+		t = strings.Replace(s, "(0)", "", 1)
+	}
 	var b []rune
 	for _, r := range t {
 		if (r >= '0' && r <= '9') || (r == '+' && len(b) == 0) {

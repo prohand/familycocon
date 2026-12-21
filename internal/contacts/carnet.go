@@ -311,7 +311,7 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			if n.Prochain(auj).Year() == auj.Year() && !n.Prochain(auj).Equal(auj) {
 				age-- // pas encore fêté cette année
 			}
-			v.Naissance += fmt.Sprintf(" %d (%d ans)", n.Annee, age)
+			v.Naissance += fmt.Sprintf(" %d (%s)", n.Annee, appli.Pluriel(age, "an", "ans"))
 		}
 	}
 	var err error
@@ -447,7 +447,7 @@ func lire(r *http.Request) (saisie, string) {
 		}
 	}
 	if utf8.RuneCountInString(s.email) > 120 || utf8.RuneCountInString(s.adresse) > 300 || utf8.RuneCountInString(s.societe) > 80 ||
-		utf8.RuneCountInString(s.metier) > 60 || utf8.RuneCountInString(s.notes) > 2000 || utf8.RuneCountInString(s.idees) > 1000 {
+		utf8.RuneCountInString(s.metier) > 60 || utf8.RuneCountInString(s.notes) > notesMax || utf8.RuneCountInString(s.idees) > ideesMax {
 		return s, "Un des champs est trop long."
 	}
 	if s.email != "" && !EmailValide(s.email) {

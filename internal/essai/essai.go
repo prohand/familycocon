@@ -80,6 +80,9 @@ type Navigateur struct {
 	C     *http.Client
 	Jeton string // jeton CSRF lu dans la dernière page
 	Htmx  bool   // envoie les en-têtes de htmx (HX-Request, X-Jeton)
+	// Booste : avec Htmx, un formulaire simple envoyé par htmx (hx-boost) :
+	// la réponse doit être une page entière.
+	Booste bool
 	// EnTetes : en-têtes de la dernière réponse (HX-Trigger…).
 	EnTetes http.Header
 	mu      sync.Mutex // un test peut envoyer plusieurs requêtes à la fois
@@ -140,6 +143,9 @@ func (n *Navigateur) PostValeurs(chemin string, v url.Values) (int, string) {
 	}
 	if n.Htmx {
 		req.Header.Set("HX-Request", "true")
+	}
+	if n.Booste {
+		req.Header.Set("HX-Boosted", "true")
 	}
 	return n.lire(n.C.Do(req))
 }

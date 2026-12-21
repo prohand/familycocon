@@ -88,8 +88,29 @@ ORDER BY x.nouveau_debut;
 -- name: RetirerException :exec
 DELETE FROM evenements_exceptions WHERE evenement_id = ? AND jour = ?;
 
--- name: CompterExceptions :one
-SELECT count(*) FROM evenements_exceptions WHERE evenement_id = ?;
+-- L'evenement n'est plus repete : ses fois annulees ou modifiees partent.
+-- name: EffacerExceptions :exec
+DELETE FROM evenements_exceptions WHERE evenement_id = ?;
+
+-- Rappel juste avant change : les prochains sont a refaire.
+-- name: OublierRappelsEvenement :exec
+DELETE FROM evenements_rappels WHERE evenement_id = ? AND debut > ?;
+
+-- Fuseau de la famille change : une journee entiere va de minuit a minuit,
+-- elle garde sa date dans le nouveau fuseau.
+-- name: EvenementsJournee :many
+SELECT id, debut, fin FROM evenements WHERE famille_id = ? AND journee = 1;
+
+-- name: DeplacerEvenementJournee :exec
+UPDATE evenements SET debut = ?, fin = ? WHERE id = ?;
+
+-- name: FoisJournee :many
+SELECT x.evenement_id, x.jour, x.nouveau_debut, x.nouveau_fin
+FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id
+WHERE e.famille_id = ? AND x.modifiee = 1 AND x.nouvelle_journee = 1;
+
+-- name: DeplacerFoisJournee :exec
+UPDATE evenements_exceptions SET nouveau_debut = ?, nouveau_fin = ? WHERE evenement_id = ? AND jour = ?;
 
 -- Rappel juste avant (15 min, 1 h, la veille a 18 h).
 

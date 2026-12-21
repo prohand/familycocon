@@ -150,7 +150,7 @@
 <div class="ligne tache faite">
   <span class="coche cochee" aria-hidden="true"></span>
   <span>{{.Donnees.Emoji}}</span>
-  <span class="quoi">{{.Donnees.Titre}}<small>Fait par {{.C.Membre.Nom}}</small></span>
+  <span class="quoi">{{.Donnees.Titre}}<small>{{if .Donnees.Par}}Fait par {{.Donnees.Par}}{{else}}Déjà faite{{end}}</small></span>
 </div>
 {{end}}
 

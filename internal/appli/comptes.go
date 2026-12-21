@@ -446,10 +446,31 @@ func (a *App) Transaction(ctx context.Context, f func(q *donnees.Queries) error)
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	if err := f(a.Q.WithTx(tx)); err != nil {
+	q := a.Q.WithTx(tx)
+	defer a.apres.Delete(q)
+	if err := f(q); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if l, ok := a.apres.Load(q); ok {
+		for _, g := range l.([]func()) {
+			g()
+		}
+	}
+	return nil
+}
+
+// ApresTransaction : g est appelée quand la transaction de q a réussi (jamais
+// si elle est annulée). Pour effacer des fichiers : si la base revient en
+// arrière, ils doivent encore être là.
+func (a *App) ApresTransaction(q *donnees.Queries, g func()) {
+	var l []func()
+	if x, ok := a.apres.Load(q); ok {
+		l = x.([]func())
+	}
+	a.apres.Store(q, append(l, g))
 }
 
 // invitationValide : l'invitation du lien, si elle existe encore.

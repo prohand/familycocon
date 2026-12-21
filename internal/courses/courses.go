@@ -366,6 +366,11 @@ func ajouterProduit(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 			return p, true, err
 		}
 		p, err = q.ProduitParID(ctx, donnees.ProduitParIDParams{ID: x.ID, FamilleID: c.Famille.ID})
+		// Un produit pris qui revient est un nouvel achat : il compte pour les
+		// habituels, et le rayon choisi à la main est suivi.
+		if err == nil && x.Pris == 1 {
+			err = reprendre(ctx, q, c, &p, cle, rayonChoisi)
+		}
 		return p, true, err
 	}
 	// Liste pleine : vérifié ici, après la recherche du même produit (un
@@ -400,6 +405,43 @@ func ajouterProduit(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 	}
 	err = q.RetenirProduit(ctx, donnees.RetenirProduitParams{FamilleID: c.Famille.ID, Cle: cle, Nom: nom, Rayon: rayon, Emoji: emoji, VuLe: time.Now().Unix()})
 	return p, false, err
+}
+
+// reprendre : la suite de l'ajout d'un produit qui était pris (voir
+// ajouterProduit) : rayon choisi, et une fois de plus dans les connus.
+func reprendre(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x *donnees.Produit, cle, rayonChoisi string) error {
+	_, err := q.ProduitConnu(ctx, donnees.ProduitConnuParams{FamilleID: c.Famille.ID, Cle: cle})
+	retenir := peutRetenir(ctx, q, c.Famille.ID, err == nil)
+	if r, ok := RayonParCle(rayonChoisi); ok && r.Cle != x.Rayon {
+		x.Rayon = r.Cle
+		if err := q.ModifierProduit(ctx, donnees.ModifierProduitParams{Nom: x.Nom, Quantite: x.Quantite, Rayon: x.Rayon, Emoji: x.Emoji, ID: x.ID}); err != nil {
+			return err
+		}
+		if retenir {
+			if err := q.CorrigerRayon(ctx, donnees.CorrigerRayonParams{FamilleID: c.Famille.ID, Cle: cle, Nom: x.Nom, Rayon: x.Rayon, Emoji: x.Emoji, VuLe: time.Now().Unix()}); err != nil {
+				return err
+			}
+		}
+	}
+	if !retenir {
+		return nil
+	}
+	return q.RetenirProduit(ctx, donnees.RetenirProduitParams{FamilleID: c.Famille.ID, Cle: cle, Nom: x.Nom, Rayon: x.Rayon, Emoji: x.Emoji, VuLe: time.Now().Unix()})
+}
+
+// Difference : ce qu'il manque pour passer d'une quantité à l'autre
+// (« 2 » → « 3 » : « 1 » ; « 500 g » → « 250 g » : « »). ok faux si elles
+// ne se comparent pas (« 2 » et « 1 kg »).
+func Difference(avant, apres string) (string, bool) {
+	na, ua, okA := nombreEtUnite(avant)
+	nb, ub, okB := nombreEtUnite(apres)
+	if !okA || !okB || !strings.EqualFold(ua, ub) {
+		return "", false
+	}
+	if nb <= na {
+		return "", true
+	}
+	return strings.TrimSpace(strconv.Itoa(nb-na) + " " + ub), true
 }
 
 // Additionner : la quantité d'un produit ajouté une seconde fois.
@@ -485,7 +527,7 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	} else {
 		m.a.Publier(c, "courses", fmt.Sprintf("%s a ajouté « %s » %s", c.Membre.Nom, p.Nom, p.Emoji))
 	}
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		http.Redirect(w, r, fmt.Sprintf("/courses/liste/%d", liste.ID), http.StatusSeeOther)
 		return
 	}
@@ -522,7 +564,7 @@ func (m *Module) renvoyerListeDuProduit(w http.ResponseWriter, r *http.Request, 
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		http.Redirect(w, r, fmt.Sprintf("/courses/liste/%d", liste.ID), http.StatusSeeOther)
 		return
 	}
@@ -804,7 +846,7 @@ func (m *Module) vider(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	if n > 0 {
 		m.a.Publier(c, "courses", fmt.Sprintf("%s a rangé les courses 🧺", c.Membre.Nom))
 	}
-	if !appli.EstHtmx(r) { // comme les autres actions : jamais un bloc nu sans htmx
+	if !appli.EstFragment(r) { // comme les autres actions : jamais un bloc nu sans htmx
 		http.Redirect(w, r, fmt.Sprintf("/courses/liste/%d", liste.ID), http.StatusSeeOther)
 		return
 	}
@@ -848,6 +890,7 @@ func (m *Module) creerListe(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	m.a.Publier(c, "courses", "")
 	m.a.Rediriger(w, r, fmt.Sprintf("/courses/liste/%d", l.ID))
 }
 
@@ -866,6 +909,7 @@ func (m *Module) renommer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	m.a.Publier(c, "courses", "")
 	m.a.Rediriger(w, r, fmt.Sprintf("/courses/liste/%d", liste.ID))
 }
 
@@ -879,6 +923,7 @@ func (m *Module) supprimerListe(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	m.a.Publier(c, "courses", "")
 	m.a.Flash(w, "Liste « "+liste.Nom+" » supprimée")
 	m.a.Rediriger(w, r, "/courses")
 }

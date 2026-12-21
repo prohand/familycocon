@@ -113,7 +113,7 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 		return
 	}
 	m.annoncer(ctx, c, t, fmt.Sprintf("%s a ajouté la tâche « %s » %s", c.Membre.Nom, t.Titre, t.Emoji), notifier)
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		m.a.Flash(w, "Tâche ajoutée ✓")
 		v := &vueTaches{}
 		http.Redirect(w, r, v.Adresse(pour, paramCategorie(cat), voir), http.StatusSeeOther)

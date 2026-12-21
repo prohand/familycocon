@@ -82,7 +82,7 @@ func (m *Module) partir(w http.ResponseWriter, r *http.Request, c *appli.Context
 
 // repondreDepart : un petit message (htmx) ou la liste avec le message.
 func (m *Module) repondreDepart(w http.ResponseWriter, r *http.Request, retour, message string) {
-	if appli.EstHtmx(r) {
+	if appli.EstFragment(r) {
 		appli.Notifier(w, message, false)
 		w.WriteHeader(http.StatusNoContent)
 		return

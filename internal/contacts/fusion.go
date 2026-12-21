@@ -10,10 +10,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
 	"familycocon/internal/texte"
+)
+
+// Longueur des textes d'une fiche (caractères).
+const (
+	notesMax = 2000
+	ideesMax = 1000
 )
 
 // Citation : un endroit de l'application qui cite ce contact.
@@ -42,7 +49,10 @@ func (m *Module) citations(ctx context.Context, c *appli.Contexte, id int64) ([]
 		}
 		for _, x := range l {
 			role := "assureur"
-			if x.Garage == 1 {
+			switch {
+			case x.Garage == 1 && x.Assureur == 1:
+				role = "garage et assureur"
+			case x.Garage == 1:
 				role = "garage"
 			}
 			out = append(out, Citation{"🚗", x.Nom + " · " + role, "/vehicules/" + strconv.FormatInt(x.ID, 10)})
@@ -101,6 +111,43 @@ func (m *Module) doublons(ctx context.Context, c *appli.Contexte, ct donnees.Con
 	return out, nil
 }
 
+// numerosFusion : les numéros de l'ancienne fiche que la fiche gardée n'a
+// pas vont dans ses cases vides ; ceux qui restent sont rendus (ils iront
+// dans les notes : rien n'est perdu).
+func numerosFusion(g *donnees.Contact, ancien donnees.Contact) (reste []string) {
+	cases := []*string{&g.Telephone, &g.TelFixe, &g.TelTravail}
+	connus := map[string]bool{}
+	for _, t := range cases {
+		connus[LienTel(*t)] = true
+	}
+	// D'abord chacun dans la même case, puis dans une autre case vide.
+	attente := []string{}
+	for i, t := range []string{ancien.Telephone, ancien.TelFixe, ancien.TelTravail} {
+		if strings.TrimSpace(t) == "" || connus[LienTel(t)] {
+			continue
+		}
+		connus[LienTel(t)] = true
+		if strings.TrimSpace(*cases[i]) == "" {
+			*cases[i] = t
+			continue
+		}
+		attente = append(attente, t)
+	}
+	for _, t := range attente {
+		place := false
+		for _, k := range cases {
+			if strings.TrimSpace(*k) == "" {
+				*k, place = t, true
+				break
+			}
+		}
+		if !place {
+			reste = append(reste, t)
+		}
+	}
+	return reste
+}
+
 // premierRempli : a s'il est rempli, sinon b.
 func premierRempli(a, b string) string {
 	if strings.TrimSpace(a) != "" {
@@ -128,9 +175,7 @@ func (m *Module) fusionner(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	g := garde
 	g.Relation = premierRempli(g.Relation, ancien.Relation)
 	g.Naissance = premierRempli(g.Naissance, ancien.Naissance)
-	g.Telephone = premierRempli(g.Telephone, ancien.Telephone)
-	g.TelFixe = premierRempli(g.TelFixe, ancien.TelFixe)
-	g.TelTravail = premierRempli(g.TelTravail, ancien.TelTravail)
+	autresNumeros := numerosFusion(&g, ancien)
 	g.Email = premierRempli(g.Email, ancien.Email)
 	g.Adresse = premierRempli(g.Adresse, ancien.Adresse)
 	g.Societe = premierRempli(g.Societe, ancien.Societe)
@@ -142,8 +187,26 @@ func (m *Module) fusionner(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	if ancien.Notes != "" && !strings.Contains(g.Notes, ancien.Notes) {
 		g.Notes = strings.TrimSpace(g.Notes + "\n" + ancien.Notes)
 	}
+	// Ce qui diffère d'une fiche à l'autre et n'a pas de place : noté.
+	for _, t := range autresNumeros {
+		g.Notes = strings.TrimSpace(g.Notes + "\nAutre numéro : " + t)
+	}
+	for _, x := range []struct{ nom, garde, ancien string }{
+		{"Autre nom", g.Nom, ancien.Nom}, {"Autre e-mail", g.Email, ancien.Email}, {"Autre adresse", g.Adresse, ancien.Adresse},
+		{"Autre date de naissance", g.Naissance, ancien.Naissance}, {"Autre société", g.Societe, ancien.Societe},
+		{"Autre métier", g.Metier, ancien.Metier}, {"Autre site", g.Site, ancien.Site},
+	} {
+		if a := strings.Join(strings.Fields(x.ancien), " "); a != "" && !strings.EqualFold(a, strings.Join(strings.Fields(x.garde), " ")) {
+			g.Notes = strings.TrimSpace(g.Notes + "\n" + x.nom + " : " + a)
+		}
+	}
 	if ancien.Idees != "" && !strings.Contains(g.Idees, ancien.Idees) {
 		g.Idees = strings.TrimSpace(g.Idees + "\n" + ancien.Idees)
+	}
+	// Trop long : refusé (couper perdrait du texte sans le dire).
+	if utf8.RuneCountInString(g.Notes) > notesMax || utf8.RuneCountInString(g.Idees) > ideesMax {
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Les notes des deux fiches réunies sont trop longues (%d caractères au plus, %d pour les idées de cadeaux) : raccourcissez-les d'abord.", notesMax, ideesMax))
+		return
 	}
 	gid, aid := sql.NullInt64{Int64: g.ID, Valid: true}, sql.NullInt64{Int64: ancien.ID, Valid: true}
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {

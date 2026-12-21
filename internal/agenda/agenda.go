@@ -825,6 +825,20 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := m.enregistrerMembres(ctx, q, e.ID, s.membres); err != nil {
 			return err
 		}
+		// Plus de répétition : les fois annulées ou modifiées n'ont plus de
+		// sens (l'une d'elles pouvait cacher l'événement lui-même).
+		if s.repetition == "" && e.Repetition != "" {
+			if err := q.EffacerExceptions(ctx, e.ID); err != nil {
+				return err
+			}
+		}
+		// Rappel juste avant changé : celui déjà parti (« la veille ») ne doit
+		// pas empêcher le nouveau (« 15 min avant »).
+		if s.rappelAvant != e.RappelAvant {
+			if err := q.OublierRappelsEvenement(ctx, donnees.OublierRappelsEvenementParams{EvenementID: e.ID, Debut: time.Now().Unix()}); err != nil {
+				return err
+			}
+		}
 		if !s.carnet { // carnet désactivé : les contacts cités restent tels quels
 			return nil
 		}

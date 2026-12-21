@@ -229,6 +229,16 @@ func DateLongue(t time.Time) string {
 	return string(j[0]-32) + j[1:] + " " + strconv.Itoa(t.Day()) + " " + MoisFR(t.Month())
 }
 
+// DateLongueAn : comme DateLongue, avec l'année si ce n'est pas celle en
+// cours (« Mercredi 5 avril 2028 ») : sinon on croit que c'est cette année.
+func DateLongueAn(t, maintenant time.Time) string {
+	s := DateLongue(t)
+	if t.Year() != maintenant.Year() {
+		s += " " + strconv.Itoa(t.Year())
+	}
+	return s
+}
+
 // ModuleAccueil : un module de l'accueil d'un membre, masqué ou non.
 type ModuleAccueil struct {
 	ModuleDef

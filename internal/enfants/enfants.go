@@ -165,9 +165,10 @@ func (m *Module) missionsDuJour(ctx context.Context, c *appli.Contexte) ([]Carte
 	if err != nil {
 		return nil, err
 	}
-	retraits := make(map[cleFaite]int64, len(pasFaites))
+	type retrait struct{ etoiles, le int64 }
+	retraits := make(map[cleFaite]retrait, len(pasFaites))
 	for _, p := range pasFaites {
-		retraits[cleFaite{p.MissionID.Int64, p.Occurrence.String}] = -p.Etoiles
+		retraits[cleFaite{p.MissionID.Int64, p.Occurrence.String}] = retrait{-p.Etoiles, p.Le}
 	}
 	for i := range cartes {
 		if cartes[i].Etat == "finie" || cartes[i].Etat == PasAujourdhui {
@@ -175,8 +176,17 @@ func (m *Module) missionsDuJour(ctx context.Context, c *appli.Contexte) ([]Carte
 		}
 		cle, _ := cartes[i].Regle.Occurrence(maintenant)
 		if n, ok := retraits[cleFaite{cartes[i].ID, cle}]; ok {
+			// « Une fois », pas faite un autre jour : archivée elle aussi
+			// (sinon elle resterait dans les missions du jour pour toujours).
+			if !cartes[i].Regle.Repete() && repetition.CleJour(c.Heure(n.le)) != repetition.CleJour(maintenant) {
+				cartes[i].Etat = "finie"
+				if err := m.a.Q.RetirerMission(ctx, donnees.RetirerMissionParams{ID: cartes[i].ID, FamilleID: c.Famille.ID}); err != nil {
+					m.a.Journal.Error("enfants : archivage d'une mission finie", "erreur", err)
+				}
+				continue
+			}
 			cartes[i].Etat = PasFaite
-			cartes[i].Retirees = n
+			cartes[i].Retirees = n.etoiles
 		}
 	}
 	return cartes, nil

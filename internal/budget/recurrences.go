@@ -177,7 +177,7 @@ func ValiderProchaine(prochaine string, rec *donnees.Recurrence, aujourdhui time
 	}
 	if derniere != "" && prochaine <= derniere {
 		d, _ := time.Parse("2006-01-02", derniere)
-		return "La prochaine date doit suivre la dernière déjà passée (" + appli.DateLongue(d) + ")."
+		return "La prochaine date doit suivre la dernière déjà passée (" + appli.Minuscule(appli.DateLongue(d)) + ")."
 	}
 	return ""
 }
@@ -196,6 +196,17 @@ func Prochaine(r donnees.Recurrence) (time.Time, bool) {
 		return j, false
 	}
 	return j, true
+}
+
+// FinArret : la date de fin à noter quand on arrête la récurrence :
+// aujourd'hui, ou la veille de la fois qui attend encore « C'est passé »
+// (sinon l'opération arrêtée resterait dans les actives, à confirmer).
+func FinArret(r donnees.Recurrence, aujourdhui time.Time) string {
+	fin := repetition.CleJour(aujourdhui)
+	if j, ok := Prochaine(r); r.AConfirmer == 1 && ok && repetition.CleJour(j) <= fin {
+		return repetition.CleJour(j.AddDate(0, 0, -1))
+	}
+	return fin
 }
 
 // MontantDu : le montant de l'occurrence du jour donné (« 2027-01-05 ») :
@@ -783,7 +794,7 @@ func (m *Module) arreterRecurrence(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if err := m.a.Q.ArreterRecurrence(r.Context(), donnees.ArreterRecurrenceParams{Fin: repetition.CleJour(c.Maintenant()), ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
+	if err := m.a.Q.ArreterRecurrence(r.Context(), donnees.ArreterRecurrenceParams{Fin: FinArret(x, c.Maintenant()), ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

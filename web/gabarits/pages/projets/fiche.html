@@ -81,7 +81,7 @@
     <button class="bouton secondaire">{{if .P.TermineLe}}↩️ Rouvrir{{else}}🎉 Terminer le projet{{end}}</button>
   </form>
   {{if .PeutSupprimer}}
-  <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes et ses dépenses ?">
+  <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes et la liste de ses dépenses ? Celles déjà ajoutées au budget y restent.">
     {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
   </form>
   {{end}}

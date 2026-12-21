@@ -123,7 +123,7 @@ func (m *Module) ecrire(w http.ResponseWriter, r *http.Request, c *appli.Context
 		m.a.Echec(w, r, http.StatusConflict, "La liste vient de changer : rechargez la page.")
 		return
 	}
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		m.a.Rediriger(w, r, "/notes/"+strconv.FormatInt(n.ID, 10))
 		return
 	}

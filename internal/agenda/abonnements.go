@@ -318,7 +318,7 @@ func (m *Module) afficherAbonnements(w http.ResponseWriter, r *http.Request, c *
 		x := ligneAbonnement{ID: ab.ID, Nom: ab.Nom, Site: hote(ab.Url), Nb: ab.Nb, Erreur: ab.Erreur}
 		if ab.LuLe > 0 && ab.Erreur == "" {
 			t := c.Heure(ab.LuLe)
-			x.LuLe = appli.DateLongue(t) + " à " + t.Format("15:04")
+			x.LuLe = appli.Minuscule(appli.DateLongue(t)) + " à " + t.Format("15:04")
 		}
 		v.Abonnements = append(v.Abonnements, x)
 	}

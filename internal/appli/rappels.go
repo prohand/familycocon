@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -124,7 +125,8 @@ func splitModules(s string) []string {
 
 // Quand : « Aujourd'hui », « Demain », « Dans 5 jours », « Samedi 12 décembre ».
 func Quand(jour, aujourdhui time.Time) string {
-	n := int(minuitDe(jour).Sub(minuitDe(aujourdhui)).Hours()/24 + 0.5)
+	// Arrondi : un jour de changement d'heure dure 23 ou 25 h.
+	n := int(math.Round(minuitDe(jour).Sub(minuitDe(aujourdhui)).Hours() / 24))
 	switch {
 	case n == 0:
 		return "Aujourd'hui"
@@ -133,7 +135,7 @@ func Quand(jour, aujourdhui time.Time) string {
 	case n > 1 && n <= 7:
 		return "Dans " + strconv.Itoa(n) + " jours"
 	}
-	return DateLongue(jour)
+	return DateLongueAn(jour, aujourdhui)
 }
 
 type ligneAVenir struct {
@@ -159,7 +161,7 @@ func (a *App) blocAVenir(ctx context.Context, c *Contexte) (template.HTML, error
 	}
 	var lignes []ligneAVenir
 	for _, e := range ech {
-		lignes = append(lignes, ligneAVenir{Echeance: e, Quand: Quand(e.Jour, auj), Proche: e.Jour.Sub(auj) < 48*time.Hour})
+		lignes = append(lignes, ligneAVenir{Echeance: e, Quand: Quand(e.Jour, auj), Proche: e.Jour.Before(auj.AddDate(0, 0, 2))})
 	}
 	return a.RendreBloc("accueil", "a-venir", c, lignes)
 }

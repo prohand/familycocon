@@ -25,6 +25,24 @@ func (q *Queries) AnnulerFaite(ctx context.Context, arg AnnulerFaiteParams) erro
 	return err
 }
 
+const cacherTachesCategorie = `-- name: CacherTachesCategorie :exec
+UPDATE taches SET parents = 1
+WHERE taches.categorie_id = ?1 AND taches.famille_id = ?2 AND taches.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = ?1 AND k.famille_id = ?2 AND k.parents = 1)
+`
+
+type CacherTachesCategorieParams struct {
+	ID        sql.NullInt64
+	FamilleID int64
+}
+
+// Avant de supprimer une categorie " Parents seulement " : ses taches restent
+// cachees aux enfants (sans elle, ils les verraient d'un coup).
+func (q *Queries) CacherTachesCategorie(ctx context.Context, arg CacherTachesCategorieParams) error {
+	_, err := q.db.ExecContext(ctx, cacherTachesCategorie, arg.ID, arg.FamilleID)
+	return err
+}
+
 const categorieTacheExiste = `-- name: CategorieTacheExiste :one
 SELECT count(*) FROM categories_taches
 WHERE id = ?1 AND famille_id = ?2 AND (parents = 0 OR CAST(?3 AS INTEGER) = 1)

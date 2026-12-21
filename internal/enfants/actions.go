@@ -20,7 +20,7 @@ import (
 
 // renvoyer : après une action, le bloc de la page (htmx) ou la page.
 func (m *Module) renvoyer(w http.ResponseWriter, r *http.Request, c *appli.Contexte, enfant int64) {
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		if c.EstParent() && enfant != 0 {
 			http.Redirect(w, r, fmt.Sprintf("/enfants/enfant/%d", enfant), http.StatusSeeOther)
 			return

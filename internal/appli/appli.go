@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"familycocon/internal/base"
@@ -62,6 +63,7 @@ type App struct {
 	partages        []Partage
 	recherches      map[string]RechercheFunc
 	departs         []DepartFunc
+	apres           sync.Map      // transaction → ce qui suit sa réussite (voir ApresTransaction)
 	minutes         []MinuteFunc  // tâches de chaque minute (AjouterMinute)
 	semaines        []partSemaine // phrases du résumé de la semaine (AjouterSemaine)
 }

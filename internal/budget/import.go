@@ -29,6 +29,8 @@ type vueImport struct {
 	Compte     string
 	Ops        []ligneReleve
 	Ignorees   int
+	Coupees    int // opérations au-delà de releveMax, pas montrées
+	Max        int
 	Deja       int
 	Categories []Categorie
 	Erreur     string
@@ -83,6 +85,11 @@ func (m *Module) lireImport(w http.ResponseWriter, r *http.Request, c *appli.Con
 		v.Erreur = msg
 		m.a.Afficher(w, r, c, "budget/import", "Importer un relevé", mod, v)
 		return
+	}
+	// Trop d'opérations : les plus récentes seulement, et on le dit.
+	if len(ops) > releveMax {
+		v.Coupees, v.Max = len(ops)-releveMax, releveMax
+		ops = ops[:releveMax]
 	}
 	// Catégorie : celle du même libellé la dernière fois, sinon devinée.
 	connus := map[string]string{}

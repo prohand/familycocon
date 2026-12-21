@@ -394,6 +394,24 @@ func (q *Queries) DeciderMission(ctx context.Context, arg DeciderMissionParams) 
 	return result.RowsAffected()
 }
 
+const dernierVersementPoche = `-- name: DernierVersementPoche :one
+SELECT CAST(coalesce(max(jour), '') AS TEXT) FROM poche WHERE famille_id = ? AND enfant_id = ? AND auto = 1
+`
+
+type DernierVersementPocheParams struct {
+	FamilleID int64
+	EnfantID  int64
+}
+
+// Le jour du dernier versement automatique (regle arretee puis remise : il
+// n'est pas refait).
+func (q *Queries) DernierVersementPoche(ctx context.Context, arg DernierVersementPocheParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, dernierVersementPoche, arg.FamilleID, arg.EnfantID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const echangeEnAttente = `-- name: EchangeEnAttente :one
 SELECT count(*) FROM echanges WHERE recompense_id = ? AND enfant_id = ? AND etat = 'attente'
 `
@@ -560,7 +578,7 @@ func (q *Queries) EchangesEnfant(ctx context.Context, enfantID int64) ([]Echange
 }
 
 const ecrireReglePoche = `-- name: EcrireReglePoche :exec
-INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, '')
+INSERT INTO poche_regles (enfant_id, famille_id, montant, frequence, depuis, dernier) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (enfant_id) DO UPDATE SET montant = excluded.montant, frequence = excluded.frequence, depuis = excluded.depuis
 `
 
@@ -570,6 +588,7 @@ type EcrireReglePocheParams struct {
 	Montant   int64
 	Frequence string
 	Depuis    string
+	Dernier   string
 }
 
 // Regle modifiee : le dernier versement fait est garde (un versement deja
@@ -581,6 +600,7 @@ func (q *Queries) EcrireReglePoche(ctx context.Context, arg EcrireReglePochePara
 		arg.Montant,
 		arg.Frequence,
 		arg.Depuis,
+		arg.Dernier,
 	)
 	return err
 }
@@ -1114,7 +1134,7 @@ func (q *Queries) NoterReglePoche(ctx context.Context, arg NoterReglePocheParams
 }
 
 const pasFaitesOccurrences = `-- name: PasFaitesOccurrences :many
-SELECT mission_id, occurrence, etoiles FROM etoiles_bonus
+SELECT mission_id, occurrence, etoiles, le FROM etoiles_bonus
 WHERE famille_id = ? AND mission_id IS NOT NULL AND occurrence IN (/*SLICE:occurrences*/?)
 `
 
@@ -1127,6 +1147,7 @@ type PasFaitesOccurrencesRow struct {
 	MissionID  sql.NullInt64
 	Occurrence sql.NullString
 	Etoiles    int64
+	Le         int64
 }
 
 func (q *Queries) PasFaitesOccurrences(ctx context.Context, arg PasFaitesOccurrencesParams) ([]PasFaitesOccurrencesRow, error) {
@@ -1149,7 +1170,12 @@ func (q *Queries) PasFaitesOccurrences(ctx context.Context, arg PasFaitesOccurre
 	items := []PasFaitesOccurrencesRow{}
 	for rows.Next() {
 		var i PasFaitesOccurrencesRow
-		if err := rows.Scan(&i.MissionID, &i.Occurrence, &i.Etoiles); err != nil {
+		if err := rows.Scan(
+			&i.MissionID,
+			&i.Occurrence,
+			&i.Etoiles,
+			&i.Le,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

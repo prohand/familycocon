@@ -3,11 +3,13 @@
 package agenda
 
 import (
-	"bytes"
+	"bufio"
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +30,9 @@ import (
 const (
 	icalMoisAvant = 3
 	icalMoisApres = 12
+	// icalMaxFois : au plus dans un fichier. Un agenda externe peut avoir
+	// des milliers d'événements de chaque jour.
+	icalMaxFois = 6000
 )
 
 type vueCalendrier struct {
@@ -47,10 +52,10 @@ func (m *Module) afficherCalendrier(w http.ResponseWriter, r *http.Request, c *a
 	v := vueCalendrier{Securise: m.a.Config.URLPublique.Scheme == "https"}
 	if x, err := m.a.Q.IcalMembre(r.Context(), c.Membre.ID); err == nil {
 		v.Existe = true
-		v.CreeLe = appli.DateLongue(c.Heure(x.CreeLe))
+		v.CreeLe = appli.Minuscule(appli.DateLongue(c.Heure(x.CreeLe)))
 		if x.LuLe > 0 {
 			t := c.Heure(x.LuLe)
-			v.LuLe = appli.DateLongue(t) + " à " + t.Format("15:04")
+			v.LuLe = appli.Minuscule(appli.DateLongue(t)) + " à " + t.Format("15:04")
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		m.a.ErreurInterne(w, r, err)
@@ -130,6 +135,10 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "erreur", http.StatusInternalServerError)
 		return
 	}
+	// Beaucoup trop d'événements (gros agendas externes) : période plus courte.
+	if foisEstimees(evts, icalMoisAvant+icalMoisApres) > icalMaxFois {
+		debut, fin = minuit(maintenant).AddDate(0, 0, -7), minuit(maintenant).AddDate(0, 1, 0)
+	}
 	// Fois annulées en moins, fois modifiées à leur nouvelle date.
 	lf, err := m.lesFois(ctx, f.ID, lieu, debut, fin, evts, nil)
 	if err != nil {
@@ -137,8 +146,16 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "erreur", http.StatusInternalServerError)
 		return
 	}
-	var b bytes.Buffer
-	l := func(s string) { plierIcal(&b, s) }
+	lf = plusProches(lf, maintenant, icalMaxFois)
+	_ = m.a.Q.NoterLectureIcal(ctx, donnees.NoterLectureIcalParams{LuLe: time.Now().Unix(), MembreID: lien.MembreID})
+	h := w.Header()
+	h.Set("Content-Type", "text/calendar; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Disposition", `inline; filename="familycocon.ics"`)
+	// Écrit au fur et à mesure : le fichier entier n'est jamais en mémoire.
+	b := bufio.NewWriter(w)
+	defer b.Flush()
+	l := func(s string) { plierIcal(b, s) }
 	l("BEGIN:VCALENDAR")
 	l("VERSION:2.0")
 	l("PRODID:-//FamilyCocon//Agenda//FR")
@@ -187,12 +204,36 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		l("END:VEVENT")
 	}
 	l("END:VCALENDAR")
-	_ = m.a.Q.NoterLectureIcal(ctx, donnees.NoterLectureIcalParams{LuLe: time.Now().Unix(), MembreID: lien.MembreID})
-	h := w.Header()
-	h.Set("Content-Type", "text/calendar; charset=utf-8")
-	h.Set("Cache-Control", "no-store")
-	h.Set("Content-Disposition", `inline; filename="familycocon.ics"`)
-	_, _ = w.Write(b.Bytes())
+}
+
+// foisEstimees : à peu près combien de fois donnent ces événements en tant
+// de mois (calcul simple, sans dérouler les répétitions).
+func foisEstimees(evts []donnees.Evenement, mois int) int {
+	n := 0
+	for _, e := range evts {
+		switch lireRegle(e.Repetition).Type {
+		case "":
+			n++
+		case "jour", "jours":
+			n += 30 * mois
+		case "semaine", "2semaines":
+			n += 4 * mois
+		default:
+			n += mois
+		}
+	}
+	return n
+}
+
+// plusProches : au plus max fois, les plus proches de maintenant.
+func plusProches(lf []fois, maintenant time.Time, max int) []fois {
+	if len(lf) <= max {
+		return lf
+	}
+	sort.SliceStable(lf, func(i, j int) bool {
+		return lf[i].debut.Sub(maintenant).Abs() < lf[j].debut.Sub(maintenant).Abs()
+	})
+	return lf[:max]
 }
 
 // declencheurIcal : la ligne TRIGGER de l'alarme d'une fois (vide : aucune).
@@ -222,15 +263,15 @@ func echapperIcal(s string) string {
 
 // plierIcal : lignes de 75 octets au plus, la suite commence par une espace
 // (sans couper un caractère en deux). Même règle que les vCard (contacts).
-func plierIcal(b *bytes.Buffer, ligne string) {
+func plierIcal(b io.StringWriter, ligne string) {
 	limite := 75
 	for len(ligne) > limite {
 		n := limite
 		for n > 0 && !utf8.RuneStart(ligne[n]) {
 			n--
 		}
-		b.WriteString(ligne[:n] + "\r\n ")
+		_, _ = b.WriteString(ligne[:n] + "\r\n ")
 		ligne, limite = ligne[n:], 74
 	}
-	b.WriteString(ligne + "\r\n")
+	_, _ = b.WriteString(ligne + "\r\n")
 }

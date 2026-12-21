@@ -42,17 +42,24 @@ func (m *Module) brancherRecettes() {
 }
 
 // ingredientsRecette : le champ « ingrédients », rempli avec ceux de la
-// recette choisie s'il est encore vide (rien n'est jamais écrasé).
+// recette choisie s'il est encore vide, ou s'il contient toujours ceux du
+// plat d'avant (« ingredients_avant », sans retouche) : sinon le nouveau plat
+// garderait les ingrédients de l'ancien, et sa recette avec. Un texte tapé à
+// la main n'est jamais écrasé.
 func (m *Module) ingredientsRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	q := r.URL.Query()
 	ingr := q.Get("ingredients")
-	if strings.TrimSpace(ingr) == "" {
-		if rec, err := m.a.Q.RecetteParCle(r.Context(), donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(q.Get("nom"))}); err == nil {
-			ingr = rec.Ingredients
+	avant := strings.Join(lignes(q.Get("ingredients_avant")), "\n")
+	if saisi := strings.Join(lignes(ingr), "\n"); saisi == "" || saisi == avant {
+		if rec, err := m.a.Q.RecetteParCle(r.Context(), donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(q.Get("nom"))}); err == nil && (saisi == "" || rec.Ingredients != "") {
+			ingr, avant = rec.Ingredients, rec.Ingredients
 		}
 	}
-	m.a.Fragment(w, r, c, "menus/repas", "champ-ingredients", ingr)
+	m.a.Fragment(w, r, c, "menus/repas", "champ-ingredients", champIngredients{ingr, avant})
 }
+
+// champIngredients : le texte du champ et ce qu'il contenait avant retouche.
+type champIngredients struct{ Texte, Avant string }
 
 // lignesChoisies : les ingrédients cochés (« pas déjà à la maison »),
 // seulement parmi ceux du repas. coches nil : tous.
@@ -104,7 +111,7 @@ func (m *Module) reprendreSemaine(w http.ResponseWriter, r *http.Request, c *app
 	if n > 0 {
 		m.a.Publier(c, mod, "")
 	}
-	appli.Notifier(w, appli.Pluriel(int(n), "repas repris", "repas repris")+" de la semaine dernière", false)
+	m.dire(w, r, appli.Pluriel(int(n), "repas repris", "repas repris")+" de la semaine dernière")
 	m.renvoyer(w, r, c, ref)
 }
 
@@ -341,6 +348,9 @@ func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appl
 // du nouveau nom. Ce nom est déjà celui d'une autre recette : refusé
 // (errRecetteExiste), pour ne jamais écraser ses ingrédients ni sa préparation.
 func renommerRecette(ctx context.Context, q *donnees.Queries, c *appli.Contexte, cle, nouvelle, nom, ingr string) error {
+	if _, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle}); err != nil {
+		return err // recette introuvable (sql.ErrNoRows) : oubliée entre-temps
+	}
 	if nouvelle == cle {
 		return q.ModifierRecette(ctx, donnees.ModifierRecetteParams{Nom: nom, Ingredients: ingr, FamilleID: c.Famille.ID, Cle: cle})
 	}
@@ -348,9 +358,6 @@ func renommerRecette(ctx context.Context, q *donnees.Queries, c *appli.Contexte,
 		return errRecetteExiste
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
-	}
-	if _, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle}); err != nil {
-		return err // recette introuvable (sql.ErrNoRows)
 	}
 	return q.RenommerRecette(ctx, donnees.RenommerRecetteParams{Nouvelle: nouvelle, Nom: nom, Ingredients: ingr,
 		FamilleID: c.Famille.ID, Cle: cle})

@@ -179,13 +179,7 @@ func (m *Module) annoncer(ctx context.Context, c *appli.Contexte, n donnees.Note
 	texte := fmt.Sprintf("%s a écrit la note « %s » 📝", c.Membre.Nom, apercu(n.Titre, n.Texte))
 	lien := "/notes/" + strconv.FormatInt(n.ID, 10) // toucher la notification ouvre la note
 	if m.cachee(ctx, n) {
-		// Les parents seulement ; liste vide (erreur de lecture) : aucune
-		// annonce, surtout pas à toute la famille (pour vide).
-		if parents := m.a.Parents(ctx, c); len(parents) > 0 {
-			m.a.PublierLien(c, mod, texte, lien, parents)
-		} else {
-			m.a.Publier(c, mod, "")
-		}
+		m.a.PublierLien(c, mod, texte, lien, m.a.Parents(ctx, c)) // les parents seulement
 		return
 	}
 	m.a.PublierLien(c, mod, texte, lien, nil)
@@ -366,7 +360,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		}
 		// Venue d'une catégorie de la liste : la note y est rangée.
 		if id, err := strconv.ParseInt(r.URL.Query().Get("cat"), 10, 64); err == nil && id > 0 {
-			f.Note.CategorieID = sqlNul(id)
+			f.Note.CategorieID = sqlNul(m.categorieOuverte(r.Context(), c, id))
 			f.CacheeParCategorie = m.categorieParents(r.Context(), f.Note.CategorieID)
 		}
 	} else {
@@ -422,7 +416,9 @@ type saisie struct {
 }
 
 func lire(r *http.Request) (saisie, string) {
-	s := saisie{titre: strings.TrimSpace(r.PostFormValue("titre")), texte: strings.TrimSpace(r.PostFormValue("texte"))}
+	s := saisie{titre: strings.TrimSpace(r.PostFormValue("titre")),
+		// Le navigateur envoie « \r\n » : un seul signe par fin de ligne.
+		texte: strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("texte"), "\r\n", "\n"))}
 	if utf8.RuneCountInString(s.titre) > 80 {
 		return s, "Titre : 80 caractères au plus."
 	}
@@ -480,14 +476,21 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	}
 	s.texte = garderMarques(s.texte, nil) // pas encore de photo
 	t := time.Now().Unix()
-	n, err := m.a.Q.CreerNote(r.Context(), donnees.CreerNoteParams{
-		FamilleID: c.Famille.ID, AuteurID: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Titre: s.titre, Texte: s.texte,
-		Couleur: s.couleur, Epinglee: s.epinglee, Privee: s.privee, Parents: s.parents, CreeLe: t, ModifieLe: t,
+	categorie := sqlNul(m.lireCategorie(r, c))
+	var n donnees.Note
+	// La note et sa catégorie ensemble : une panne entre les deux laisserait
+	// visible de tous une note rangée chez les parents.
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) (err error) {
+		n, err = q.CreerNote(r.Context(), donnees.CreerNoteParams{
+			FamilleID: c.Famille.ID, AuteurID: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Titre: s.titre, Texte: s.texte,
+			Couleur: s.couleur, Epinglee: s.epinglee, Privee: s.privee, Parents: s.parents, CreeLe: t, ModifieLe: t,
+		})
+		if err != nil {
+			return err
+		}
+		n.CategorieID = categorie
+		return ranger(r.Context(), q, c, n.ID, categorie.Int64)
 	})
-	if err == nil {
-		n.CategorieID = sqlNul(m.lireCategorie(r, c))
-		err = m.ranger(r.Context(), c, n.ID, n.CategorieID.Int64)
-	}
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -553,9 +556,16 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	// quelqu'un l'a changée entre-temps, rien n'est écrasé : on prévient
 	// (la saisie reste à l'écran).
 	avant, _ := strconv.ParseInt(r.PostFormValue("version"), 10, 64)
-	k, err := m.a.Q.ModifierNote(r.Context(), donnees.ModifierNoteParams{
-		Titre: s.titre, Texte: s.texte, Couleur: s.couleur, Epinglee: s.epinglee, Privee: s.privee, Parents: s.parents,
-		ModifieLe: max(time.Now().Unix(), n.ModifieLe+1), ID: n.ID, FamilleID: c.Famille.ID, Avant: avant,
+	var k int64
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) (err error) {
+		k, err = q.ModifierNote(r.Context(), donnees.ModifierNoteParams{
+			Titre: s.titre, Texte: s.texte, Couleur: s.couleur, Epinglee: s.epinglee, Privee: s.privee, Parents: s.parents,
+			ModifieLe: max(time.Now().Unix(), n.ModifieLe+1), ID: n.ID, FamilleID: c.Famille.ID, Avant: avant,
+		})
+		if err != nil || k == 0 {
+			return err
+		}
+		return ranger(r.Context(), q, c, n.ID, categorie)
 	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -563,10 +573,6 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	if k == 0 {
 		m.a.Echec(w, r, http.StatusConflict, "Quelqu'un vient de modifier cette note : copiez votre texte, puis rechargez la page.")
-		return
-	}
-	if err := m.ranger(r.Context(), c, n.ID, categorie); err != nil {
-		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
@@ -591,7 +597,7 @@ func (m *Module) epingler(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	m.a.Publier(c, mod, "")
-	if !appli.EstHtmx(r) {
+	if !appli.EstFragment(r) {
 		http.Redirect(w, r, "/notes", http.StatusSeeOther)
 		return
 	}

@@ -105,17 +105,17 @@ func TestRegleICS(t *testing.T) {
 		{"FREQ=WEEKLY;UNTIL=20270125", "semaine", "2027-01-25"},
 	}
 	for _, c := range cas {
-		rep, fin := regleICS(c.rrule, d, paris)
+		rep, fin := regleICS(c.rrule, d, 0, paris)
 		if rep != c.rep || fin != c.fin {
 			t.Errorf("%s : %q %q, attendu %q %q", c.rrule, rep, fin, c.rep, c.fin)
 		}
 	}
 	// « Le dernier vendredi » : suivi si la première fois est un 5e vendredi
 	// (l'agenda dit « le dernier ») ; un 4e vendredi qui est le dernier, non.
-	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 1, 29, 9, 0, 0, 0, paris), paris); rep != "mois-rang" {
+	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 1, 29, 9, 0, 0, 0, paris), 0, paris); rep != "mois-rang" {
 		t.Errorf("dernier vendredi (29 janvier) : %q", rep)
 	}
-	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 2, 26, 9, 0, 0, 0, paris), paris); rep != "" {
+	if rep, _ := regleICS("FREQ=MONTHLY;BYDAY=-1FR", time.Date(2027, 2, 26, 9, 0, 0, 0, paris), 0, paris); rep != "" {
 		t.Errorf("dernier vendredi (26 février) : %q", rep)
 	}
 }

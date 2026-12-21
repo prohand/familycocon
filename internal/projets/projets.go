@@ -90,6 +90,10 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 			p, err := a.Q.ProjetParID(ctx, donnees.ProjetParIDParams{ID: id, FamilleID: c.Famille.ID})
 			return err == nil && visible(c, p)
 		},
+		Possede: func(ctx context.Context, c *appli.Contexte, id int64) bool {
+			p, err := a.Q.ProjetParID(ctx, donnees.ProjetParIDParams{ID: id, FamilleID: c.Famille.ID})
+			return err == nil && peutSupprimer(c, p)
+		},
 	})
 	// Un membre qui part : ses projets privés (et leur carnet) aussi.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
@@ -174,7 +178,7 @@ func quand(jour string, c *appli.Contexte) (string, bool) {
 	auj := c.Maintenant()
 	minuit := time.Date(auj.Year(), auj.Month(), auj.Day(), 0, 0, 0, 0, c.Lieu)
 	if j.Before(minuit) {
-		return "En retard (" + appli.DateLongue(j) + ")", true
+		return "En retard (" + appli.Minuscule(appli.DateLongue(j)) + ")", true
 	}
 	return appli.Quand(j, minuit), false
 }
@@ -233,6 +237,9 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			v.NbFaites++
 		} else {
 			l.Quand, l.Retard = quand(e.Jour, c)
+			if p.TermineLe > 0 { // projet terminé : plus rien n'est en retard
+				l.Quand, l.Retard = "", false
+			}
 		}
 		v.Etapes = append(v.Etapes, l)
 	}
@@ -615,7 +622,7 @@ func (m *Module) ordreEtapes(w http.ResponseWriter, r *http.Request, c *appli.Co
 		return
 	}
 	m.a.Publier(c, mod, "")
-	if appli.EstHtmx(r) {
+	if appli.EstFragment(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

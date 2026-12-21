@@ -342,6 +342,8 @@ func (a *App) EffacerProvisoires() {
 	for _, motif := range []string{
 		filepath.Join(a.Config.Donnees, "fuelio-*.tmp"),
 		filepath.Join(a.DossierPieces(), "*", "*.tmp"),
+		// Copie hors de la maison coupée pendant l'envoi (voir internal/distant).
+		filepath.Join(a.Config.Donnees, "sauvegardes", "envoi", "envoi-*.tmp"),
 	} {
 		m, _ := filepath.Glob(motif)
 		l = append(l, m...)

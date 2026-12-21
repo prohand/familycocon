@@ -58,7 +58,10 @@ func Envoyer(ctx context.Context, s *config.S3, cle []byte, cheminBase, dossier 
 	req.Header.Set("Content-Type", "application/octet-stream")
 	signer(req, s, empreinte, time.Now())
 	if client == nil {
-		client = &http.Client{}
+		// Redirections refusées : un envoi (PUT) redirigé devient une simple
+		// lecture (GET). Une page de connexion devant le service S3 passait
+		// pour une sauvegarde réussie, sans rien de stocké.
+		client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	rep, err := client.Do(req)
 	if err != nil {

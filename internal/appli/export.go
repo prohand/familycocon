@@ -131,6 +131,7 @@ func (a *App) exporter(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		b, err := json.Marshal(lignes)
 		if err != nil {
 			a.Journal.Error("export", "section", sec.nom, "erreur", err)
+			_, _ = w.Write([]byte(`,"erreur":"export incomplet"}`))
 			return
 		}
 		_, _ = w.Write([]byte("," + strconv.Quote(sec.nom) + ":"))

@@ -68,8 +68,10 @@ func fonctionsDeBase(a *App) template.FuncMap {
 		},
 		"ajouter": func(a, b int) int { return a + b },
 		// Échéances : fréquences proposées (en mois) et leur nom.
-		"moisRepetition": func() []int64 { return []int64{0, 1, 3, 6, 12, 24} },
+		"moisRepetition": func() []int64 { return []int64{0, 1, 3, 6, 12, 24, 60, 120} },
 		"texteMois":      TexteMois,
+		// {{minuscule "Tous les 2 ans"}} → « tous les 2 ans » (milieu de phrase)
+		"minuscule": Minuscule,
 		// {{litres 4250}} → 42,5 (centilitres)
 		// {{litres 851}} → 8,51 ; 4110 → 41,1 ; 4000 → 40 (au centilitre : le
 		// formulaire « Corriger » ne doit rien arrondir).
@@ -180,6 +182,16 @@ func TexteMois(n int64) string {
 		return "Tous les " + strconv.FormatInt(n/12, 10) + " ans"
 	}
 	return "Tous les " + strconv.FormatInt(n, 10) + " mois"
+}
+
+// Minuscule : la première lettre en minuscule (« Dans 3 jours » → « dans 3
+// jours », au milieu d'une phrase).
+func Minuscule(s string) string {
+	if s == "" {
+		return ""
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return strings.ToLower(string(r)) + s[n:]
 }
 
 // Symbole : « € » pour EUR (le code lui-même si la devise est inconnue).

@@ -1897,3 +1897,72 @@ c'est possible). Choix faits :
   tour suit le numéro de la fois dans la nouvelle règle).
 - Éditeur riche : la limite de 10 000 caractères est vérifiée par le serveur
   (message clair), pas pendant la frappe.
+
+## Revue des bugs et de la sécurité (21/12/2026)
+Relecture de tout le code et parcours de toutes les pages dans Chromium
+(320, 390 et 1280 px ; clair et sombre ; parent et enfant). Aucune migration,
+aucune dépendance ajoutée. Choix faits :
+
+**Sécurité**
+- Agendas externes (.ics) : le calcul d'une série lointaine est direct (avant :
+  une boucle par fois) ; dépliage des lignes, dates annulées (500 par série,
+  10 000 en tout) bornés. Un fichier piégé ne bloque plus le serveur.
+- Flux .ics de la famille : 6 000 fois au plus, les plus proches
+  d'aujourd'hui ; écrit au fil de l'eau.
+- Courriels .eml : en-têtes et balises énormes ignorés (mémoire).
+- Sauvegarde S3 : une redirection est refusée (la sauvegarde et sa signature
+  ne partent pas vers un autre serveur).
+- Catégorie réservée aux parents supprimée : ses notes et ses tâches restent
+  réservées aux parents (avant : visibles des enfants).
+- Liste des parents illisible (erreur de base) : personne n'est prévenu
+  (avant : une annonce pouvait partir à toute la famille).
+- Note : la catégorie proposée par l'adresse (`?categorie=`) est vérifiée ;
+  la note et sa catégorie sont écrites dans la même transaction.
+- Fichiers effacés seulement quand la transaction a réussi
+  (`ApresTransaction`).
+- Texte lu d'un ticket (OCR) absent : réponse jamais gardée en cache.
+
+**Agenda et tâches**
+- Changement de fuseau : les journées entières restent le même jour ; un
+  événement à une heure précise garde son instant (choix).
+- Événement qui ne se répète plus : ses exceptions sont effacées. Rappel
+  changé : il est renvoyé au nouveau moment.
+- Séries .ics du 29 au 31 du mois et du 29 février : les mois sans ce jour
+  sont sautés ; BYDAY suit le fuseau d'origine.
+- Tâche déjà cochée : le vrai prénom est affiché. Filtre sur un membre
+  parti : toutes les tâches. Emoji deviné sur des mots entiers.
+
+**Budget, abonnements, projets**
+- Relevé : tabulations, colonne « Débit/Crédit » unique, « Valeur » (date ou
+  montant) ; les lignes au-delà de 400 sont annoncées.
+- Opération arrêtée alors qu'une fois attend « C'est passé » : bien finie.
+- Prochain prélèvement après la date de fin : refusé, avec la date.
+- Projet terminé : ses étapes ne sont plus « en retard ».
+
+**Véhicules, garanties, santé, contacts**
+- Kilométrage du carnet corrigé ou supprimé : le compteur suit.
+- Consommation : part toujours d'un plein complet.
+- Photos : tournées dans le bon sens (EXIF, `internal/photo/orientation.go`).
+- Carnet de contacts fermé : le garage, l'assureur ou le vétérinaire déjà
+  notés sont gardés. Garantie corrigée : son échéance faite ne revient pas.
+- Fusion de deux contacts : aucun numéro ni aucune note perdus.
+  « +33 (0)6 » s'appelle correctement.
+
+**Menus, courses, notes, enfants**
+- Menu renvoyé vers les courses : seule la différence de quantité est
+  ajoutée ; les repas passés sont ignorés.
+- Notes : adresses avec « _ » ou « * » intactes, pas de lien dans un lien.
+- Mission « une fois » marquée pas faite : archivée le lendemain. Argent de
+  poche : le jour de départ (le 31) est gardé, pas de double versement.
+- Code-barres Code 128 : les espaces sont gardés.
+
+**Interface**
+- Agenda et onglets lisibles à 320 px ; prénoms sous le titre sur téléphone ;
+  impression toujours en clair ; bouton de choix d'un fichier dessiné ;
+  majuscules au milieu d'une phrase corrigées ; singuliers (« 1 an »).
+- Formulaire envoyé par hx-boost : la page entière revient (`EstFragment`).
+
+**Non changé (à décider)**
+- Supprimer un véhicule ou un animal laisse ses dépenses au budget.
+- Deux envois identiques d'un virement créent deux virements.
+- Relevé CSV avec des guillemets mal fermés : lu au mieux.

@@ -53,17 +53,6 @@ func (q *Queries) CompterEvenements(ctx context.Context, familleID int64) (int64
 	return count, err
 }
 
-const compterExceptions = `-- name: CompterExceptions :one
-SELECT count(*) FROM evenements_exceptions WHERE evenement_id = ?
-`
-
-func (q *Queries) CompterExceptions(ctx context.Context, evenementID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, compterExceptions, evenementID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const contactsChoixAgenda = `-- name: ContactsChoixAgenda :many
 SELECT id, nom, metier FROM contacts WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
 `
@@ -211,6 +200,52 @@ func (q *Queries) CreerEvenement(ctx context.Context, arg CreerEvenementParams) 
 	return i, err
 }
 
+const deplacerEvenementJournee = `-- name: DeplacerEvenementJournee :exec
+UPDATE evenements SET debut = ?, fin = ? WHERE id = ?
+`
+
+type DeplacerEvenementJourneeParams struct {
+	Debut int64
+	Fin   int64
+	ID    int64
+}
+
+func (q *Queries) DeplacerEvenementJournee(ctx context.Context, arg DeplacerEvenementJourneeParams) error {
+	_, err := q.db.ExecContext(ctx, deplacerEvenementJournee, arg.Debut, arg.Fin, arg.ID)
+	return err
+}
+
+const deplacerFoisJournee = `-- name: DeplacerFoisJournee :exec
+UPDATE evenements_exceptions SET nouveau_debut = ?, nouveau_fin = ? WHERE evenement_id = ? AND jour = ?
+`
+
+type DeplacerFoisJourneeParams struct {
+	NouveauDebut int64
+	NouveauFin   int64
+	EvenementID  int64
+	Jour         string
+}
+
+func (q *Queries) DeplacerFoisJournee(ctx context.Context, arg DeplacerFoisJourneeParams) error {
+	_, err := q.db.ExecContext(ctx, deplacerFoisJournee,
+		arg.NouveauDebut,
+		arg.NouveauFin,
+		arg.EvenementID,
+		arg.Jour,
+	)
+	return err
+}
+
+const effacerExceptions = `-- name: EffacerExceptions :exec
+DELETE FROM evenements_exceptions WHERE evenement_id = ?
+`
+
+// L'evenement n'est plus repete : ses fois annulees ou modifiees partent.
+func (q *Queries) EffacerExceptions(ctx context.Context, evenementID int64) error {
+	_, err := q.db.ExecContext(ctx, effacerExceptions, evenementID)
+	return err
+}
+
 const evenementParID = `-- name: EvenementParID :one
 SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id, abonnement_id FROM evenements WHERE id = ? AND famille_id = ?
 `
@@ -242,6 +277,41 @@ func (q *Queries) EvenementParID(ctx context.Context, arg EvenementParIDParams) 
 		&i.AbonnementID,
 	)
 	return i, err
+}
+
+const evenementsJournee = `-- name: EvenementsJournee :many
+SELECT id, debut, fin FROM evenements WHERE famille_id = ? AND journee = 1
+`
+
+type EvenementsJourneeRow struct {
+	ID    int64
+	Debut int64
+	Fin   int64
+}
+
+// Fuseau de la famille change : une journee entiere va de minuit a minuit,
+// elle garde sa date dans le nouveau fuseau.
+func (q *Queries) EvenementsJournee(ctx context.Context, familleID int64) ([]EvenementsJourneeRow, error) {
+	rows, err := q.db.QueryContext(ctx, evenementsJournee, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EvenementsJourneeRow{}
+	for rows.Next() {
+		var i EvenementsJourneeRow
+		if err := rows.Scan(&i.ID, &i.Debut, &i.Fin); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const evenementsPeriode = `-- name: EvenementsPeriode :many
@@ -495,6 +565,47 @@ func (q *Queries) FamillesRappelAvant(ctx context.Context) ([]FamillesRappelAvan
 	return items, nil
 }
 
+const foisJournee = `-- name: FoisJournee :many
+SELECT x.evenement_id, x.jour, x.nouveau_debut, x.nouveau_fin
+FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id
+WHERE e.famille_id = ? AND x.modifiee = 1 AND x.nouvelle_journee = 1
+`
+
+type FoisJourneeRow struct {
+	EvenementID  int64
+	Jour         string
+	NouveauDebut int64
+	NouveauFin   int64
+}
+
+func (q *Queries) FoisJournee(ctx context.Context, familleID int64) ([]FoisJourneeRow, error) {
+	rows, err := q.db.QueryContext(ctx, foisJournee, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FoisJourneeRow{}
+	for rows.Next() {
+		var i FoisJourneeRow
+		if err := rows.Scan(
+			&i.EvenementID,
+			&i.Jour,
+			&i.NouveauDebut,
+			&i.NouveauFin,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const foisModifieesPeriode = `-- name: FoisModifieesPeriode :many
 SELECT evenements.id, evenements.famille_id, evenements.titre, evenements.lieu, evenements.note, evenements.debut, evenements.fin, evenements.journee, evenements.repetition, evenements.cree_par, evenements.cree_le, evenements.repetition_fin, evenements.rappel, evenements.rappel_avant, evenements.conducteur_id, evenements.abonnement_id, x.jour, x.nouveau_debut, x.nouveau_fin, x.nouvelle_journee, x.nouveau_titre, x.nouveau_lieu
 FROM evenements_exceptions x JOIN evenements ON evenements.id = x.evenement_id
@@ -729,6 +840,21 @@ DELETE FROM evenements_rappels WHERE envoye_le < ?
 
 func (q *Queries) OublierRappelsAvant(ctx context.Context, envoyeLe int64) error {
 	_, err := q.db.ExecContext(ctx, oublierRappelsAvant, envoyeLe)
+	return err
+}
+
+const oublierRappelsEvenement = `-- name: OublierRappelsEvenement :exec
+DELETE FROM evenements_rappels WHERE evenement_id = ? AND debut > ?
+`
+
+type OublierRappelsEvenementParams struct {
+	EvenementID int64
+	Debut       int64
+}
+
+// Rappel juste avant change : les prochains sont a refaire.
+func (q *Queries) OublierRappelsEvenement(ctx context.Context, arg OublierRappelsEvenementParams) error {
+	_, err := q.db.ExecContext(ctx, oublierRappelsEvenement, arg.EvenementID, arg.Debut)
 	return err
 }
 
