@@ -794,7 +794,7 @@ func (q *Queries) ExportOperations(ctx context.Context, arg ExportOperationsPara
 }
 
 const exportProduits = `-- name: ExportProduits :many
-SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le FROM produits JOIN listes ON listes.id = produits.liste_id WHERE listes.famille_id = ?
+SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le, produits.prix FROM produits JOIN listes ON listes.id = produits.liste_id WHERE listes.famille_id = ?
 `
 
 func (q *Queries) ExportProduits(ctx context.Context, familleID int64) ([]Produit, error) {
@@ -818,6 +818,7 @@ func (q *Queries) ExportProduits(ctx context.Context, familleID int64) ([]Produi
 			&i.PrisPar,
 			&i.CreeLe,
 			&i.PrisLe,
+			&i.Prix,
 		); err != nil {
 			return nil, err
 		}
@@ -833,7 +834,7 @@ func (q *Queries) ExportProduits(ctx context.Context, familleID int64) ([]Produi
 }
 
 const exportProduitsConnus = `-- name: ExportProduitsConnus :many
-SELECT famille_id, cle, nom, rayon, emoji, compte, vu_le FROM produits_connus WHERE famille_id = ?
+SELECT famille_id, cle, nom, rayon, emoji, compte, vu_le, prix FROM produits_connus WHERE famille_id = ?
 `
 
 func (q *Queries) ExportProduitsConnus(ctx context.Context, familleID int64) ([]ProduitsConnu, error) {
@@ -853,6 +854,7 @@ func (q *Queries) ExportProduitsConnus(ctx context.Context, familleID int64) ([]
 			&i.Emoji,
 			&i.Compte,
 			&i.VuLe,
+			&i.Prix,
 		); err != nil {
 			return nil, err
 		}

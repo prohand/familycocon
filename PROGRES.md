@@ -75,6 +75,7 @@
 | Revue des bugs et de la sécurité du 21/12/2026 : ~65 corrections (agendas et courriels piégés, redirection S3, notes et tâches des parents, budget, menus, véhicules, affichage à 320 px) (SPEC « Revue des bugs et de la sécurité (21/12/2026) ») | **fait** (make verif, make test -race, govulncheck ; tours Chromium : toutes les pages en 320, 390 et 1280 px, clair et sombre, parent et enfant) |
 | Affichage : accueil, courses, tâches, menus, tablette, taille du texte (SPEC « Affichage : 6 améliorations ») | **fait** (tests ; captures Chromium) |
 | Agenda : vacances scolaires (zone A, B, C, Corse) et jours fériés (SPEC « vacances scolaires et jours fériés ») | **fait** (tests avec un faux serveur, vrai calendrier de la zone A relu par le code ; à essayer sur ton serveur) |
+| Courses : prix, total estimé, envoi au budget (SPEC « Prix aux courses ») | **fait** (tests ; captures Chromium) |
 | Essai de restauration de la sauvegarde, chaque semaine, copie S3 comprise (SPEC « Essai de restauration ») | **fait** (tests avec un faux service S3) |
 
 ## Mesures

@@ -40,6 +40,7 @@ sur le téléphone de chacun.
   - listes partagées en temps réel, produits rangés par rayon, avec un emoji ;
   - « 2 baguettes » et « 1 kg de pommes » sont compris tout seuls ; un produit ajouté deux fois ne fait qu'une ligne ;
   - le rayon choisi pour un produit est retenu ; « Souvent achetés » : un toucher pour les remettre ;
+  - prix facultatif par produit, retenu d'une fois sur l'autre : total estimé, puis « Mettre au budget » (parents) ;
   - « Annuler » après une suppression ; la dernière liste reste lisible sans réseau (au magasin).
 - **Agenda** : vue semaine et vue mois, couleur par personne ; répétitions : chaque jour, certains jours,
   chaque semaine, toutes les 2 semaines, chaque mois (même date ou « le 2e mardi »), tous les 2 mois,

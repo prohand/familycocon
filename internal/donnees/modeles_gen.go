@@ -469,6 +469,7 @@ type Produit struct {
 	PrisPar   sql.NullInt64
 	CreeLe    int64
 	PrisLe    sql.NullInt64
+	Prix      int64
 }
 
 type ProduitsConnu struct {
@@ -479,6 +480,7 @@ type ProduitsConnu struct {
 	Emoji     string
 	Compte    int64
 	VuLe      int64
+	Prix      int64
 }
 
 type Projet struct {

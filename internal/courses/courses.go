@@ -40,6 +40,8 @@ func Brancher(a *appli.App) {
 	a.Route("GET /courses/liste/{id}/contenu", mod, appli.Membre, m.contenu)
 	a.Route("POST /courses/liste/{id}/produits", mod, appli.Membre, m.ajouter)
 	a.Route("POST /courses/liste/{id}/vider", mod, appli.Parent, m.vider)
+	a.Route("GET /courses/liste/{id}/budget", mod, appli.Parent, m.ouvrirBudget)
+	a.Route("POST /courses/liste/{id}/budget", mod, appli.Parent, m.versBudget)
 	a.Route("POST /courses/liste/{id}/renommer", mod, appli.Parent, m.renommer)
 	a.Route("POST /courses/liste/{id}/supprimer", mod, appli.Parent, m.supprimerListe)
 	a.Route("POST /courses/liste/{id}/depart", mod, appli.Membre, m.partir)
@@ -160,6 +162,7 @@ func (m *Module) produit(r *http.Request, c *appli.Contexte) (donnees.Produit, e
 type ligneProduit struct {
 	donnees.Produit
 	Auteur *donnees.Membre
+	Cout   int64 // prix de la ligne (prix × quantité), 0 : pas de prix
 }
 
 type groupeRayon struct {
@@ -187,6 +190,10 @@ type vueListe struct {
 	Listes      []donnees.Liste
 	Rayons      []groupeRayon
 	Pris, Total int
+	Cout        int64 // total estimé (centimes)
+	CoutPris    int64 // celui des produits déjà pris
+	SansPrix    int   // produits sans prix (le total est incomplet)
+	VersBudget  bool  // formulaire « Mettre au budget » ouvert
 	TousRayons  []Rayon
 	Suggestions []string
 	Edition     int64                       // produit en cours de modification
@@ -221,7 +228,11 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, liste donnees.Liste
 			g = &groupeRayon{Rayon: ray}
 			groupes[p.Rayon] = g
 		}
-		l := ligneProduit{Produit: p}
+		l := ligneProduit{Produit: p, Cout: PrixLigne(p.Prix, p.Quantite)}
+		v.Cout += l.Cout
+		if l.Cout == 0 {
+			v.SansPrix++
+		}
 		if p.AjoutePar.Valid {
 			l.Auteur = parID[p.AjoutePar.Int64]
 		}
@@ -231,6 +242,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, liste donnees.Liste
 		if p.Pris == 1 {
 			g.Pris++
 			v.Pris++
+			v.CoutPris += l.Cout
 		}
 	}
 	for _, r := range Rayons { // dans l'ordre du magasin
@@ -397,7 +409,7 @@ func ajouterProduit(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 		}
 	}
 	p, err = q.AjouterProduit(ctx, donnees.AjouterProduitParams{
-		ListeID: liste, Nom: nom, Quantite: quantite, Rayon: rayon, Emoji: emoji,
+		ListeID: liste, Nom: nom, Quantite: quantite, Rayon: rayon, Emoji: emoji, Prix: connu.Prix, // 0 si inconnu
 		AjoutePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 	})
 	if err != nil || !retenir {
@@ -598,6 +610,14 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, "Rayon inconnu.")
 		return
 	}
+	prix, prixSaisi, msg := lirePrix(r)
+	if msg != "" {
+		m.a.Echec(w, r, http.StatusBadRequest, msg)
+		return
+	}
+	if !prixSaisi {
+		prix = p.Prix
+	}
 	emoji := p.Emoji
 	if ray.Cle != p.Rayon || Cle(nom) != Cle(p.Nom) {
 		if r2, e := Deviner(nom); r2 == ray.Cle {
@@ -621,15 +641,18 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := q.ModifierProduit(ctx, donnees.ModifierProduitParams{Nom: nom, Quantite: quantite, Rayon: ray.Cle, Emoji: emoji, ID: p.ID}); err != nil {
 			return err
 		}
+		if err := q.PrixProduit(ctx, donnees.PrixProduitParams{Prix: prix, ID: p.ID}); err != nil {
+			return err
+		}
 		if vers == nil {
 			// Renommé comme un autre produit de la liste : une seule ligne
 			// (avant : deux lignes « Lait demi-écrémé »).
 			if Cle(nom) != Cle(p.Nom) {
-				fusionne, _, err = fusionner(ctx, q, p.ID, nom, quantite, p.Pris == 1, p.ListeID)
+				fusionne, _, err = fusionner(ctx, q, p.ID, nom, quantite, prix, p.Pris == 1, p.ListeID)
 			}
 			return err
 		}
-		fusionne, err = deplacer(ctx, q, p.ID, nom, quantite, p.Pris == 1, vers.ID)
+		fusionne, err = deplacer(ctx, q, p.ID, nom, quantite, prix, p.Pris == 1, vers.ID)
 		return err
 	})
 	if errors.Is(err, ErrListePleine) {
@@ -655,6 +678,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := m.a.Q.CorrigerRayon(ctx, donnees.CorrigerRayonParams{FamilleID: c.Famille.ID, Cle: Cle(nom), Nom: nom, Rayon: ray.Cle, Emoji: emoji, VuLe: time.Now().Unix()}); err != nil {
 			m.a.Journal.Warn("courses : rayon non retenu", "erreur", err) // le produit, lui, est bien modifié
 		}
+		if prixSaisi {
+			if err := m.a.Q.RetenirPrix(ctx, donnees.RetenirPrixParams{Prix: prix, FamilleID: c.Famille.ID, Cle: Cle(nom)}); err != nil {
+				m.a.Journal.Warn("courses : prix non retenu", "erreur", err)
+			}
+		}
 	}
 	m.a.Publier(c, "courses", "")
 	m.renvoyerListeDuProduit(w, r, c, p, 0)
@@ -665,7 +693,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 // ajout, et le produit id disparaît (fusionne : vrai). Un produit déjà pris
 // (acheté) ne change rien à l'autre ligne (avant : sa quantité s'ajoutait
 // et la ligne restait « à prendre »). n : produits de la liste.
-func fusionner(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, pris bool, dans int64) (fusionne bool, n int, err error) {
+func fusionner(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, prix int64, pris bool, dans int64) (fusionne bool, n int, err error) {
 	existants, err := q.ProduitsCles(ctx, dans)
 	if err != nil {
 		return false, 0, err
@@ -683,6 +711,9 @@ func fusionner(ctx context.Context, q *donnees.Queries, id int64, nom, quantite 
 				return true, len(existants), err
 			}
 		}
+		if err := q.CompleterPrix(ctx, donnees.CompleterPrixParams{Prix: prix, ID: x.ID}); err != nil {
+			return true, len(existants), err
+		}
 		return true, len(existants), q.SupprimerProduit(ctx, id)
 	}
 	return false, len(existants), nil
@@ -690,8 +721,8 @@ func fusionner(ctx context.Context, q *donnees.Queries, id int64, nom, quantite 
 
 // deplacer : le produit id passe dans la liste vers (fusionné avec le même
 // produit s'il y est déjà, voir fusionner).
-func deplacer(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, pris bool, vers int64) (fusionne bool, err error) {
-	fusionne, n, err := fusionner(ctx, q, id, nom, quantite, pris, vers)
+func deplacer(ctx context.Context, q *donnees.Queries, id int64, nom, quantite string, prix int64, pris bool, vers int64) (fusionne bool, err error) {
+	fusionne, n, err := fusionner(ctx, q, id, nom, quantite, prix, pris, vers)
 	if err != nil || fusionne {
 		return fusionne, err
 	}
@@ -788,7 +819,7 @@ func (m *Module) remettre(c *appli.Contexte, produits []donnees.Produit) func(ct
 					continue
 				}
 				if err := q.RemettreProduit(ctx, donnees.RemettreProduitParams{ListeID: p.ListeID, Nom: p.Nom, Quantite: p.Quantite,
-					Rayon: p.Rayon, Emoji: p.Emoji, AjoutePar: p.AjoutePar, Pris: p.Pris, PrisPar: p.PrisPar, PrisLe: p.PrisLe, CreeLe: p.CreeLe}); err != nil {
+					Rayon: p.Rayon, Emoji: p.Emoji, Prix: p.Prix, AjoutePar: p.AjoutePar, Pris: p.Pris, PrisPar: p.PrisPar, PrisLe: p.PrisLe, CreeLe: p.CreeLe}); err != nil {
 					return err
 				}
 			}
@@ -821,24 +852,12 @@ func (m *Module) vider(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	// Les produits pris sont lus avant d'être retirés : « Annuler » les remet.
-	// Lecture et suppression dans une transaction : un produit coché entre
-	// les deux serait retiré sans pouvoir être remis.
 	var pris []donnees.Produit
-	var n int64
-	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
-		tous, err := q.ProduitsDeListe(r.Context(), liste.ID)
-		if err != nil {
-			return err
-		}
-		pris = nil
-		for _, p := range tous {
-			if p.Pris == 1 {
-				pris = append(pris, p)
-			}
-		}
-		n, err = q.ViderPris(r.Context(), liste.ID)
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) (err error) {
+		pris, err = retirerPris(r.Context(), q, liste.ID)
 		return err
 	})
+	n := len(pris)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

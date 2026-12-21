@@ -11,8 +11,8 @@ import (
 )
 
 const ajouterProduit = `-- name: AjouterProduit :one
-INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, ajoute_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le
+INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le, prix
 `
 
 type AjouterProduitParams struct {
@@ -21,6 +21,7 @@ type AjouterProduitParams struct {
 	Quantite  string
 	Rayon     string
 	Emoji     string
+	Prix      int64
 	AjoutePar sql.NullInt64
 	CreeLe    int64
 }
@@ -32,6 +33,7 @@ func (q *Queries) AjouterProduit(ctx context.Context, arg AjouterProduitParams) 
 		arg.Quantite,
 		arg.Rayon,
 		arg.Emoji,
+		arg.Prix,
 		arg.AjoutePar,
 		arg.CreeLe,
 	)
@@ -48,6 +50,7 @@ func (q *Queries) AjouterProduit(ctx context.Context, arg AjouterProduitParams) 
 		&i.PrisPar,
 		&i.CreeLe,
 		&i.PrisLe,
+		&i.Prix,
 	)
 	return i, err
 }
@@ -70,6 +73,21 @@ func (q *Queries) CocherProduit(ctx context.Context, arg CocherProduitParams) er
 		arg.PrisLe,
 		arg.ID,
 	)
+	return err
+}
+
+const completerPrix = `-- name: CompleterPrix :exec
+UPDATE produits SET prix = ? WHERE id = ? AND prix = 0
+`
+
+type CompleterPrixParams struct {
+	Prix int64
+	ID   int64
+}
+
+// Deux lignes reunies : le prix de celle qui disparait n'est pas perdu.
+func (q *Queries) CompleterPrix(ctx context.Context, arg CompleterPrixParams) error {
+	_, err := q.db.ExecContext(ctx, completerPrix, arg.Prix, arg.ID)
 	return err
 }
 
@@ -276,8 +294,23 @@ func (q *Queries) OublierProduit(ctx context.Context, arg OublierProduitParams) 
 	return err
 }
 
+const prixProduit = `-- name: PrixProduit :exec
+UPDATE produits SET prix = ? WHERE id = ?
+`
+
+type PrixProduitParams struct {
+	Prix int64
+	ID   int64
+}
+
+// Prix d'un produit (centimes, 0 : aucun), sur sa ligne et pour la prochaine fois.
+func (q *Queries) PrixProduit(ctx context.Context, arg PrixProduitParams) error {
+	_, err := q.db.ExecContext(ctx, prixProduit, arg.Prix, arg.ID)
+	return err
+}
+
 const produitConnu = `-- name: ProduitConnu :one
-SELECT famille_id, cle, nom, rayon, emoji, compte, vu_le FROM produits_connus WHERE famille_id = ? AND cle = ?
+SELECT famille_id, cle, nom, rayon, emoji, compte, vu_le, prix FROM produits_connus WHERE famille_id = ? AND cle = ?
 `
 
 type ProduitConnuParams struct {
@@ -296,12 +329,13 @@ func (q *Queries) ProduitConnu(ctx context.Context, arg ProduitConnuParams) (Pro
 		&i.Emoji,
 		&i.Compte,
 		&i.VuLe,
+		&i.Prix,
 	)
 	return i, err
 }
 
 const produitParID = `-- name: ProduitParID :one
-SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le FROM produits JOIN listes ON listes.id = produits.liste_id
+SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le, produits.prix FROM produits JOIN listes ON listes.id = produits.liste_id
 WHERE produits.id = ? AND listes.famille_id = ?
 `
 
@@ -325,6 +359,7 @@ func (q *Queries) ProduitParID(ctx context.Context, arg ProduitParIDParams) (Pro
 		&i.PrisPar,
 		&i.CreeLe,
 		&i.PrisLe,
+		&i.Prix,
 	)
 	return i, err
 }
@@ -372,7 +407,7 @@ func (q *Queries) ProduitsCles(ctx context.Context, listeID int64) ([]ProduitsCl
 }
 
 const produitsDeListe = `-- name: ProduitsDeListe :many
-SELECT id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le FROM produits WHERE liste_id = ? ORDER BY pris, id
+SELECT id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le, prix FROM produits WHERE liste_id = ? ORDER BY pris, id
 `
 
 func (q *Queries) ProduitsDeListe(ctx context.Context, listeID int64) ([]Produit, error) {
@@ -396,6 +431,7 @@ func (q *Queries) ProduitsDeListe(ctx context.Context, listeID int64) ([]Produit
 			&i.PrisPar,
 			&i.CreeLe,
 			&i.PrisLe,
+			&i.Prix,
 		); err != nil {
 			return nil, err
 		}
@@ -411,8 +447,8 @@ func (q *Queries) ProduitsDeListe(ctx context.Context, listeID int64) ([]Produit
 }
 
 const remettreProduit = `-- name: RemettreProduit :exec
-INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, ajoute_par, pris, pris_par, pris_le, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, pris, pris_par, pris_le, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type RemettreProduitParams struct {
@@ -421,6 +457,7 @@ type RemettreProduitParams struct {
 	Quantite  string
 	Rayon     string
 	Emoji     string
+	Prix      int64
 	AjoutePar sql.NullInt64
 	Pris      int64
 	PrisPar   sql.NullInt64
@@ -436,6 +473,7 @@ func (q *Queries) RemettreProduit(ctx context.Context, arg RemettreProduitParams
 		arg.Quantite,
 		arg.Rayon,
 		arg.Emoji,
+		arg.Prix,
 		arg.AjoutePar,
 		arg.Pris,
 		arg.PrisPar,
@@ -471,6 +509,21 @@ type ReprendreProduitParams struct {
 
 func (q *Queries) ReprendreProduit(ctx context.Context, arg ReprendreProduitParams) error {
 	_, err := q.db.ExecContext(ctx, reprendreProduit, arg.Quantite, arg.ID)
+	return err
+}
+
+const retenirPrix = `-- name: RetenirPrix :exec
+UPDATE produits_connus SET prix = ? WHERE famille_id = ? AND cle = ?
+`
+
+type RetenirPrixParams struct {
+	Prix      int64
+	FamilleID int64
+	Cle       string
+}
+
+func (q *Queries) RetenirPrix(ctx context.Context, arg RetenirPrixParams) error {
+	_, err := q.db.ExecContext(ctx, retenirPrix, arg.Prix, arg.FamilleID, arg.Cle)
 	return err
 }
 

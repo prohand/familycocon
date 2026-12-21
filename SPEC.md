@@ -1766,6 +1766,17 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   sens, catégorie du bon sens, 400 lignes au plus). Corps limité à 1 Mio
   par le serveur (un an de relevé fait moins de 200 Ko).
 
+## Prix aux courses (21/12/2026)
+- Prix facultatif (crayon d'un produit), pour un seul ; quantité avec une unité
+  (« 500 g ») : prix de la ligne. Retenu avec le produit (`produits_connus.prix`),
+  repris à l'ajout suivant ; champ vidé : oublié. Migration 0071.
+- Total estimé en haut de la liste (nombre de produits sans prix indiqué) ;
+  rien n'est montré tant qu'aucun prix n'est saisi.
+- « Mettre au budget » (parents, dès qu'un produit est pris) : montant rempli
+  avec le total des produits pris, à corriger d'après le ticket ; dépense
+  « Courses » du compte commun à la date du jour, produits pris retirés au
+  choix. « Annuler » défait les deux. Double envoi bloqué 10 s.
+
 ## Essai de restauration (21/12/2026)
 - Une fois par semaine, après la sauvegarde de la nuit : elle est restaurée
   dans `sauvegardes/essai` (même code que `-restaurer`), ouverte, mise à jour,

@@ -654,6 +654,22 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisie
 	return s, ""
 }
 
+// Depenser : une dépense du jour sur le compte commun, payée par le membre
+// (utilisé par les courses). cree faux : la même vient d'être écrite (double
+// envoi), rien n'est ajouté.
+func Depenser(ctx context.Context, q *donnees.Queries, c *appli.Contexte, montant int64, categorie, libelle string) (o donnees.Operation, cree bool, err error) {
+	qui := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
+	jour, maintenant := c.Maintenant().Format("2006-01-02"), time.Now().Unix()
+	deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, Sens: "depense",
+		Montant: montant, Categorie: categorie, Libelle: libelle, Jour: jour, CreePar: qui, CreeLe: maintenant - 10})
+	if err != nil || deja > 0 {
+		return o, false, err
+	}
+	o, err = q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, Sens: "depense", Montant: montant,
+		Categorie: categorie, Libelle: libelle, Jour: jour, MembreID: qui, CreePar: qui, CreeLe: maintenant})
+	return o, err == nil, err
+}
+
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	s, msg := m.lire(r, c, "")
 	if msg != "" {
