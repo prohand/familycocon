@@ -80,6 +80,7 @@ type vueFiche struct {
 	TitreSuivi          string
 	TitreCarnet         string
 	Modifier, Supprimer string
+	Corbeille           bool           // supprimé : gardé 30 jours dans la corbeille
 	KmURL               string         // formulaire « kilométrage » (véhicules)
 	FuelioURL           string         // reprise d'une sauvegarde Fuelio (véhicules, parents)
 	FuelioBudget        []OptionBudget // « 💶 Ajouter aussi au budget » de la reprise (parents, budget activé)

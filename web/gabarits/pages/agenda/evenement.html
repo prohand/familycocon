@@ -126,7 +126,7 @@
 </section>
 {{end}}
 {{if and (not .Nouveau) $c.EstParent (not .Externe)}}
-<form class="bloc" method="post" action="/agenda/{{.Evt.ID}}/supprimer" hx-confirm="Supprimer « {{.Evt.Titre}} »{{if .Evt.Repetition}} (et toutes ses répétitions){{end}} ?">
+<form class="bloc" method="post" action="/agenda/{{.Evt.ID}}/supprimer" hx-confirm="Supprimer « {{.Evt.Titre}} »{{if .Evt.Repetition}} (et toutes ses répétitions){{end}} ? Il reste 30 jours dans la corbeille.">
   {{template "jeton" $c.CSRF}}
   <button class="bouton danger">Supprimer</button>
 </form>

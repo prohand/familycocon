@@ -156,6 +156,24 @@ type Contact struct {
 	Groupes    string
 }
 
+type Corbeille struct {
+	ID          int64
+	FamilleID   int64
+	Genre       string
+	Titre       string
+	PriveDe     int64
+	SupprimePar sql.NullInt64
+	SupprimeLe  int64
+	Contenu     string
+}
+
+type CorbeilleFichier struct {
+	CorbeilleID int64
+	FamilleID   int64
+	Fichier     string
+	Taille      int64
+}
+
 type Echange struct {
 	ID           int64
 	RecompenseID int64

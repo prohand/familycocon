@@ -836,6 +836,24 @@ func (q *Queries) NoterLectureIcal(ctx context.Context, arg NoterLectureIcalPara
 	return err
 }
 
+const oublierConducteurParti = `-- name: OublierConducteurParti :exec
+UPDATE evenements SET conducteur_id = NULL
+WHERE evenements.id = ?1 AND evenements.famille_id = ?2
+  AND EXISTS (SELECT 1 FROM membres m WHERE m.id = evenements.conducteur_id AND m.actif = 0)
+`
+
+type OublierConducteurPartiParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+// Evenement remis de la corbeille : un conducteur parti entre-temps
+// n'emmene plus personne.
+func (q *Queries) OublierConducteurParti(ctx context.Context, arg OublierConducteurPartiParams) error {
+	_, err := q.db.ExecContext(ctx, oublierConducteurParti, arg.ID, arg.FamilleID)
+	return err
+}
+
 const oublierRappelsAvant = `-- name: OublierRappelsAvant :exec
 DELETE FROM evenements_rappels WHERE envoye_le < ?
 `
@@ -962,20 +980,6 @@ type RetirerExceptionParams struct {
 
 func (q *Queries) RetirerException(ctx context.Context, arg RetirerExceptionParams) error {
 	_, err := q.db.ExecContext(ctx, retirerException, arg.EvenementID, arg.Jour)
-	return err
-}
-
-const supprimerEvenement = `-- name: SupprimerEvenement :exec
-DELETE FROM evenements WHERE id = ? AND famille_id = ?
-`
-
-type SupprimerEvenementParams struct {
-	ID        int64
-	FamilleID int64
-}
-
-func (q *Queries) SupprimerEvenement(ctx context.Context, arg SupprimerEvenementParams) error {
-	_, err := q.db.ExecContext(ctx, supprimerEvenement, arg.ID, arg.FamilleID)
 	return err
 }
 

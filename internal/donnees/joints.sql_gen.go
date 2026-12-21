@@ -156,6 +156,7 @@ SELECT famille_id, fichier FROM pieces
 UNION ALL SELECT famille_id, fichier FROM photos_notes
 UNION ALL SELECT famille_id, fichier FROM pieces_jointes
 UNION ALL SELECT famille_id, photo FROM recettes WHERE photo <> ''
+UNION ALL SELECT famille_id, fichier FROM corbeille_fichiers
 `
 
 type FichiersConnusRow struct {
@@ -372,13 +373,14 @@ func (q *Queries) SupprimerJoint(ctx context.Context, arg SupprimerJointParams) 
 }
 
 const tailleJointsFamille = `-- name: TailleJointsFamille :one
-SELECT CAST(coalesce(sum(taille), 0) AS INTEGER) FROM pieces_jointes WHERE famille_id = ?
+SELECT CAST(coalesce((SELECT sum(j.taille) FROM pieces_jointes j WHERE j.famille_id = ?1), 0)
+  + coalesce((SELECT sum(f.taille) FROM corbeille_fichiers f WHERE f.famille_id = ?1), 0) AS INTEGER) AS taille
 `
 
-// Place prise par la famille (octets).
+// Place prise par la famille (octets), corbeille comprise.
 func (q *Queries) TailleJointsFamille(ctx context.Context, familleID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, tailleJointsFamille, familleID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+	var taille int64
+	err := row.Scan(&taille)
+	return taille, err
 }

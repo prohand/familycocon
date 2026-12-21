@@ -52,6 +52,13 @@ func Brancher(a *appli.App) {
 	a.Route("POST /notes/{id}/dupliquer", mod, appli.Membre, m.dupliquer)
 	a.Route("POST /notes/{id}/modele", mod, appli.Membre, m.changerModele)
 	m.routesRangement()
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "📝", Nom: "Note", Module: mod, Table: "notes", Max: notesMax,
+		Parties: []appli.PartieCorbeille{
+			{Table: "photos_notes", Colonne: "note_id", De: "notes"},
+			{Table: "pieces_jointes", Colonne: "objet_id", De: "notes", Module: mod},
+		},
+		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:  func(id int64) string { return "/notes/" + strconv.FormatInt(id, 10) }})
 	// Pièces jointes : vues par ceux qui voient la note, ajoutées par ceux
 	// qui peuvent la modifier.
 	a.AjouterJoints(mod, func(ctx context.Context, c *appli.Contexte, id int64) (bool, bool) {
@@ -620,18 +627,26 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer une note partagée.")
 		return
 	}
-	photos, err := m.a.Q.PhotosNote(r.Context(), donnees.PhotosNoteParams{NoteID: n.ID, FamilleID: c.Famille.ID})
-	if err != nil {
+	ctx := r.Context()
+	j := appli.Jete{Genre: mod, ID: n.ID, Titre: titreCourt(n.Titre, n.Texte)}
+	if j.Titre == "" {
+		j.Titre = "Note sans titre"
+	}
+	if n.Privee == 1 {
+		j.PriveDe = c.Membre.ID
+	}
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Sa catégorie « Parents seulement » peut disparaître d'ici la remise.
+		if err := q.CacherNoteCategorie(ctx, donnees.CacherNoteCategorieParams{ID: n.ID, FamilleID: c.Famille.ID}); err != nil {
+			return err
+		}
+		return m.a.Jeter(ctx, q, c, j)
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if err := m.a.Q.SupprimerNote(r.Context(), donnees.SupprimerNoteParams{ID: n.ID, FamilleID: c.Famille.ID}); err != nil {
-		m.a.ErreurInterne(w, r, err)
-		return
-	}
-	m.effacer(c.Famille.ID, photos)
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Note supprimée")
+	m.a.Flash(w, "Note mise à la corbeille (30 jours)")
 	m.a.Rediriger(w, r, "/notes")
 }
 

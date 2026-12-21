@@ -39,8 +39,8 @@ type App struct {
 	Limiteur *Limiteur
 	// Temps réel (Server-Sent Events).
 	Direct *Direct
-	// Corbeille : suppressions qu'on peut encore annuler (quelques secondes).
-	Corbeille *Corbeille
+	// Annulations : suppressions qu'on peut encore annuler (quelques secondes).
+	Annulations *Annulations
 	// Petites données de quelques minutes (connexion en attente, défis).
 	Memoire *MemoireCourte
 	// MemoireDefis : défis de passkey demandés sans être connecté, à part
@@ -64,9 +64,10 @@ type App struct {
 	partages        []Partage
 	recherches      map[string]RechercheFunc
 	departs         []DepartFunc
-	apres           sync.Map      // transaction → ce qui suit sa réussite (voir ApresTransaction)
-	minutes         []MinuteFunc  // tâches de chaque minute (AjouterMinute)
-	semaines        []partSemaine // phrases du résumé de la semaine (AjouterSemaine)
+	corbeille       map[string]GenreCorbeille // genres d'objets de la corbeille (AjouterCorbeille)
+	apres           sync.Map                  // transaction → ce qui suit sa réussite (voir ApresTransaction)
+	minutes         []MinuteFunc              // tâches de chaque minute (AjouterMinute)
+	semaines        []partSemaine             // phrases du résumé de la semaine (AjouterSemaine)
 }
 
 // DepartFunc : ce qu'un module efface quand un membre quitte la famille
@@ -88,7 +89,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 		Demarre:         time.Now(),
 		Limiteur:        NouveauLimiteur(),
 		Direct:          nouveauDirect(),
-		Corbeille:       nouvelleCorbeille(),
+		Annulations:     nouvellesAnnulations(),
 		Memoire:         NouvelleMemoireCourte(2000, memoireParMembre),
 		MemoireDefis:    NouvelleMemoireCourte(2000, memoireParAdresse),
 		resumes:         map[string]ResumeFunc{},
@@ -97,6 +98,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 		calendrier:      map[string]CalendrierFunc{},
 		joints:          map[string]DroitsJoints{},
 		creationsJoints: map[string]bool{},
+		corbeille:       map[string]GenreCorbeille{},
 	}
 	sous, err := fs.Sub(web.Fichiers, "statique")
 	if err != nil {
@@ -117,6 +119,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 	a.AjouterBloc(BlocAccueil{Module: "", Ordre: 3, Rendre: a.blocAVenir})
 	a.routesMFA()
 	a.routesJoints()
+	a.routesCorbeille()
 	a.Mux.HandleFunc("GET /hors-ligne", func(w http.ResponseWriter, r *http.Request) {
 		a.Statique.Servir(w, r, "hors-ligne.html", false)
 	})

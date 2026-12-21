@@ -88,6 +88,20 @@ func Brancher(a *appli.App) {
 			ConducteurID: sql.NullInt64{Int64: membre, Valid: true}})
 	})
 
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "🗓️", Nom: "Événement", Module: mod, Table: "evenements", Max: evenementsMax,
+		Parties: []appli.PartieCorbeille{
+			{Table: "evenements_membres", Colonne: "evenement_id", De: "evenements"},
+			{Table: "evenements_contacts", Colonne: "evenement_id", De: "evenements"},
+			{Table: "evenements_exceptions", Colonne: "evenement_id", De: "evenements"},
+			// Rappels déjà partis : ils ne repartent pas après la remise.
+			{Table: "evenements_rappels", Colonne: "evenement_id", De: "evenements"},
+		},
+		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:  func(id int64) string { return "/agenda/" + strconv.FormatInt(id, 10) },
+		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			return q.OublierConducteurParti(ctx, donnees.OublierConducteurPartiParams{ID: id, FamilleID: famille})
+		}})
+
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
 	a.AjouterSemaine(mod, 1, m.semaine)
@@ -877,12 +891,15 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusForbidden, "Cet événement vient d'un agenda externe : retirez l'agenda dans « Agendas externes ».")
 		return
 	}
-	if err := m.a.Q.SupprimerEvenement(r.Context(), donnees.SupprimerEvenementParams{ID: e.ID, FamilleID: c.Famille.ID}); err != nil {
+	ctx := r.Context()
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		return m.a.Jeter(ctx, q, c, appli.Jete{Genre: mod, ID: e.ID, Titre: e.Titre})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Événement « "+e.Titre+" » supprimé")
+	m.a.Flash(w, "« "+e.Titre+" » mis à la corbeille (30 jours)")
 	m.a.Rediriger(w, r, "/agenda")
 }
 

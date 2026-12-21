@@ -26,9 +26,6 @@ WHERE vehicules.id = sqlc.arg(id) AND vehicules.famille_id = sqlc.arg(famille_id
   AND EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = sqlc.arg(famille_id) AND d.module = 'vehicules'
     AND d.objet_id = sqlc.arg(id) AND d.km > 0);
 
--- name: SupprimerVehicule :exec
-DELETE FROM vehicules WHERE id = ? AND famille_id = ?;
-
 -- name: AnimauxFamille :many
 SELECT * FROM animaux WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
 

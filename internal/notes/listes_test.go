@@ -141,6 +141,14 @@ func TestPhotosNotes(t *testing.T) {
 	}
 	marie.Post("/notes/photos/"+ph+"/supprimer", nil)
 	marie.Post("/notes/"+idPrivee+"/supprimer", nil)
+	// La photo de la note supprimée reste avec elle, dans la corbeille…
+	if n := fichiers(); n != 1 {
+		t.Fatalf("corbeille : %d photos sur le disque, attendu 1", n)
+	}
+	// … jusqu'à ce qu'on l'efface pour de bon.
+	_, page = marie.Get("/corbeille")
+	marie.Post("/corbeille/"+essai.Trouver(t, page, `/corbeille/(\d+)/effacer`)+"/effacer",
+		map[string]string{"le": essai.Trouver(t, page, `name="le" value="(\d+)"`)})
 	if n := fichiers(); n != 0 {
 		t.Fatalf("%d photos restées sur le disque", n)
 	}

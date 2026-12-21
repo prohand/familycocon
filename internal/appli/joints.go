@@ -420,7 +420,7 @@ func messageJoint(err error) (int, string) {
 	case errors.Is(err, errJointTaille), errors.As(err, &trop):
 		return http.StatusRequestEntityTooLarge, fmt.Sprintf("Fichier trop gros : %d Mo au plus par fichier, 50 Mo par envoi.", JointMax>>20)
 	case errors.Is(err, errJointPlace):
-		return http.StatusBadRequest, fmt.Sprintf("Plus de place : %d pièces au plus ici, 2 Go pour la famille.", JointsParObjet)
+		return http.StatusBadRequest, fmt.Sprintf("Plus de place : %d pièces au plus ici, 2 Go pour la famille (corbeille comprise).", JointsParObjet)
 	case errors.Is(err, errJointDisparu):
 		return http.StatusNotFound, "Cet élément a été supprimé pendant l'envoi : pièce non enregistrée."
 	}

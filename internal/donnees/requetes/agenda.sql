@@ -35,9 +35,6 @@ WHERE id = ? AND famille_id = ?;
 -- name: LibererConducteur :exec
 UPDATE evenements SET conducteur_id = NULL WHERE famille_id = ? AND conducteur_id = ?;
 
--- name: SupprimerEvenement :exec
-DELETE FROM evenements WHERE id = ? AND famille_id = ?;
-
 -- name: ParticipantsDeFamille :many
 SELECT evenements_membres.* FROM evenements_membres
 JOIN evenements ON evenements.id = evenements_membres.evenement_id
@@ -166,3 +163,10 @@ UPDATE agenda_ical SET lu_le = ? WHERE membre_id = ?;
 
 -- name: SupprimerIcal :exec
 DELETE FROM agenda_ical WHERE membre_id = ?;
+
+-- Evenement remis de la corbeille : un conducteur parti entre-temps
+-- n'emmene plus personne.
+-- name: OublierConducteurParti :exec
+UPDATE evenements SET conducteur_id = NULL
+WHERE evenements.id = sqlc.arg(id) AND evenements.famille_id = sqlc.arg(famille_id)
+  AND EXISTS (SELECT 1 FROM membres m WHERE m.id = evenements.conducteur_id AND m.actif = 0);

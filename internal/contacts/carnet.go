@@ -16,7 +16,6 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
-	"familycocon/internal/photo"
 	"familycocon/internal/texte"
 )
 
@@ -552,7 +551,8 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 }
 
 // supprimer : le contact, et le suivi de ses interventions s'il était
-// prestataire. Les modules qui le citaient gardent leur texte libre.
+// prestataire, à la corbeille. Les fiches qui le citaient perdent le lien
+// (refait s'il est remis) et gardent leur texte libre.
 func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ct, ok := m.contact(r, c)
 	if !ok || !actif(c) {
@@ -560,33 +560,14 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		return
 	}
 	ctx := r.Context()
-	// Photos des tickets et factures de ses interventions : lues avant, leurs
-	// fichiers effacés après (les lignes partent avec le carnet).
-	pieces, err := m.a.Q.PiecesObjet(ctx, donnees.PiecesObjetParams{FamilleID: c.Famille.ID, Module: modPrestataires, ObjetID: ct.ID})
-	if err != nil {
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		return m.a.Jeter(ctx, q, c, appli.Jete{Genre: modContacts, ID: ct.ID, Titre: ct.Nom})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
-	}
-	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		if err := q.SupprimerContact(ctx, donnees.SupprimerContactParams{ID: ct.ID, FamilleID: c.Famille.ID}); err != nil {
-			return err
-		}
-		if err := q.SupprimerSuiviObjet(ctx, donnees.SupprimerSuiviObjetParams{FamilleID: c.Famille.ID, Module: modPrestataires, ObjetID: ct.ID}); err != nil {
-			return err
-		}
-		return q.SupprimerCarnetObjet(ctx, donnees.SupprimerCarnetObjetParams{FamilleID: c.Famille.ID, Module: modPrestataires, ObjetID: ct.ID})
-	})
-	if err != nil {
-		m.a.ErreurInterne(w, r, err)
-		return
-	}
-	for _, p := range pieces {
-		if err := photo.Effacer(m.a.DossierPieces(), p.FamilleID, p.Fichier); err != nil {
-			m.a.Journal.Warn("pièce jointe non effacée", "fichier", p.Fichier, "erreur", err)
-		}
 	}
 	m.a.Publier(c, modContacts, "")
-	m.a.Flash(w, ct.Nom+" supprimé(e)")
+	m.a.Flash(w, "« "+ct.Nom+" » mis à la corbeille (30 jours)")
 	dest, _ := retour(c, ct)
 	m.a.Rediriger(w, r, dest)
 }

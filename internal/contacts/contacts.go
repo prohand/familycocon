@@ -17,6 +17,7 @@ package contacts
 import (
 	"html/template"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"familycocon/internal/appli"
@@ -76,6 +77,22 @@ func Brancher(a *appli.App) {
 	a.Route("POST /contacts/{id}/favori", "", appli.Membre, m.favori)
 	a.Route("POST /contacts/{id}/supprimer", "", appli.Parent, m.supprimer)
 	a.Route("POST /contacts/{id}/fusionner", "", appli.Parent, m.fusionner)
+
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: modContacts, Emoji: "👤", Nom: "Contact", Module: modContacts, Table: "contacts", Max: ContactsMax,
+		Parties: []appli.PartieCorbeille{
+			{Table: "evenements_contacts", Colonne: "contact_id", De: "contacts"},
+			// Suivi des interventions d'un prestataire.
+			{Table: "echeances", Colonne: "objet_id", De: "contacts", Module: modPrestataires},
+			{Table: "carnet", Colonne: "objet_id", De: "contacts", Module: modPrestataires},
+			{Table: "pieces", Colonne: "carnet_id", De: "carnet"},
+			{Table: "pieces_jointes", Colonne: "objet_id", De: "carnet", Module: "carnet"},
+		},
+		Citations: []appli.CitationCorbeille{
+			{Table: "vehicules", Colonne: "garage_id"}, {Table: "vehicules", Colonne: "assureur_id"},
+			{Table: "animaux", Colonne: "veterinaire_id"}, {Table: "garanties", Colonne: "magasin_id"},
+		},
+		Voir: actif,
+		URL:  func(id int64) string { return "/contacts/" + strconv.FormatInt(id, 10) }})
 
 	a.AjouterResume(modContacts, m.resumeContacts)
 	a.AjouterResume(modAdresses, m.resumeAdresses)

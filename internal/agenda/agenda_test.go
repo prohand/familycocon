@@ -101,7 +101,7 @@ func TestAgenda(t *testing.T) {
 		t.Fatalf("suppression par un enfant : %d", code)
 	}
 	marie.Get("/agenda/" + id)
-	if code, page := marie.Post("/agenda/"+id+"/supprimer", nil); code != 200 || !strings.Contains(page, "supprimé") {
+	if code, page := marie.Post("/agenda/"+id+"/supprimer", nil); code != 200 || !strings.Contains(page, "corbeille") {
 		t.Fatalf("suppression : %d", code)
 	}
 }

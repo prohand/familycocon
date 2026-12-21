@@ -1777,6 +1777,29 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
 - Montants vus par les parents et par le propriétaire d'un projet privé (un
   enfant peut économiser dans le sien). Les autres voient la barre et le « % ».
 
+## Corbeille de 30 jours (21/12/2026)
+- Une note, un événement, un contact ou un véhicule supprimé va dans **Moi →
+  Corbeille**, avec tout ce qui lui appartient (photos, documents, participants,
+  dates modifiées, carnet, échéances). « Remettre » ou effacer pour de bon ; après
+  30 jours, le ménage de chaque heure efface.
+- **Choix** : les lignes sont copiées en JSON dans la table `corbeille`
+  (migration 0074), puis vraiment supprimées. Écarté : une colonne « supprimé »
+  sur chaque table, que chaque requête devrait penser à filtrer (un oubli
+  montrerait une note supprimée).
+- **Remise** : l'ancien numéro est repris s'il est libre. Un lien vers autre
+  chose (catégorie, opération du budget, garage…) n'est refait que si c'est
+  toujours la même ligne : la date de création est comparée, car SQLite redonne
+  les numéros libérés.
+- **Droits** : une note privée n'est vue que par son auteur ; le reste, par les
+  parents. Une note cachée par sa catégorie « Parents seulement » reste cachée,
+  même si la catégorie a disparu entre-temps.
+- **Fichiers** : gardés avec l'élément (`corbeille_fichiers`), comptés dans les
+  2 Go de la famille. Membre qui part : sa corbeille privée est effacée.
+- 300 éléments par membre au plus (les plus anciens partent).
+- Module : `AjouterCorbeille` décrit ses tables ; `Jeter` remplace la suppression.
+- Pas concernés : tâches, projets, animaux, garanties, papiers, photo retirée
+  seule, contact réuni avec un autre (fusion).
+
 ## Recettes complètes (21/12/2026)
 - Chaque recette a sa **fiche** (`/menus/recettes/voir`) : photo, temps total,
   ingrédients, étapes, « Prévoir ce plat ». La liste ne montre que des lignes.

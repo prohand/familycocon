@@ -641,20 +641,6 @@ func (q *Queries) SupprimerGarantie(ctx context.Context, arg SupprimerGarantiePa
 	return err
 }
 
-const supprimerVehicule = `-- name: SupprimerVehicule :exec
-DELETE FROM vehicules WHERE id = ? AND famille_id = ?
-`
-
-type SupprimerVehiculeParams struct {
-	ID        int64
-	FamilleID int64
-}
-
-func (q *Queries) SupprimerVehicule(ctx context.Context, arg SupprimerVehiculeParams) error {
-	_, err := q.db.ExecContext(ctx, supprimerVehicule, arg.ID, arg.FamilleID)
-	return err
-}
-
 const vehiculeParID = `-- name: VehiculeParID :one
 SELECT id, famille_id, nom, genre, immatriculation, modele, kilometrage, notes, cree_le, garage_id, assureur_id, vendu_le, budget, budget_perso_de FROM vehicules WHERE id = ? AND famille_id = ?
 `

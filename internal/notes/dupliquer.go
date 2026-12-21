@@ -36,6 +36,20 @@ var errPlein = errors.New("notes : plafond atteint")
 // de titre, en 40 caractères au plus.
 func titreCopie(titre, texte string) string {
 	const suffixe = " (copie)"
+	base := titreCourt(titre, texte)
+	if base == "" {
+		return "Copie"
+	}
+	r := []rune(base)
+	if place := 80 - utf8.RuneCountInString(suffixe); len(r) > place {
+		base = strings.TrimSpace(string(r[:place]))
+	}
+	return base + suffixe
+}
+
+// titreCourt : le titre ; sans titre, la première ligne du texte (sans sa
+// case), en 40 caractères au plus ; vide si la note n'a ni l'un ni l'autre.
+func titreCourt(titre, texte string) string {
 	base := titre
 	if base == "" {
 		ligne := strings.TrimSpace(strings.SplitN(texte, "\n", 2)[0])
@@ -48,14 +62,7 @@ func titreCopie(titre, texte string) string {
 		}
 		base = strings.TrimSpace(string(r))
 	}
-	if base == "" {
-		return "Copie"
-	}
-	r := []rune(base)
-	if place := 80 - utf8.RuneCountInString(suffixe); len(r) > place {
-		base = strings.TrimSpace(string(r[:place]))
-	}
-	return base + suffixe
+	return base
 }
 
 // decocherTout : le texte avec toutes ses cases décochées (« [x] » → « [ ] »).

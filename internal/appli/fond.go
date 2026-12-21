@@ -75,6 +75,7 @@ func (a *App) Menage(ctx context.Context) {
 	if s+i+ap+nv > 0 {
 		a.Journal.Debug("ménage", "sessions", s, "invitations", i, "appareils", ap, "nouvelles", nv)
 	}
+	a.ViderCorbeillePerimee(ctx, t)
 	a.EffacerFichiersOrphelins(ctx, t)
 }
 

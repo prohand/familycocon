@@ -107,6 +107,10 @@ var sectionsExport = []sectionExport{
 	sm("projets_versements", (*donnees.Queries).ExportVersements, func(f, m int64) donnees.ExportVersementsParams {
 		return donnees.ExportVersementsParams{FamilleID: f, Membre: m}
 	}),
+	// Corbeille : sans les notes privées des autres.
+	sm("corbeille", (*donnees.Queries).ExportCorbeille, func(f, m int64) donnees.ExportCorbeilleParams {
+		return donnees.ExportCorbeilleParams{FamilleID: f, Membre: m}
+	}),
 }
 
 // exporter : le fichier, écrit section par section (pas tout en mémoire).

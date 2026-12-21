@@ -47,6 +47,24 @@ func (q *Queries) AjouterPhotoNote(ctx context.Context, arg AjouterPhotoNotePara
 	return i, err
 }
 
+const cacherNoteCategorie = `-- name: CacherNoteCategorie :exec
+UPDATE notes SET parents = 1
+WHERE notes.id = ?1 AND notes.famille_id = ?2 AND notes.privee = 0
+  AND EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = notes.categorie_id AND k.parents = 1)
+`
+
+type CacherNoteCategorieParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+// Meme chose pour une seule note, avant de la mettre a la corbeille : sa
+// categorie peut disparaitre d'ici la.
+func (q *Queries) CacherNoteCategorie(ctx context.Context, arg CacherNoteCategorieParams) error {
+	_, err := q.db.ExecContext(ctx, cacherNoteCategorie, arg.ID, arg.FamilleID)
+	return err
+}
+
 const cacherNotesCategorie = `-- name: CacherNotesCategorie :exec
 UPDATE notes SET parents = 1
 WHERE notes.categorie_id = ?1 AND notes.famille_id = ?2 AND notes.privee = 0
@@ -942,20 +960,6 @@ type SupprimerCategorieNoteParams struct {
 // Les notes de la categorie restent, sans categorie (ON DELETE SET NULL).
 func (q *Queries) SupprimerCategorieNote(ctx context.Context, arg SupprimerCategorieNoteParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerCategorieNote, arg.ID, arg.FamilleID, arg.Parent)
-	return err
-}
-
-const supprimerNote = `-- name: SupprimerNote :exec
-DELETE FROM notes WHERE id = ? AND famille_id = ?
-`
-
-type SupprimerNoteParams struct {
-	ID        int64
-	FamilleID int64
-}
-
-func (q *Queries) SupprimerNote(ctx context.Context, arg SupprimerNoteParams) error {
-	_, err := q.db.ExecContext(ctx, supprimerNote, arg.ID, arg.FamilleID)
 	return err
 }
 

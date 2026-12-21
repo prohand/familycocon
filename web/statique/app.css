@@ -2346,3 +2346,9 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .import-releve .montant { white-space: nowrap; }
 /* Onglets d'un véhicule : les trois tiennent sur un téléphone. */
 @media (max-width: 420px) { .pilules.onglets { gap: 6px; } .pilules.onglets .pilule { padding: 8px 11px; font-size: var(--t-petit); } }
+
+/* Corbeille : le bouton passe sous le texte quand la place manque. */
+.ligne-corbeille { flex-wrap: wrap; }
+.ligne-corbeille .quoi { flex: 1 1 9.5em; }
+.ligne-corbeille .bientot { color: var(--rouge); }
+.actions-corbeille { display: flex; align-items: center; gap: 4px; margin-left: auto; }

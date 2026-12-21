@@ -52,7 +52,7 @@
     <button class="bouton secondaire">{{if .Contact.Favori}}☆ Retirer des favoris{{else}}⭐ Favori{{end}}</button>
   </form>
   {{if $c.EstParent}}
-  <form method="post" action="/contacts/{{.Contact.ID}}/supprimer" hx-confirm="Supprimer {{.Contact.Nom}} ?{{if .Cites}} Il est cité par {{len .Cites}} élément(s) : le lien disparaîtra, ces fiches restent.{{end}}">
+  <form method="post" action="/contacts/{{.Contact.ID}}/supprimer" hx-confirm="Supprimer {{.Contact.Nom}} ? La fiche reste 30 jours dans la corbeille.{{if .Cites}} Elle est citée par {{len .Cites}} élément(s), qui restent.{{end}}">
     {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
   </form>
   {{end}}
