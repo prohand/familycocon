@@ -3,9 +3,13 @@
 package foyer
 
 import (
+	"strings"
 	"testing"
 
+	"familycocon/internal/appli"
+	"familycocon/internal/budget"
 	"familycocon/internal/essai"
+	"familycocon/internal/suivi"
 )
 
 // Un kilométrage tapé de travers dans le carnet, puis corrigé : le compteur
@@ -47,5 +51,25 @@ func TestCompteurCorrigeEtContactGarde(t *testing.T) {
 	var garage int64
 	if err := a.DB.QueryRow(`SELECT COALESCE(garage_id, 0) FROM vehicules WHERE nom = 'La Clio bleue'`).Scan(&garage); err != nil || garage != 5 {
 		t.Fatalf("garage oublié : %d %v", garage, err)
+	}
+}
+
+// Avant de supprimer un véhicule : les dépenses du budget restent, c'est dit.
+// Un papier n'a pas de dépenses : rien à dire.
+func TestSuppressionDitLeBudget(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, func(a *appli.App) {
+		Brancher(a, suivi.Brancher(a))
+		budget.Brancher(a)
+	})
+	marie := essai.Famille(t, srv)
+	marie.Get("/vehicules/nouveau")
+	_, page := marie.Post("/vehicules", map[string]string{"nom": "La Clio", "genre": "voiture"})
+	if !strings.Contains(page, "Ses dépenses déjà au budget y restent.") {
+		t.Error("véhicule : rien n'est dit des dépenses")
+	}
+	marie.Get("/papiers/nouveau")
+	_, page = marie.Post("/papiers", map[string]string{"genre": "passeport", "membre_id": "0", "titulaire": "Mamie", "avance_mois": "3"})
+	if !strings.Contains(page, "et tout son historique ?") || strings.Contains(page, "y restent.") {
+		t.Errorf("papier : question avant de supprimer :\n%s", page)
 	}
 }

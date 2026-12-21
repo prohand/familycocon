@@ -472,6 +472,47 @@ func (q *Queries) ModifierRecurrence(ctx context.Context, arg ModifierRecurrence
 	return result.RowsAffected()
 }
 
+const recurrenceIdentiqueRecente = `-- name: RecurrenceIdentiqueRecente :one
+SELECT count(*) FROM recurrences
+WHERE famille_id = ? AND perso_de = ? AND virement = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ?
+  AND frequence = ? AND debut = ? AND cree_par = ? AND cree_le >= ?
+`
+
+type RecurrenceIdentiqueRecenteParams struct {
+	FamilleID int64
+	PersoDe   int64
+	Virement  int64
+	Sens      string
+	Montant   int64
+	Categorie string
+	Libelle   string
+	Frequence string
+	Debut     string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+// La meme operation qui revient, creee a l'instant par la meme personne
+// (double envoi).
+func (q *Queries) RecurrenceIdentiqueRecente(ctx context.Context, arg RecurrenceIdentiqueRecenteParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, recurrenceIdentiqueRecente,
+		arg.FamilleID,
+		arg.PersoDe,
+		arg.Virement,
+		arg.Sens,
+		arg.Montant,
+		arg.Categorie,
+		arg.Libelle,
+		arg.Frequence,
+		arg.Debut,
+		arg.CreePar,
+		arg.CreeLe,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const recurrenceParID = `-- name: RecurrenceParID :one
 SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere FROM recurrences WHERE id = ? AND famille_id = ?
 `

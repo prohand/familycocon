@@ -1962,7 +1962,13 @@ aucune dépendance ajoutée. Choix faits :
   majuscules au milieu d'une phrase corrigées ; singuliers (« 1 an »).
 - Formulaire envoyé par hx-boost : la page entière revient (`EstFragment`).
 
-**Non changé (à décider)**
-- Supprimer un véhicule ou un animal laisse ses dépenses au budget.
-- Deux envois identiques d'un virement créent deux virements.
+**Double envoi et suppression**
+- Virement, opération qui revient, abonnement : le même envoi par la même
+  personne dans les 10 secondes n'est écrit qu'une fois (`CreerUneFois`),
+  comme les opérations simples.
+- Véhicule, animal… supprimé : ses dépenses déjà au budget y restent
+  (l'argent a été dépensé, les totaux passés ne bougent pas) ; la question
+  posée avant de supprimer le dit.
+
+**Non changé**
 - Relevé CSV avec des guillemets mal fermés : lu au mieux.

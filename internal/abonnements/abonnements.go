@@ -324,9 +324,9 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			return
 		}
 		err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
-			rec, err := q.CreerRecurrence(ctx, donnees.CreerRecurrenceParams{FamilleID: c.Famille.ID, PersoDe: perso, Sens: "depense", Montant: montant,
+			rec, cree, err := budget.CreerUneFois(ctx, q, donnees.CreerRecurrenceParams{FamilleID: c.Famille.ID, PersoDe: perso, Sens: "depense", Montant: montant,
 				Categorie: cat.Cle, Libelle: nom, MembreID: membre, Frequence: freq, Debut: prochain, CreePar: auteur, CreeLe: time.Now().Unix()})
-			if err != nil {
+			if err != nil || !cree { // !cree : double envoi, déjà écrit
 				return err
 			}
 			_, err = q.CreerAbonnement(ctx, donnees.CreerAbonnementParams{FamilleID: c.Famille.ID, RecurrenceID: rec.ID, Emoji: emoji,

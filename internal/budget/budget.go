@@ -677,10 +677,13 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		}
 		// Opération qui revient : la récurrence écrit elle-même les occurrences
 		// passées ou du jour ; les suivantes viendront à leur date.
-		if _, err := m.a.Q.CreerRecurrence(ctx, donnees.CreerRecurrenceParams{
-			FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
-			MembreID: s.membre, Frequence: s.frequence, Debut: s.jour, Fin: s.fin, CreePar: auteur, CreeLe: time.Now().Unix(),
-			AConfirmer: s.aConfirmer,
+		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			_, _, err := CreerUneFois(ctx, q, donnees.CreerRecurrenceParams{
+				FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
+				MembreID: s.membre, Frequence: s.frequence, Debut: s.jour, Fin: s.fin, CreePar: auteur, CreeLe: time.Now().Unix(),
+				AConfirmer: s.aConfirmer,
+			})
+			return err
 		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return

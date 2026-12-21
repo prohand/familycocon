@@ -14,6 +14,13 @@ SELECT count(*) FROM recurrences WHERE famille_id = ?;
 INSERT INTO recurrences (famille_id, perso_de, virement, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, cree_par, cree_le, a_confirmer)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
+-- La meme operation qui revient, creee a l'instant par la meme personne
+-- (double envoi).
+-- name: RecurrenceIdentiqueRecente :one
+SELECT count(*) FROM recurrences
+WHERE famille_id = ? AND perso_de = ? AND virement = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ?
+  AND frequence = ? AND debut = ? AND cree_par = ? AND cree_le >= ?;
+
 -- Seulement si " faites " n'a pas bouge depuis la lecture (une occurrence
 -- ecrite entre-temps ne doit pas etre ecrite une seconde fois).
 -- name: ModifierRecurrence :execrows

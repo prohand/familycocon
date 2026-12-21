@@ -277,6 +277,20 @@ func PlaceRecurrence(ctx context.Context, a *appli.App, famille int64) (string, 
 	return "", nil
 }
 
+// CreerUneFois : écrit la récurrence, sauf si la même personne vient d'écrire
+// la même dans les 10 dernières secondes (double clic, réseau lent).
+// cree faux : rien n'a été écrit. q : les requêtes d'une transaction.
+func CreerUneFois(ctx context.Context, q *donnees.Queries, p donnees.CreerRecurrenceParams) (rec donnees.Recurrence, cree bool, err error) {
+	deja, err := q.RecurrenceIdentiqueRecente(ctx, donnees.RecurrenceIdentiqueRecenteParams{FamilleID: p.FamilleID, PersoDe: p.PersoDe,
+		Virement: p.Virement, Sens: p.Sens, Montant: p.Montant, Categorie: p.Categorie, Libelle: p.Libelle, Frequence: p.Frequence,
+		Debut: p.Debut, CreePar: p.CreePar, CreeLe: p.CreeLe - 10})
+	if err != nil || deja > 0 {
+		return rec, false, err
+	}
+	rec, err = q.CreerRecurrence(ctx, p)
+	return rec, err == nil, err
+}
+
 // Replanifier : la date de départ et le compteur à enregistrer quand on
 // modifie une récurrence. Même prochaine date et même fréquence : rien ne
 // bouge. Sinon on repart de la date donnée (compteur à zéro), après contrôle.
