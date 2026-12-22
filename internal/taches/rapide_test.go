@@ -110,7 +110,7 @@ func TestPasserTour(t *testing.T) {
 	regle := repetition.Lire(tache.Repetition)
 	auj := essai.Maintenant()
 	qui := func(d decalages, jours int) *donnees.Membre {
-		return assigneLe(tache, regle, auj.AddDate(0, 0, jours), parID, d)
+		return assigneLe(tache, regle, auj.AddDate(0, 0, jours), parID, tours{dec: d})
 	}
 	hier, avant, apres := qui(nil, -1), qui(nil, 0), qui(nil, 1)
 
@@ -145,7 +145,8 @@ func TestPasserTour(t *testing.T) {
 	if len(passes) != 1 {
 		t.Fatalf("tours passés : %v", passes)
 	}
-	d := decalages{tache.ID: passes}
+	d := decalages{}
+	d.passer(tache.ID, passes[0].Numero, passes[0].Crans)
 	if qui(d, -1).ID != hier.ID || qui(d, 0).ID != apres.ID || qui(d, 1).ID != qui(nil, 2).ID {
 		t.Fatalf("suite du tour : hier %s, aujourd'hui %s, demain %s", qui(d, -1).Nom, qui(d, 0).Nom, qui(d, 1).Nom)
 	}

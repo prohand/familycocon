@@ -76,6 +76,10 @@ func (a *App) Menage(ctx context.Context) {
 		a.Journal.Debug("ménage", "sessions", s, "invitations", i, "appareils", ap, "nouvelles", nv)
 	}
 	a.ViderCorbeillePerimee(ctx, t)
+	// Absences finies depuis plus d'un an.
+	if err := a.Q.SupprimerAbsencesFinies(ctx, t.AddDate(-1, 0, 0).Format("2006-01-02")); err != nil {
+		a.Journal.Warn("ménage des absences", "erreur", err)
+	}
 	a.EffacerFichiersOrphelins(ctx, t)
 }
 

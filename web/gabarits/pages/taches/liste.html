@@ -136,7 +136,7 @@
   {{- end}}
   <span class="p-emoji">{{$l.Emoji}}</span>
   <span class="quoi">{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{$l.Titre}}
-    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · {{.}}{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
+    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}}{{with $l.Remplace}} (🧳 {{.Nom}} n'est pas là){{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · {{.}}{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
     {{- if $l.Description}}<details class="description-tache"><summary>{{or $l.Resume "Description"}}</summary><div class="contenu-note">{{riche $l.Description}}</div></details>{{end}}
     {{- if $l.Etapes}}
     <details class="etapes-tache" data-garder-ouvert="etapes-{{$l.ID}}"><summary>☑️ {{$l.NbCochees}}/{{len $l.Etapes}}</summary>

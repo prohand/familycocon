@@ -65,6 +65,13 @@ var iconesModules = map[string]template.HTML{
 	"🌱": dessin(`<path d="M32 42V22" stroke="#3F8A30" stroke-width="4.5" stroke-linecap="round"/>` +
 		`<path d="M32 28C18 28 11 21 10 8c14 0 22 7 22 20z" fill="#5DAE48"/><path d="M32 24c0-10 7-16 21-16 0 11-8 17-21 16z" fill="#8FD07A"/>` +
 		`<rect x="13" y="40" width="38" height="8" rx="3" fill="#C2573F"/><path d="M17 48h30l-3.5 11h-23z" fill="#E8735A"/>`),
+	// Emploi du temps : un cartable.
+	"🎒": dessin(`<path class="it" d="M24 14v-3a8 8 0 0 1 16 0v3" fill="none" stroke-width="4" stroke-linecap="round"/>` +
+		`<rect x="11" y="13" width="42" height="46" rx="12" fill="#4A90E2"/><path d="M11 25a12 12 0 0 1 12-12h18a12 12 0 0 1 12 12v5c-6 5-13 7-21 7s-15-2-21-7z" fill="#7FB2EE"/>` +
+		`<rect x="18" y="40" width="28" height="14" rx="4" fill="#FFC94A"/><rect class="ip" x="28" y="32" width="8" height="11" rx="3"/>`),
+	// Sondages : une urne et son bulletin.
+	"🗳️": dessin(`<path d="M22 6h20v26H22z" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M27 17l4 4 7-9" fill="none" stroke="#5DAE48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<path d="M12 26h40l5 10H7z" fill="#B58AE3"/><rect x="7" y="35" width="50" height="23" rx="5" fill="#9B6BD6"/><rect class="ip" x="17" y="29" width="30" height="4" rx="2"/>`),
 	// Notes : une feuille lignée et un crayon.
 	"📝": dessin(`<rect x="8" y="6" width="38" height="52" rx="5" fill="#FFF3B0" stroke="#E6CF6A" stroke-width="2"/>` +
 		`<path d="M15 18h24M15 27h24M15 36h14" stroke="#C9A93A" stroke-width="3" stroke-linecap="round"/>` +

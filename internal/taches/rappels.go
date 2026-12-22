@@ -212,10 +212,10 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			dern = l[t.ID]
 		}
 		if p, du := rappelDu(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, maintenant)
+			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, ici)
 		}
 		if p, cle, quand, du := rappelAvance(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, maintenant)
+			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, ici)
 		}
 	}
 	// Une fois par jour : les traces de plus de 60 jours sont oubliées.
@@ -227,14 +227,14 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 }
 
 // envoyerRappel : le rappel de la fois p, à ceux qui doivent la faire, si elle
-// n'est pas faite. cle : ce rappel-là, envoyé une seule fois.
-func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte string, maintenant time.Time) {
+// n'est pas faite. ici : maintenant, à l'heure de la famille. cle : ce rappel-là, envoyé une seule fois.
+func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte string, ici time.Time) {
 	// Déjà faite ?
 	if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
 		return
 	}
 	// Une seule fois par jour (marqué d'abord : jamais deux fois).
-	if n, err := m.a.Q.MarquerRappelTache(ctx, donnees.MarquerRappelTacheParams{TacheID: t.ID, Jour: cle, EnvoyeLe: maintenant.Unix()}); err != nil || n == 0 {
+	if n, err := m.a.Q.MarquerRappelTache(ctx, donnees.MarquerRappelTacheParams{TacheID: t.ID, Jour: cle, EnvoyeLe: ici.Unix()}); err != nil || n == 0 {
 		if err != nil {
 			m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
 		}
@@ -247,16 +247,15 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 	}
 	var pour []int64 // vide : toute la famille
 	// Tour de rôle : avec les tours passés (« ⏭️ Passer au suivant »).
-	var dec decalages
+	var s tours
+	auj := repetition.CleJour(ici)
 	if t.Tour != "" {
-		passes, err := m.a.Q.ToursPassesTache(ctx, t.ID)
-		if err != nil {
+		if s, _, err = m.toursTache(ctx, tache, auj); err != nil {
 			m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
 			return
 		}
-		dec = decalages{t.ID: passes}
 	}
-	qui := assigneNumero(tache, p.Numero, appli.MembresParID(membres), dec)
+	qui := assigneNumero(tache, p.Numero, jourFait(p, auj), appli.MembresParID(membres), s)
 	switch {
 	case t.Privee == 1:
 		// Privée : son créateur seul.

@@ -68,6 +68,8 @@ type App struct {
 	apres           sync.Map                  // transaction → ce qui suit sa réussite (voir ApresTransaction)
 	minutes         []MinuteFunc              // tâches de chaque minute (AjouterMinute)
 	semaines        []partSemaine             // phrases du résumé de la semaine (AjouterSemaine)
+	demains         []partDemain              // lignes du résumé du soir (AjouterDemain)
+	conges          CongesFunc                // jours sans école (AjouterConges)
 }
 
 // DepartFunc : ce qu'un module efface quand un membre quitte la famille

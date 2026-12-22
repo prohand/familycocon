@@ -94,6 +94,11 @@
       <input type="checkbox" name="push_semaine" value="1"{{if contient .Push "semaine"}} checked{{end}}>
       <span class="glissiere"></span>
     </label>
+    <label class="interrupteur">
+      <span class="emoji">🌙</span><span class="nom">Résumé du soir <small class="aide">(à 19 h : le programme de demain, en une seule notification)</small></span>
+      <input type="checkbox" name="push_soir" value="1"{{if contient .Push "soir"}} checked{{end}}>
+      <span class="glissiere"></span>
+    </label>
     {{- range .Modules}}
     <label class="interrupteur">
       <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}</span>

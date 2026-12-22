@@ -81,7 +81,7 @@
 </section>
 {{end}}
 {{if and (not .Nouvelle) .Supprimable}}
-<form class="bloc" method="post" action="/taches/{{.Tache.ID}}/supprimer" hx-confirm="Supprimer cette tâche ? (l'historique est gardé)">
+<form class="bloc" method="post" action="/taches/{{.Tache.ID}}/supprimer" hx-confirm="Mettre cette tâche à la corbeille ? (30 jours pour la remettre)">
   {{template "jeton" $c.CSRF}}
   <button class="bouton danger">Supprimer la tâche</button>
 </form>

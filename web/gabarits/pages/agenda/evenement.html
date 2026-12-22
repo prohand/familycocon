@@ -110,6 +110,18 @@
   {{end}}
 </details>
 {{end}}
+{{if and .Conduit .Modifiable .Adultes}}
+<form class="carte bloc" method="post" action="/agenda/{{.Evt.ID}}/conducteur">
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="jour" value="{{.Jour}}">
+  <label class="champ"><span>🚗 Qui emmène cette fois ? ({{.JourTitre}})</span>
+    <select name="conducteur">
+      <option value="">Comme les autres fois</option>
+      {{- range .Adultes}}<option value="{{.ID}}"{{if eq (print .ID) $.Donnees.Conduit.Choisi}} selected{{end}}>{{.Nom}}</option>{{end}}
+      <option value="0"{{if eq .Conduit.Choisi "0"}} selected{{end}}>Personne</option>
+    </select></label>
+  <div class="boutons"><button class="bouton secondaire">Enregistrer pour cette fois</button></div>
+</form>
+{{end}}
 {{if and .Jour .Modifiable}}
 <form class="bloc" method="post" action="/agenda/{{.Evt.ID}}/sauter" hx-confirm="Annuler « {{.Evt.Titre}} » le {{.JourTitre}} seulement ?">
   {{template "jeton" $c.CSRF}}<input type="hidden" name="jour" value="{{.Jour}}">

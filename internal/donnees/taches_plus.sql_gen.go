@@ -273,6 +273,23 @@ func (q *Queries) NombreCommentairesTaches(ctx context.Context, familleID int64)
 	return items, nil
 }
 
+const oublierAssigneParti = `-- name: OublierAssigneParti :exec
+UPDATE taches SET assigne_a = NULL
+WHERE taches.id = ?1 AND taches.famille_id = ?2
+  AND EXISTS (SELECT 1 FROM membres m WHERE m.id = taches.assigne_a AND m.actif = 0)
+`
+
+type OublierAssignePartiParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+// Corbeille : tache remise, un membre parti entre-temps n'y est plus.
+func (q *Queries) OublierAssigneParti(ctx context.Context, arg OublierAssignePartiParams) error {
+	_, err := q.db.ExecContext(ctx, oublierAssigneParti, arg.ID, arg.FamilleID)
+	return err
+}
+
 const supprimerCommentaireTache = `-- name: SupprimerCommentaireTache :exec
 DELETE FROM taches_commentaires WHERE id = ? AND tache_id = ?
 `
@@ -284,6 +301,34 @@ type SupprimerCommentaireTacheParams struct {
 
 func (q *Queries) SupprimerCommentaireTache(ctx context.Context, arg SupprimerCommentaireTacheParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerCommentaireTache, arg.ID, arg.TacheID)
+	return err
+}
+
+const supprimerCommentairesRetiree = `-- name: SupprimerCommentairesRetiree :exec
+DELETE FROM taches_commentaires WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.id = ?1 AND t.famille_id = ?2 AND t.active = 0)
+`
+
+type SupprimerCommentairesRetireeParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) SupprimerCommentairesRetiree(ctx context.Context, arg SupprimerCommentairesRetireeParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerCommentairesRetiree, arg.ID, arg.FamilleID)
+	return err
+}
+
+const supprimerEtapesRetiree = `-- name: SupprimerEtapesRetiree :exec
+DELETE FROM taches_etapes WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.id = ?1 AND t.famille_id = ?2 AND t.active = 0)
+`
+
+type SupprimerEtapesRetireeParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) SupprimerEtapesRetiree(ctx context.Context, arg SupprimerEtapesRetireeParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerEtapesRetiree, arg.ID, arg.FamilleID)
 	return err
 }
 
@@ -313,5 +358,21 @@ type SupprimerModelesPrivesMembreParams struct {
 // Membre parti : ses modeles prives, que personne d'autre ne voyait.
 func (q *Queries) SupprimerModelesPrivesMembre(ctx context.Context, arg SupprimerModelesPrivesMembreParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerModelesPrivesMembre, arg.FamilleID, arg.CreePar)
+	return err
+}
+
+const viderTacheRetiree = `-- name: ViderTacheRetiree :exec
+UPDATE taches SET description = '' WHERE id = ? AND famille_id = ? AND active = 0
+`
+
+type ViderTacheRetireeParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+// Tache effacee pour de bon : il ne reste que son titre, pour l'historique
+// " Qui a fait quoi ".
+func (q *Queries) ViderTacheRetiree(ctx context.Context, arg ViderTacheRetireeParams) error {
+	_, err := q.db.ExecContext(ctx, viderTacheRetiree, arg.ID, arg.FamilleID)
 	return err
 }

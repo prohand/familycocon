@@ -29,6 +29,9 @@ type fois struct {
 	debut, fin time.Time
 	jour       string // événement qui revient : date d'origine de la fois
 	modifiee   bool
+	// autreConducteur : « Qui emmène ? » choisi pour cette fois seulement
+	// (evt.ConducteurID est alors le sien).
+	autreConducteur bool
 }
 
 // lesFois : les fois des événements evts dans [debut, fin[, sans les fois
@@ -74,7 +77,7 @@ func (m *Module) lesFois(ctx context.Context, famille int64, lieu *time.Location
 			out = append(out, f)
 		}
 	}
-	return out, nil
+	return out, m.poserConducteurs(ctx, famille, out)
 }
 
 // ligneModifiee : une fois modifiée telle qu'elle est en base.

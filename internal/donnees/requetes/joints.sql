@@ -31,11 +31,13 @@ UPDATE pieces_jointes SET objet_id = 0 WHERE famille_id = ? AND module = ? AND o
 DELETE FROM pieces_jointes WHERE id = ? AND famille_id = ?;
 
 -- Pieces dont l'objet n'existe plus (note ou projet supprime, tache retiree,
--- ligne du carnet supprimee avec son vehicule...).
+-- ligne du carnet supprimee avec son vehicule...). Une tache a la corbeille
+-- garde les siennes : elle peut etre remise.
 -- name: JointsOrphelins :many
 SELECT j.* FROM pieces_jointes j
 WHERE (j.module = 'notes' AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = j.objet_id AND n.famille_id = j.famille_id))
-   OR (j.module = 'taches' AND NOT EXISTS (SELECT 1 FROM taches t WHERE t.id = j.objet_id AND t.famille_id = j.famille_id AND t.active = 1))
+   OR (j.module = 'taches' AND NOT EXISTS (SELECT 1 FROM taches t WHERE t.id = j.objet_id AND t.famille_id = j.famille_id AND t.active = 1)
+       AND NOT EXISTS (SELECT 1 FROM corbeille k WHERE k.genre = 'taches' AND k.objet_id = j.objet_id AND k.famille_id = j.famille_id))
    OR (j.module = 'projets' AND NOT EXISTS (SELECT 1 FROM projets p WHERE p.id = j.objet_id AND p.famille_id = j.famille_id))
    OR (j.module = 'carnet' AND NOT EXISTS (SELECT 1 FROM carnet c WHERE c.id = j.objet_id AND c.famille_id = j.famille_id))
    OR (j.module = 'vehicules' AND NOT EXISTS (SELECT 1 FROM vehicules v WHERE v.id = j.objet_id AND v.famille_id = j.famille_id))

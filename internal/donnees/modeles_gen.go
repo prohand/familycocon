@@ -28,6 +28,17 @@ type AbonnementsPush struct {
 	CreeLe   int64
 }
 
+type Absence struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Du        string
+	Au        string
+	Motif     string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
 type AgendaAbonnement struct {
 	ID        int64
 	FamilleID int64
@@ -165,6 +176,7 @@ type Corbeille struct {
 	SupprimePar sql.NullInt64
 	SupprimeLe  int64
 	Contenu     string
+	ObjetID     int64
 }
 
 type CorbeilleFichier struct {
@@ -172,6 +184,19 @@ type CorbeilleFichier struct {
 	FamilleID   int64
 	Fichier     string
 	Taille      int64
+}
+
+type Cours struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Jour      int64
+	Debut     string
+	Fin       string
+	Nom       string
+	Salle     string
+	Semaine   string
+	CreeLe    int64
 }
 
 type Echange struct {
@@ -194,6 +219,12 @@ type Echeance struct {
 	Jour           string
 	RepetitionMois int64
 	CreeLe         int64
+}
+
+type EcoleSemaine struct {
+	MembreID  int64
+	FamilleID int64
+	LundiA    string
 }
 
 type EtoilesBonus struct {
@@ -225,6 +256,12 @@ type Evenement struct {
 	RappelAvant   string
 	ConducteurID  sql.NullInt64
 	AbonnementID  sql.NullInt64
+}
+
+type EvenementsConducteur struct {
+	EvenementID  int64
+	Jour         string
+	ConducteurID sql.NullInt64
 }
 
 type EvenementsContact struct {
@@ -643,6 +680,27 @@ type Session struct {
 	ExpireLe  int64
 }
 
+type Sondage struct {
+	ID        int64
+	FamilleID int64
+	Question  string
+	Plusieurs int64
+	ClosLe    int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+type SondagesChoix struct {
+	ID        int64
+	SondageID int64
+	Texte     string
+}
+
+type SondagesVote struct {
+	ChoixID  int64
+	MembreID int64
+}
+
 type Tache struct {
 	ID           int64
 	FamilleID    int64
@@ -719,6 +777,7 @@ type TachesToursPass struct {
 	AMembre  sql.NullInt64
 	PassePar sql.NullInt64
 	PasseLe  int64
+	Crans    int64
 }
 
 type Urgence struct {

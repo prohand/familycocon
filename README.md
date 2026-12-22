@@ -50,7 +50,11 @@ sur le téléphone de chacun.
   « Me le rappeler », « Annuler cette fois seulement », échéances des autres modules en petit ;
   lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule) ;
   vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
-  agendas externes (.ics de l'école, du club), en lecture seule.
+  agendas externes (.ics de l'école, du club), en lecture seule ;
+  « Qui emmène ? », avec un autre conducteur pour une seule fois ;
+  absences (« Paul du 12 au 15 ») : les tâches à tour de rôle passent au suivant.
+- **Emploi du temps** des enfants : les cours de la semaine, semaines A et B, masqués pendant les vacances.
+- **Sondages** : « On mange quoi samedi ? », chacun vote d'un toucher.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
   toutes les 2 semaines, chaque mois, le 15 du mois, tous les 10 jours, 3 mois après la dernière fois), qui a fait quoi ;
   cochées depuis l'accueil ;
@@ -101,10 +105,11 @@ sur le téléphone de chacun.
 - **Garanties** : appareils achetés, fin de garantie rappelée, où est rangée la facture, réparations.
 - **Projets** (privés au choix) : étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses,
   épargne avec une barre qui avance (versements, somme à mettre de côté chaque mois).
-- **Corbeille** : une note, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
+- **Corbeille** : une note, une tâche, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
   (Moi → Corbeille).
 - **Rappels** : bloc « À venir » sur l'accueil (30 jours) et notification chaque matin à 9 h
-  (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours).
+  (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours) ;
+  résumé du soir au choix : le programme de demain en une seule notification.
 - **Personnalisation** :
   - modules activables ou désactivables par un parent ;
   - barre du bas personnalisable par chacun ; avatar (un emoji) à la place de l'initiale ;

@@ -72,6 +72,23 @@ func Brancher(a *appli.App) {
 			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
 	})
 	a.AjouterMinute(m.envoyerRappels)
+	// Corbeille : la tâche reste dans sa table (l'historique « Qui a fait
+	// quoi » la cite), seulement cachée.
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "✅", Nom: "Tâche", Module: mod, Table: "taches", Max: tachesMax, Douce: true,
+		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:  func(int64) string { return "/taches" },
+		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			return q.OublierAssigneParti(ctx, donnees.OublierAssignePartiParams{ID: id, FamilleID: famille})
+		},
+		Efface: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			if err := q.ViderTacheRetiree(ctx, donnees.ViderTacheRetireeParams{ID: id, FamilleID: famille}); err != nil {
+				return err
+			}
+			if err := q.SupprimerEtapesRetiree(ctx, donnees.SupprimerEtapesRetireeParams{ID: id, FamilleID: famille}); err != nil {
+				return err
+			}
+			return q.SupprimerCommentairesRetiree(ctx, donnees.SupprimerCommentairesRetireeParams{ID: id, FamilleID: famille})
+		}})
 	// Pièces jointes : vues par ceux qui voient la tâche, ajoutées par ceux
 	// qui peuvent la modifier.
 	a.AjouterJoints(mod, func(ctx context.Context, c *appli.Contexte, id int64) (bool, bool) {
@@ -88,6 +105,7 @@ func Brancher(a *appli.App) {
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "✅", Texte: "Une tâche", URL: "/taches/nouvelle"})
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterCalendrier(mod, m.calendrier)
+	a.AjouterDemain(mod, 3, m.demain)
 }
 
 // calendrier : les tâches des jours affichés dans l'agenda :
@@ -112,7 +130,7 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 		return nil, err
 	}
 	parID := appli.MembresParID(membres)
-	dec, err := m.decalagesFamille(ctx, c.Famille.ID)
+	trs, err := m.toursFamille(ctx, c.Famille.ID, repetition.CleJour(debut))
 	if err != nil {
 		return nil, err
 	}
@@ -170,14 +188,14 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 			var membre *donnees.Membre
 			switch {
 			case x.reportAu == cle:
-				occ, membre = x.reportCle, assigneNumero(x.t, x.reportNumero, parID, dec)
+				occ, membre = x.reportCle, assigneNumero(x.t, x.reportNumero, cle, parID, trs)
 			case x.reportCle != "" && occ == x.reportCle:
 				continue // reportée : plus à son jour d'origine
 			case x.regle.Type == repetition.Apres:
 				if cle != x.apres {
 					continue
 				}
-				occ, membre = "a"+strconv.FormatInt(x.dern.Nombre, 10), assigneNumero(x.t, x.dern.Nombre, parID, dec)
+				occ, membre = "a"+strconv.FormatInt(x.dern.Nombre, 10), assigneNumero(x.t, x.dern.Nombre, cle, parID, trs)
 			case x.regle.Type == repetition.Jour || x.regle.Type == repetition.Jours:
 				// Rien avant le jour où la tâche a été créée.
 				if !aFaire || cle < x.cree {
@@ -202,7 +220,7 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 				e.Titre += " · ⏰ " + x.t.Rappel
 			}
 			if e.Membre = membre; membre == nil {
-				e.Membre = assigneLe(x.t, x.regle, j, parID, dec)
+				e.Membre = assigneLe(x.t, x.regle, j, parID, trs)
 			}
 			e.PourParents = e.Membre == nil && x.t.PourParents == 1
 			out = append(out, e)
@@ -286,6 +304,7 @@ type ligneTache struct {
 	Regle     repetition.Regle
 	Assigne   *donnees.Membre   // à qui revient la tâche aujourd'hui
 	Tour      []*donnees.Membre // tour de rôle (vide : pas de tour)
+	Remplace  *donnees.Membre   // celui dont c'était le tour, absent ce jour-là
 	Faite     bool
 	ParQui    *donnees.Membre
 	FaiteLe   string // « 18:42 »
@@ -400,15 +419,17 @@ func membresTour(t donnees.Tache, parID map[int64]*donnees.Membre) []*donnees.Me
 }
 
 // assigneLe : à qui revient la tâche le jour j (tour de rôle, avec ses
-// tours passés, ou membre choisi ; nil : tout le monde).
-func assigneLe(t donnees.Tache, regle repetition.Regle, j time.Time, parID map[int64]*donnees.Membre, d decalages) *donnees.Membre {
-	return assigneNumero(t, regle.Numero(j), parID, d)
+// tours passés et les absences, ou membre choisi ; nil : tout le monde).
+func assigneLe(t donnees.Tache, regle repetition.Regle, j time.Time, parID map[int64]*donnees.Membre, s tours) *donnees.Membre {
+	return assigneNumero(t, regle.Numero(j), repetition.CleJour(j), parID, s)
 }
 
-// assigneNumero : comme assigneLe, pour l'occurrence de ce rang.
-func assigneNumero(t donnees.Tache, numero int64, parID map[int64]*donnees.Membre, d decalages) *donnees.Membre {
+// assigneNumero : comme assigneLe, pour l'occurrence de ce rang, faite le
+// jour jour (2026-12-24).
+func assigneNumero(t donnees.Tache, numero int64, jour string, parID map[int64]*donnees.Membre, s tours) *donnees.Membre {
 	if tour := membresTour(t, parID); len(tour) > 0 {
-		return tour[rang(numero, d.avant(t.ID, numero), len(tour))]
+		qui, _, _ := s.place(t.ID, tour, numero, jour)
+		return qui
 	}
 	if t.AssigneA.Valid {
 		return parID[t.AssigneA.Int64]
@@ -428,7 +449,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		return nil, nil, nil, err
 	}
 	parID := appli.MembresParID(membres)
-	dec, err := m.decalagesFamille(ctx, c.Famille.ID)
+	trs, err := m.toursFamille(ctx, c.Famille.ID, repetition.CleJour(c.Maintenant()))
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -459,9 +480,13 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		l.AFaire, l.AVenir, l.Jour = p.AFaire, p.AVenir, p.Jour
 		cles[p.Cle] = true
 		passages = append(passages, p)
-		l.Assigne, l.Tour = assigneNumero(t, p.Numero, parID, dec), membresTour(t, parID)
+		jour := jourFait(p, aujourdhui)
+		l.Assigne, l.Tour = assigneNumero(t, p.Numero, jour, parID, trs), membresTour(t, parID)
 		if len(l.Tour) > 1 {
-			l.Suivant = l.Tour[rang(p.Numero, dec.avant(t.ID, p.Numero)+1, len(l.Tour))]
+			l.Suivant, _ = trs.suivant(t.ID, l.Tour, p.Numero, jour)
+			if qui, prevu, _ := trs.place(t.ID, l.Tour, p.Numero, jour); qui.ID != prevu.ID {
+				l.Remplace = prevu
+			}
 		}
 		l.Modifiable = modifiable(c, t)
 		l.Rappel = texteQuand(t, l.Regle, p, maintenant)
@@ -516,7 +541,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 			if l.Regle.Type != repetition.Jours {
 				p.Jour = repetition.CleJour(l.Regle.Suivant(maintenant))
 				l.Jour = p.Jour
-				l.Assigne = assigneNumero(l.Tache, l.Regle.Numero(l.Regle.Suivant(maintenant)), parID, dec)
+				l.Assigne, l.Remplace = assigneNumero(l.Tache, l.Regle.Numero(l.Regle.Suivant(maintenant)), p.Jour, parID, trs), nil
 			}
 			l.Rappel = texteQuand(l.Tache, l.Regle, p, maintenant)
 		}
@@ -1203,12 +1228,17 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer cette tâche.")
 		return
 	}
-	if err := m.a.Q.RetirerTache(r.Context(), donnees.RetirerTacheParams{ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
+	// Privée : elle n'est montrée qu'à son créateur, dans la corbeille aussi.
+	ctx, j := r.Context(), appli.Jete{Genre: mod, ID: t.ID, Titre: t.Titre}
+	if t.Privee == 1 {
+		j.PriveDe = t.CreePar.Int64
+	}
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error { return m.a.Jeter(ctx, q, c, j) }); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Tâche « "+t.Titre+" » supprimée")
+	m.a.Flash(w, "« "+t.Titre+" » mise à la corbeille (30 jours)")
 	m.a.Rediriger(w, r, "/taches")
 }
 

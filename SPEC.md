@@ -1797,7 +1797,8 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   2 Go de la famille. Membre qui part : sa corbeille privée est effacée.
 - 300 éléments par membre au plus (les plus anciens partent).
 - Module : `AjouterCorbeille` décrit ses tables ; `Jeter` remplace la suppression.
-- Pas concernés : tâches, projets, animaux, garanties, papiers, photo retirée
+- Tâches : ajoutées le 22/12 (SPEC « Absences, école, sondages… »).
+- Pas concernés : projets, animaux, garanties, papiers, photo retirée
   seule, contact réuni avec un autre (fusion).
 
 ## Recettes complètes (21/12/2026)
@@ -2142,3 +2143,41 @@ aucune dépendance ajoutée. Choix faits :
 - Export JSON : modèles et commentaires (sans ceux du privé des autres).
 - Écartés : sons d'ambiance du minuteur (poids), statistiques poussées.
 - Migration 0077. Aucune dépendance ajoutée.
+
+## Absences, école, sondages, résumé du soir (22/12/2026, 3e lot)
+- **Tâches dans la corbeille** : la tâche reste dans sa table (`active = 0`), car
+  « Qui a fait quoi » en a besoin ; la corbeille n'en garde que le numéro
+  (`corbeille.objet_id`). Sous-tâches, commentaires et pièces jointes attendent
+  avec elle, et partent quand on l'efface (ou après 30 jours). Une tâche confiée
+  à quelqu'un qui a quitté la famille revient « pour tous ». Une tâche privée n'est
+  vue que par son auteur.
+- **Résumé du soir** (`internal/appli/soir.go`) : coupé au départ, à activer dans
+  Moi › Notifications. Entre 19 h et 21 h, une seule fois, selon les droits de
+  chacun, 9 lignes au plus ; rien si demain est vide ; muet pendant les heures
+  calmes. Un module y ajoute ses lignes avec `AjouterDemain`.
+- **Absences** (`absences`, Agenda › Absences) : « 🧳 sans Paul » à côté de la date.
+  Un parent note celles de tous, un enfant la sienne.
+  - Tour de rôle : la personne absente **le jour où la tâche est à faire** est
+    sautée. Son tour n'est pas décalé : à son retour, l'ordre est le même.
+    « Passer à » saute aussi les absents (`taches_tours_passes.crans`).
+  - Une tâche confiée à une seule personne ne change pas de mains.
+  - Effacées un an après leur fin.
+- **Emploi du temps** (module `ecole`) : pour chaque enfant, 80 cours au plus. Une
+  famille dit « cette semaine est une B », le reste se compte de lundi en lundi.
+  Masqué les jours de vacances et fériés si une zone est choisie dans
+  l'agenda. Accueil et tableau de cuisine : la journée, puis celle de demain
+  quand les cours sont finis. Chacun voit, l'enfant modifie le sien, un parent tous.
+- **Sondages** (module `sondages`) : 2 à 10 réponses, une ou plusieurs par personne ;
+  toucher vote, retoucher retire. Les votes sont visibles de tous. Terminé par
+  son auteur ou un parent, ou tout seul après 30 jours ; 100 au plus par famille.
+- **Conducteur d'une seule fois** (`evenements_conducteurs`) : une table à part des
+  fois modifiées, pour suivre l'événement si son heure change. Compris par le
+  rappel juste avant, le résumé du soir et la corbeille.
+- **Recherche** : sous-tâches (☑️) et commentaires (💬) des tâches que l'on peut voir.
+- Export JSON : absences, conducteurs, cours, semaines, sondages.
+- Écartés : messagerie de famille (les téléphones en ont déjà une), position des
+  membres (vie privée, pas possible en site web fermé), assistant IA (données
+  envoyées dehors).
+- Migration 0078. Les familles existantes reçoivent les deux modules ; ceux qui
+  recevaient les nouvelles de l'agenda reçoivent aussi les sondages. Aucune
+  dépendance ajoutée.

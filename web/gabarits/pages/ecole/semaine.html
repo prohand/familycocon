@@ -1,0 +1,102 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "🎒"}} Emploi du temps</h1>
+</section>
+{{template "ecole" .}}
+{{end}}
+
+{{define "ecole"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{if not .Eleve}}
+<div id="ecole" class="carte vide"><span class="emoji">🎒</span>L'emploi du temps est fait pour les enfants de la famille.{{if $c.EstParent}} Ajoutez-les dans <a href="/famille">Ma famille</a>.{{end}}</div>
+{{else}}
+{{$id := .Eleve.ID}}
+<div id="ecole" hx-get="/ecole/contenu?enfant={{$id}}&amp;semaine={{.Semaine}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
+  <div class="barre-actions">
+    {{if gt (len .Eleves) 1}}
+    <nav class="pilules" aria-label="Enfant">
+      {{- range .Eleves}}<a class="pilule{{if eq .ID $id}} active{{end}}" href="/ecole?enfant={{.ID}}">{{.Nom}}</a>{{end}}
+    </nav>
+    {{else}}<h2>{{.Eleve.Nom}}</h2>{{end}}
+    {{if .Peut}}<a class="bouton" href="/ecole/nouveau?enfant={{$id}}{{with .Semaine}}&amp;semaine={{.}}{{end}}">＋ Cours</a>{{end}}
+  </div>
+  {{with .Conge}}<p class="aide centre-petit">🏖️ {{.}} : pas d'école aujourd'hui.</p>{{end}}
+  {{if .AB}}
+  <nav class="pilules petites" aria-label="Semaine A ou B">
+    <a class="pilule{{if eq .Semaine "A"}} active{{end}}" href="/ecole?enfant={{$id}}&amp;semaine=A">Semaine A{{if eq .Courante "A"}} (en cours){{end}}</a>
+    <a class="pilule{{if eq .Semaine "B"}} active{{end}}" href="/ecole?enfant={{$id}}&amp;semaine=B">Semaine B{{if eq .Courante "B"}} (en cours){{end}}</a>
+  </nav>
+  {{end}}
+  {{if .Vide}}
+  <div class="carte vide"><span class="emoji">🎒</span>Pas encore de cours.{{if .Peut}} Ajoutez-les un par un : « Enregistrer et ajouter le suivant » garde le jour et l'heure.{{end}}</div>
+  {{else}}
+  <div class="semaine">
+    {{- $peut := .Peut}}{{$ab := .AB}}{{$semaine := .Semaine}}
+    {{- range .Jours}}
+    <section class="carte jour-semaine{{if .Aujourdhui}} aujourdhui{{end}}{{if not .Cours}} vide{{end}}">
+      <div class="jour-entete">
+        <h3>{{.Nom}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}</h3>
+        {{if not .Cours}}<span class="rien-jour">pas cours</span>{{end}}
+        {{if $peut}}<a class="ajout-jour" href="/ecole/nouveau?enfant={{$id}}&amp;jour={{.N}}{{with $semaine}}&amp;semaine={{.}}{{end}}" aria-label="Ajouter un cours le {{.Nom}}">＋</a>{{end}}
+      </div>
+      {{- range .Cours}}
+      {{if $peut}}<a class="ligne evt" href="/ecole/{{.ID}}">{{else}}<div class="ligne evt">{{end}}
+        <span class="heure">{{.Debut}}<small>{{.Fin}}</small></span>
+        <span class="quoi">{{.Nom}}{{if .Salle}}<small>📍 {{.Salle}}</small>{{end}}</span>
+        {{with .Semaine}}<span class="etiquette">semaine {{.}}</span>{{end}}
+      {{if $peut}}</a>{{else}}</div>{{end}}
+      {{- end}}
+    </section>
+    {{- end}}
+  </div>
+  {{end}}
+  {{if .Peut}}
+  <details class="carte bloc partie"{{if .ARegler}} open{{end}}>
+    <summary><span>🔁 Semaines A et B<small>{{if .AB}}Cette semaine : semaine {{.Courante}}{{else if .ARegler}}À régler : des cours sont en semaine A ou B{{else}}Même emploi du temps toutes les semaines{{end}}</small></span></summary>
+    <form method="post" action="/ecole/semaines">
+      {{template "jeton" $c.CSRF}}<input type="hidden" name="enfant" value="{{$id}}">
+      <fieldset class="repetition"><legend>Cette semaine est…</legend>
+        <div class="pilules-choix">
+          <label><input type="radio" name="choix" value="A"{{if eq .Courante "A"}} checked{{end}}><span>Une semaine A</span></label>
+          <label><input type="radio" name="choix" value="B"{{if eq .Courante "B"}} checked{{end}}><span>Une semaine B</span></label>
+          <label><input type="radio" name="choix" value=""{{if not .AB}} checked{{end}}><span>Pas de semaines A et B</span></label>
+        </div></fieldset>
+      <p class="aide">Ensuite, une semaine sur deux. Après des vacances, vérifiez la lettre : certaines écoles ne comptent pas ces semaines.</p>
+      <div class="boutons"><button class="bouton">Enregistrer</button></div>
+    </form>
+  </details>
+  {{end}}
+  {{if .SansVacances}}<p class="aide">🏖️ Pour masquer les cours pendant les vacances, choisissez votre zone dans <a href="/agenda/abonnements">Agenda › Vacances</a>.</p>{{end}}
+</div>
+{{end}}
+{{end}}
+{{end}}
+
+{{/* Accueil : la journée de chaque enfant (la sienne pour un enfant). */}}
+{{define "accueil-ecole"}}
+<details class="bloc-pliable" data-bloc="ecole"{{if $.C.Replie "ecole"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>{{.Donnees.Titre}} <small class="nb-replie">{{len .Donnees.Lignes}}</small></h2><a href="/ecole">Tout voir ›</a></summary>
+<div class="carte">
+  {{- range .Donnees.Lignes}}
+  <a class="ligne" href="/ecole?enfant={{.Membre.ID}}">
+    {{template "avatar-petit" .Membre}}
+    <span class="quoi">{{.Membre.Nom}} · {{.Horaires}}<small>{{template "cours-du-jour" .Cours}}</small></span>
+  </a>
+  {{- end}}
+</div>
+</details>
+{{end}}
+
+{{/* « 8 h 30 Maths · 9 h 30 Français (12) » */}}
+{{define "cours-du-jour"}}{{range $i, $x := .}}{{if $i}} · {{end}}{{$x.HeureDebut}} {{$x.Nom}}{{with $x.Salle}} ({{.}}){{end}}{{end}}{{end}}
+
+{{define "tableau-ecole"}}
+<section class="tableau-bloc">
+  <h2>🎒 {{.Donnees.Titre}}</h2>
+  {{- range .Donnees.Lignes}}
+  <div class="tableau-ligne"><span class="quoi">{{.Membre.Nom}} · {{.Horaires}}<small>{{template "cours-du-jour" .Cours}}</small></span></div>
+  {{- end}}
+</section>
+{{end}}

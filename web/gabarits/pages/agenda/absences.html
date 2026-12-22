@@ -1,0 +1,35 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/agenda">‹ Agenda</a>
+  <h1>🧳 Absences</h1>
+  <p>Montrées dans l'agenda de toute la famille. Pendant ce temps, les tâches à tour de rôle passent au suivant.</p>
+</section>
+<div class="carte bloc">
+  {{- range .Lignes}}
+  <div class="ligne">
+    {{template "avatar-petit" .Membre}}
+    <span class="quoi">{{.Membre.Nom}}{{if .EnCours}} <span class="etiquette absence">en ce moment</span>{{end}}<small>{{.Quand}}{{with .Motif}} · {{.}}{{end}}</small></span>
+    {{if .Retirable}}<form method="post" action="/agenda/absences/{{.ID}}/supprimer" hx-confirm="Retirer l'absence de {{.Membre.Nom}} ({{.Quand}}) ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Retirer l'absence de {{.Membre.Nom}}">🗑️</button></form>{{end}}
+  </div>
+  {{- else}}
+  <p class="vide"><span class="emoji">🏡</span>Tout le monde est là.</p>
+  {{- end}}
+</div>
+<form class="carte bloc" method="post" action="/agenda/absences">
+  {{template "jeton" $c.CSRF}}
+  <h2>Noter une absence</h2>
+  {{if gt (len .Membres) 1}}
+  <label class="champ"><span>Qui ?</span>
+    <select name="membre">{{range .Membres}}<option value="{{.ID}}"{{if eq .ID $c.Membre.ID}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  {{end}}
+  <div class="rangee">
+    <label class="champ"><span>Du</span><input type="date" name="du" value="{{.Aujourdhui}}" max="{{.Max}}" required></label>
+    <label class="champ"><span>Au <small class="aide">(vide : un seul jour)</small></span><input type="date" name="au" min="{{.Aujourdhui}}"></label>
+  </div>
+  <label class="champ"><span>Pourquoi ? <small class="aide">(facultatif)</small></span><input name="motif" maxlength="{{.MotifMax}}" placeholder="Déplacement, colonie, chez Mamie…"></label>
+  <div class="boutons"><button class="bouton">Noter l'absence</button></div>
+</form>
+{{end}}
+{{end}}

@@ -51,7 +51,7 @@ func (a *App) AjouterEcheances(module string, f EcheancesFunc) { a.echeances[mod
 const moduleRappels = "rappels"
 
 // PushParDefaut : modules qui notifient un nouveau membre.
-const PushParDefaut = "agenda,taches,menus,enfants," + moduleRappels
+const PushParDefaut = "agenda,taches,menus,enfants,sondages," + moduleRappels
 
 // PushParDefautParent : ceux d'un nouveau parent (plus le résumé de la semaine).
 const PushParDefautParent = PushParDefaut + "," + moduleSemaine
@@ -199,11 +199,12 @@ const finRattrapage = 20
 // aujourd'hui et dans 7 jours. Le jour envoyé est noté en base : un serveur
 // arrêté à 9 h rattrape à son retour, et rien n'est envoyé deux fois.
 //
-// Le résumé de la semaine (le dimanche à 18 h, semaine.go) suit le même
-// rythme.
+// Le résumé de la semaine (le dimanche à 18 h, semaine.go) et celui du soir
+// (19 h, soir.go) suivent le même rythme.
 func (a *App) rappelsQuotidiens(ctx context.Context) {
 	a.envoyerRappelsA(ctx, time.Now(), true)
 	a.envoyerSemaineA(ctx, time.Now(), true)
+	a.envoyerSoirA(ctx, time.Now(), true)
 	a.envoyerAlerte(ctx, time.Now())
 	for {
 		maintenant := time.Now()
@@ -215,6 +216,7 @@ func (a *App) rappelsQuotidiens(ctx context.Context) {
 		case t := <-minuteur.C:
 			a.envoyerRappelsA(ctx, t, true)
 			a.envoyerSemaineA(ctx, t, true)
+			a.envoyerSoirA(ctx, t, true)
 			a.envoyerAlerte(ctx, t)
 		}
 	}

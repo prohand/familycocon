@@ -69,9 +69,6 @@ DELETE FROM taches_etapes WHERE tache_id = ?;
 -- name: CocherEtapeTache :execrows
 UPDATE taches_etapes SET cochee = ? WHERE id = ? AND tache_id = ?;
 
--- name: RetirerTache :exec
-UPDATE taches SET active = 0 WHERE id = ? AND famille_id = ?;
-
 -- name: TachesFaitesOccurrences :many
 SELECT taches_faites.* FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
@@ -186,19 +183,19 @@ WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 O
 
 -- Decalages du tour des taches en cours de la famille.
 -- name: ToursPassesFamille :many
-SELECT p.tache_id, p.numero FROM taches_tours_passes p JOIN taches t ON t.id = p.tache_id
+SELECT p.tache_id, p.numero, p.crans FROM taches_tours_passes p JOIN taches t ON t.id = p.tache_id
 WHERE t.famille_id = ? AND t.active = 1 AND t.tour <> ''
 ORDER BY p.tache_id, p.numero;
 
 -- Decalages du tour d'une tache (rappels).
 -- name: ToursPassesTache :many
-SELECT numero FROM taches_tours_passes WHERE tache_id = ? ORDER BY numero;
+SELECT numero, crans FROM taches_tours_passes WHERE tache_id = ? ORDER BY numero;
 
 -- Passer le tour. deja : le nombre de decalages vus par celui qui passe ;
 -- 0 ligne si un autre l'a passe entre-temps (double envoi, deux membres).
 -- name: PasserTour :execrows
-INSERT INTO taches_tours_passes (tache_id, numero, de_membre, a_membre, passe_par, passe_le)
-SELECT t.id, sqlc.arg(numero), sqlc.arg(de_membre), sqlc.arg(a_membre), sqlc.arg(passe_par), sqlc.arg(passe_le)
+INSERT INTO taches_tours_passes (tache_id, numero, crans, de_membre, a_membre, passe_par, passe_le)
+SELECT t.id, sqlc.arg(numero), sqlc.arg(crans), sqlc.arg(de_membre), sqlc.arg(a_membre), sqlc.arg(passe_par), sqlc.arg(passe_le)
 FROM taches t WHERE t.id = sqlc.arg(tache_id) AND t.famille_id = sqlc.arg(famille_id)
   AND (SELECT count(*) FROM taches_tours_passes x WHERE x.tache_id = t.id) = CAST(sqlc.arg(deja) AS INTEGER);
 

@@ -157,8 +157,9 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	// celles du membre (elle reste visible dans l'appli). Les rappels à une
 	// heure choisie et celui du matin partent quand même.
 	// « Je pars faire les courses » (appel voulu) est de l'activité : il se
-	// tait aussi. Le résumé de la semaine (rien d'urgent) aussi.
-	calmePermis := (!an.toujours || an.voulu || an.module == moduleSemaine) && an.module != moduleRappels
+	// tait aussi. Les résumés de la semaine et du soir (rien
+	// d'urgent) aussi.
+	calmePermis := (!an.toujours || an.voulu || an.module == moduleSemaine || an.module == moduleSoir) && an.module != moduleRappels
 	var heure time.Time // heure de la famille, lue au premier besoin
 	calme := func(debut, fin string) bool {
 		if !calmePermis || debut == "" || fin == "" {
@@ -377,7 +378,7 @@ func (a *App) choixNotifications(w http.ResponseWriter, r *http.Request, c *Cont
 		return
 	}
 	var choix []string
-	for _, cle := range []string{moduleRappels, moduleSemaine} {
+	for _, cle := range notificationsAPart {
 		if r.PostForm.Get("push_"+cle) == "1" {
 			choix = append(choix, cle)
 		}

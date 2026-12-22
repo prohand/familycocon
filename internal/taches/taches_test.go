@@ -98,7 +98,7 @@ func TestDroitsEnfant(t *testing.T) {
 	// Suppression par un parent : la tâche disparaît, l'historique reste.
 	marie.Htmx = false
 	marie.Get("/taches")
-	if code, page := marie.Post("/taches/"+id+"/supprimer", nil); code != 200 || !strings.Contains(page, "supprimée") || !strings.Contains(page, "Mettre la table</span>") {
+	if code, page := marie.Post("/taches/"+id+"/supprimer", nil); code != 200 || !strings.Contains(page, "mise à la corbeille") || !strings.Contains(page, "Mettre la table</span>") {
 		t.Fatalf("suppression : %d", code)
 	}
 }
@@ -203,7 +203,7 @@ func TestTourDeRole(t *testing.T) {
 	}
 	regle := repetition.Lire(tache[0].Repetition)
 	auj := essai.Maintenant()
-	a1, a2 := assigneLe(tache[0], regle, auj, parID, nil), assigneLe(tache[0], regle, auj.AddDate(0, 0, 1), parID, nil)
+	a1, a2 := assigneLe(tache[0], regle, auj, parID, tours{}), assigneLe(tache[0], regle, auj.AddDate(0, 0, 1), parID, tours{})
 	if a1 == nil || a2 == nil || a1.ID == a2.ID {
 		t.Fatalf("pas de relais d'un jour à l'autre : %v %v", a1, a2)
 	}
@@ -588,7 +588,7 @@ func TestSupprimerTachePrivee(t *testing.T) {
 	if code, _ := marie.Post("/taches/"+secret+"/supprimer", nil); code != http.StatusNotFound {
 		t.Fatalf("tâche privée de Léa supprimée par Marie : %d", code)
 	}
-	if code, page := lea.Post("/taches/"+secret+"/supprimer", nil); code != 200 || !strings.Contains(page, "supprimée") {
+	if code, page := lea.Post("/taches/"+secret+"/supprimer", nil); code != 200 || !strings.Contains(page, "mise à la corbeille") {
 		t.Fatalf("suppression de sa tâche privée : %d", code)
 	}
 	if _, p = lea.Get("/taches"); strings.Contains(p, "Cahier secret") {

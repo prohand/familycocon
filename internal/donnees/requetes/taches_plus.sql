@@ -48,3 +48,20 @@ INSERT INTO taches_commentaires (tache_id, membre_id, texte, cree_le) VALUES (?,
 
 -- name: SupprimerCommentaireTache :exec
 DELETE FROM taches_commentaires WHERE id = ? AND tache_id = ?;
+
+-- Corbeille : tache remise, un membre parti entre-temps n'y est plus.
+-- name: OublierAssigneParti :exec
+UPDATE taches SET assigne_a = NULL
+WHERE taches.id = sqlc.arg(id) AND taches.famille_id = sqlc.arg(famille_id)
+  AND EXISTS (SELECT 1 FROM membres m WHERE m.id = taches.assigne_a AND m.actif = 0);
+
+-- Tache effacee pour de bon : il ne reste que son titre, pour l'historique
+-- " Qui a fait quoi ".
+-- name: ViderTacheRetiree :exec
+UPDATE taches SET description = '' WHERE id = ? AND famille_id = ? AND active = 0;
+
+-- name: SupprimerEtapesRetiree :exec
+DELETE FROM taches_etapes WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.id = sqlc.arg(id) AND t.famille_id = sqlc.arg(famille_id) AND t.active = 0);
+
+-- name: SupprimerCommentairesRetiree :exec
+DELETE FROM taches_commentaires WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.id = sqlc.arg(id) AND t.famille_id = sqlc.arg(famille_id) AND t.active = 0);

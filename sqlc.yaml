@@ -26,3 +26,4 @@ sql:
           photos_note: PhotoNote
           etoiles_bonu: EtoilesBonus
           evenements_exception: EvenementsException
+          ecole_cour: Cours

@@ -308,8 +308,15 @@ func (q *Queries) ChercherRepas(ctx context.Context, arg ChercherRepasParams) ([
 }
 
 const chercherTaches = `-- name: ChercherTaches :many
-SELECT id, titre, emoji FROM taches
-WHERE taches.famille_id = ?1 AND taches.active = 1 AND (instr(plier(taches.titre), plier(?2)) > 0 OR instr(plier(taches.description), plier(?2)) > 0)
+SELECT id, titre, emoji,
+  CAST(instr(plier(taches.titre), plier(?1)) > 0 OR instr(plier(taches.description), plier(?1)) > 0 AS INTEGER) AS dans_tache,
+  CAST(COALESCE((SELECT e.texte FROM taches_etapes e WHERE e.tache_id = taches.id AND instr(plier(e.texte), plier(?1)) > 0 ORDER BY e.id LIMIT 1), '') AS TEXT) AS etape,
+  CAST(COALESCE((SELECT x.texte FROM taches_commentaires x WHERE x.tache_id = taches.id AND instr(plier(x.texte), plier(?1)) > 0 ORDER BY x.id DESC LIMIT 1), '') AS TEXT) AS commentaire
+FROM taches
+WHERE taches.famille_id = ?2 AND taches.active = 1
+  AND (instr(plier(taches.titre), plier(?1)) > 0 OR instr(plier(taches.description), plier(?1)) > 0
+    OR EXISTS (SELECT 1 FROM taches_etapes e WHERE e.tache_id = taches.id AND instr(plier(e.texte), plier(?1)) > 0)
+    OR EXISTS (SELECT 1 FROM taches_commentaires x WHERE x.tache_id = taches.id AND instr(plier(x.texte), plier(?1)) > 0))
   AND (taches.cree_par = ?3 OR (taches.privee = 0 AND (taches.assigne_a = ?3 OR instr(',' || taches.tour || ',', ',' || ?3 || ',') > 0 OR CAST(?4 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
   AND NOT (taches.repetition = '' AND EXISTS (
     SELECT 1 FROM taches_faites f
@@ -318,25 +325,28 @@ ORDER BY id DESC LIMIT 8
 `
 
 type ChercherTachesParams struct {
-	FamilleID int64
 	Motif     interface{}
+	FamilleID int64
 	MembreID  sql.NullInt64
 	Parent    int64
 	Depuis    int64
 }
 
 type ChercherTachesRow struct {
-	ID    int64
-	Titre string
-	Emoji string
+	ID          int64
+	Titre       string
+	Emoji       string
+	DansTache   int64
+	Etape       string
+	Commentaire string
 }
 
 // Comme TachesActives : sans les taches " une fois " faites avant
 // aujourd'hui (depuis = minuit, heure de la famille).
 func (q *Queries) ChercherTaches(ctx context.Context, arg ChercherTachesParams) ([]ChercherTachesRow, error) {
 	rows, err := q.db.QueryContext(ctx, chercherTaches,
-		arg.FamilleID,
 		arg.Motif,
+		arg.FamilleID,
 		arg.MembreID,
 		arg.Parent,
 		arg.Depuis,
@@ -348,7 +358,14 @@ func (q *Queries) ChercherTaches(ctx context.Context, arg ChercherTachesParams) 
 	items := []ChercherTachesRow{}
 	for rows.Next() {
 		var i ChercherTachesRow
-		if err := rows.Scan(&i.ID, &i.Titre, &i.Emoji); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Titre,
+			&i.Emoji,
+			&i.DansTache,
+			&i.Etape,
+			&i.Commentaire,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

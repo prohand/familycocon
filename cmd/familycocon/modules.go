@@ -9,6 +9,7 @@ import (
 	"familycocon/internal/budget"
 	"familycocon/internal/contacts"
 	"familycocon/internal/courses"
+	"familycocon/internal/ecole"
 	"familycocon/internal/enfants"
 	"familycocon/internal/fidelite"
 	"familycocon/internal/foyer"
@@ -16,6 +17,7 @@ import (
 	"familycocon/internal/menus"
 	"familycocon/internal/notes"
 	"familycocon/internal/projets"
+	"familycocon/internal/sondages"
 	"familycocon/internal/suivi"
 	"familycocon/internal/taches"
 	"familycocon/internal/urgence"
@@ -31,6 +33,8 @@ func brancherModules(a *appli.App) error {
 	abonnements.Brancher(a)
 	enfants.Brancher(a)
 	habitudes.Brancher(a)
+	ecole.Brancher(a)
+	sondages.Brancher(a)
 	notes.Brancher(a)
 	contacts.Brancher(a)
 	fidelite.Brancher(a)

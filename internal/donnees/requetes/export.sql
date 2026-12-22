@@ -137,3 +137,13 @@ WHERE famille_id = sqlc.arg(famille_id) AND (privee = 0 OR cree_par = sqlc.arg(m
 -- name: ExportTachesCommentaires :many
 SELECT k.* FROM taches_commentaires k JOIN taches t ON t.id = k.tache_id
 WHERE t.famille_id = sqlc.arg(famille_id) AND (t.privee = 0 OR t.cree_par = sqlc.arg(membre));
+
+-- name: ExportEvenementsFois :many
+SELECT x.* FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id WHERE e.famille_id = ?;
+
+-- name: ExportConducteurs :many
+SELECT x.* FROM evenements_conducteurs x JOIN evenements e ON e.id = x.evenement_id WHERE e.famille_id = ?;
+
+-- name: ExportSondagesVotes :many
+SELECT v.* FROM sondages_votes v JOIN sondages_choix c ON c.id = v.choix_id JOIN sondages s ON s.id = c.sondage_id
+WHERE s.famille_id = ?;

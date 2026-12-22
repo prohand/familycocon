@@ -72,6 +72,9 @@ var sectionsExport = []sectionExport{
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
 	s("agenda_contacts", (*donnees.Queries).ExportEvenementsContacts),
+	s("agenda_fois", (*donnees.Queries).ExportEvenementsFois),
+	s("agenda_conducteurs", (*donnees.Queries).ExportConducteurs),
+	s("absences", (*donnees.Queries).ExportAbsences),
 	s("agenda_abonnements", (*donnees.Queries).ExportAbonnementsIcs),
 	s("menus_repas", (*donnees.Queries).ExportRepas),
 	s("menus_recettes", (*donnees.Queries).ExportRecettes),
@@ -94,6 +97,11 @@ var sectionsExport = []sectionExport{
 	s("enfants_etoiles_bonus", (*donnees.Queries).ExportEtoilesBonus),
 	s("enfants_poche", (*donnees.Queries).ExportPoche),
 	s("enfants_poche_regles", (*donnees.Queries).ExportReglesPoche),
+	s("ecole_cours", (*donnees.Queries).CoursFamille),
+	s("ecole_semaines", (*donnees.Queries).SemainesEcole),
+	s("sondages", (*donnees.Queries).SondagesFamille),
+	s("sondages_choix", (*donnees.Queries).ChoixSondages),
+	s("sondages_votes", (*donnees.Queries).ExportSondagesVotes),
 	s("notes_categories", (*donnees.Queries).ExportCategoriesNotes),
 	{nom: "notes", lire: func(ctx context.Context, q *donnees.Queries, famille, membre int64) (any, error) {
 		return q.ExportNotes(ctx, donnees.ExportNotesParams{FamilleID: famille, AuteurID: sql.NullInt64{Int64: membre, Valid: true}})

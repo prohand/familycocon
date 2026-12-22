@@ -118,6 +118,21 @@ func (m *Module) vacances(ctx context.Context, c *appli.Contexte, debut, fin tim
 	return noms, nil
 }
 
+// conges : les jours sans école (vacances et jours fériés), pour l'emploi du
+// temps des enfants.
+func (m *Module) conges(ctx context.Context, c *appli.Contexte, debut, fin time.Time) (map[string]string, error) {
+	noms, err := m.vacances(ctx, c, debut, fin)
+	if err != nil {
+		return nil, err
+	}
+	for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
+		if f := ferie(j, c.Famille.Feries); f != "" {
+			noms[repetition.CleJour(j)] = f
+		}
+	}
+	return noms, nil
+}
+
 // mentions : ce qui est écrit à côté de la date, sur l'accueil et le tableau
 // de cuisine (« 🎉 Noël », « 🏖️ Vacances de Noël »).
 func (m *Module) mentions(ctx context.Context, c *appli.Contexte) []string {
@@ -133,6 +148,21 @@ func (m *Module) mentions(ctx context.Context, c *appli.Contexte) []string {
 	}
 	if n := v[repetition.CleJour(j)]; n != "" {
 		out = append(out, "🏖️ "+n)
+	}
+	abs, err := m.a.AbsencesDepuis(ctx, c.Famille.ID, repetition.CleJour(j))
+	if err != nil {
+		m.a.Journal.Error("absences du jour", "erreur", err)
+		return out
+	}
+	if len(abs) == 0 {
+		return out
+	}
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		return out
+	}
+	for _, x := range absents(abs.Du(repetition.CleJour(j)), appli.MembresParID(membres)) {
+		out = append(out, "🧳 sans "+x.Membre.Nom)
 	}
 	return out
 }

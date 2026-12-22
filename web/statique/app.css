@@ -65,6 +65,8 @@
   --animaux: #FBE7C9;       --animaux-t: #9A5B12;
   --garanties: #E3ECF2;     --garanties-t: #3B6680;
   --habitudes: #DDF3D3;     --habitudes-t: #3B7429;
+  --ecole: #DCEBFB;         --ecole-t: #2A5F9E;
+  --sondages: #EFE3FA;      --sondages-t: #7440A8;
   --papiers: #EAE6F7;       --papiers-t: #5A4A9C;
   --sante: #FDE4E4;         --sante-t: #B03A48;
   --prestataires: #EDE3D6;  --prestataires-t: #7A5A3A;
@@ -135,6 +137,8 @@
     --animaux: #3D2C16;       --animaux-t: #F0BF7A;
     --garanties: #1E2E38;     --garanties-t: #9CC6E0;
     --habitudes: #20331A;     --habitudes-t: #A4D98F;
+    --ecole: #1B2D42;         --ecole-t: #96C3F2;
+    --sondages: #32253F;      --sondages-t: #D0ADF0;
     --papiers: #2A2540;       --papiers-t: #BFB2F0;
     --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
@@ -180,6 +184,8 @@
     --animaux: #3D2C16;       --animaux-t: #F0BF7A;
     --garanties: #1E2E38;     --garanties-t: #9CC6E0;
     --habitudes: #20331A;     --habitudes-t: #A4D98F;
+    --ecole: #1B2D42;         --ecole-t: #96C3F2;
+    --sondages: #32253F;      --sondages-t: #D0ADF0;
     --papiers: #2A2540;       --papiers-t: #BFB2F0;
     --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
@@ -407,6 +413,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.animaux { --bg: var(--animaux); --t: var(--animaux-t); }
 .tuile.garanties { --bg: var(--garanties); --t: var(--garanties-t); }
 .tuile.habitudes { --bg: var(--habitudes); --t: var(--habitudes-t); }
+.tuile.ecole { --bg: var(--ecole); --t: var(--ecole-t); }
+.tuile.sondages { --bg: var(--sondages); --t: var(--sondages-t); }
 .tuile.papiers { --bg: var(--papiers); --t: var(--papiers-t); }
 .tuile.sante { --bg: var(--sante); --t: var(--sante-t); }
 .tuile.prestataires { --bg: var(--prestataires); --t: var(--prestataires-t); }
@@ -916,6 +924,7 @@ details.membre .reglages-membre { padding: 0 0 14px 46px; }
 }
 /* Agenda : jour férié et vacances scolaires, à côté de la date. */
 .etiquette.ferie { background: var(--corail-doux); color: var(--corail-texte); }
+.etiquette.absence { background: var(--ecole); color: var(--ecole-t); }
 .etiquette.vacances { background: var(--menus); color: var(--menus-t); }
 .jour-entete h3 .etiquette { display: inline-block; }
 @media (min-width: 1000px) {
@@ -2449,3 +2458,29 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .mois-habitude button.aujourdhui { outline: 2px solid var(--corail); outline-offset: 1px; }
 .chiffres-habitude { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 14px; font-weight: 700; }
 .chiffres-habitude b { font-size: var(--t-titre); color: var(--habitudes-t); }
+
+/* ---------- Sondages ---------- */
+.sondage h2 { overflow-wrap: anywhere; }
+.reponses { display: flex; flex-direction: column; gap: 8px; }
+.reponse { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; width: 100%; min-height: 48px; padding: 10px 14px;
+  border: 2px solid var(--bordure); border-radius: 14px; background: transparent; color: var(--texte); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.reponse .texte { overflow-wrap: anywhere; }
+.reponse .votants { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.reponse .votants b { min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.reponse.mienne { border-color: var(--sondages-t); background: var(--sondages); }
+.reponse:disabled { cursor: default; }
+.reponse.tete { border-color: var(--sondages-t); }
+.reponse progress { grid-column: 1 / -1; width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--bordure); }
+.reponse progress::-webkit-progress-bar { background: var(--bordure); }
+.reponse progress::-webkit-progress-value { background: var(--sondages-t); }
+.reponse progress::-moz-progress-bar { background: var(--sondages-t); }
+.actions-sondage { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* Mois de l'agenda : quelqu'un est absent ce jour-là. */
+.case { position: relative; }
+.case .absents { position: absolute; top: 5px; right: 4px; font-size: 11px; line-height: 1; }
+@media (max-width: 480px) { .case .absents { top: 1px; right: 0; font-size: 8px; } }
+
+/* Emploi du temps : un peu d'air sous les boutons et au-dessus de l'aide. */
+#ecole > .barre-actions, #ecole > .pilules { margin-bottom: 12px; }
+#ecole > .aide { margin-top: 14px; }

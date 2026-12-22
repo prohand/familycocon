@@ -311,7 +311,8 @@ func (q *Queries) JointsObjet(ctx context.Context, arg JointsObjetParams) ([]Pie
 const jointsOrphelins = `-- name: JointsOrphelins :many
 SELECT j.id, j.famille_id, j.module, j.objet_id, j.nom, j.type, j.taille, j.fichier, j.cree_par, j.cree_le FROM pieces_jointes j
 WHERE (j.module = 'notes' AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = j.objet_id AND n.famille_id = j.famille_id))
-   OR (j.module = 'taches' AND NOT EXISTS (SELECT 1 FROM taches t WHERE t.id = j.objet_id AND t.famille_id = j.famille_id AND t.active = 1))
+   OR (j.module = 'taches' AND NOT EXISTS (SELECT 1 FROM taches t WHERE t.id = j.objet_id AND t.famille_id = j.famille_id AND t.active = 1)
+       AND NOT EXISTS (SELECT 1 FROM corbeille k WHERE k.genre = 'taches' AND k.objet_id = j.objet_id AND k.famille_id = j.famille_id))
    OR (j.module = 'projets' AND NOT EXISTS (SELECT 1 FROM projets p WHERE p.id = j.objet_id AND p.famille_id = j.famille_id))
    OR (j.module = 'carnet' AND NOT EXISTS (SELECT 1 FROM carnet c WHERE c.id = j.objet_id AND c.famille_id = j.famille_id))
    OR (j.module = 'vehicules' AND NOT EXISTS (SELECT 1 FROM vehicules v WHERE v.id = j.objet_id AND v.famille_id = j.famille_id))
@@ -323,7 +324,8 @@ LIMIT 500
 `
 
 // Pieces dont l'objet n'existe plus (note ou projet supprime, tache retiree,
-// ligne du carnet supprimee avec son vehicule...).
+// ligne du carnet supprimee avec son vehicule...). Une tache a la corbeille
+// garde les siennes : elle peut etre remise.
 func (q *Queries) JointsOrphelins(ctx context.Context) ([]PiecesJointe, error) {
 	rows, err := q.db.QueryContext(ctx, jointsOrphelins)
 	if err != nil {
