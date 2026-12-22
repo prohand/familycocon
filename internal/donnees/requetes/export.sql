@@ -114,3 +114,17 @@ SELECT * FROM urgence WHERE famille_id = ?;
 
 -- name: ExportUrgenceSante :many
 SELECT * FROM urgence_sante WHERE famille_id = ?;
+
+-- Sous-taches : sans celles des taches privees des autres membres.
+-- name: ExportTachesEtapes :many
+SELECT taches_etapes.* FROM taches_etapes JOIN taches ON taches.id = taches_etapes.tache_id
+WHERE taches.famille_id = sqlc.arg(famille_id) AND (taches.privee = 0 OR taches.cree_par = sqlc.arg(membre));
+
+-- Habitudes : celles du membre et celles des enfants (comme a l'ecran).
+-- name: ExportHabitudes :many
+SELECT h.* FROM habitudes h JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id) OR m.role = 'enfant');
+
+-- name: ExportHabitudesJours :many
+SELECT j.* FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id) OR m.role = 'enfant');

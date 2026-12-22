@@ -12,7 +12,6 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
-	"familycocon/internal/repetition"
 )
 
 // Tour de rôle et « ⏭️ Passer au suivant ».
@@ -79,14 +78,16 @@ func (m *Module) passer(w http.ResponseWriter, r *http.Request, c *appli.Context
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette tâche n'est pas à tour de rôle.")
 		return
 	}
-	maintenant := c.Maintenant()
-	regle := repetition.Lire(t.Repetition)
-	cle, aFaire := regle.Occurrence(maintenant)
-	if !aFaire || (regle.Type == repetition.Unique && t.DateRappel > repetition.CleJour(maintenant)) {
+	p, err := m.passageDe(ctx, c, t)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if !p.AFaire || p.AVenir {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette tâche n'est pas prévue aujourd'hui.")
 		return
 	}
-	if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: cle}); err == nil {
+	if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette tâche est déjà faite.")
 		return
 	}
@@ -95,7 +96,7 @@ func (m *Module) passer(w http.ResponseWriter, r *http.Request, c *appli.Context
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	numero := regle.Numero(maintenant)
+	numero := p.Numero
 	dec := decalages{t.ID: passes}.avant(t.ID, numero)
 	actuel := tour[rang(numero, dec, len(tour))]
 	suivant := tour[rang(numero, dec+1, len(tour))]

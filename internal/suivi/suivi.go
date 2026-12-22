@@ -563,8 +563,7 @@ func (s *Suivi) corrigerKm(ctx context.Context, c *appli.Contexte, o Objet, obje
 // AjouterMois : n mois plus tard, le même jour, ou le dernier jour du mois
 // s'il n'existe pas (31 janvier + 1 mois = 28 février, pas 3 mars).
 func AjouterMois(t time.Time, n int) time.Time {
-	premier := time.Date(t.Year(), t.Month()+time.Month(n), 1, 0, 0, 0, 0, t.Location())
-	return premier.AddDate(0, 0, min(t.Day(), premier.AddDate(0, 1, -1).Day())-1)
+	return repetition.AjouterMois(t, n)
 }
 
 // errDejaFaite : l'échéance a déjà été notée (double envoi).

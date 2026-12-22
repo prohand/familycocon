@@ -1,0 +1,34 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/taches">‹ Tâches</a>
+  <h1>⏱️ Minuteur</h1>
+  {{with .Tache}}<p>{{.Emoji}} {{.Titre}}</p>{{end}}
+</section>
+{{/* Tout se passe dans le navigateur (app.js, data-minuteur). L'heure de fin
+     est gardée par l'appareil : changer de page n'arrête pas le minuteur. */}}
+<section class="carte minuteur" data-minuteur data-ecran-allume data-titre="{{with .Tache}}{{.Titre}}{{end}}">
+  <p class="minuteur-temps" data-temps role="timer" aria-live="off">15:00</p>
+  <progress class="progres" data-progres max="100" value="0" aria-label="Temps passé"></progress>
+  <p class="minuteur-fin" data-fin hidden role="alert">🎉 C'est fini !</p>
+  <div class="pilules-choix minuteur-durees" data-durees>
+    {{- range .Durees}}
+    <label><input type="radio" name="duree" value="{{.}}"{{if eq . 15}} checked{{end}}><span>{{.}} min</span></label>
+    {{- end}}
+    <label class="minuteur-libre"><span>Autre</span><input type="number" min="1" max="180" inputmode="numeric" data-libre aria-label="Autre durée, en minutes"></label>
+  </div>
+  <div class="boutons">
+    <button type="button" class="bouton" data-action="marche">▶️ Démarrer</button>
+    <button type="button" class="bouton secondaire" data-action="zero" hidden>↺ Arrêter</button>
+  </div>
+  {{with .Tache}}
+  <form method="post" action="/taches/{{.ID}}/faire" data-fait hidden>
+    {{template "jeton" $c.CSRF}}
+    <button class="bouton">✅ C'est fait</button>
+  </form>
+  {{end}}
+  <p class="aide">Gardez cette page ouverte : l'écran reste allumé, et ça sonne à la fin. Téléphone verrouillé ou appli fermée, le minuteur ne peut pas sonner.</p>
+</section>
+{{end}}
+{{end}}

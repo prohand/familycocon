@@ -39,16 +39,15 @@
       <a class="bouton petit secondaire" href="/taches/categories">{{if .Categories}}Gérer{{else}}＋ Créer{{end}}</a>
     </div>
   </div>
-  {{template "choix-repetition" .Regle}}
-  {{/* Rappel : une heure ; la date seulement pour « Une fois » (CSS :has). */}}
+  <label class="case-a-cocher"><input type="checkbox" name="important" value="1"{{if eq .Tache.Important 1}} checked{{end}}> ❗ Importante (en tête de la liste)</label>
+  {{template "quand-tache" .}}
   <fieldset class="rappel-tache">
     <legend>⏰ Rappel <small>(facultatif : une notification si elle n'est pas faite)</small></legend>
-    <div class="rangee">
-      <label class="champ"><span>À</span><input type="time" name="rappel" value="{{.Tache.Rappel}}"></label>
-      <label class="champ date-rappel"><span>Le <small>(vide : chaque jour)</small></span><input type="date" name="date_rappel" value="{{.Tache.DateRappel}}"></label>
-    </div>
-    <p class="aide">Envoyé à celui qui doit la faire (à tour de rôle : celui dont c'est le tour). Chaque semaine ou chaque mois : le premier jour.</p>
+    <label class="champ"><span>À</span><input type="time" name="rappel" value="{{.Tache.Rappel}}"></label>
+    <p class="aide">Envoyé à celui qui doit la faire (à tour de rôle : celui dont c'est le tour). Une fois, sans date : chaque jour. Chaque semaine ou chaque mois : le premier jour.</p>
   </fieldset>
+  <label class="champ"><span>☑️ Sous-tâches <small class="aide">(facultatif, une par ligne)</small></span>
+    <textarea name="etapes" rows="{{if .Etapes}}5{{else}}2{{end}}" maxlength="4000" placeholder="Maillots de bain&#10;Brosses à dents">{{.Etapes}}</textarea></label>
   {{if or .PeutPriver .PeutCacher}}{{template "choix-visibilite" dict "Privee" .Tache.Privee "Parents" .Tache.Parents "PeutPriver" .PeutPriver "PeutCacher" .PeutCacher "CacheeParCategorie" .CacheeParCategorie "AideParents" "les enfants ne la voient pas, sauf celui qui doit la faire" "AidePrivee" "vous seul la voyez, et c'est vous qui la faites"}}{{end}}
   {{if .Nouvelle}}{{template "joints-creation"}}{{end}}
   <div class="boutons"><button class="bouton">{{if .Nouvelle}}Ajouter la tâche{{else}}Enregistrer{{end}}</button></div>
@@ -67,3 +66,50 @@
 {{end}}
 {{end}}
 {{end}}
+
+{{/* « Quand ? » d'une tâche : les répétitions communes (voir
+     choix-repetition), plus celles qui ont des jours précis. Les champs de
+     chacune ne sont montrés que si elle est choisie (CSS :has). */}}
+{{define "quand-tache"}}
+{{$r := .Regle}}
+<fieldset class="repetition">
+  <legend>Quand ?</legend>
+  <div class="pilules-choix">
+    <label><input type="radio" name="repetition" value="unique"{{if eq $r.Type ""}} checked{{end}}><span>Une fois</span></label>
+    <label><input type="radio" name="repetition" value="jour"{{if eq $r.Type "jour"}} checked{{end}}><span>Chaque jour</span></label>
+    <label><input type="radio" name="repetition" value="jours"{{if eq $r.Type "jours"}} checked{{end}}><span>Certains jours</span></label>
+    <label><input type="radio" name="repetition" value="semaine"{{if eq $r.Type "semaine"}} checked{{end}}><span>Chaque semaine</span></label>
+    <label><input type="radio" name="repetition" value="2semaines"{{if eq $r.Type "2semaines"}} checked{{end}}><span>Toutes les 2 semaines</span></label>
+    <label><input type="radio" name="repetition" value="mois"{{if eq $r.Type "mois"}} checked{{end}}><span>Chaque mois</span></label>
+    <label><input type="radio" name="repetition" value="lemois"{{if eq $r.Type "lemois"}} checked{{end}}><span>Le … du mois</span></label>
+    <label><input type="radio" name="repetition" value="tous"{{if eq $r.Type "tous"}} checked{{end}}><span>Tous les …</span></label>
+    <label><input type="radio" name="repetition" value="apres"{{if eq $r.Type "apres"}} checked{{end}}><span>… après la dernière fois</span></label>
+  </div>
+  <div class="jours-semaine">
+    {{- range $i, $nom := joursSemaine}}{{if $i}}
+    <label><input type="checkbox" name="jour{{$i}}" value="1"{{if index $r.Jours $i}} checked{{end}}><span>{{$nom}}</span></label>
+    {{- end}}{{end}}
+  </div>
+  <label class="champ quand quand-unique"><span>📅 Pour le <small class="aide">(facultatif)</small></span><input type="date" name="date_rappel" value="{{.Tache.DateRappel}}"></label>
+  <div class="quand quand-lemois ligne-quand">
+    <span>Le</span><input type="number" name="jour_mois" min="1" max="31" inputmode="numeric" value="{{if eq $r.Type "lemois"}}{{$r.N}}{{else}}1{{end}}" aria-label="Jour du mois"><span>de chaque mois</span>
+    <p class="aide">31 : le dernier jour du mois.</p>
+  </div>
+  <div class="quand quand-tous ligne-quand">
+    <span>Tous les</span><input type="number" name="tous_n" min="1" max="365" inputmode="numeric" value="{{if eq $r.Type "tous"}}{{$r.N}}{{else}}10{{end}}" aria-label="Nombre">
+    {{template "unite-quand" dict "Nom" "tous_unite" "Unite" (or $r.Unite "j")}}
+  </div>
+  <div class="quand quand-apres ligne-quand">
+    <input type="number" name="apres_n" min="1" max="365" inputmode="numeric" value="{{if eq $r.Type "apres"}}{{$r.N}}{{else}}3{{end}}" aria-label="Nombre">
+    {{template "unite-quand" dict "Nom" "apres_unite" "Unite" (or $r.Unite "m")}}<span>après la dernière fois</span>
+    <p class="aide">Pour ce qui dépend de la dernière fois : filtre de la hotte, détartrage…</p>
+  </div>
+  <label class="champ quand quand-debut"><span>📅 Première fois le <small class="aide">(vide : aujourd'hui)</small></span><input type="date" name="a_partir" value="{{.APartir}}"></label>
+</fieldset>
+{{end}}
+
+{{define "unite-quand"}}<select name="{{.Nom}}" aria-label="Unité">
+      <option value="j"{{if eq .Unite "j"}} selected{{end}}>jours</option>
+      <option value="s"{{if eq .Unite "s"}} selected{{end}}>semaines</option>
+      <option value="m"{{if eq .Unite "m"}} selected{{end}}>mois</option>
+    </select>{{end}}

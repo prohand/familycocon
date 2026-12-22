@@ -2641,3 +2641,128 @@ window.addEventListener("afterprint", function () {
     else if (d.requestFullscreen) d.requestFullscreen().catch(function () {});
   });
 })();
+
+// Blocs repliés qui restent ouverts quand leur page se recharge toute seule
+// (sous-tâches qu'on coche une à une) : data-garder-ouvert="nom unique".
+(function () {
+  "use strict";
+  var ouverts = [];
+  document.addEventListener("htmx:beforeSwap", function () {
+    ouverts = Array.from(document.querySelectorAll("details[data-garder-ouvert][open]"))
+      .map(function (d) { return d.getAttribute("data-garder-ouvert"); });
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    if (!ouverts.length) return;
+    document.querySelectorAll("details[data-garder-ouvert]").forEach(function (d) {
+      if (ouverts.indexOf(d.getAttribute("data-garder-ouvert")) >= 0) d.open = true;
+    });
+  });
+})();
+
+// Minuteur (/taches/minuteur, data-minuteur) : tout se passe ici, le serveur
+// n'en sait rien. L'heure de fin est gardée par l'appareil (localStorage) :
+// on peut changer de page dans l'appli, il sonne quand même.
+//   état : { duree, reste } en pause ; { duree, fin } en marche (en ms).
+(function () {
+  "use strict";
+  var CLE = "fc-minuteur", son = null, titrePage = null;
+  function lire() {
+    try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch (_) { return null; }
+  }
+  function ecrire(e) {
+    try { if (e) localStorage.setItem(CLE, JSON.stringify(e)); else localStorage.removeItem(CLE); } catch (_) {}
+  }
+  function bloc() { return document.querySelector("[data-minuteur]"); }
+  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  function texte(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600);
+    return (h ? h + ":" + deux(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + deux(s % 60);
+  }
+  function choisie(b) {
+    var libre = parseInt(b.querySelector("[data-libre]").value, 10);
+    var r = b.querySelector("input[name=duree]:checked");
+    var mn = libre >= 1 ? Math.min(libre, 180) : parseInt(r ? r.value : "15", 10);
+    return mn * 60000;
+  }
+  // Le navigateur n'autorise le son qu'après un toucher : préparé à
+  // « Démarrer », joué à la fin.
+  function preparerSon() {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    try { son = son || new A(); if (son.state === "suspended") son.resume(); } catch (_) {}
+  }
+  function sonner() {
+    if (navigator.vibrate) { try { navigator.vibrate([300, 150, 300, 150, 600]); } catch (_) {} }
+    if (!son) return;
+    for (var i = 0; i < 6; i++) {
+      var o = son.createOscillator(), g = son.createGain(), t = son.currentTime + i * 0.45;
+      o.frequency.value = i % 2 ? 660 : 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      o.connect(g); g.connect(son.destination);
+      o.start(t); o.stop(t + 0.4);
+    }
+  }
+  function dessiner() {
+    var b = bloc(), e = lire();
+    if (!b) {
+      titrePage = null;
+      return;
+    }
+    if (titrePage === null) titrePage = document.title;
+    var reste = !e ? choisie(b) : e.fin ? e.fin - Date.now() : e.reste;
+    b.querySelector("[data-temps]").textContent = texte(reste);
+    b.querySelector("[data-progres]").value = e ? Math.min(100, 100 * (e.duree - reste) / e.duree) : 0;
+    b.querySelector("[data-durees]").hidden = !!e;
+    b.querySelector("[data-action=zero]").hidden = !e;
+    b.querySelector("[data-action=marche]").textContent = !e ? "▶️ Démarrer" : e.fin ? "⏸️ Pause" : "▶️ Reprendre";
+    document.title = e && e.fin ? texte(reste) + " · " + titrePage : titrePage;
+  }
+  function battre() {
+    var e = lire();
+    if (e && e.fin && Date.now() >= e.fin) {
+      ecrire(null);
+      var b = bloc();
+      // Fini depuis longtemps (appli fermée entre-temps) : dit, sans sonner.
+      if (Date.now() - e.fin < 60000) sonner();
+      window.fcToast("⏱️ C'est fini !" + (e.titre ? " " + e.titre : ""));
+      if (b) {
+        b.querySelector("[data-fin]").hidden = false;
+        var f = b.querySelector("[data-fait]");
+        if (f) f.hidden = false;
+      }
+      dessiner();
+    } else if (e && e.fin && bloc()) {
+      dessiner();
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("[data-minuteur] [data-action]");
+    if (!a) return;
+    var b = bloc(), e = lire();
+    if (a.getAttribute("data-action") === "zero") {
+      ecrire(null);
+    } else if (!e) {
+      preparerSon();
+      b.querySelector("[data-fin]").hidden = true;
+      var d = choisie(b);
+      ecrire({ duree: d, fin: Date.now() + d, titre: b.getAttribute("data-titre") });
+    } else if (e.fin) {
+      ecrire({ duree: e.duree, reste: Math.max(0, e.fin - Date.now()), titre: e.titre });
+    } else {
+      preparerSon();
+      ecrire({ duree: e.duree, fin: Date.now() + e.reste, titre: e.titre });
+    }
+    dessiner();
+  });
+  document.addEventListener("input", function (ev) {
+    var x = ev.target;
+    if (!x.closest || !x.closest("[data-minuteur]")) return;
+    if (x.name === "duree") bloc().querySelector("[data-libre]").value = "";
+    dessiner();
+  });
+  document.addEventListener("DOMContentLoaded", dessiner);
+  document.addEventListener("htmx:afterSettle", dessiner);
+  setInterval(battre, 500);
+})();

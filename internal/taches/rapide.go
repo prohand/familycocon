@@ -24,8 +24,9 @@ import (
 // seulement rappelé dans le résumé : le bloc reste fermé.
 //
 // Ajout rapide « Ajouter une tâche… » (comme celui des courses) : une tâche
-// « une fois », pour le membre filtré (sinon tout le monde), dans la
-// catégorie filtrée. Le formulaire complet reste à « ＋ Tâche ».
+// pour le membre filtré (sinon tout le monde), dans la catégorie filtrée. Le
+// jour, l'heure, la répétition et la personne écrits dans le texte sont
+// compris (voir comprendre.go). Le formulaire complet reste à « ＋ Tâche ».
 
 // nomsVoir : les choix du filtre « Voir », pour le résumé.
 var nomsVoir = map[string]string{
@@ -66,10 +67,25 @@ func filtreDansAdresse(q url.Values) bool {
 	return (q.Get("pour") != "" && q.Get("pour") != "0") || q.Get("cat") != "" || q.Get("voir") != ""
 }
 
+// rapideMax : caractères du texte de l'ajout rapide (le titre, 80 au plus,
+// et ce qui est compris à côté).
+const rapideMax = 140
+
 // ajoutRapide : « Ajouter une tâche… » en haut de la liste.
 func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
-	titre := strings.TrimSpace(r.PostFormValue("titre"))
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	texte := strings.TrimSpace(r.PostFormValue("titre"))
+	if utf8.RuneCountInString(texte) > rapideMax {
+		m.a.Echec(w, r, http.StatusBadRequest, "Texte trop long.")
+		return
+	}
+	x := comprendre(texte, c.Maintenant(), membres)
+	titre := x.Titre
 	if n := utf8.RuneCountInString(titre); n < 1 || n > 80 {
 		m.a.Echec(w, r, http.StatusBadRequest, "Le titre doit faire entre 1 et 80 caractères.")
 		return
@@ -91,6 +107,10 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 			notifier = []int64{pour}
 		}
 	}
+	// La personne écrite dans le texte passe avant le filtre.
+	if x.Membre != nil {
+		assigne, notifier = sql.NullInt64{Int64: x.Membre.ID, Valid: true}, []int64{x.Membre.ID}
+	}
 	// Dans la catégorie filtrée, si ce membre peut s'en servir.
 	var categorie sql.NullInt64
 	if cat > 0 {
@@ -102,9 +122,14 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 	// elle disparaissait aussitôt de la liste affichée).
 	var privee int64
 	if voir == voirPrivees {
-		privee, assigne, notifier = 1, moi(c), nil
+		privee, assigne, notifier, x.Membre = 1, moi(c), nil, nil
+	}
+	var important int64
+	if x.Important {
+		important = 1
 	}
 	t, err := m.a.Q.CreerTache(ctx, donnees.CreerTacheParams{
+		Repetition: x.Regle.String(), Rappel: x.Heure, DateRappel: x.Date, Important: important,
 		FamilleID: c.Famille.ID, Titre: titre, Emoji: DevinerEmoji(titre), AssigneA: assigne, CategorieID: categorie,
 		Privee: privee, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 	})
@@ -113,12 +138,16 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 		return
 	}
 	m.annoncer(ctx, c, t, fmt.Sprintf("%s a ajouté la tâche « %s » %s", c.Membre.Nom, t.Titre, t.Emoji), notifier)
+	bilan := "Tâche ajoutée ✓"
+	if s := x.Resume(c.Maintenant()); s != "" {
+		bilan = "Tâche ajoutée ✓ " + s
+	}
 	if !appli.EstFragment(r) {
-		m.a.Flash(w, "Tâche ajoutée ✓")
+		m.a.Flash(w, bilan)
 		v := &vueTaches{}
 		http.Redirect(w, r, v.Adresse(pour, paramCategorie(cat), voir), http.StatusSeeOther)
 		return
 	}
-	appli.Notifier(w, "Tâche ajoutée ✓", false)
+	appli.Notifier(w, bilan, false)
 	m.renvoyer(w, r, c, pour, cat, voir)
 }

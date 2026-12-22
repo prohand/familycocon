@@ -1,0 +1,61 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$l := .Ligne}}
+<section class="titre-page">
+  <a class="retour" href="/habitudes">‹ Habitudes</a>
+  <h1>{{if .Nouvelle}}🌱 Nouvelle habitude{{else}}{{$l.Emoji}} {{$l.Nom}}{{end}}</h1>
+</section>
+{{if not .Nouvelle}}{{template "mois-habitude" dict "Donnees" $l}}{{end}}
+<form class="carte bloc" method="post" action="{{if .Nouvelle}}/habitudes{{else}}/habitudes/{{$l.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Quoi ?</span>
+    <input name="nom" value="{{$l.Nom}}" placeholder="Ex. : Boire de l'eau" maxlength="60" required{{if .Nouvelle}} autofocus{{end}}></label>
+  <div class="ligne-emoji" data-lieu-emojis><span class="aide">Image</span>{{template "champ-emoji" dict "Emoji" $l.Emoji}}<span class="aide">touchez pour changer</span></div>
+  {{template "grille-emojis" dict "Emojis" .Emojis}}
+  {{if gt (len .Pour) 1}}
+  <label class="champ"><span>Pour qui ?</span>
+    <select name="membre">{{range .Pour}}<option value="{{.ID}}"{{if eq .ID $c.Membre.ID}} selected{{end}}>{{if eq .ID $c.Membre.ID}}Moi{{else}}{{.Nom}}{{end}}</option>{{end}}</select></label>
+  {{end}}
+  <fieldset class="repetition">
+    <legend>Quand ?</legend>
+    <div class="pilules-choix">
+      <label><input type="radio" name="repetition" value="jour"{{if ne $l.Regle.Type "jours"}} checked{{end}}><span>Chaque jour</span></label>
+      <label><input type="radio" name="repetition" value="jours"{{if eq $l.Regle.Type "jours"}} checked{{end}}><span>Certains jours</span></label>
+    </div>
+    <div class="jours-semaine">
+      {{- range $i, $nom := joursSemaine}}{{if $i}}
+      <label><input type="checkbox" name="jour{{$i}}" value="1"{{if index $l.Regle.Jours $i}} checked{{end}}><span>{{$nom}}</span></label>
+      {{- end}}{{end}}
+    </div>
+  </fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Fois par jour</span><input type="number" name="cible" min="1" max="{{.CibleMax}}" inputmode="numeric" value="{{$l.Cible}}" required></label>
+    <label class="champ"><span>⏰ Rappel <small class="aide">(facultatif)</small></span><input type="time" name="rappel" value="{{$l.Rappel}}"></label>
+  </div>
+  <div class="boutons"><button class="bouton">{{if .Nouvelle}}Ajouter{{else}}Enregistrer{{end}}</button></div>
+</form>
+{{if not .Nouvelle}}
+<form class="bloc" method="post" action="/habitudes/{{$l.ID}}/supprimer" hx-confirm="Supprimer cette habitude et tous ses jours ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer l'habitude</button>
+</form>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "mois-habitude"}}
+{{with .Donnees}}
+<section class="carte bloc" id="mois-habitude">
+  <p class="chiffres-habitude"><span>🔥 <b>{{.Serie}}</b> {{if gt .Serie 1}}jours{{else}}jour{{end}} de suite</span>{{if ge .Taux 0}}<span><b>{{.Taux}} %</b> sur 30 jours</span>{{end}}</p>
+  <div class="mois-habitude">
+    {{- range $i, $nom := joursSemaine}}{{if $i}}<b>{{$nom}}</b>{{end}}{{end}}
+    {{- $id := .ID}}
+    {{- range .Mois}}
+    <button type="button" class="{{.Etat}}{{if .Aujourdhui}} aujourdhui{{end}}"{{if .AVenir}} disabled{{else}} hx-post="/habitudes/{{$id}}/jour" hx-vals='{"jour": "{{.Cle}}", "fait": "{{if eq .Etat "fait"}}0{{else}}1{{end}}"}' hx-target="#mois-habitude" hx-swap="outerHTML"{{end}} aria-label="{{.Texte}}" title="{{.Texte}}">{{.Numero}}</button>
+    {{- end}}
+  </div>
+  <p class="aide">Un oubli ? Touchez le jour pour le corriger.</p>
+</section>
+{{end}}
+{{end}}

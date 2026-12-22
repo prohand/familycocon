@@ -43,6 +43,7 @@ var Catalogue = []ModuleDef{
 	{Cle: "budget", Nom: "Budget", Emoji: "💶", URL: "/budget", Parents: true},
 	{Cle: "abonnements", Nom: "Abonnements", Emoji: "📺", URL: "/abonnements", Parents: true},
 	{Cle: "enfants", Nom: "Espace enfants", Court: "Étoiles", Emoji: "⭐", URL: "/enfants", Notifie: true},
+	{Cle: "habitudes", Nom: "Habitudes", Emoji: "🌱", URL: "/habitudes"},
 	{Cle: "notes", Nom: "Notes", Emoji: "📝", URL: "/notes", Notifie: true},
 	{Cle: "contacts", Nom: "Contacts", Emoji: "👥", URL: "/contacts"},
 	{Cle: "anniversaires", Nom: "Anniversaires", Emoji: "🎂", URL: "/anniversaires"},

@@ -26,6 +26,10 @@ import (
 // semaine, montré aux parents, sans rien laisser sur le disque.
 func TestEssaiRestauration(t *testing.T) {
 	a, _, marie := familleTest(t)
+	paris, err := time.LoadLocation("Europe/Paris") // la page est à l'heure de la famille
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := t.Context()
 	dossier := filepath.Join(a.Config.Donnees, "sauvegardes")
 	if _, page := marie.get("/famille"); !strings.Contains(page, "Essai de restauration") || !strings.Contains(page, "pas encore") {
@@ -39,7 +43,7 @@ func TestEssaiRestauration(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dossier, "essai")); err == nil {
 		t.Error("dossier d'essai resté")
 	}
-	if _, page := marie.get("/famille"); !strings.Contains(page, "✅ "+DateLongue(time.Now())) {
+	if _, page := marie.get("/famille"); !strings.Contains(page, "✅ "+DateLongue(time.Now().In(paris))) {
 		t.Error("essai réussi pas montré")
 	}
 

@@ -319,14 +319,14 @@ func TestRappelDu(t *testing.T) {
 		{"une fois, un autre jour", "", "2026-11-25", a(1, 18, 0), false},
 	}
 	for _, x := range cas {
-		r := donnees.TachesAvecRappelRow{Repetition: x.repetition, Rappel: "18:00", DateRappel: x.date, CreeLe: lundi.AddDate(0, 0, -30).Unix()}
-		if _, du := rappelDu(r, x.quand); du != x.du {
+		r := donnees.Tache{Repetition: x.repetition, Rappel: "18:00", DateRappel: x.date, CreeLe: lundi.AddDate(0, 0, -30).Unix()}
+		if _, du := rappelDu(r, x.quand, derniere{}); du != x.du {
 			t.Errorf("%s : %v, attendu %v", x.nom, du, x.du)
 		}
 	}
 	// Tâche créée après l'heure du rappel : rien ce jour-là.
-	r := donnees.TachesAvecRappelRow{Repetition: "jour", Rappel: "18:00", CreeLe: a(0, 18, 5).Unix()}
-	if _, du := rappelDu(r, a(0, 18, 6)); du {
+	r := donnees.Tache{Repetition: "jour", Rappel: "18:00", CreeLe: a(0, 18, 5).Unix()}
+	if _, du := rappelDu(r, a(0, 18, 6), derniere{}); du {
 		t.Error("rappel pour une tâche créée après l'heure")
 	}
 }
@@ -657,12 +657,12 @@ func TestTacheFaiteHorsCompteEtRecherche(t *testing.T) {
 	}
 }
 
-// Rappel d'une tâche « une fois » : une date sans heure est refusée (avant,
-// elle était perdue sans rien dire) ; pour une tâche qui revient, la date
+// Date d'une tâche « une fois » : elle compte aussi sans heure (à faire ce
+// jour-là, sans notification) ; pour une tâche qui revient, la date
 // (champ caché) est ignorée.
 func TestLireRappelDateSansHeure(t *testing.T) {
-	if _, _, msg := lireRappel("", "2026-12-24", repetition.Regle{Type: repetition.Unique}); msg == "" {
-		t.Fatal("date sans heure acceptée")
+	if h, d, msg := lireRappel("", "2026-12-24", repetition.Regle{Type: repetition.Unique}); h != "" || d != "2026-12-24" || msg != "" {
+		t.Fatalf("date sans heure : %q %q %q", h, d, msg)
 	}
 	if h, d, msg := lireRappel("", "2026-12-24", repetition.Regle{Type: repetition.Jour}); h != "" || d != "" || msg != "" {
 		t.Fatalf("tâche qui revient : %q %q %q", h, d, msg)

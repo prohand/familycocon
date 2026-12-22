@@ -54,6 +54,15 @@ var sectionsExport = []sectionExport{
 	sm("taches_faites", (*donnees.Queries).ExportTachesFaites, func(f, m int64) donnees.ExportTachesFaitesParams {
 		return donnees.ExportTachesFaitesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
 	}),
+	sm("taches_sous_taches", (*donnees.Queries).ExportTachesEtapes, func(f, m int64) donnees.ExportTachesEtapesParams {
+		return donnees.ExportTachesEtapesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	sm("habitudes", (*donnees.Queries).ExportHabitudes, func(f, m int64) donnees.ExportHabitudesParams {
+		return donnees.ExportHabitudesParams{FamilleID: f, MembreID: m}
+	}),
+	sm("habitudes_jours", (*donnees.Queries).ExportHabitudesJours, func(f, m int64) donnees.ExportHabitudesJoursParams {
+		return donnees.ExportHabitudesJoursParams{FamilleID: f, MembreID: m}
+	}),
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
 	s("agenda_contacts", (*donnees.Queries).ExportEvenementsContacts),

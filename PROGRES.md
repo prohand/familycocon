@@ -80,6 +80,8 @@
 | Projets : épargne (objectif, versements, barre, budget) (SPEC « Épargne d'un projet ») | **fait** (tests ; captures Chromium) |
 | Courses : prix, total estimé, envoi au budget (SPEC « Prix aux courses ») | **fait** (tests ; captures Chromium) |
 | Essai de restauration de la sauvegarde, chaque semaine, copie S3 comprise (SPEC « Essai de restauration ») | **fait** (tests avec un faux service S3) |
+| Tâches : ajout rapide compris, « En retard », importante, reporter, répétitions libres, sous-tâches, minuteur (SPEC « Tâches : ajout rapide, retard… ») | **fait** (make verif, tests -race ; essai Chromium en iPhone simulé, 320 à 1280 px, parent et enfant) |
+| Habitudes : jours de suite, calendrier, rappel (SPEC « Habitudes ») | **fait** (tests ; essai Chromium) |
 
 ## Mesures
 
@@ -102,6 +104,7 @@
 | 20/12/2026 | revue des bugs du 20/12 | 23,2 Mo (amd64, `-s -w`), +0,04 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 59 Mio après 3 parcours (53 pages) ; base existante migrée de 68 à 69 sans erreur |
 | 21/12/2026 | revue des bugs et de la sécurité du 21/12 | 23,2 Mo (amd64, `-s -w`), +0,07 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 49 Mio après 100 pages de connexion, comme avant (49) ; pas de migration |
 | 21/12/2026 | visuel + 6 fonctions (vacances, essai de restauration, prix, épargne, recettes, corbeille) | 23,5 Mo (amd64, `-s -w`), +0,3 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 48 | 50 Mio après 100 pages ; base existante migrée de 69 à 74 sans erreur |
+| 22/12/2026 | tâches (8 fonctions) et habitudes | 23,8 Mo (amd64, `-s -w`), contre 23,5 (+0,23 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 50 Mio (RSS) au démarrage, base neuve, contre 49,5 pour la version d'avant mesurée au même moment | 51 Mio après 100 pages de connexion, contre 50 ; base existante migrée de 74 à 76 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -133,6 +136,8 @@ Notes :
   avec un vrai relevé.
 - Sauvegarde S3 : envoi testé avec un faux service et signature vérifiée
   sur l'exemple AWS ; à essayer avec un vrai compartiment.
+- Minuteur : essayé dans Chromium ; le son et la vibration n'ont pas été entendus
+  sur un vrai téléphone (l'iPhone ne vibre pas depuis un site).
 
 Vérifié par la CI GitHub : contrôles, tests et image Docker amd64 + arm64
 réussis à chaque étape (le build multi-arch passe sans émulation).

@@ -541,6 +541,84 @@ func (q *Queries) ExportEvenementsMembres(ctx context.Context, familleID int64) 
 	return items, nil
 }
 
+const exportHabitudes = `-- name: ExportHabitudes :many
+SELECT h.id, h.famille_id, h.membre_id, h.nom, h.emoji, h.repetition, h.cible, h.rappel, h.rappele_le, h.cree_le FROM habitudes h JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = ?1 AND (h.membre_id = ?2 OR m.role = 'enfant')
+`
+
+type ExportHabitudesParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+// Habitudes : celles du membre et celles des enfants (comme a l'ecran).
+func (q *Queries) ExportHabitudes(ctx context.Context, arg ExportHabitudesParams) ([]Habitude, error) {
+	rows, err := q.db.QueryContext(ctx, exportHabitudes, arg.FamilleID, arg.MembreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Habitude{}
+	for rows.Next() {
+		var i Habitude
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.MembreID,
+			&i.Nom,
+			&i.Emoji,
+			&i.Repetition,
+			&i.Cible,
+			&i.Rappel,
+			&i.RappeleLe,
+			&i.CreeLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportHabitudesJours = `-- name: ExportHabitudesJours :many
+SELECT j.habitude_id, j.jour, j.nombre FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = ?1 AND (h.membre_id = ?2 OR m.role = 'enfant')
+`
+
+type ExportHabitudesJoursParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+func (q *Queries) ExportHabitudesJours(ctx context.Context, arg ExportHabitudesJoursParams) ([]HabitudesJour, error) {
+	rows, err := q.db.QueryContext(ctx, exportHabitudesJours, arg.FamilleID, arg.MembreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HabitudesJour{}
+	for rows.Next() {
+		var i HabitudesJour
+		if err := rows.Scan(&i.HabitudeID, &i.Jour, &i.Nombre); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportListes = `-- name: ExportListes :many
 SELECT id, famille_id, nom, cree_le FROM listes WHERE famille_id = ?
 `
@@ -1124,7 +1202,7 @@ func (q *Queries) ExportRepas(ctx context.Context, familleID int64) ([]Repas, er
 }
 
 const exportTaches = `-- name: ExportTaches :many
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description FROM taches WHERE famille_id = ?1 AND (privee = 0 OR cree_par = ?2)
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure FROM taches WHERE famille_id = ?1 AND (privee = 0 OR cree_par = ?2)
 `
 
 type ExportTachesParams struct {
@@ -1160,6 +1238,50 @@ func (q *Queries) ExportTaches(ctx context.Context, arg ExportTachesParams) ([]T
 			&i.Parents,
 			&i.PourParents,
 			&i.Description,
+			&i.Important,
+			&i.ReporteCle,
+			&i.ReporteAu,
+			&i.ReporteHeure,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportTachesEtapes = `-- name: ExportTachesEtapes :many
+SELECT taches_etapes.id, taches_etapes.tache_id, taches_etapes.rang, taches_etapes.texte, taches_etapes.cochee FROM taches_etapes JOIN taches ON taches.id = taches_etapes.tache_id
+WHERE taches.famille_id = ?1 AND (taches.privee = 0 OR taches.cree_par = ?2)
+`
+
+type ExportTachesEtapesParams struct {
+	FamilleID int64
+	Membre    sql.NullInt64
+}
+
+// Sous-taches : sans celles des taches privees des autres membres.
+func (q *Queries) ExportTachesEtapes(ctx context.Context, arg ExportTachesEtapesParams) ([]TachesEtape, error) {
+	rows, err := q.db.QueryContext(ctx, exportTachesEtapes, arg.FamilleID, arg.Membre)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TachesEtape{}
+	for rows.Next() {
+		var i TachesEtape
+		if err := rows.Scan(
+			&i.ID,
+			&i.TacheID,
+			&i.Rang,
+			&i.Texte,
+			&i.Cochee,
 		); err != nil {
 			return nil, err
 		}

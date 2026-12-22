@@ -2072,3 +2072,44 @@ aucune dépendance ajoutée. Choix faits :
   jamais comme un événement ni dans le flux .ics de la famille.
 - **Jours fériés** : calculés (Pâques : Meeus), sans internet
   (`familles.feries`, « france » au départ).
+
+## Tâches : ajout rapide, retard, report, répétitions, sous-tâches (22/12/2026)
+- **Quelle fois est en cours ?** Tout passe par `passageDuJour`
+  (`internal/taches/echeance.go`) : liste, accueil, coche, rappels, agenda.
+- **Date** : une tâche « une fois » peut avoir un jour sans heure
+  (`date_rappel`). Jour passé et pas faite : bloc « En retard », en premier.
+- **Importante** (`important`) : en tête de la liste, après les retards. Un seul
+  niveau. Écartés : matrice, colonnes à glisser (trop lourd pour une famille).
+- **Répétitions en plus** (tâches seulement, pas les missions) :
+  `lemois:15:DATE`, `tous:10j:DATE`, `apres:3m:DATE` (« après la dernière
+  fois » : l'échéance suit le jour où elle a été faite). Le 31 devient le
+  dernier jour des mois plus courts, sans glisser ensuite.
+- **Reporter** : « Ce soir » (rappel à 19 h, proposé jusqu'à 18 h 30),
+  « Demain », « Ce week-end » ou « Lundi ». Tâche « une fois » : sa date change.
+  Tâche qui revient : seule cette fois est décalée (`reporte_cle`,
+  `reporte_au`, `reporte_heure`). Réservé à qui peut modifier la tâche.
+- **Ajout rapide** (`comprendre.go`) : jour, heure, répétition, « !! ». Prénom :
+  « @Léa » partout ; sans @, seulement à la fin après un jour ou une heure
+  (« Cadeau Léa » reste un titre). Dans le doute, le texte reste dans le titre.
+  Ce qui a été compris est redit après l'ajout.
+- **Sous-tâches** (`taches_etapes`, 30 au plus) : la coche garde la fois
+  concernée, donc tout est à refaire à la fois suivante. Cocher tout ne coche pas
+  la tâche.
+- **Minuteur** (`/taches/minuteur`) : tout dans `app.js`, rien sur le serveur.
+  Il continue si on change de page dans l'appli ; il ne peut pas sonner téléphone
+  verrouillé ou appli fermée (limite du navigateur, écrite sur la page).
+- Écartés : bouton « Fait » dans la notification et widgets du téléphone (pas
+  possibles partout, surtout sur iPhone).
+- Migration 0075.
+
+## Habitudes (22/12/2026)
+- Module `habitudes` (paquet `internal/habitudes`, migration 0076), activé pour
+  tous au départ ; peut être masqué comme les autres.
+- Chaque jour ou certains jours, 1 à 20 fois par jour, rappel facultatif (suit le
+  réglage « Rappels » des notifications ; rien si c'est déjà fait).
+- **Jours de suite** : un jour non prévu ne casse pas la série ; aujourd'hui pas
+  encore fait non plus. Un oubli se corrige sur les 5 semaines montrées.
+- **Qui voit** : chacun les siennes ; les parents aussi celles des enfants. Jamais
+  dans « Ce qui s'est passé ». Effacées quand le membre part.
+- Export JSON : ses habitudes et leurs jours, sous-tâches comprises.
+- 20 habitudes au plus par personne. Aucune dépendance ajoutée.

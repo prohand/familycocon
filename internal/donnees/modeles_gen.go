@@ -279,6 +279,25 @@ type Garantie struct {
 	CreeLe       int64
 }
 
+type Habitude struct {
+	ID         int64
+	FamilleID  int64
+	MembreID   int64
+	Nom        string
+	Emoji      string
+	Repetition string
+	Cible      int64
+	Rappel     string
+	RappeleLe  string
+	CreeLe     int64
+}
+
+type HabitudesJour struct {
+	HabitudeID int64
+	Jour       string
+	Nombre     int64
+}
+
 type Invitation struct {
 	Empreinte []byte
 	FamilleID int64
@@ -625,23 +644,27 @@ type Session struct {
 }
 
 type Tache struct {
-	ID          int64
-	FamilleID   int64
-	Titre       string
-	Emoji       string
-	AssigneA    sql.NullInt64
-	Repetition  string
-	Active      int64
-	CreePar     sql.NullInt64
-	CreeLe      int64
-	Tour        string
-	CategorieID sql.NullInt64
-	Rappel      string
-	DateRappel  string
-	Privee      int64
-	Parents     int64
-	PourParents int64
-	Description string
+	ID           int64
+	FamilleID    int64
+	Titre        string
+	Emoji        string
+	AssigneA     sql.NullInt64
+	Repetition   string
+	Active       int64
+	CreePar      sql.NullInt64
+	CreeLe       int64
+	Tour         string
+	CategorieID  sql.NullInt64
+	Rappel       string
+	DateRappel   string
+	Privee       int64
+	Parents      int64
+	PourParents  int64
+	Description  string
+	Important    int64
+	ReporteCle   string
+	ReporteAu    string
+	ReporteHeure string
 }
 
 type TacheFaite struct {
@@ -650,6 +673,14 @@ type TacheFaite struct {
 	Occurrence string
 	FaitPar    sql.NullInt64
 	FaitLe     int64
+}
+
+type TachesEtape struct {
+	ID      int64
+	TacheID int64
+	Rang    int64
+	Texte   string
+	Cochee  string
 }
 
 type TachesRappel struct {

@@ -52,7 +52,13 @@ sur le téléphone de chacun.
   vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
   agendas externes (.ics de l'école, du club), en lecture seule.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
-  toutes les 2 semaines, chaque mois), qui a fait quoi ; cochées depuis l'accueil.
+  toutes les 2 semaines, chaque mois, le 15 du mois, tous les 10 jours, 3 mois après la dernière fois), qui a fait quoi ;
+  cochées depuis l'accueil ;
+  - « Poubelles demain 18h Léa » est compris tout seul (jour, heure, personne, répétition, « !! » : importante) ;
+  - « En retard » en premier, puis les importantes ; « Reporter » : ce soir, demain, ce week-end ;
+  - sous-tâches à cocher ; minuteur dans le navigateur.
+- **Habitudes** (eau, lecture, sport) : un toucher par jour, jours de suite, calendrier des 5 dernières semaines, rappel ;
+  chacun ne voit que les siennes (les parents voient aussi celles des enfants).
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
   envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière ».
 - **Recettes** : photo, étapes, temps, quantités adaptées au nombre de personnes ; reprise d'une recette

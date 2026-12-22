@@ -4,6 +4,7 @@
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <div class="titre-ligne">
     <h1>{{emoji "✅"}} Tâches</h1>
+    <a class="bouton secondaire petit vers-minuteur" href="/taches/minuteur" aria-label="Minuteur" title="Minuteur">⏱️</a>
     <a class="bouton" href="/taches/nouvelle{{if gt .Categorie 0}}?cat={{.Categorie}}{{end}}">＋ Tâche</a>
   </div>
   <p>Qui fait quoi à la maison</p>
@@ -46,9 +47,16 @@
       hx-post="/taches/rapide" hx-target="#taches" hx-swap="outerHTML" data-vider>
   {{template "jeton" $.C.CSRF}}
   <input type="hidden" name="pour" value="{{.Pour}}"><input type="hidden" name="cat" value="{{.Cat}}"><input type="hidden" name="voir" value="{{.Voir}}">
-  <input name="titre" placeholder="Ajouter une tâche{{with .NomPour}} pour {{.}}{{end}}…" aria-label="Tâche à ajouter (une fois)" maxlength="80" autocomplete="off" required>
+  <input name="titre" placeholder="Ajouter une tâche{{with .NomPour}} pour {{.}}{{end}}…" aria-label="Tâche à ajouter (une fois)" maxlength="140" autocomplete="off" required>
   <button class="bouton">Ajouter</button>
 </form>
+<details class="astuce-taches"><summary>💡 Écrivez aussi le jour et l'heure</summary>
+  <ul>
+    <li>« Poubelles <b>demain 18h Léa</b> » : le jour, l'heure du rappel, et pour qui (à la fin, ou « @Léa »)</li>
+    <li>« Piscine <b>tous les mercredis</b> », « Loyer <b>le 5 du mois</b> », « Filtre <b>tous les 10 jours</b> »</li>
+    <li>« Dentiste <b>le 24 janvier</b> », « Impôts <b>dans 3 semaines !!</b> » (« !! » : importante)</li>
+  </ul>
+</details>
 {{template "taches" $}}
 {{end}}
 {{end}}
@@ -57,6 +65,15 @@
 {{$c := .C}}
 {{with .Donnees}}
 <div id="taches" hx-get="/taches/contenu?pour={{.Pour}}{{with .Cat}}&amp;cat={{.}}{{end}}{{with .Voir}}&amp;voir={{.}}{{end}}" hx-trigger="maj-taches from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
+  {{if .Retard}}
+  <section class="bloc">
+    <div class="section-titre"><h2 class="titre-retard">En retard</h2><span class="aide">{{pluriel (len .Retard) "tâche" "tâches"}}</span></div>
+    <div class="carte liste-taches en-retard">
+      {{- range .Retard}}{{template "ligne-tache" dict "L" . "Pour" $.Donnees.Pour "Cat" $.Donnees.Cat "Voir" $.Donnees.Voir}}{{end}}
+    </div>
+  </section>
+  {{end}}
+
   <section class="bloc">
     <div class="section-titre"><h2>Aujourd'hui</h2><span class="aide">{{pluriel (len .AFaire) "à faire" "à faire"}}</span></div>
     <div class="carte liste-taches">
@@ -118,11 +135,28 @@
   <span class="coche attente" role="img" aria-label="Pas aujourd'hui" title="Pas aujourd'hui"></span>
   {{- end}}
   <span class="p-emoji">{{$l.Emoji}}</span>
-  <span class="quoi">{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{$l.Titre}}
+  <span class="quoi">{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{$l.Titre}}
     <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · {{.}}{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
     {{- if $l.Description}}<details class="description-tache"><summary>{{or $l.Resume "Description"}}</summary><div class="contenu-note">{{riche $l.Description}}</div></details>{{end}}
+    {{- if $l.Etapes}}
+    <details class="etapes-tache" data-garder-ouvert="etapes-{{$l.ID}}"><summary>☑️ {{$l.NbCochees}}/{{len $l.Etapes}}</summary>
+      {{- range $l.Etapes}}
+      <button type="button" class="etape-tache{{if .Cochee}} cochee{{end}}"{{if and $l.AFaire (not $l.Faite)}} hx-post="/taches/{{$l.ID}}/etapes/{{.ID}}" hx-vals='{"cochee": "{{if .Cochee}}0{{else}}1{{end}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML"{{else}} disabled{{end}} role="checkbox" aria-checked="{{.Cochee}}"><i aria-hidden="true"></i><span>{{.Texte}}</span></button>
+      {{- end}}
+    </details>
+    {{- end}}
     {{- with $l.Joints}}<span class="joints-tache">{{range .}}<a href="{{.Adresse "/taches"}}"{{if not .Visible}} download{{end}}>📎 {{.Nom}}</a>{{end}}</span>{{end}}
-    {{- if $l.PeutPasser}}<button class="passer-tour" hx-post="/taches/{{$l.ID}}/passer" hx-vals='{"de": "{{$l.Assigne.ID}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" hx-confirm="Passer le tour à {{$l.Suivant.Nom}} pour cette fois ?" aria-label="Passer le tour à {{$l.Suivant.Nom}}">⏭️ <span class="passer-mot">Passer à </span>{{$l.Suivant.Nom}}</button>{{end}}</span>
+    {{- if $l.PeutPasser}}<button class="passer-tour" hx-post="/taches/{{$l.ID}}/passer" hx-vals='{"de": "{{$l.Assigne.ID}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" hx-confirm="Passer le tour à {{$l.Suivant.Nom}} pour cette fois ?" aria-label="Passer le tour à {{$l.Suivant.Nom}}">⏭️ <span class="passer-mot">Passer à </span>{{$l.Suivant.Nom}}</button>{{end}}
+    {{- if $l.Reports}}
+    <details class="reporter-tache"><summary>{{if $l.AVenir}}⏪ Avancer{{else}}⏩ Reporter{{end}}</summary>
+      <span class="choix-report">
+      {{- range $l.Reports}}
+      <button type="button" class="passer-tour" hx-post="/taches/{{$l.ID}}/reporter" hx-vals='{"quand": "{{.Cle}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML">{{.Texte}}</button>
+      {{- end}}
+      {{- if not $l.AVenir}}<a class="passer-tour" href="/taches/minuteur?tache={{$l.ID}}">⏱️ Minuteur</a>{{end}}
+      </span>
+    </details>
+    {{- end}}</span>
   {{if and (not $l.Assigne) (eq $l.PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" $l.Assigne}}{{end}}
   {{if $l.Modifiable}}<a class="crayon" href="/taches/{{$l.ID}}/modifier" aria-label="Modifier {{$l.Titre}}">✏️</a>{{end}}
 </div>
@@ -138,7 +172,7 @@
   <div class="ligne tache">
     <button class="coche" hx-post="/taches/{{.ID}}/faire" hx-vals='{"depuis": "accueil"}' hx-target="closest .ligne" hx-swap="outerHTML" aria-label="J'ai fait {{.Titre}}"></button>
     <span>{{.Emoji}}</span>
-    <span class="quoi">{{.Titre}}<small>{{.Regle.Texte}}</small></span>
+    <span class="quoi">{{if eq .Important 1}}❗{{end}}{{.Titre}}<small>{{if .Retard}}<b class="titre-retard">En retard</b> · {{end}}{{.Regle.Texte}}{{if .Etapes}} · ☑️ {{.NbCochees}}/{{len .Etapes}}{{end}}</small></span>
     {{if and (not .Assigne) (eq .PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" .Assigne}}{{end}}
   </div>
   {{- end}}
@@ -163,7 +197,7 @@
 <section class="tableau-bloc">
   <h2>✅ À faire aujourd'hui</h2>
   {{- range .Donnees.Taches}}
-  <div class="tableau-ligne"><span class="tableau-quand">{{.Emoji}}</span><span class="quoi">{{.Titre}}{{with .Rappel}}<small>{{.}}</small>{{end}}</span>
+  <div class="tableau-ligne"><span class="tableau-quand">{{.Emoji}}</span><span class="quoi">{{if eq .Important 1}}❗{{end}}{{.Titre}}{{if or .Rappel .Retard}}<small>{{if .Retard}}En retard {{end}}{{.Rappel}}</small>{{end}}</span>
     {{if and (not .Assigne) (eq .PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" .Assigne}}{{end}}</div>
   {{- else}}
   <p class="tableau-rien">Tout est fait 🎉</p>

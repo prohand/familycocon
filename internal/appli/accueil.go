@@ -180,7 +180,7 @@ var groupesAjout = []struct {
 	Nom     string
 	Modules []string
 }{
-	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "notes"}},
+	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "notes", "habitudes"}},
 	{"💶 Argent", []string{"budget", "abonnements", "fidelite"}},
 	{"👨‍👩‍👧 Famille", []string{"enfants", "contacts", "anniversaires", "adresses", "papiers", "sante"}},
 	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "projets"}},

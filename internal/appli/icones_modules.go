@@ -61,6 +61,10 @@ var iconesModules = map[string]template.HTML{
 	// Espace enfants : une étoile.
 	"⭐": dessin(`<path d="M32.0 6.0L39.1 24.3L58.6 25.3L43.4 37.7L48.5 56.7L32.0 46.0L15.5 56.7L20.6 37.7L5.4 25.3L24.9 24.3z" fill="#FFC94A" stroke="#E0A526" stroke-width="3" stroke-linejoin="round"/>` +
 		`<path d="M25 33l2.5-5" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`),
+	// Habitudes : une jeune pousse dans son pot.
+	"🌱": dessin(`<path d="M32 42V22" stroke="#3F8A30" stroke-width="4.5" stroke-linecap="round"/>` +
+		`<path d="M32 28C18 28 11 21 10 8c14 0 22 7 22 20z" fill="#5DAE48"/><path d="M32 24c0-10 7-16 21-16 0 11-8 17-21 16z" fill="#8FD07A"/>` +
+		`<rect x="13" y="40" width="38" height="8" rx="3" fill="#C2573F"/><path d="M17 48h30l-3.5 11h-23z" fill="#E8735A"/>`),
 	// Notes : une feuille lignée et un crayon.
 	"📝": dessin(`<rect x="8" y="6" width="38" height="52" rx="5" fill="#FFF3B0" stroke="#E6CF6A" stroke-width="2"/>` +
 		`<path d="M15 18h24M15 27h24M15 36h14" stroke="#C9A93A" stroke-width="3" stroke-linecap="round"/>` +
