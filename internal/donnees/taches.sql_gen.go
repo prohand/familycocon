@@ -1182,6 +1182,40 @@ func (q *Queries) TachesFaitesOccurrences(ctx context.Context, arg TachesFaitesO
 	return items, nil
 }
 
+const titresTachesVisibles = `-- name: TitresTachesVisibles :many
+SELECT titre FROM taches WHERE famille_id = ?1 AND active = 1
+  AND (privee = 0 OR cree_par = ?2)
+`
+
+type TitresTachesVisiblesParams struct {
+	FamilleID int64
+	MembreID  sql.NullInt64
+}
+
+// Entretien de la maison : les titres des taches en cours.
+func (q *Queries) TitresTachesVisibles(ctx context.Context, arg TitresTachesVisiblesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, titresTachesVisibles, arg.FamilleID, arg.MembreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var titre string
+		if err := rows.Scan(&titre); err != nil {
+			return nil, err
+		}
+		items = append(items, titre)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const toursPassesFamille = `-- name: ToursPassesFamille :many
 
 SELECT p.tache_id, p.numero, p.crans FROM taches_tours_passes p JOIN taches t ON t.id = p.tache_id

@@ -181,8 +181,8 @@ var groupesAjout = []struct {
 	Modules []string
 }{
 	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "reserves", "notes", "habitudes", "sondages"}},
-	{"💶 Argent", []string{"budget", "abonnements", "fidelite"}},
-	{"👨‍👩‍👧 Famille", []string{"enfants", "ecole", "contacts", "anniversaires", "adresses", "papiers", "sante", "medicaments", "cadeaux", "voyages"}},
+	{"💶 Argent", []string{"budget", "abonnements", "frais", "fidelite"}},
+	{"👨‍👩‍👧 Famille", []string{"enfants", "nounou", "ecole", "contacts", "anniversaires", "adresses", "papiers", "sante", "medicaments", "cadeaux", "voyages"}},
 	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "projets"}},
 }
 

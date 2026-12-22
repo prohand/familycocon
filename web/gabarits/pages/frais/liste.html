@@ -1,0 +1,41 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "💸"}} Frais</h1>
+    <a class="bouton" href="/frais/nouveau">＋ Frais</a>
+  </div>
+</section>
+<nav class="pilules" aria-label="Quels frais"><a class="pilule active" href="/frais">🩺 À rembourser</a><a class="pilule" href="/partages">⚖️ Partagés</a></nav>
+{{with .Donnees}}
+<div id="maj" hx-get="/frais" hx-trigger="maj-frais from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .EnCours}}
+  <section class="carte bloc">
+    <h2>⏳ En attente <small class="aide">{{montant .Attendu $c.Famille.Devise}}</small></h2>
+    {{- range .EnCours}}
+    <a class="ligne" href="/frais/{{.ID}}"><span class="quoi">{{.Titre}}{{with .Pour}} <small class="aide">{{.}}</small>{{end}}
+      <small>payé {{montant .Montant $c.Famille.Devise}} le {{.Date}}{{if .Recu}}, {{montant .Recu $c.Famille.Devise}} reçus{{end}}</small>
+      <small{{if .Relance}} class="alerte"{{end}}>{{if .Relance}}⚠️ Toujours rien{{else}}Rien encore{{end}} {{.Manque}}</small></span>
+      <span class="fleche-droite">›</span></a>
+    {{- end}}
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🩺</span>Aucun remboursement attendu. Notez une séance payée : un rappel arrive si rien n'est revenu au bout d'un mois.</div>
+  {{- end}}
+  {{- if .Paye}}
+  <p class="aide centre-petit">En {{.Annee}} : {{montant .Paye $c.Famille.Devise}} payés, {{montant .Rendu $c.Famille.Devise}} remboursés.</p>
+  {{- end}}
+  {{- with .Finis}}
+  <details class="carte bloc partie">
+    <summary><span>✅ Terminés<small>{{len .}}</small></span></summary>
+    {{- range .}}
+    <a class="ligne" href="/frais/{{.ID}}"><span class="quoi">{{.Titre}}{{with .Pour}} <small class="aide">{{.}}</small>{{end}}
+      <small>{{.Date}} · payé {{montant .Montant $c.Famille.Devise}}, {{if .Reste}}reste {{montant .Reste $c.Famille.Devise}}{{else}}remboursé en entier{{end}}</small></span>
+      <span class="fleche-droite">›</span></a>
+    {{- end}}
+  </details>
+  {{- end}}
+</div>
+{{end}}
+{{end}}

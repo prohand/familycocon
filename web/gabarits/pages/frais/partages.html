@@ -1,0 +1,103 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{$d := .Donnees}}{{$devise := $c.Famille.Devise}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "💸"}} Frais</h1>
+</section>
+<nav class="pilules" aria-label="Quels frais"><a class="pilule" href="/frais">🩺 À rembourser</a><a class="pilule active" href="/partages">⚖️ Partagés</a></nav>
+{{with $d.V}}
+{{$p := .P}}{{$v := .}}
+{{if gt (len $d.Partages) 1}}
+<nav class="pilules" aria-label="Avec qui">
+  {{- range $d.Partages}}<a class="pilule{{if eq .ID $p.ID}} active{{end}}" href="/partages?avec={{.ID}}">{{.Nom}}</a>{{end}}
+</nav>
+{{end}}
+<div id="solde" hx-get="/partages?avec={{$p.ID}}" hx-trigger="maj-frais from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#solde" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+<section class="carte bloc solde-partage">
+  <p>{{.Phrase}}</p>
+  {{if .Du}}<b class="chiffre">{{montant .Du $devise}}</b>
+  <details><summary>🤝 C'est réglé</summary>
+    <form method="post" action="/partages/{{$p.ID}}/lignes">
+      {{template "jeton" $c.CSRF}}<input type="hidden" name="reglement" value="1"><input type="hidden" name="paye" value="{{if gt .Solde 0}}autre{{else}}nous{{end}}">
+      <div class="rangee">
+        <label class="champ"><span>Donné</span><input name="montant" value="{{$d.Solde}}" inputmode="decimal" autocomplete="off" required></label>
+        <label class="champ"><span>Le</span><input type="date" name="jour" value="{{$d.Aujourdhui}}" max="{{$d.Aujourdhui}}" required></label>
+      </div>
+      <button class="bouton petit">Noter le règlement</button>
+    </form>
+  </details>{{end}}
+  {{if .Lignes}}<p><a class="bouton petit secondaire" href="/partages/{{$p.ID}}/releve">📄 Relevé à envoyer</a></p>{{end}}
+</section>
+</div>
+<form class="carte bloc" method="post" action="/partages/{{$p.ID}}/lignes">
+  {{template "jeton" $c.CSRF}}
+  <h2>＋ Un frais</h2>
+  <div class="rangee">
+    <label class="champ"><span>Quoi ?</span><input name="libelle" value="{{$d.Libelle}}" maxlength="{{$d.TitreMax}}" placeholder="Cantine de décembre" autocomplete="off" required></label>
+    <label class="champ"><span>Montant ({{$devise}})</span><input name="montant" value="{{$d.Montant}}" inputmode="decimal" placeholder="80" autocomplete="off" required></label>
+  </div>
+  <fieldset class="repetition"><legend>Payé par</legend>
+    <div class="pilules-choix">
+      <label><input type="radio" name="paye" value="nous" checked><span>Nous</span></label>
+      <label><input type="radio" name="paye" value="autre"><span>{{$p.Nom}}</span></label>
+    </div></fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Le</span><input type="date" name="jour" value="{{$d.Aujourdhui}}" max="{{$d.Aujourdhui}}" required></label>
+    <label class="champ"><span>Pour</span><select name="membre"><option value="">—</option>
+      {{- range $d.Membres}}<option value="{{.ID}}"{{if eq .ID $d.Membre}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+    <label class="champ"><span>Part de {{$p.Nom}} (%)</span><input type="number" name="part" value="{{$p.Part}}" min="0" max="100" inputmode="numeric" required></label>
+  </div>
+  <div class="boutons"><button class="bouton">Noter</button></div>
+</form>
+<div id="maj" hx-get="/partages?avec={{$p.ID}}" hx-trigger="maj-frais from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+{{- if .Lignes}}
+<section class="carte bloc">
+  {{- range .Lignes}}
+  <div class="ligne"><span class="quoi">{{if .Reglement}}🤝 {{end}}{{.Libelle}}{{with .Pour}} <small class="aide">{{.}}</small>{{end}}
+    <small>{{.Date}} · {{if .Reglement}}{{if .ParNous}}donné par nous{{else}}reçu de {{$p.Nom}}{{end}}{{else}}{{if .ParNous}}payé par nous{{else}}payé par {{$p.Nom}}{{end}}</small>
+    <small>{{$p.Nom}} : {{montant .Sienne $devise}}, nous : {{montant .Notre $devise}}{{end}}</small></span>
+    <b>{{montant .Montant $devise}}</b>
+    <form method="post" action="/partages/{{$p.ID}}/lignes/{{.ID}}/supprimer" hx-confirm="Supprimer « {{.Libelle}} » ({{montant .Montant $devise}}) ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer {{.Libelle}}">🗑️</button></form></div>
+  {{- end}}
+  {{if $d.Plus}}<p class="aide">… et {{pluriel $d.Plus "plus ancienne" "plus anciennes"}}, dans le <a href="/partages/{{$p.ID}}/releve">relevé</a>.</p>{{end}}
+</section>
+{{- else}}
+<div class="carte vide bloc"><span class="emoji">⚖️</span>Rien de noté pour l'instant.</div>
+{{- end}}
+</div>
+<details class="carte bloc partie">
+  <summary><span>⚙️ Réglages<small>{{$p.Nom}} prend {{$p.Part}} %</small></span></summary>
+  <form method="post" action="/partages/{{$p.ID}}">
+    {{template "jeton" $c.CSRF}}
+    {{template "champs-partage" dict "Nom" $p.Nom "Part" $p.Part "Max" $d.NomMax}}
+    <p class="aide">La part change pour les prochains frais, pas pour ceux déjà notés.</p>
+    <div class="boutons"><button class="bouton">Enregistrer</button></div>
+  </form>
+  <form method="post" action="/partages/{{$p.ID}}/supprimer" hx-confirm="Supprimer ce partage avec {{$p.Nom}} et toutes ses lignes ? Impossible de revenir en arrière.">
+    {{template "jeton" $c.CSRF}}<div class="boutons"><button class="bouton danger">Supprimer</button></div>
+  </form>
+</details>
+<details class="carte bloc partie">
+  <summary><span>＋ Avec quelqu'un d'autre</span></summary>
+  <form method="post" action="/partages">{{template "jeton" $c.CSRF}}
+    {{template "champs-partage" dict "Nom" "" "Part" 50 "Max" $d.NomMax}}
+    <div class="boutons"><button class="bouton">Ajouter</button></div></form>
+</details>
+{{else}}
+<form class="carte bloc" method="post" action="/partages">
+  {{template "jeton" $c.CSRF}}
+  <h2>⚖️ Partager des frais</h2>
+  <p class="aide">Cantine, vêtements, sorties : notez qui a payé, l'appli dit qui doit combien. Rien n'est envoyé à l'autre personne.</p>
+  {{template "champs-partage" dict "Nom" "" "Part" 50 "Max" $d.NomMax}}
+  <div class="boutons"><button class="bouton">Commencer</button></div>
+</form>
+{{end}}
+{{end}}
+
+{{define "champs-partage"}}
+<div class="rangee">
+  <label class="champ"><span>Avec qui ?</span><input name="nom" value="{{.Nom}}" maxlength="{{.Max}}" placeholder="Papa de Léa" autocomplete="off" required></label>
+  <label class="champ"><span>Sa part (%)</span><input type="number" name="part" value="{{.Part}}" min="0" max="100" inputmode="numeric" required></label>
+</div>
+{{end}}

@@ -1,0 +1,8 @@
+{{/* Un plat contient ce qu'un membre ne peut pas manger (internal/allergies). */}}
+{{define "alertes-allergie"}}
+{{- if .}}
+<div class="carte bloc alerte-allergie" role="alert"><b class="alerte">⚠️ Attention, allergie</b>
+  {{- range .}}<p><b>{{.Qui}}</b> : {{.Quoi}} <small class="aide">« {{.Dans}} »</small></p>{{end}}
+  <p class="aide">L'appli cherche des mots : lisez toujours les étiquettes.</p></div>
+{{- end}}
+{{end}}

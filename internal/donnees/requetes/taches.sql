@@ -218,3 +218,8 @@ ORDER BY p.passe_le DESC LIMIT 50;
 UPDATE taches SET parents = 1
 WHERE taches.categorie_id = sqlc.arg(id) AND taches.famille_id = sqlc.arg(famille_id) AND taches.privee = 0
   AND EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = sqlc.arg(id) AND k.famille_id = sqlc.arg(famille_id) AND k.parents = 1);
+
+-- Entretien de la maison : les titres des taches en cours.
+-- name: TitresTachesVisibles :many
+SELECT titre FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
+  AND (privee = 0 OR cree_par = sqlc.arg(membre_id));

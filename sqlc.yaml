@@ -34,3 +34,8 @@ sql:
           voyages_valise: VoyageAffaire
           voyages_membre: Voyageur
           medicaments_prise: MedicamentPrise
+          frai: Frais
+          frais_retour: FraisRetour
+          partages_ligne: PartageLigne
+          nounous_heure: NounouHeures
+          allergy: Allergie

@@ -34,6 +34,7 @@
 </section>
 <section class="carte bloc">
   <h2 class="sous-titre">Des idées</h2>
+  <a class="ligne" href="/taches/maison"><span class="p-emoji">🔧</span><span class="quoi">Entretien de la maison<small>Détecteur de fumée, hotte, joints… avec les bons délais</small></span><span class="fleche-droite">›</span></a>
   {{- range .Idees}}
   <div class="modele-tache"><div class="tete"><span class="p-emoji">{{.Emoji}}</span><span class="quoi">{{.Titre}}</span>
     <a class="bouton petit secondaire" href="/taches/nouvelle?idee={{.Cle}}" aria-label="Utiliser {{.Titre}}">Utiliser</a></div></div>

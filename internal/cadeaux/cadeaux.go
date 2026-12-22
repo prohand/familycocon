@@ -27,6 +27,7 @@ import (
 	"familycocon/internal/budget"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
+	"familycocon/internal/tailles"
 	"familycocon/internal/texte"
 )
 
@@ -79,7 +80,8 @@ type ligne struct {
 type vue struct {
 	Membres  []donnees.Membre
 	Pour     *donnees.Membre
-	Moi      bool // c'est ma liste
+	Moi      bool   // c'est ma liste
+	Tailles  string // « Haut 8 ans · Chaussures 32 »
 	Lignes   []ligne
 	Offerts  []ligne
 	MesListe []aOffrir // ce que j'ai réservé, toutes listes confondues
@@ -122,6 +124,7 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		v.Pour = parID[c.Membre.ID]
 	}
 	v.Moi = v.Pour.ID == c.Membre.ID
+	v.Tailles = tailles.De(ctx, m.a, c, v.Pour.ID)
 	maintenant := c.Maintenant()
 	for _, x := range l {
 		if x.ReservePar == c.Membre.ID && x.OffertLe == "" {

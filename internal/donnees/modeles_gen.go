@@ -62,6 +62,12 @@ type AgendaIcal struct {
 	LuLe      int64
 }
 
+type Allergie struct {
+	MembreID  int64
+	FamilleID int64
+	Texte     string
+}
+
 type Animal struct {
 	ID            int64
 	FamilleID     int64
@@ -354,6 +360,31 @@ type Famille struct {
 	Feries  string
 }
 
+type Frais struct {
+	ID          int64
+	FamilleID   int64
+	MembreID    sql.NullInt64
+	Titre       string
+	Jour        string
+	Montant     int64
+	Secu        int64
+	Mutuelle    int64
+	Clos        int64
+	Rappel      string
+	OperationID sql.NullInt64
+	CreePar     sql.NullInt64
+	CreeLe      int64
+}
+
+type FraisRetour struct {
+	ID          int64
+	FraisID     int64
+	Source      string
+	Jour        string
+	Montant     int64
+	OperationID sql.NullInt64
+}
+
 type Garantie struct {
 	ID           int64
 	FamilleID    int64
@@ -524,6 +555,22 @@ type Note struct {
 	Modele       int64
 }
 
+type Nounou struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	CreeLe    int64
+}
+
+type NounouHeures struct {
+	ID       int64
+	NounouID int64
+	Jour     string
+	Arrivee  string
+	Depart   string
+	Note     string
+}
+
 type Operation struct {
 	ID           int64
 	FamilleID    int64
@@ -553,6 +600,28 @@ type Papier struct {
 	Rangement  string
 	Notes      string
 	CreeLe     int64
+}
+
+type Partage struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Part      int64
+	CreeLe    int64
+}
+
+type PartageLigne struct {
+	ID        int64
+	PartageID int64
+	MembreID  sql.NullInt64
+	Jour      string
+	Libelle   string
+	Montant   int64
+	ParNous   int64
+	Reglement int64
+	Part      int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
 }
 
 type Passkey struct {
@@ -713,6 +782,7 @@ type Recette struct {
 	Minutes     int64
 	Source      string
 	Photo       string
+	Favori      int64
 }
 
 type Recompense struct {
@@ -906,6 +976,16 @@ type TachesToursPass struct {
 	Crans    int64
 }
 
+type Taille struct {
+	MembreID   int64
+	FamilleID  int64
+	Haut       string
+	Bas        string
+	Chaussures string
+	Note       string
+	ModifieLe  int64
+}
+
 type Urgence struct {
 	FamilleID  int64
 	Adresse    string
@@ -980,4 +1060,11 @@ type VoyageResa struct {
 type Voyageur struct {
 	VoyageID int64
 	MembreID int64
+}
+
+type Wifi struct {
+	FamilleID int64
+	Nom       string
+	Cle       string
+	Cache     int64
 }

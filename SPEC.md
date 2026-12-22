@@ -2287,3 +2287,33 @@ en une requête au lieu d'une par ligne.
 
 Laissé tel quel : quelques petites lectures en double (budget, école), sans effet
 visible à l'échelle d'une famille.
+
+## 6e lot (22/12/2026) : frais, nounou, allergies, tailles, Wi-Fi, entretien
+- **Frais** (module `frais`, parents) : un frais de santé est payé, puis la Sécu et la mutuelle
+  remboursent, chacune en une ou plusieurs fois. Rappel au bout d'un mois sans rien.
+  « On n'attend plus rien » le ferme. Chaque ligne peut s'écrire au budget commun.
+- **Frais partagés** (même module, `/partages`) : avec l'autre parent, un pourcentage chacun, qui a payé
+  quoi, un seul solde (« Papa de Léa vous doit 40 € »). La part est notée sur chaque ligne : la
+  changer ne touche pas aux anciennes. Relevé par année, à imprimer (PDF) ou en CSV.
+- **Nounou** (module `nounou`, parents) : « Arrivée », « Départ », total du mois, relevé. **Aucun calcul de
+  paie** : trop de règles, et une erreur coûterait cher.
+- **Allergies dans les menus** (`internal/allergies`) : un champ par membre dans la fiche urgence,
+  plus ce qui est écrit dans « Santé ». Alerte dans la semaine, le repas, la recette et les
+  listes. L'appli **cherche des mots** (« beurre de cacahuètes » → arachide) : elle peut rater un
+  produit ou se tromper, et le dit partout (« lisez toujours les étiquettes »).
+  Un membre absent est surveillé aussi : mieux vaut une alerte de trop.
+- **« Pas mangé depuis longtemps »** (Menus) : six plats de la famille au plus, pas prévus depuis trois
+  semaines ni à venir, les ❤️ d'abord puis les plus anciens. Aucune idée ne vient d'Internet.
+- **Tailles et pointures** (`/tailles`, socle) : lues par tous, chacun écrit les siennes, un parent toutes.
+  Montrées dans Cadeaux, lien depuis Courses. Pour un enfant, « ça a pu changer » après six mois.
+- **Wi-Fi des invités** (`/wifi`, socle) : QR code fait par `rsc.io/qr` (déjà là pour la double
+  authentification). Les parents l'écrivent, toute la famille le voit. La clé est en clair dans la
+  base (il faut pouvoir l'afficher), jamais dans les logs ni dans l'export. Conseil
+  affiché : y mettre le réseau « invités » de la box.
+- **Entretien de la maison** (`/taches/maison`) : 15 lignes à cocher, qui deviennent des tâches « N mois après la
+  dernière fois ». Première fois étalée, un samedi chacune. Délais d'usage, modifiables ; la notice de
+  l'appareil passe avant. Chaudière et ramonage restent dans Prestataires.
+- **Corrigé au passage** (Menus) : les ingrédients tapés juste après le nom du plat étaient effacés
+  par la réponse du serveur ; le texte et le curseur sont gardés.
+- Écartés : plantes à arroser, films et livres à voir, temps d'écran, paie de la nounou.
+- Migration 0081. Aucune dépendance ajoutée.

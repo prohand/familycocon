@@ -1,0 +1,15 @@
+{{/* Champs d'un frais de santé (nouveau, et modifier) : F, Montant, Membres. */}}
+{{define "champs-frais"}}
+{{$pour := .F.MembreID.Int64}}
+<label class="champ"><span>Quoi ?</span><input name="titre" value="{{.F.Titre}}" maxlength="{{.TitreMax}}" placeholder="Orthodontiste, lunettes…" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+<label class="champ"><span>Pour qui ?</span><select name="membre"><option value="">Toute la famille</option>
+  {{- range .Membres}}<option value="{{.ID}}"{{if eq .ID $pour}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+<div class="rangee">
+  <label class="champ"><span>Payé</span><input name="montant" value="{{.Montant}}" inputmode="decimal" placeholder="60" autocomplete="off" required></label>
+  <label class="champ"><span>Le</span><input type="date" name="jour" value="{{.F.Jour}}" max="{{.Aujourdhui}}" required></label>
+</div>
+<fieldset class="repetition"><legend>On attend un remboursement…</legend>
+  <label class="case-a-cocher"><input type="checkbox" name="secu" value="1"{{if .F.Secu}} checked{{end}}> de la Sécu</label>
+  <label class="case-a-cocher"><input type="checkbox" name="mutuelle" value="1"{{if .F.Mutuelle}} checked{{end}}> de la mutuelle</label>
+</fieldset>
+{{end}}

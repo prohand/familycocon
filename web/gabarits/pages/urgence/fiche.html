@@ -43,6 +43,16 @@
 </section>
 {{end}}
 
+{{if .ASurveiller}}
+<section class="carte bloc">
+  <h2>🥜 Allergies alimentaires</h2>
+  {{- range .Allergies}}{{if .Surveille}}
+  <div class="ligne urgence-enfant"><span class="avatar c{{.Membre.Couleur}}">{{visage .Membre}}</span>
+    <span class="quoi">{{.Membre.Nom}}<small>{{or .Texte .Surveille}}</small></span></div>
+  {{- end}}{{end}}
+</section>
+{{end}}
+
 {{if .Enfants}}
 <section class="carte bloc">
   <h2>💊 Santé des enfants</h2>
@@ -62,6 +72,7 @@
 
 {{if .ModifieLe}}<p class="aide">Mise à jour le {{.ModifieLe}}{{with .ModifiePar}} par {{.}}{{end}}.</p>{{end}}
 <p class="aide non-imprime">📶 Une fois ouverte, cette fiche reste lisible sans réseau sur cet appareil.</p>
+<p class="non-imprime"><a href="/wifi">📶 Wi-Fi des invités</a></p>
 <div class="boutons non-imprime">
   <button class="bouton secondaire" type="button" data-imprimer>🖨️ Imprimer</button>
   {{if $c.EstParent}}<a class="bouton" href="/urgence/modifier">✏️ Modifier</a>{{end}}

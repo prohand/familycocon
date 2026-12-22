@@ -14,6 +14,7 @@
 </nav>
 <div id="maj" hx-get="/cadeaux?pour={{.Pour.ID}}" hx-trigger="maj-cadeaux from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   <p class="aide centre-petit">{{if .Moi}}Vos envies. Les autres peuvent les réserver : vous ne le verrez pas.{{else}}🤫 {{.Pour.Nom}} ne voit ni les réservations, ni les idées surprises.{{end}}</p>
+  <p class="aide centre-petit"><a href="/tailles#m{{.Pour.ID}}">📏 {{or .Tailles "Noter les tailles"}}</a></p>
   {{- if .Lignes}}
   <section class="carte bloc">
     {{- range .Lignes}}

@@ -2798,3 +2798,29 @@ window.addEventListener("afterprint", function () {
   document.addEventListener("htmx:afterSettle", dessiner);
   setInterval(battre, 500);
 })();
+
+/* Menus : le plat change, ses ingrédients et l'alerte allergie reviennent du
+   serveur. Ce qu'on a tapé entre-temps dans le champ est gardé, le curseur
+   aussi (sinon le clavier du téléphone se fermait). */
+(function () {
+  "use strict";
+  var garde = null;
+  var champ = function () { return document.querySelector("#champ-ingredients textarea"); };
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var t = champ();
+    garde = null;
+    if (!t || e.detail.target.id !== "champ-ingredients") return;
+    var envoye = e.detail.requestConfig.parameters.ingredients || "";
+    garde = { texte: t.value !== envoye ? t.value : null, actif: document.activeElement === t, debut: t.selectionStart, fin: t.selectionEnd };
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    var t = champ();
+    if (!garde || !t) return;
+    if (garde.texte !== null) t.value = garde.texte;
+    if (garde.actif) {
+      t.focus({ preventScroll: true });
+      if (garde.texte !== null) t.setSelectionRange(garde.debut, garde.fin);
+    }
+    garde = null;
+  });
+})();

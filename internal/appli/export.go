@@ -107,6 +107,15 @@ var sectionsExport = []sectionExport{
 	s("compteurs", (*donnees.Queries).CompteursFamille),
 	s("compteurs_releves", (*donnees.Queries).RelevesFamille),
 	s("prets", (*donnees.Queries).ExportPrets),
+	s("frais", (*donnees.Queries).ExportFrais),
+	s("frais_retours", (*donnees.Queries).ExportFraisRetours),
+	s("partages", (*donnees.Queries).PartagesFamille),
+	s("partages_lignes", (*donnees.Queries).ExportPartagesLignes),
+	s("nounous", (*donnees.Queries).NounousFamille),
+	s("nounous_heures", (*donnees.Queries).ExportNounousHeures),
+	s("allergies", (*donnees.Queries).AllergiesFamille),
+	s("tailles", (*donnees.Queries).TaillesFamille),
+	s("wifi", (*donnees.Queries).ExportWifi), // sans la clé
 	s("medicaments", (*donnees.Queries).MedicamentsFamille),
 	s("medicaments_prises", (*donnees.Queries).ExportPrises),
 	// Cadeaux : sans les surprises prévues pour ce membre, ni qui a réservé

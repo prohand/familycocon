@@ -1,0 +1,34 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/moi">‹ Moi</a>
+  <h1>📶 Wi-Fi des invités</h1>
+</section>
+{{if .Note}}
+<section class="carte bloc centre" data-ecran-allume>
+  <h2>{{.W.Nom}}</h2>
+  <div class="qr"><img src="{{.QR}}" alt="QR code du Wi-Fi {{.W.Nom}}" width="260" height="260"></div>
+  <p>Ouvrez l'appareil photo et visez ce carré.</p>
+  {{if .W.Cle}}<details><summary>Voir le mot de passe</summary><p class="cle-wifi">{{.W.Cle}}</p></details>{{else}}<p class="aide">Réseau ouvert, sans mot de passe.</p>{{end}}
+</section>
+<div class="boutons non-imprime"><button class="bouton secondaire" type="button" data-imprimer>🖨️ Imprimer</button></div>
+{{else if not $c.EstParent}}
+<div class="carte vide bloc"><span class="emoji">📶</span>Pas encore de Wi-Fi noté : demandez à un parent.</div>
+{{end}}
+{{if $c.EstParent}}
+<details class="carte bloc partie non-imprime"{{if not .Note}} open{{end}}>
+  <summary><span>{{if .Note}}✏️ Changer{{else}}Noter le Wi-Fi{{end}}</span></summary>
+  <form method="post" action="/wifi">
+    {{template "jeton" $c.CSRF}}
+    <label class="champ"><span>Nom du réseau</span><input name="nom" value="{{.W.Nom}}" maxlength="{{.NomMax}}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <label class="champ"><span>Mot de passe <small class="aide">(vide : réseau ouvert)</small></span><input name="cle" value="{{.W.Cle}}" maxlength="{{.CleMax}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="case-a-cocher"><input type="checkbox" name="cache" value="1"{{if .W.Cache}} checked{{end}}> Réseau caché</label>
+    <p class="aide">Mettez plutôt le réseau « invités » de votre box : toute la famille voit cette page, enfants compris.</p>
+    <div class="boutons"><button class="bouton">Enregistrer</button></div>
+  </form>
+  {{if .Note}}<form method="post" action="/wifi/supprimer" hx-confirm="Oublier ce Wi-Fi ?">{{template "jeton" $c.CSRF}}<div class="boutons"><button class="bouton danger">Oublier</button></div></form>{{end}}
+</details>
+{{end}}
+{{end}}
+{{end}}

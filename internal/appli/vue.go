@@ -43,8 +43,10 @@ var Catalogue = []ModuleDef{
 	{Cle: "reserves", Nom: "Réserves", Emoji: "🧊", URL: "/reserves"},
 	{Cle: "budget", Nom: "Budget", Emoji: "💶", URL: "/budget", Parents: true},
 	{Cle: "abonnements", Nom: "Abonnements", Emoji: "📺", URL: "/abonnements", Parents: true},
+	{Cle: "frais", Nom: "Frais", Emoji: "💸", URL: "/frais", Parents: true},
 	{Cle: "enfants", Nom: "Espace enfants", Court: "Étoiles", Emoji: "⭐", URL: "/enfants", Notifie: true},
 	{Cle: "habitudes", Nom: "Habitudes", Emoji: "🌱", URL: "/habitudes"},
+	{Cle: "nounou", Nom: "Nounou", Emoji: "🍼", URL: "/nounou", Parents: true},
 	{Cle: "ecole", Nom: "Emploi du temps", Court: "Cours", Emoji: "🎒", URL: "/ecole"},
 	{Cle: "sondages", Nom: "Sondages", Emoji: "🗳️", URL: "/sondages", Notifie: true},
 	{Cle: "cadeaux", Nom: "Cadeaux", Emoji: "🎁", URL: "/cadeaux", Notifie: true},
@@ -84,11 +86,11 @@ type Profil struct {
 // Profils proposés dans Ma famille. Rien n'est effacé : un module coupé
 // garde ses données.
 var Profils = []Profil{
-	{"essentiel", "🌿 L'essentiel", "courses, agenda, tâches, menus, notes, contacts", []string{"reserves", "budget", "abonnements", "enfants", "habitudes", "ecole",
+	{"essentiel", "🌿 L'essentiel", "courses, agenda, tâches, menus, notes, contacts", []string{"reserves", "budget", "abonnements", "frais", "enfants", "habitudes", "nounou", "ecole",
 		"sondages", "cadeaux", "adresses", "fidelite", "vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "papiers", "sante", "medicaments", "voyages", "projets"}},
-	{"couple", "💑 Couple", "tout, sauf ce qui concerne les enfants", []string{"enfants", "ecole"}},
+	{"couple", "💑 Couple", "tout, sauf ce qui concerne les enfants", []string{"enfants", "nounou", "ecole"}},
 	{"petits", "🧸 Jeunes enfants", "étoiles, école, santé ; sans habitudes ni sondages", []string{"habitudes", "sondages"}},
-	{"ados", "🎧 Ados", "devoirs, habitudes, sondages ; sans les étoiles", []string{"enfants"}},
+	{"ados", "🎧 Ados", "devoirs, habitudes, sondages ; sans les étoiles ni la nounou", []string{"enfants", "nounou"}},
 	{"tout", "✨ Tout", "tous les modules", nil},
 }
 

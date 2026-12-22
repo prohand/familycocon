@@ -62,6 +62,8 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/categories", mod, appli.Membre, m.categoriesPost)
 	// Modèles, copie, commentaires.
 	a.Route("GET /taches/modeles", mod, appli.Membre, m.pageModeles)
+	a.Route("GET /taches/maison", mod, appli.Membre, m.pageMaison)
+	a.Route("POST /taches/maison", mod, appli.Membre, m.ajouterMaison)
 	a.Route("POST /taches/modeles", mod, appli.Membre, m.modelesPost)
 	a.Route("POST /taches/{id}/modele", mod, appli.Membre, m.garderModele)
 	a.Route("GET /taches/{id}/commentaires", mod, appli.Membre, m.commentaires)

@@ -70,6 +70,8 @@
   --reserves: #DCF1FB;    --reserves-t: #1B6E93;
   --compteurs: #E8ECDD;   --compteurs-t: #566528;
   --prets: #E0F2E9;       --prets-t: #2B7250;
+  --frais: #E4F0D6;       --frais-t: #4B6E1C;
+  --nounou: #FBE3EE;      --nounou-t: #A63A6E;
   --medicaments: #FFE3DC; --medicaments-t: #B3402A;
   --cadeaux: #FFE6EF;     --cadeaux-t: #B0366B;
   --voyages: #F4E5D3;     --voyages-t: #8A5722;
@@ -148,6 +150,8 @@
     --reserves: #16323F;    --reserves-t: #93D2F0;
     --compteurs: #2C311E;   --compteurs-t: #C6D398;
     --prets: #19342A;       --prets-t: #97D9BA;
+    --frais: #26331A;       --frais-t: #BEDB95;
+    --nounou: #40202F;      --nounou-t: #F2A9CB;
     --medicaments: #40241D; --medicaments-t: #F5AD9C;
     --cadeaux: #40202E;     --cadeaux-t: #F5A6C8;
     --voyages: #38291A;     --voyages-t: #E8BC8C;
@@ -201,6 +205,8 @@
     --reserves: #16323F;    --reserves-t: #93D2F0;
     --compteurs: #2C311E;   --compteurs-t: #C6D398;
     --prets: #19342A;       --prets-t: #97D9BA;
+    --frais: #26331A;       --frais-t: #BEDB95;
+    --nounou: #40202F;      --nounou-t: #F2A9CB;
     --medicaments: #40241D; --medicaments-t: #F5AD9C;
     --cadeaux: #40202E;     --cadeaux-t: #F5A6C8;
     --voyages: #38291A;     --voyages-t: #E8BC8C;
@@ -436,6 +442,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.reserves { --bg: var(--reserves); --t: var(--reserves-t); }
 .tuile.compteurs { --bg: var(--compteurs); --t: var(--compteurs-t); }
 .tuile.prets { --bg: var(--prets); --t: var(--prets-t); }
+.tuile.frais { --bg: var(--frais); --t: var(--frais-t); }
+.tuile.nounou { --bg: var(--nounou); --t: var(--nounou-t); }
 .tuile.medicaments { --bg: var(--medicaments); --t: var(--medicaments-t); }
 .tuile.cadeaux { --bg: var(--cadeaux); --t: var(--cadeaux-t); }
 .tuile.voyages { --bg: var(--voyages); --t: var(--voyages-t); }
@@ -2542,3 +2550,30 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .a-ranger:last-child { border-bottom: 0; }
 .a-ranger .case-a-cocher { min-height: 44px; margin: 0; font-size: var(--t-normal); color: var(--texte); }
 .a-ranger .champ { margin: 0; }
+/* Frais partagés, heures de la nounou (6e lot, 22/12/2026) */
+.solde-partage, .pointage { text-align: center; }
+.solde-partage p, .pointage p { margin: 4px 0 8px; }
+.solde-partage .chiffre { display: block; font-size: var(--t-gros-titre); color: var(--frais-t); font-variant-numeric: tabular-nums; }
+.solde-partage details { margin: 8px 0; }
+.solde-partage summary { cursor: pointer; font-weight: 700; padding: 10px; }
+.solde-partage form { text-align: left; }
+.pointage .bouton { min-height: 60px; min-width: min(100%, 260px); font-size: var(--t-tres-grand); }
+.ligne .chiffre { font-size: var(--t-tres-grand); color: var(--nounou-t); font-variant-numeric: tabular-nums; }
+.fleche.invisible { visibility: hidden; }
+/* Relevés à imprimer : le tableau défile seul sur un petit écran. */
+.defile { overflow-x: auto; }
+.releve { width: 100%; border-collapse: collapse; font-size: var(--t-petit); }
+.releve th, .releve td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--bordure); }
+.releve .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media print { .defile { overflow: visible; } }
+.alerte-allergie { border: 2px solid var(--rouge); }
+.alerte-allergie p { margin: 4px 0; }
+.cle-wifi { font-family: ui-monospace, monospace; font-size: var(--t-tres-grand); overflow-wrap: anywhere; user-select: all; }
+.entretien { align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--bordure); color: var(--texte); }
+.entretien:last-child { border-bottom: 0; }
+.entretien .quoi { flex: 1; min-width: 0; }
+.entretien small { display: block; color: var(--texte-doux); }
+.sans-bord > legend { font-weight: 800; padding: 0; margin-bottom: 6px; }
+.sans-bord > legend small { font-weight: 600; color: var(--texte-doux); }
+.entretien .etiquette { white-space: nowrap; }
+.creneau small.alerte { color: var(--rouge); font-weight: 700; }

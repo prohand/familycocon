@@ -83,6 +83,13 @@ var iconesModules = map[string]template.HTML{
 	// Prêts : un marteau et deux flèches, aller et retour.
 	"🤝": dessin(`<path d="M8 20h38M38 11l10 9-10 9" fill="none" stroke="#5DAE48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` +
 		`<path d="M56 45H18M26 36l-10 9 10 9" fill="none" stroke="#E8735A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
+	// Frais : une pièce qui revient.
+	"💸": dessin(`<path d="M12 40a23 23 0 1 0 4-23" fill="none" stroke="#5DAE48" stroke-width="6" stroke-linecap="round"/><path d="M19 5l-5 13 14 3" fill="none" stroke="#5DAE48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<circle cx="33" cy="32" r="14" fill="#FFC94A"/><path d="M39 26a8 8 0 1 0 0 12M24 30h10M24 34.5h9" fill="none" stroke="#B07A1E" stroke-width="3" stroke-linecap="round"/>`),
+	// Nounou : un biberon.
+	"🍼": dessin(`<g transform="rotate(28 32 32)"><path d="M27 12c0-4 2-9 5-9s5 5 5 9z" fill="#F29A86"/><rect x="21" y="11" width="22" height="8" rx="3" fill="#E86A92"/>` +
+		`<rect x="19" y="19" width="26" height="42" rx="9" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M20 34h24v18a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8z" fill="#CFE6FA"/>` +
+		`<path d="M38 27h6M38 35h6M38 43h6M38 51h6" stroke="#8A94A6" stroke-width="2.5" stroke-linecap="round"/></g>`),
 	// Médicaments : une gélule et un comprimé.
 	"💊": dessin(`<g transform="rotate(-40 27 30)"><rect x="4" y="19" width="46" height="22" rx="11" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M27 19H15a11 11 0 0 0 0 22h12z" fill="#E8735A"/></g>` +
 		`<circle cx="47" cy="46" r="12" fill="#FFC94A"/><path d="M40 50l14-8" stroke="#E0A526" stroke-width="3.5" stroke-linecap="round"/>`),

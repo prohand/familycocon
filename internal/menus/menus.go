@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"familycocon/internal/allergies"
 	"familycocon/internal/appli"
 	"familycocon/internal/courses"
 	"familycocon/internal/dehors"
@@ -62,6 +63,7 @@ type Creneau struct {
 	Moment string // midi | soir
 	Repas  *donnees.Repas
 	NbIngr int
+	Alerte string // « Léa : arachide »
 }
 
 // Libelle : « ☀️ Midi », « 🌙 Soir ».
@@ -91,6 +93,8 @@ type vueMenus struct {
 	Courses       bool            // module Courses activé
 	Listes        []donnees.Liste // listes de courses (s'il y en a plusieurs)
 	Liste         int64           // la dernière choisie sur cet appareil
+	Idees         []idee          // « Pas mangé depuis longtemps »
+	Allergies     bool            // un plat de la semaine pose problème
 	Passes        string          // « Lundi, mardi : passés » : jours repliés (semaine en cours)
 }
 
@@ -128,12 +132,16 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 	}
 	parID := appli.MembresParID(membres)
 	aujourdhui := repetition.CleJour(c.Maintenant())
+	personnes := m.allergiques(ctx, c)
 	trouver := func(jour, moment string) Creneau {
 		cr := Creneau{Jour: jour, Moment: moment}
 		for i := range repas {
 			if repas[i].Jour == jour && repas[i].Moment == moment {
 				cr.Repas = &repas[i]
 				cr.NbIngr = len(lignes(repas[i].Ingredients))
+				if cr.Alerte = allergies.Texte(allergies.Chercher(personnes, repas[i].Nom, repas[i].Ingredients)); cr.Alerte != "" {
+					v.Allergies = true
+				}
 				// Un repas déjà passé n'a plus besoin de courses.
 				if cr.NbIngr > 0 && repas[i].DansCourses == 0 && jour >= aujourdhui {
 					v.AjoutPossible++
@@ -167,6 +175,12 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 			passes = append(passes, appli.JourFR(j))
 		}
 		v.Jours = append(v.Jours, jm)
+	}
+	// Des idées, pour une semaine qui reste à remplir.
+	if aujourdhui <= repetition.CleJour(dimanche) {
+		if v.Idees, err = m.idees(ctx, c, personnes); err != nil {
+			return nil, err
+		}
 	}
 	if len(passes) > 0 {
 		v.Passes = strings.ToUpper(passes[0][:1]) + strings.Join(passes, ", ")[1:] + " : passé"
@@ -252,6 +266,7 @@ type formRepas struct {
 	Courses     bool
 	Lignes      []aCocher // à cocher avant l'envoi aux courses
 	Ingredients string
+	Alertes     []allergies.Alerte
 	Listes      []donnees.Liste // listes de courses (choix s'il y en a plusieurs)
 	Liste       int64           // la dernière choisie sur cet appareil
 	Preparation string          // préparation de la recette du plat (texte mis en forme)
@@ -270,6 +285,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		f.Creneau.Repas = &rp
 		// À cocher : seulement les ingrédients pas encore envoyés aux courses.
 		f.Ingredients = rp.Ingredients
+		f.Alertes = allergies.Chercher(m.allergiques(ctx, c), rp.Nom, rp.Ingredients)
 		// Déjà en réserve : montré, mais pas coché.
 		maison := reserves.Noms(ctx, m.a, c)
 		for _, l := range nouvelles(lignes(rp.Ingredients), rp.Envoyes) {
@@ -369,7 +385,11 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	} else {
 		m.a.Publier(c, mod, fmt.Sprintf("%s a prévu « %s » 🍽️", c.Membre.Nom, nom))
 	}
-	m.a.Flash(w, "Repas enregistré ✓")
+	bilan := "Repas enregistré ✓"
+	if s := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), nom, rp.Ingredients)); s != "" {
+		bilan += " ⚠️ Allergie : " + s
+	}
+	m.a.Flash(w, bilan)
 	m.a.Rediriger(w, r, "/menus?date="+repetition.CleJour(j))
 }
 

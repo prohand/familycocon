@@ -61,6 +61,10 @@ sur le téléphone de chacun.
   « Ranger » y met les courses faites ; scan du code-barres.
 - **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite), le coût estimé.
 - **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
+- **Frais** (parents) : ce que la Sécu et la mutuelle doivent rembourser, avec un rappel au bout d'un mois ;
+  frais partagés avec l'autre parent, solde et relevé à lui envoyer.
+- **Nounou** (parents) : arrivée et départ d'un toucher, total des heures du mois (pas de calcul de paie).
+- **Tailles et pointures** de chacun, **Wi-Fi des invités** en QR code (page Moi).
 - **Médicaments** (parents) : prises du jour à cocher, rappel à l'heure, ce qu'il reste dans la boîte, liste à imprimer pour le médecin.
 - **Cadeaux** : chacun note ses envies, les autres réservent ; la personne concernée ne voit rien ; rappel avant son anniversaire.
 - **Voyages** : dates, réservations, valise et budget sur une seule page ; les voyageurs sont notés absents.
@@ -71,11 +75,14 @@ sur le téléphone de chacun.
   - « En retard » en premier, puis les importantes ; « Reporter » : ce soir, demain, ce week-end ou une date au choix ;
   - rappel à l'heure, et en avance (15 min, 1 h, la veille) ;
   - modèles avec sous-tâches (départ en vacances, rentrée…), dupliquer, commentaires ;
+  - entretien de la maison : une liste toute prête (détecteur de fumée, hotte, joints…), à cocher ;
   - sous-tâches à cocher ; minuteur dans le navigateur.
 - **Habitudes** (eau, lecture, sport) : un toucher par jour, jours de suite, calendrier des 5 dernières semaines, rappel ; cochées depuis l'accueil ;
   chacun ne voit que les siennes (les parents voient aussi celles des enfants).
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
-  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière ».
+  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière » ;
+  alerte si un plat contient ce à quoi quelqu'un est allergique (des mots cherchés : lire quand même les étiquettes) ;
+  « Pas mangé depuis longtemps » : des idées tirées de vos recettes, les ❤️ d'abord.
 - **Recettes** : photo, étapes, temps, quantités adaptées au nombre de personnes ; reprise d'une recette
   depuis l'adresse d'un site de cuisine (le serveur doit pouvoir sortir en https vers ce site).
 - **Budget** (parents) :

@@ -10,6 +10,7 @@ import (
 	"os"
 	"strconv"
 
+	"familycocon/internal/allergies"
 	"familycocon/internal/appli"
 	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
@@ -23,14 +24,15 @@ import (
 func adresseRecette(cle string) string { return "/menus/recettes/voir?cle=" + url.QueryEscape(cle) }
 
 type vueFiche struct {
-	R      donnees.Recette
-	Lignes []string // ingrédients, pour « Pour » personnes
-	Pour   int64    // 0 : la recette ne dit pas pour combien
-	Adapte bool     // quantités changées
-	Moins  int64    // boutons − et + (0 : pas de bouton)
-	Plus   int64
-	Duree  string
-	Site   string // « www.exemple.fr » (recette reprise d'un site)
+	R       donnees.Recette
+	Lignes  []string // ingrédients, pour « Pour » personnes
+	Pour    int64    // 0 : la recette ne dit pas pour combien
+	Adapte  bool     // quantités changées
+	Moins   int64    // boutons − et + (0 : pas de bouton)
+	Plus    int64
+	Duree   string
+	Alertes []allergies.Alerte
+	Site    string // « www.exemple.fr » (recette reprise d'un site)
 	// « Prévoir ce plat » : le premier repas encore libre, proposé par défaut.
 	Jour, Moment, Min string
 }
@@ -83,6 +85,7 @@ func (m *Module) voirRecette(w http.ResponseWriter, r *http.Request, c *appli.Co
 	if rec.Source != "" {
 		v.Site = dehors.Hote(rec.Source)
 	}
+	v.Alertes = allergies.Chercher(m.allergiques(r.Context(), c), rec.Nom, rec.Ingredients)
 	v.Jour, v.Moment = m.premierLibre(r, c)
 	m.a.Afficher(w, r, c, "menus/fiche", rec.Nom, mod, v)
 }

@@ -15,18 +15,22 @@ import (
 	"familycocon/internal/enfants"
 	"familycocon/internal/fidelite"
 	"familycocon/internal/foyer"
+	"familycocon/internal/frais"
 	"familycocon/internal/habitudes"
 	"familycocon/internal/medicaments"
 	"familycocon/internal/menus"
 	"familycocon/internal/notes"
+	"familycocon/internal/nounou"
 	"familycocon/internal/prets"
 	"familycocon/internal/projets"
 	"familycocon/internal/reserves"
 	"familycocon/internal/sondages"
 	"familycocon/internal/suivi"
 	"familycocon/internal/taches"
+	"familycocon/internal/tailles"
 	"familycocon/internal/urgence"
 	"familycocon/internal/voyages"
+	"familycocon/internal/wifi"
 )
 
 // brancherModules ajoute les routes de chaque module (courses, agenda…).
@@ -45,6 +49,8 @@ func brancherModules(a *appli.App) error {
 	cadeaux.Brancher(a)
 	compteurs.Brancher(a)
 	prets.Brancher(a)
+	frais.Brancher(a)
+	nounou.Brancher(a)
 	medicaments.Brancher(a)
 	voyages.Brancher(a)
 	notes.Brancher(a)
@@ -54,5 +60,7 @@ func brancherModules(a *appli.App) error {
 	foyer.Brancher(a, s)
 	projets.Brancher(a, s)
 	urgence.Brancher(a) // socle : la fiche urgence (pas un module)
+	tailles.Brancher(a) // socle : tailles et pointures
+	wifi.Brancher(a)    // socle : le Wi-Fi des invités
 	return nil
 }

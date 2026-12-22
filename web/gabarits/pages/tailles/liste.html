@@ -1,0 +1,30 @@
+{{define "contenu"}}
+{{$c := .C}}{{$d := .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/moi">‹ Moi</a>
+  <h1>📏 Tailles et pointures</h1>
+  <p>Au magasin, ou pour un cadeau.</p>
+</section>
+{{range $d.Fiches}}
+{{$f := .}}
+<section class="carte bloc" id="m{{.Membre.ID}}">
+  <div class="ligne"><span class="avatar c{{.Membre.Couleur}}">{{visage .Membre}}</span>
+    <span class="quoi"><b>{{.Membre.Nom}}</b>
+      {{- if .Texte}}<small>{{.Texte}}</small><small{{if .Revoir}} class="alerte"{{end}}>noté le {{.Le}}{{if .Revoir}} : ça a pu changer{{end}}</small>{{else}}<small>Rien de noté</small>{{end}}</span></div>
+  {{- if .Modifiable}}
+  <details><summary>✏️ {{if .Texte}}Modifier{{else}}Noter{{end}}</summary>
+    <form method="post" action="/tailles/{{.Membre.ID}}">
+      {{template "jeton" $c.CSRF}}
+      <div class="rangee">
+        <label class="champ"><span>Haut</span><input name="haut" value="{{.T.Haut}}" maxlength="{{$d.CourtMax}}" placeholder="M, 8 ans" autocomplete="off"></label>
+        <label class="champ"><span>Bas</span><input name="bas" value="{{.T.Bas}}" maxlength="{{$d.CourtMax}}" placeholder="40, 8 ans" autocomplete="off"></label>
+        <label class="champ"><span>Chaussures</span><input name="chaussures" value="{{.T.Chaussures}}" maxlength="{{$d.CourtMax}}" placeholder="38" autocomplete="off"></label>
+      </div>
+      <label class="champ"><span>Autre <small class="aide">(facultatif)</small></span><input name="note" value="{{.T.Note}}" maxlength="{{$d.NoteMax}}" placeholder="Gants 7, casque 54, pas de laine" autocomplete="off"></label>
+      <button class="bouton petit">Enregistrer</button>
+    </form>
+  </details>
+  {{- end}}
+</section>
+{{end}}
+{{end}}

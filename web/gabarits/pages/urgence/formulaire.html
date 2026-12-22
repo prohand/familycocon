@@ -24,9 +24,18 @@
   </div>
   <label class="champ"><span>☠️ Centre antipoison de votre région</span><input type="tel" name="antipoison" value="{{.Fiche.Antipoison}}" maxlength="{{index .Max "tel"}}"></label>
   <p class="aide">Liste des centres : centres-antipoison.net.</p>
+  <fieldset class="sans-bord">
+    <legend>🥜 Allergies alimentaires <small>(séparées par des virgules)</small></legend>
+    {{- range .Allergies}}
+    <label class="champ"><span>{{.Membre.Nom}}</span>
+      <input name="allergies_{{.Membre.ID}}" value="{{.Texte}}" maxlength="{{index $.Donnees.Max "allergies"}}" placeholder="arachide, lait, kiwi" autocomplete="off">
+      {{with .Surveille}}<small class="aide">Surveillé dans les menus : {{.}}</small>{{end}}</label>
+    {{- end}}
+    <p class="aide">Les menus et les recettes préviennent si un plat en contient. L'appli cherche des mots : lisez toujours les étiquettes.</p>
+  </fieldset>
   {{if .Enfants}}
   <fieldset class="sans-bord">
-    <legend>💊 Santé des enfants <small>(allergies, traitement, asthme…)</small></legend>
+    <legend>💊 Santé des enfants <small>(traitement, asthme, médicaments interdits…)</small></legend>
     {{- range .Enfants}}
     <label class="champ"><span>{{.Membre.Nom}}</span>
       <textarea name="sante_{{.Membre.ID}}" rows="2" maxlength="{{index $.Donnees.Max "sante"}}">{{.Sante}}</textarea></label>

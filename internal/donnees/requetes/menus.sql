@@ -84,3 +84,10 @@ UPDATE recettes SET preparation = ?, personnes = ?, minutes = ? WHERE famille_id
 -- Photo d'une recette ('' : aucune).
 -- name: PhotoRecette :execrows
 UPDATE recettes SET photo = ? WHERE famille_id = ? AND cle = ?;
+
+-- name: PrefererRecette :execrows
+UPDATE recettes SET favori = ? WHERE famille_id = ? AND cle = ?;
+
+-- Derniere fois ou chaque plat a ete prevu (a venir compris).
+-- name: DerniersRepas :many
+SELECT nom, CAST(max(jour) AS TEXT) AS jour FROM repas WHERE famille_id = ? GROUP BY nom;

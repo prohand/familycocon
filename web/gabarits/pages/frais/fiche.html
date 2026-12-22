@@ -1,0 +1,56 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$f := .F}}{{$s := .S}}{{$propose := .Propose}}{{$devise := $c.Famille.Devise}}
+<section class="titre-page">
+  <a class="retour" href="/frais">‹ Frais</a>
+  <h1>🩺 {{$f.Titre}}</h1>
+  <p>{{with $s.Pour}}{{.}} · {{end}}{{montant $f.Montant $devise}} payés le {{$s.Date}}</p>
+</section>
+<section class="carte bloc">
+  <h2>{{if $s.Fini}}✅ Terminé{{else}}⏳ En attente{{end}}</h2>
+  {{- range .Retours}}
+  <div class="ligne"><span class="quoi">{{.Nom}}<small>le {{.Date}}{{if .OperationID.Valid}} · au budget{{end}}</small></span>
+    <b>{{if .Montant}}{{montant .Montant $devise}}{{else}}rien{{end}}</b>
+    <form method="post" action="/frais/{{$f.ID}}/retours/{{.ID}}/supprimer" hx-confirm="Retirer ce remboursement ?{{if .OperationID.Valid}} Il sera aussi retiré du budget.{{end}}">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Retirer le remboursement {{.Nom}}">🗑️</button></form></div>
+  {{- end}}
+  <div class="ligne"><span class="quoi"><b>{{if $s.Fini}}Resté à votre charge{{else}}Pas encore revenu{{end}}</b>{{if $s.Attend}}<small{{if $s.Relance}} class="alerte"{{end}}>{{if $s.Relance}}⚠️ Toujours rien{{else}}Rien encore{{end}} {{$s.Manque}}</small>{{end}}</span><b>{{montant $s.Reste $devise}}</b></div>
+  <div class="boutons">
+    {{if $s.Relance}}<form method="post" action="/frais/{{$f.ID}}/relance">{{template "jeton" $c.CSRF}}<button class="bouton petit">📞 J'ai relancé</button></form>{{end}}
+    {{if not $s.Fini}}<form method="post" action="/frais/{{$f.ID}}/clore">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire">On n'attend plus rien</button></form>
+    {{else if $f.Clos}}<form method="post" action="/frais/{{$f.ID}}/clore">{{template "jeton" $c.CSRF}}<input type="hidden" name="annuler" value="1"><button class="bouton petit secondaire">↩️ Remettre en attente</button></form>{{end}}
+    {{if $s.Reste}}<a class="bouton petit secondaire" href="/partages?frais={{$f.ID}}">⚖️ Partager le reste</a>{{end}}
+  </div>
+</section>
+{{if $s.Reste}}
+<form class="carte bloc" method="post" action="/frais/{{$f.ID}}/retours">
+  {{template "jeton" $c.CSRF}}
+  <h2>＋ Argent reçu</h2>
+  <fieldset class="repetition"><legend>De qui ?</legend>
+    <div class="pilules-choix">
+      {{- range .Sources}}<label><input type="radio" name="source" value="{{.Cle}}"{{if eq .Cle $propose}} checked{{end}}><span>{{.Nom}}</span></label>{{end}}
+    </div></fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Montant ({{$devise}})</span><input name="montant" inputmode="decimal" placeholder="16,50" autocomplete="off" required></label>
+    <label class="champ"><span>Reçu le</span><input type="date" name="jour" value="{{.Aujourdhui}}" max="{{.Aujourdhui}}" required></label>
+  </div>
+  {{if .Budget}}<label class="case-a-cocher"><input type="checkbox" name="budget" value="1"{{if $f.OperationID.Valid}} checked{{end}}> 💶 L'écrire aussi au budget commun</label>{{end}}
+  <p class="aide">0 si la réponse est « rien à rembourser ».</p>
+  <div class="boutons"><button class="bouton">Noter</button></div>
+</form>
+{{end}}
+<details class="carte bloc partie">
+  <summary><span>✏️ Modifier le frais</span></summary>
+  <form method="post" action="/frais/{{$f.ID}}">
+    {{template "jeton" $c.CSRF}}
+    {{template "champs-frais" .}}
+    {{if $f.OperationID.Valid}}<p class="aide">L'opération du budget suivra.</p>{{end}}
+    <div class="boutons"><button class="bouton">Enregistrer</button></div>
+  </form>
+  <form method="post" action="/frais/{{$f.ID}}/supprimer" hx-confirm="Supprimer « {{$f.Titre}} » et ses remboursements ?{{if $f.OperationID.Valid}} L'opération du budget part aussi.{{end}}">
+    {{template "jeton" $c.CSRF}}
+    <div class="boutons"><button class="bouton danger">Supprimer</button></div>
+  </form>
+</details>
+{{end}}
+{{end}}
