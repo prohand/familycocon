@@ -22,7 +22,7 @@ Application web d'organisation familiale, auto-hébergée, pensée pour le tél�
 
 Dépendances directes : `modernc.org/sqlite`, `golang.org/x/crypto`, `rsc.io/qr` (QR code
 de la double authentification et des cartes de fidélité, ~30 Ko, BSD),
-`github.com/boombuler/barcode` v1.1.0 (MIT, Go pur : dessin des codes PDF417 et Aztec
+`github.com/boombuler/barcode` (MIT, Go pur : dessin des codes PDF417 et Aztec
 des cartes de fidélité, ~140 Ko de binaire, rien en mémoire au repos). Rien d'autre.
 
 ## 2. Configuration
@@ -2373,3 +2373,9 @@ visible à l'échelle d'une famille.
   jour, les années d'après. Du texte seulement : les photos restent hors de l'appli.
 - Écartés : aide aux impôts, suivi d'un bébé, commande vocale.
 - Migration 0083. Aucune dépendance ajoutée.
+
+## Mises à jour des dépendances (22/12/2026, v0.13.1)
+- `modernc.org/sqlite` 1.63 → 1.64 : même SQLite, lecture des lignes plus rapide avec Go 1.27. Ni migration, ni changement de code.
+- `github.com/boombuler/barcode` 1.1.1 → 1.2.0 : corrige des codes PDF417 illisibles quand le texte de la carte contient de la ponctuation.
+  Vérifié en relisant les images des sept formats dessinés par cette bibliothèque avec un autre décodeur (zxing).
+- `golang.org/x/crypto` 0.59 → 0.62 : surtout du SSH, que l'appli n'utilise pas (elle ne prend qu'Argon2id et ce dont il a besoin).
