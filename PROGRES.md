@@ -83,7 +83,7 @@
 | Tâches : ajout rapide compris, « En retard », importante, reporter, répétitions libres, sous-tâches, minuteur (SPEC « Tâches : ajout rapide, retard… ») | **fait** (make verif, tests -race ; essai Chromium en iPhone simulé, 320 à 1280 px, parent et enfant) |
 | Habitudes : jours de suite, calendrier, rappel (SPEC « Habitudes ») | **fait** (tests ; essai Chromium) |
 | 8 ajouts : date au choix, rappel en avance, modèles, dupliquer, commentaires, ajout rapide de l'agenda, habitudes sur l'accueil et dans la recherche (SPEC « 2e lot ») | **fait** (tests ; essai Chromium) |
-| Absences, emploi du temps, sondages, résumé du soir, conducteur d'une fois, tâches à la corbeille, recherche dans les sous-tâches et commentaires (SPEC « 3e lot ») | **fait** (make verif, tests ; essai Chromium de 320 à 1280 px ; notifications : voir « Non vérifié ici ») |
+| Absences, emploi du temps, sondages, résumé du soir, conducteur d'une fois, tâches à la corbeille, recherche dans les sous-tâches et commentaires (SPEC « 3e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications : voir « Non vérifié ici ») |
 
 ## Mesures
 
