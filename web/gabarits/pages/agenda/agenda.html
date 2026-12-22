@@ -11,6 +11,19 @@
   </nav>
   <a class="bouton" href="/agenda/nouveau">＋ Événement</a>
 </div>
+{{/* Ajout rapide : le jour, l'heure et la personne sont compris. */}}
+<form class="ajout ajout-tache" method="post" action="/agenda/rapide" hx-post="/agenda/rapide" hx-swap="none">
+  {{template "jeton" $.C.CSRF}}
+  <input name="texte" placeholder="Coiffeur mardi 14h…" aria-label="Événement à ajouter, avec son jour" maxlength="160" autocomplete="off" required>
+  <button class="bouton">Ajouter</button>
+</form>
+<details class="astuce-taches"><summary>💡 Ce que je comprends</summary>
+  <ul>
+    <li>« Coiffeur <b>mardi 14h Léa</b> » : le jour, l'heure, et pour qui (à la fin, ou « @Léa »)</li>
+    <li>« Réunion <b>jeudi 14h-16h</b> », « Vacances <b>du 12 au 19 juillet</b> »</li>
+    <li>« Natation <b>tous les mercredis 17h</b> », « Anniversaire de Jules <b>le 24 janvier chaque année</b> »</li>
+  </ul>
+</details>
 {{template "agenda" $}}
 <p class="boutons centre-boutons bloc"><a class="bouton secondaire petit" href="/agenda/calendrier">📱 Voir l'agenda dans le calendrier du téléphone</a>
 {{- if $.C.EstParent}} <a class="bouton secondaire petit" href="/agenda/abonnements">🏖️ Vacances, école, club…</a>{{end}}</p>

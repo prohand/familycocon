@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -74,6 +75,7 @@ func Brancher(a *appli.App) {
 	// Flux iCalendar : sans session, le lien secret suffit.
 	a.Mux.HandleFunc("GET /ical/{jeton}", m.flux)
 	a.Route("POST /agenda", mod, appli.Membre, m.creer)
+	a.Route("POST /agenda/rapide", mod, appli.Membre, m.ajoutRapide)
 	a.Route("GET /agenda/{id}", mod, appli.Membre, m.formulaire)
 	a.Route("POST /agenda/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /agenda/{id}/supprimer", mod, appli.Parent, m.supprimer)
@@ -618,11 +620,15 @@ type saisie struct {
 }
 
 func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
-	var s saisie
 	if err := r.ParseForm(); err != nil {
-		return s, "Formulaire invalide."
+		return saisie{}, "Formulaire invalide."
 	}
-	f := r.PostForm
+	return m.lireValeurs(r.Context(), r.PostForm, c)
+}
+
+// lireValeurs : contrôle les champs d'un événement (formulaire, ajout rapide).
+func (m *Module) lireValeurs(ctx context.Context, f url.Values, c *appli.Contexte) (saisie, string) {
+	var s saisie
 	s.titre = strings.TrimSpace(f.Get("titre"))
 	s.lieu = strings.TrimSpace(f.Get("lieu"))
 	s.note = strings.TrimSpace(f.Get("note"))
@@ -698,7 +704,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
 	if max := dureeMax(rg.Type) + time.Hour; s.repetition != "" && s.fin.Sub(s.debut) > max {
 		return s, "Un événement qui revient ne peut pas durer plus longtemps que l'écart entre deux fois."
 	}
-	membres, err := m.a.Membres(r.Context(), c)
+	membres, err := m.a.Membres(ctx, c)
 	if err != nil {
 		return s, "Erreur interne."
 	}
@@ -733,7 +739,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
 				continue
 			}
 			vus[id] = true
-			if _, err := m.a.Q.ContactParID(r.Context(), donnees.ContactParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
+			if _, err := m.a.Q.ContactParID(ctx, donnees.ContactParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
 				s.contacts = append(s.contacts, id)
 			}
 		}
@@ -776,12 +782,17 @@ func (m *Module) enregistrerMembres(ctx context.Context, q *donnees.Queries, evt
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	ctx := r.Context()
 	s, msg := m.lire(r, c)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
+	m.ajouter(w, r, c, s, "Événement ajouté ✓")
+}
+
+// ajouter enregistre un nouvel événement, l'annonce et montre son jour.
+func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contexte, s saisie, bilan string) {
+	ctx := r.Context()
 	var e donnees.Evenement
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		n, err := q.CompterEvenements(ctx, c.Famille.ID)
@@ -819,7 +830,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	// Toucher la notification ouvre l'agenda au jour de l'événement.
 	m.a.PublierLien(c, mod, fmt.Sprintf("%s a ajouté « %s » (%s) 🗓️", c.Membre.Nom, e.Titre, quand),
 		"/agenda?date="+repetition.CleJour(premiere), s.membres)
-	m.a.Flash(w, "Événement ajouté ✓")
+	m.a.Flash(w, bilan)
 	m.a.Rediriger(w, r, "/agenda?date="+repetition.CleJour(premiere))
 }
 

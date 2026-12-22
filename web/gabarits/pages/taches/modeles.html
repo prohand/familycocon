@@ -1,0 +1,43 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/taches">‹ Tâches</a>
+  <h1>📋 Modèles de tâches</h1>
+  <p>Une tâche toute prête, avec ses sous-tâches. Rien n'est ajouté avant d'avoir validé.</p>
+</section>
+<section class="carte bloc">
+  <h2 class="sous-titre">Les vôtres</h2>
+  {{- range .Modeles}}
+  <div class="modele-tache">
+    <div class="tete"><span class="p-emoji">{{.Emoji}}</span>
+      <span class="quoi">{{.Titre}}<small>{{if .NbEtapes}}{{pluriel .NbEtapes "sous-tâche" "sous-tâches"}}{{else}}sans sous-tâche{{end}}{{if eq .Privee 1}} · 🔒 vous seul{{else if eq .Parents 1}} · 👥 parents{{end}}</small></span>
+      <a class="bouton petit" href="{{.LienModele}}" aria-label="Utiliser {{.Titre}}">Utiliser</a></div>
+    {{- if .Modifiable}}
+    <details><summary>✏️ Modifier</summary>
+      <form method="post" action="/taches/modeles">
+        {{template "jeton" $c.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="modifier">
+        <label class="champ"><span>Titre</span><input name="titre" value="{{.Titre}}" maxlength="80" required></label>
+        <label class="champ"><span>Sous-tâches <small class="aide">(une par ligne)</small></span><textarea name="etapes" rows="5" maxlength="4000">{{.Etapes}}</textarea></label>
+        <button class="bouton petit">Enregistrer</button>
+      </form>
+      <form method="post" action="/taches/modeles" hx-confirm="Supprimer le modèle « {{.Titre}} » ? Les tâches déjà créées restent.">
+        {{template "jeton" $c.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="supprimer">
+        <button class="bouton petit danger">Supprimer</button>
+      </form>
+    </details>
+    {{- end}}
+  </div>
+  {{- else}}
+  <p class="aide">Pas encore de modèle : ouvrez une tâche (✏️), puis « 📋 Garder comme modèle ».</p>
+  {{- end}}
+</section>
+<section class="carte bloc">
+  <h2 class="sous-titre">Des idées</h2>
+  {{- range .Idees}}
+  <div class="modele-tache"><div class="tete"><span class="p-emoji">{{.Emoji}}</span><span class="quoi">{{.Titre}}</span>
+    <a class="bouton petit secondaire" href="/taches/nouvelle?idee={{.Cle}}" aria-label="Utiliser {{.Titre}}">Utiliser</a></div></div>
+  {{- end}}
+</section>
+{{end}}
+{{end}}

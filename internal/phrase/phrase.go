@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package taches
+// Package phrase : lit un texte écrit d'un trait (« Poubelles demain 18h
+// Léa », « Dentiste mardi 14h-15h ») pour les ajouts rapides des tâches et de
+// l'agenda.
+package phrase
 
 import (
 	"regexp"
@@ -14,9 +17,6 @@ import (
 	"familycocon/internal/texte"
 )
 
-// Ajout rapide : « Poubelles demain 18h Léa » donne la tâche « Poubelles »,
-// demain, avec un rappel à 18 h, pour Léa.
-//
 // Ce qui est compris :
 //   - un jour : aujourd'hui, ce soir, demain, après-demain, lundi, ce
 //     week-end, 24/12, le 24, le 24 décembre, dans 3 jours ;
@@ -25,19 +25,38 @@ import (
 //     10 jours, le 15 du mois ;
 //   - une personne : son prénom (ou « pour Léa ») tout à la fin, APRÈS un
 //     jour ou une heure, ou « @Léa » n'importe où ;
-//   - « !! » : importante.
+//   - tâches : « !! », importante ;
+//   - agenda : une fin, « 14h-16h », « de 14h à 16h », « du 12 au 19 juillet ».
 //
 // Prudence : ces mots ne sont lus qu'au début ou à la fin du texte (seuls
 // « demain », « ce soir »… le sont au milieu), et un prénom seul reste dans
 // le titre : « Cadeau Léa » ne doit pas prévenir Léa.
 
-// comprise : ce qui a été compris du texte.
-type comprise struct {
+const (
+	formatDate  = "2006-01-02"
+	formatHeure = "15:04"
+)
+
+// Options : ce qui change selon le module.
+type Options struct {
+	// Agenda : lit aussi une heure ou un jour de fin, accepte un jour et une
+	// répétition ensemble (« Judo mardi chaque semaine »), et laisse « !! ».
+	Agenda bool
+	// Accepte : la répétition existe-t-elle dans ce module ? (nil : toutes)
+	// Refusée, elle reste dans le titre.
+	Accepte func(repetition.Regle) bool
+}
+
+// Comprise : ce qui a été compris du texte.
+type Comprise struct {
 	Titre        string
 	Date, Heure  string // « 2026-12-22 », « 18:00 » (vides : rien)
+	DateFin      string // agenda : dernier jour (vide : le même)
+	HeureFin     string // agenda (avant Heure : le lendemain)
 	Regle        repetition.Regle
 	Membre       *donnees.Membre
 	Important    bool
+	options      Options
 	joursSemaine bool // la date vient d'un nom de jour (« lundi »)
 }
 
@@ -54,28 +73,31 @@ var (
 	reLe        = regexp.MustCompile(`^(?:pour |avant )?le (1er|\d{1,2})(?: ([a-z]+))?(?: (\d{4}))?$`)
 	reDans      = regexp.MustCompile(`^dans (un|une|\d{1,3}) (jours?|semaines?|mois)$`)
 	reJour      = regexp.MustCompile(`^(?:pour |avant )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?$`)
-	reChaque    = regexp.MustCompile(`^(?:chaque|tous les) (jour|semaine|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$`)
+	reChaque    = regexp.MustCompile(`^(?:chaque|tous les) (jour|semaine|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|an|annee)s?$`)
+	reDeuxJours = regexp.MustCompile(`^(?:chaque|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? et (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$`)
+	rePlage     = regexp.MustCompile(`^(?:de )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))?(?: ?- ?| a )([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$`)
+	rePeriode   = regexp.MustCompile(`^du (1er|\d{1,2})(?:/(\d{1,2})| ([a-z]+))? au (1er|\d{1,2})(?:/(\d{1,2})| ([a-z]+))?$`)
 	reTousLesN  = regexp.MustCompile(`^(?:tous|toutes) les (\d{1,3}) (jours|semaines|mois)$`)
 	reDuMois    = regexp.MustCompile(`^le (1er|\d{1,2}) (?:du mois|de chaque mois)$`)
 )
 
-// motsExpression : longueur de la plus longue expression (« avant le 24
-// décembre 2026 »).
-const motsExpression = 5
+// motsExpression : longueur de la plus longue expression (« du 28 décembre
+// au 3 janvier »).
+const motsExpression = 6
 
 // lireExpression : l'expression entière, si elle est comprise, est notée
 // dans t. Une même information n'est pas lue deux fois.
-func (t *comprise) lireExpression(s string, maintenant time.Time) bool {
+func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 	auj := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, maintenant.Location())
 	date := func(j time.Time) bool {
-		if t.Date != "" || t.Regle.Repete() {
+		if t.Date != "" || (t.Regle.Repete() && !t.options.Agenda) {
 			return false
 		}
 		t.Date = repetition.CleJour(j)
 		return true
 	}
 	regle := func(r repetition.Regle) bool {
-		if t.Date != "" || t.Regle.Repete() {
+		if (t.Date != "" && !t.options.Agenda) || t.Regle.Repete() {
 			return false
 		}
 		if r.Datee() {
@@ -85,6 +107,9 @@ func (t *comprise) lireExpression(s string, maintenant time.Time) bool {
 				return false
 			}
 		}
+		if t.options.Accepte != nil && !t.options.Accepte(r) {
+			return false
+		}
 		t.Regle = r
 		return true
 	}
@@ -92,7 +117,7 @@ func (t *comprise) lireExpression(s string, maintenant time.Time) bool {
 		if t.Heure != "" {
 			return false
 		}
-		t.Heure = time.Date(2000, 1, 1, h, m, 0, 0, time.UTC).Format(formatHeure)
+		t.Heure = ecrireHeure(h, m)
 		return true
 	}
 	switch strings.TrimPrefix(s, "pour ") {
@@ -112,6 +137,27 @@ func (t *comprise) lireExpression(s string, maintenant time.Time) bool {
 			return date(auj.AddDate(0, 0, 6-n))
 		}
 		return date(auj)
+	}
+	if t.options.Agenda {
+		if m := rePlage.FindStringSubmatch(s); m != nil {
+			h, _ := strconv.Atoi(m[1])
+			mn, _ := strconv.Atoi(m[2] + m[3])
+			hf, _ := strconv.Atoi(m[4])
+			mf, _ := strconv.Atoi(m[5] + m[6])
+			if (h == hf && mn == mf) || !heure(h, mn) {
+				return false
+			}
+			t.HeureFin = ecrireHeure(hf, mf)
+			return true
+		}
+		if m := rePeriode.FindStringSubmatch(s); m != nil {
+			d, f, ok := periode(auj, m)
+			if !ok || !date(d) {
+				return false
+			}
+			t.DateFin = repetition.CleJour(f)
+			return true
+		}
 	}
 	if reMidi.MatchString(s) {
 		return heure(12, 0)
@@ -180,9 +226,16 @@ func (t *comprise) lireExpression(s string, maintenant time.Time) bool {
 			return regle(repetition.Regle{Type: repetition.Semaine})
 		case "mois":
 			return regle(repetition.Regle{Type: repetition.Mois})
+		case "an", "annee":
+			return regle(repetition.Regle{Type: repetition.Tous, N: 12, Unite: repetition.UniteMois})
 		}
 		r := repetition.Regle{Type: repetition.Jours}
 		r.Jours[numerosJours[m[1]]] = true
+		return regle(r)
+	}
+	if m := reDeuxJours.FindStringSubmatch(s); m != nil {
+		r := repetition.Regle{Type: repetition.Jours}
+		r.Jours[numerosJours[m[1]]], r.Jours[numerosJours[m[2]]] = true, true
 		return regle(r)
 	}
 	if m := reTousLesN.FindStringSubmatch(s); m != nil {
@@ -190,6 +243,51 @@ func (t *comprise) lireExpression(s string, maintenant time.Time) bool {
 		return regle(repetition.Regle{Type: repetition.Tous, N: n, Unite: uniteDe(m[2])})
 	}
 	return false
+}
+
+func ecrireHeure(h, m int) string {
+	return time.Date(2000, 1, 1, h, m, 0, 0, time.UTC).Format(formatHeure)
+}
+
+// periode : « du 12 au 19 juillet », « du 28/12 au 3/1 », « du 12 au 19 »
+// (m : les morceaux de rePeriode). La fin est la prochaine à venir ; le début
+// est juste avant (il peut être déjà passé).
+func periode(auj time.Time, m []string) (debut, fin time.Time, ok bool) {
+	lire := func(j, chiffre, nom string) (int, int) {
+		n, _ := strconv.Atoi(strings.TrimSuffix(j, "er"))
+		mois, _ := strconv.Atoi(chiffre)
+		if nom != "" {
+			if mois = numerosMois[nom]; mois == 0 {
+				mois = -1 // pas un mois
+			}
+		}
+		return n, mois
+	}
+	jd, md := lire(m[1], m[2], m[3])
+	jf, mf := lire(m[4], m[5], m[6])
+	if mf == 0 { // « du 12 au 19 »
+		if md != 0 {
+			return debut, fin, false
+		}
+		fin, ok = jourDansMois(auj, jf)
+	} else {
+		fin, ok = jourDansAnnee(auj, jf, mf, 0)
+	}
+	if !ok {
+		return debut, fin, false
+	}
+	pas := 12
+	if md == 0 {
+		md, pas = int(fin.Month()), 1
+	}
+	if md < 1 || md > 12 {
+		return debut, fin, false
+	}
+	debut = time.Date(fin.Year(), time.Month(md), jd, 0, 0, 0, 0, auj.Location())
+	if debut.After(fin) {
+		debut = time.Date(fin.Year(), time.Month(md-pas), jd, 0, 0, 0, 0, auj.Location())
+	}
+	return debut, fin, debut.Day() == jd && debut.Before(fin)
 }
 
 func uniteDe(mot string) string {
@@ -235,10 +333,10 @@ func jourDansMois(auj time.Time, j int) (time.Time, bool) {
 // (« Appeler demain le plombier »).
 var milieu = map[string]bool{"aujourd'hui": true, "demain": true, "apres-demain": true, "ce soir": true}
 
-// comprendre lit le texte de l'ajout rapide.
-func comprendre(phrase string, maintenant time.Time, membres []donnees.Membre) comprise {
-	var t comprise
-	mots := strings.Fields(phrase)
+// Lire comprend le texte d'un ajout rapide.
+func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options Options) Comprise {
+	t := Comprise{options: options}
+	mots := strings.Fields(ecrit)
 	// Les mêmes mots, sans majuscules, accents, apostrophe courbe ni virgule.
 	plies := make([]string, len(mots))
 	for i, m := range mots {
@@ -250,7 +348,7 @@ func comprendre(phrase string, maintenant time.Time, membres []donnees.Membre) c
 	}
 	// « !! » et « @Léa », n'importe où.
 	for i := 0; i < len(mots) && len(mots) > 1; {
-		if mots[i] == "!!" {
+		if mots[i] == "!!" && !options.Agenda {
 			t.Important = true
 			retirer(i, 1)
 			continue
@@ -268,6 +366,10 @@ func comprendre(phrase string, maintenant time.Time, membres []donnees.Membre) c
 	// doit jamais prendre tout le texte (il faut un titre).
 	aLaFin := func() bool {
 		for n := min(motsExpression, len(mots)-1); n >= 1; n-- {
+			// « … du 12/7 au 19/7 » : jamais la fin seule.
+			if avant := plies[len(plies)-n-1]; avant == "au" || avant == "du" || avant == "jusqu'au" {
+				continue
+			}
 			if t.lireExpression(strings.Join(plies[len(plies)-n:], " "), maintenant) {
 				retirer(len(mots)-n, n)
 				return true
@@ -331,7 +433,7 @@ func dependDe(mot string) bool {
 
 // completer : une heure sans jour, c'est aujourd'hui, ou demain si elle est
 // passée.
-func (t *comprise) completer(maintenant time.Time) {
+func (t *Comprise) completer(maintenant time.Time) {
 	if t.Heure == "" || t.Date != "" || t.Regle.Repete() {
 		return
 	}
@@ -368,23 +470,30 @@ func membreDebut(plies []string, membres []donnees.Membre) (*donnees.Membre, int
 
 // Resume : ce qui a été compris, pour la notification (« demain à 18:00 ·
 // pour Léa » ; vide : rien de particulier).
-func (t comprise) Resume(maintenant time.Time) string {
+func (t Comprise) Resume(maintenant time.Time) string {
 	var l []string
 	if t.Regle.Repete() {
 		l = append(l, appli.Minuscule(t.Regle.Texte()))
 	}
 	if j, err := time.Parse(formatDate, t.Date); err == nil {
-		s := jourProche(j, maintenant)
+		s := appli.JourProche(j, maintenant)
 		if t.joursSemaine {
 			s = appli.JourFR(j) + " " + appli.DateCourte(j, maintenant)
 		}
 		l = append(l, s)
 	}
+	if f, err := time.Parse(formatDate, t.DateFin); err == nil {
+		l[len(l)-1] = "du " + appli.DateCourte(premier(t.Date), maintenant) + " au " + appli.DateCourte(f, maintenant)
+	}
 	if t.Heure != "" {
+		h := "à " + t.Heure
+		if t.HeureFin != "" {
+			h = "de " + t.Heure + " à " + t.HeureFin
+		}
 		if len(l) > 0 {
-			l[len(l)-1] += " à " + t.Heure
+			l[len(l)-1] += " " + h
 		} else {
-			l = append(l, "à "+t.Heure)
+			l = append(l, h)
 		}
 	}
 	if t.Membre != nil {
@@ -394,4 +503,9 @@ func (t comprise) Resume(maintenant time.Time) string {
 		l = append(l, "importante")
 	}
 	return strings.Join(l, " · ")
+}
+
+func premier(jour string) time.Time {
+	j, _ := time.Parse(formatDate, jour)
+	return j
 }

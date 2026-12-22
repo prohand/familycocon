@@ -255,8 +255,8 @@ func (q *Queries) CreerCategorieTache(ctx context.Context, arg CreerCategorieTac
 }
 
 const creerTache = `-- name: CreerTache :one
-INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure
+INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant
 `
 
 type CreerTacheParams struct {
@@ -274,6 +274,7 @@ type CreerTacheParams struct {
 	PourParents int64
 	Description string
 	Important   int64
+	RappelAvant string
 	CreePar     sql.NullInt64
 	CreeLe      int64
 }
@@ -294,6 +295,7 @@ func (q *Queries) CreerTache(ctx context.Context, arg CreerTacheParams) (Tache, 
 		arg.PourParents,
 		arg.Description,
 		arg.Important,
+		arg.RappelAvant,
 		arg.CreePar,
 		arg.CreeLe,
 	)
@@ -320,6 +322,7 @@ func (q *Queries) CreerTache(ctx context.Context, arg CreerTacheParams) (Tache, 
 		&i.ReporteCle,
 		&i.ReporteAu,
 		&i.ReporteHeure,
+		&i.RappelAvant,
 	)
 	return i, err
 }
@@ -670,7 +673,7 @@ func (q *Queries) ModifierCategorieTache(ctx context.Context, arg ModifierCatego
 
 const modifierTache = `-- name: ModifierTache :exec
 UPDATE taches SET titre = ?, emoji = ?, assigne_a = ?, tour = ?, repetition = ?, categorie_id = ?, rappel = ?, date_rappel = ?,
-  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?
+  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?
 WHERE id = ? AND famille_id = ?
 `
 
@@ -688,6 +691,7 @@ type ModifierTacheParams struct {
 	PourParents int64
 	Description string
 	Important   int64
+	RappelAvant string
 	ID          int64
 	FamilleID   int64
 }
@@ -707,6 +711,7 @@ func (q *Queries) ModifierTache(ctx context.Context, arg ModifierTacheParams) er
 		arg.PourParents,
 		arg.Description,
 		arg.Important,
+		arg.RappelAvant,
 		arg.ID,
 		arg.FamilleID,
 	)
@@ -912,7 +917,7 @@ func (q *Queries) SupprimerEtapesTache(ctx context.Context, tacheID int64) error
 }
 
 const tacheParID = `-- name: TacheParID :one
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure FROM taches WHERE id = ? AND famille_id = ? AND active = 1
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches WHERE id = ? AND famille_id = ? AND active = 1
 `
 
 type TacheParIDParams struct {
@@ -945,13 +950,14 @@ func (q *Queries) TacheParID(ctx context.Context, arg TacheParIDParams) (Tache, 
 		&i.ReporteCle,
 		&i.ReporteAu,
 		&i.ReporteHeure,
+		&i.RappelAvant,
 	)
 	return i, err
 }
 
 const tachesActives = `-- name: TachesActives :many
 
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure FROM taches
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches
 WHERE taches.famille_id = ?1 AND taches.active = 1
   AND (taches.cree_par = ?2 OR (taches.privee = 0 AND (taches.assigne_a = ?2 OR instr(',' || taches.tour || ',', ',' || ?2 || ',') > 0 OR CAST(?3 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
   AND NOT (taches.repetition = '' AND EXISTS (
@@ -1009,6 +1015,7 @@ func (q *Queries) TachesActives(ctx context.Context, arg TachesActivesParams) ([
 			&i.ReporteCle,
 			&i.ReporteAu,
 			&i.ReporteHeure,
+			&i.RappelAvant,
 		); err != nil {
 			return nil, err
 		}
@@ -1025,10 +1032,10 @@ func (q *Queries) TachesActives(ctx context.Context, arg TachesActivesParams) ([
 
 const tachesAvecRappel = `-- name: TachesAvecRappel :many
 SELECT t.id, t.famille_id, t.titre, t.emoji, t.assigne_a, t.tour, t.repetition, t.rappel, t.date_rappel, t.cree_le, f.fuseau,
-  t.privee, t.cree_par, t.pour_parents, t.reporte_cle, t.reporte_au, t.reporte_heure,
+  t.privee, t.cree_par, t.pour_parents, t.reporte_cle, t.reporte_au, t.reporte_heure, t.rappel_avant,
   CAST((t.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = t.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee
 FROM taches t JOIN familles f ON f.id = t.famille_id
-WHERE t.active = 1 AND (t.rappel <> '' OR t.reporte_heure <> '')
+WHERE t.active = 1 AND (t.rappel <> '' OR t.reporte_heure <> '' OR t.rappel_avant <> '')
   AND instr(',' || f.modules || ',', ',taches,') > 0
   AND NOT (t.repetition = '' AND EXISTS (
     SELECT 1 FROM taches_faites x WHERE x.tache_id = t.id AND x.occurrence = 'unique'))
@@ -1053,6 +1060,7 @@ type TachesAvecRappelRow struct {
 	ReporteCle   string
 	ReporteAu    string
 	ReporteHeure string
+	RappelAvant  string
 	Cachee       int64
 }
 
@@ -1088,6 +1096,7 @@ func (q *Queries) TachesAvecRappel(ctx context.Context) ([]TachesAvecRappelRow, 
 			&i.ReporteCle,
 			&i.ReporteAu,
 			&i.ReporteHeure,
+			&i.RappelAvant,
 			&i.Cachee,
 		); err != nil {
 			return nil, err

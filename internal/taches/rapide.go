@@ -13,6 +13,7 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
+	"familycocon/internal/phrase"
 )
 
 // Liste des tâches : filtres repliés et ajout rapide.
@@ -26,7 +27,7 @@ import (
 // Ajout rapide « Ajouter une tâche… » (comme celui des courses) : une tâche
 // pour le membre filtré (sinon tout le monde), dans la catégorie filtrée. Le
 // jour, l'heure, la répétition et la personne écrits dans le texte sont
-// compris (voir comprendre.go). Le formulaire complet reste à « ＋ Tâche ».
+// compris (voir internal/phrase). Le formulaire complet reste à « ＋ Tâche ».
 
 // nomsVoir : les choix du filtre « Voir », pour le résumé.
 var nomsVoir = map[string]string{
@@ -84,7 +85,7 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.Echec(w, r, http.StatusBadRequest, "Texte trop long.")
 		return
 	}
-	x := comprendre(texte, c.Maintenant(), membres)
+	x := phrase.Lire(texte, c.Maintenant(), membres, phrase.Options{})
 	titre := x.Titre
 	if n := utf8.RuneCountInString(titre); n < 1 || n > 80 {
 		m.a.Echec(w, r, http.StatusBadRequest, "Le titre doit faire entre 1 et 80 caractères.")

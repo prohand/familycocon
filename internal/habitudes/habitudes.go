@@ -70,6 +70,8 @@ func Brancher(a *appli.App) {
 	a.Route("POST /habitudes/{id}/supprimer", mod, appli.Membre, m.supprimer)
 	a.AjouterMinute(m.envoyerRappels)
 	a.AjouterResume(mod, m.resume)
+	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 2, Rendre: m.blocAccueil})
+	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🌱", Texte: "Une habitude", URL: "/habitudes/nouvelle"})
 	// Un membre qui part : ses habitudes ne regardaient que lui.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
@@ -472,6 +474,12 @@ func (m *Module) plus(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		appli.Notifier(w, h.Emoji+" "+h.Nom+" : bravo ! 🎉", false)
 	}
 	m.a.Publier(c, mod, "")
+	// Depuis l'accueil : seule la ligne change.
+	if r.PostFormValue("depuis") == "accueil" && appli.EstFragment(r) {
+		n := m.nombre(r.Context(), h.ID, jour)
+		m.a.Fragment(w, r, c, "habitudes/liste", "accueil-habitude", ligneAccueil{Habitude: h, Nombre: n, Faite: n >= h.Cible})
+		return
+	}
 	m.contenu(w, r, c)
 }
 

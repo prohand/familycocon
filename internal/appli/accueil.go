@@ -247,6 +247,19 @@ func DateCourte(t, maintenant time.Time) string {
 // MoisFR : « novembre ».
 func MoisFR(m time.Month) string { return moisFR[m-1] }
 
+// JourProche : « aujourd'hui », « demain », « hier », sinon « 28/11 ».
+func JourProche(j, maintenant time.Time) string {
+	switch j.Format("2006-01-02") {
+	case maintenant.Format("2006-01-02"):
+		return "aujourd'hui"
+	case maintenant.AddDate(0, 0, 1).Format("2006-01-02"):
+		return "demain"
+	case maintenant.AddDate(0, 0, -1).Format("2006-01-02"):
+		return "hier"
+	}
+	return DateCourte(j, maintenant)
+}
+
 // DateLongue : « Dimanche 22 novembre ».
 func DateLongue(t time.Time) string {
 	j := JourFR(t)

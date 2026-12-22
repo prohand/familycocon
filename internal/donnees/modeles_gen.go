@@ -665,6 +665,7 @@ type Tache struct {
 	ReporteCle   string
 	ReporteAu    string
 	ReporteHeure string
+	RappelAvant  string
 }
 
 type TacheFaite struct {
@@ -675,12 +676,33 @@ type TacheFaite struct {
 	FaitLe     int64
 }
 
+type TachesCommentaire struct {
+	ID       int64
+	TacheID  int64
+	MembreID sql.NullInt64
+	Texte    string
+	CreeLe   int64
+}
+
 type TachesEtape struct {
 	ID      int64
 	TacheID int64
 	Rang    int64
 	Texte   string
 	Cochee  string
+}
+
+type TachesModele struct {
+	ID          int64
+	FamilleID   int64
+	Titre       string
+	Description string
+	Etapes      string
+	Important   int64
+	Privee      int64
+	Parents     int64
+	CreePar     sql.NullInt64
+	CreeLe      int64
 }
 
 type TachesRappel struct {

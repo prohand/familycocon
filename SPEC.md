@@ -2088,7 +2088,7 @@ aucune dépendance ajoutée. Choix faits :
   « Demain », « Ce week-end » ou « Lundi ». Tâche « une fois » : sa date change.
   Tâche qui revient : seule cette fois est décalée (`reporte_cle`,
   `reporte_au`, `reporte_heure`). Réservé à qui peut modifier la tâche.
-- **Ajout rapide** (`comprendre.go`) : jour, heure, répétition, « !! ». Prénom :
+- **Ajout rapide** (paquet `internal/phrase`) : jour, heure, répétition, « !! ». Prénom :
   « @Léa » partout ; sans @, seulement à la fin après un jour ou une heure
   (« Cadeau Léa » reste un titre). Dans le doute, le texte reste dans le titre.
   Ce qui a été compris est redit après l'ajout.
@@ -2113,3 +2113,32 @@ aucune dépendance ajoutée. Choix faits :
   dans « Ce qui s'est passé ». Effacées quand le membre part.
 - Export JSON : ses habitudes et leurs jours, sous-tâches comprises.
 - 20 habitudes au plus par personne. Aucune dépendance ajoutée.
+
+## Tâches, agenda, habitudes : 8 ajouts (22/12/2026, 2e lot)
+- **Reporter à une date au choix** : à partir de demain. Une tâche qui revient ne
+  dépasse pas la veille de sa fois suivante (`limiteReport`), sinon deux fois
+  se mélangent.
+- **Rappel en avance** (`taches.rappel_avant`) : 15 min ou 1 h avant l'heure, ou la
+  veille à 18 h (comme l'agenda). En plus du rappel du jour, une seule fois
+  par jour et heure prévus. La veille ne sert à rien pour « chaque jour » : refusé.
+- **Modèles** (`taches_modeles`) : une table à part, pour qu'un modèle ne soit jamais
+  à faire ni rappelé. Titre, description, importante, sous-tâches ; 50 au plus
+  par famille. Cinq idées toutes prêtes, écrites dans le code.
+- **Dupliquer** et **modèle** ouvrent le formulaire déjà rempli : rien n'est
+  écrit avant « Ajouter ». Pièces jointes et commentaires non copiés.
+- **Visibilité gardée** : le modèle d'une tâche privée ou des parents l'est aussi.
+  Un enfant ne copie pas une tâche cachée aux autres enfants (il ne peut pas
+  choisir « Parents seulement », la copie serait vue de tous).
+- **Commentaires** (`taches_commentaires`) : lus et écrits par ceux qui voient la
+  tâche ; 100 par tâche, 500 caractères. Chacun retire les siens, un parent
+  tous. Prévenus : qui doit la faire, qui l'a créée, qui a commenté (tâche pour
+  tous : la famille).
+- **Ajout rapide de l'agenda** : même lecture que les tâches (`internal/phrase`,
+  option `Agenda`), plus « 14h-16h », « du 12 au 19 juillet » et un jour avec une
+  répétition. Mêmes contrôles que le formulaire. Sans jour : refusé, la
+  saisie reste. Une répétition que l'agenda n'a pas reste dans le titre.
+- **Habitudes** : cochées depuis l'accueil (les siennes, prévues aujourd'hui, 5 au
+  plus) et trouvées par la recherche.
+- Export JSON : modèles et commentaires (sans ceux du privé des autres).
+- Écartés : sons d'ambiance du minuteur (poids), statistiques poussées.
+- Migration 0077. Aucune dépendance ajoutée.

@@ -19,6 +19,13 @@ WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1 AND (instr(
     WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < sqlc.arg(depuis)))
 ORDER BY id DESC LIMIT 8;
 
+-- Habitudes : les siennes, et celles des enfants pour un parent.
+-- name: ChercherHabitudes :many
+SELECT h.id, h.nom, h.emoji, h.membre_id, m.nom AS prenom FROM habitudes h JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND instr(plier(h.nom), plier(sqlc.arg(motif))) > 0
+  AND (h.membre_id = sqlc.arg(membre_id) OR (CAST(sqlc.arg(parent) AS INTEGER) = 1 AND m.role = 'enfant'))
+ORDER BY m.role = 'enfant', h.id DESC LIMIT 8;
+
 -- name: ChercherProjets :many
 SELECT id, nom, emoji, termine_le FROM projets
 WHERE famille_id = sqlc.arg(famille_id) AND perso_de IN (0, sqlc.arg(membre))

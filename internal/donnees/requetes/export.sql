@@ -128,3 +128,12 @@ WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id)
 -- name: ExportHabitudesJours :many
 SELECT j.* FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN membres m ON m.id = h.membre_id
 WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id) OR m.role = 'enfant');
+
+-- Modeles de taches : sans ceux, prives, des autres membres.
+-- name: ExportTachesModeles :many
+SELECT * FROM taches_modeles
+WHERE famille_id = sqlc.arg(famille_id) AND (privee = 0 OR cree_par = sqlc.arg(membre));
+
+-- name: ExportTachesCommentaires :many
+SELECT k.* FROM taches_commentaires k JOIN taches t ON t.id = k.tache_id
+WHERE t.famille_id = sqlc.arg(famille_id) AND (t.privee = 0 OR t.cree_par = sqlc.arg(membre));

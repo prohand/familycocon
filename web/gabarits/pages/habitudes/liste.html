@@ -41,3 +41,24 @@
   </span>
 </div>
 {{end}}
+
+{{/* Accueil : les miennes prévues aujourd'hui, pas encore faites. Repliable ;
+     le choix est gardé (voir app.js, /moi/accueil/replie). */}}
+{{define "accueil-habitudes"}}
+<details class="bloc-pliable" data-bloc="habitudes"{{if $.C.Replie "habitudes"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>Mes habitudes <small class="nb-replie">{{len .Donnees}}</small></h2><a href="/habitudes">Tout voir ›</a></summary>
+<div class="carte">{{range .Donnees}}{{template "accueil-ligne-habitude" .}}{{end}}</div>
+</details>
+{{end}}
+{{define "accueil-habitude"}}{{template "accueil-ligne-habitude" .Donnees}}{{end}}
+{{define "accueil-ligne-habitude"}}
+<div class="habitude">
+  <span class="p-emoji">{{.Emoji}}</span>
+  <a class="quoi" href="/habitudes/{{.ID}}">{{.Nom}}</a>
+  <span class="habitude-geste">
+    {{- if gt .Cible 1}}<span class="compte">{{.Nombre}}/{{.Cible}}</span>{{end}}
+    {{- if .Faite}}<button class="fait" disabled aria-label="{{.Nom}} : fait">✓</button>
+    {{- else}}<button hx-post="/habitudes/{{.ID}}/plus" hx-vals='{"depuis": "accueil"}' hx-target="closest .habitude" hx-swap="outerHTML" aria-label="{{if gt .Cible 1}}{{.Nom}} : une fois de plus{{else}}J'ai fait {{.Nom}}{{end}}">{{if gt .Cible 1}}+{{else}}✓{{end}}</button>{{end}}
+  </span>
+</div>
+{{end}}

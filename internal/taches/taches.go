@@ -13,6 +13,7 @@ package taches
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -59,6 +60,17 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}/supprimer", mod, appli.Membre, m.supprimer) // voir supprimable
 	a.Route("GET /taches/categories", mod, appli.Membre, m.pageCategories)
 	a.Route("POST /taches/categories", mod, appli.Membre, m.categoriesPost)
+	// Modèles, copie, commentaires.
+	a.Route("GET /taches/modeles", mod, appli.Membre, m.pageModeles)
+	a.Route("POST /taches/modeles", mod, appli.Membre, m.modelesPost)
+	a.Route("POST /taches/{id}/modele", mod, appli.Membre, m.garderModele)
+	a.Route("GET /taches/{id}/commentaires", mod, appli.Membre, m.commentaires)
+	a.Route("POST /taches/{id}/commentaires", mod, appli.Membre, m.commenter)
+	a.Route("POST /taches/{id}/commentaires/{commentaire}/supprimer", mod, appli.Membre, m.retirerCommentaire)
+	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		return q.SupprimerModelesPrivesMembre(ctx, donnees.SupprimerModelesPrivesMembreParams{FamilleID: famille,
+			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
+	})
 	a.AjouterMinute(m.envoyerRappels)
 	// Pièces jointes : vues par ceux qui voient la tâche, ajoutées par ceux
 	// qui peuvent la modifier.
@@ -231,6 +243,7 @@ var emojis = []struct{ mot, emoji string }{
 	{"lire", "📖"}, {"dent", "🪥"}, {"douche", "🚿"}, {"bain", "🛁"}, {"cuisine", "🍳"},
 	{"repas", "🍝"}, {"voiture", "🚗"}, {"vitre", "🪟"}, {"poussière", "🪶"}, {"frigo", "🧊"},
 	{"piano", "🎹"}, {"musique", "🎵"}, {"sport", "⚽"}, {"cartable", "🎒"},
+	{"vacances", "🧳"}, {"valise", "🧳"}, {"rentrée", "🎒"}, {"rentree", "🎒"}, {"anniversaire", "🎂"}, {"invité", "🍽️"},
 }
 
 // DevinerEmoji : un emoji qui va avec le titre (✅ par défaut).
@@ -297,8 +310,13 @@ type ligneTache struct {
 	Suivant    *donnees.Membre
 	PeutPasser bool
 	Reports    []choixReport // « Ce soir », « Demain »… (vide : pas permis)
-	Etapes     []Etape       // sous-tâches
-	NbCochees  int
+	// ReportDate : une date au choix est possible, de ReportMin à ReportMax
+	// (vide : sans limite).
+	ReportDate           bool
+	ReportMin, ReportMax string
+	Etapes               []Etape // sous-tâches
+	NbCochees            int
+	NbCommentaires       int64
 }
 
 type score struct {
@@ -422,6 +440,14 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	comms, err := m.a.Q.NombreCommentairesTaches(ctx, c.Famille.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	nbComms := make(map[int64]int64, len(comms))
+	for _, x := range comms {
+		nbComms[x.TacheID] = x.Nombre
+	}
 	maintenant := c.Maintenant()
 	aujourdhui := repetition.CleJour(maintenant)
 	var lignes []ligneTache
@@ -440,6 +466,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		l.Modifiable = modifiable(c, t)
 		l.Rappel = texteQuand(t, l.Regle, p, maintenant)
 		l.Etapes, l.NbCochees = etapesDe(etapes[t.ID], p.Cle)
+		l.NbCommentaires = nbComms[t.ID]
 		lignes = append(lignes, l)
 	}
 	if len(cles) > 0 {
@@ -495,7 +522,11 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		}
 		l.Retard = !l.Faite && passages[i].enRetard(maintenant) && l.AFaire
 		if l.Modifiable && !l.Faite {
-			l.Reports = choixReports(l.Regle, passage{Cle: passages[i].Cle, AFaire: l.AFaire, AVenir: l.AVenir}, maintenant)
+			p := passage{Cle: passages[i].Cle, AFaire: l.AFaire, AVenir: l.AVenir}
+			l.Reports = choixReports(l.Regle, p, maintenant)
+			if l.ReportMax, l.ReportDate = limiteReport(l.Regle, p, maintenant); l.ReportDate {
+				l.ReportMin = repetition.CleJour(maintenant.AddDate(0, 0, 1))
+			}
 		}
 		l.PeutPasser = l.Suivant != nil && l.Assigne != nil && l.AFaire && !l.AVenir && !l.Faite &&
 			(c.EstParent() || l.Assigne.ID == c.Membre.ID)
@@ -794,6 +825,17 @@ type formTache struct {
 	Supprimable            bool   // bouton « Supprimer la tâche »
 	Etapes                 string // sous-tâches, une par ligne
 	APartir                string // premier jour d'une règle datée
+	Copiable               bool   // « Dupliquer » et « Garder comme modèle »
+	Origine                string // « modèle « Valise » », « copie de… » (nouvelle tâche)
+}
+
+// lireTour : les cases cochées du tour de rôle.
+func (f *formTache) lireTour() {
+	for _, x := range strings.Split(f.Tache.Tour, ",") {
+		if id, err := strconv.ParseInt(x, 10, 64); err == nil {
+			f.DansTour[id] = true
+		}
+	}
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -802,6 +844,14 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		// Venue d'un filtre de la liste : la tâche y est rangée.
 		if id := lireFiltreCategorie(r.URL.Query().Get("cat")); id > 0 {
 			f.Tache.CategorieID = sql.NullInt64{Int64: id, Valid: true}
+		}
+		// Venue d'un modèle, d'une idée ou d'une tâche à copier.
+		if err := m.preremplir(r, c, f); errors.Is(err, sql.ErrNoRows) {
+			m.a.PageErreur(w, r, c, http.StatusNotFound, "Introuvable", "Ce modèle ou cette tâche n'existe plus.")
+			return
+		} else if err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
 		}
 	} else {
 		t, err := m.tache(r, c)
@@ -821,16 +871,12 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		}
 		f.PeutPriver = t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID
 		f.CacheeParCategorie = m.categorieParents(r.Context(), t.CategorieID)
-		f.Supprimable = supprimable(c, t)
+		f.Supprimable, f.Copiable = supprimable(c, t), m.copiable(r.Context(), c, t)
 		if f.Joints, err = m.a.Joints(r.Context(), c, mod, t.ID, true, "/taches/"+strconv.FormatInt(t.ID, 10)+"/modifier"); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		for _, x := range strings.Split(t.Tour, ",") {
-			if id, err := strconv.ParseInt(x, 10, 64); err == nil {
-				f.DansTour[id] = true
-			}
-		}
+		f.lireTour()
 	}
 	var err error
 	if f.Membres, err = m.a.Membres(r.Context(), c); err != nil {
@@ -863,7 +909,8 @@ type saisieTache struct {
 	// qu'elle soit faite).
 	categorie          sql.NullInt64
 	rappel, dateRappel string
-	privee, parents    int64 // privée ; réservée aux parents
+	rappelAvant        string // en avance : '', 15min, 1h, veille
+	privee, parents    int64  // privée ; réservée aux parents
 	important          int64
 	etapes             []string // sous-tâches
 }
@@ -932,6 +979,9 @@ func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte, ancienne rep
 	if s.rappel, s.dateRappel, msg = lireRappel(r.PostForm.Get("rappel"), r.PostForm.Get("date_rappel"), s.regle); msg != "" {
 		return s, msg
 	}
+	if s.rappelAvant, msg = lireRappelAvant(r.PostForm.Get("rappel_avant"), s); msg != "" {
+		return s, msg
+	}
 	if s.etapes, msg = lireEtapes(r.PostForm.Get("etapes")); msg != "" {
 		return s, msg
 	}
@@ -974,7 +1024,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		if t, err = q.CreerTache(r.Context(), donnees.CreerTacheParams{
 			FamilleID: c.Famille.ID, Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour,
 			Repetition: s.regle.String(), CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel,
-			Privee: s.privee, Parents: s.parents, PourParents: s.pourParents, Description: s.description, Important: s.important, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
+			Privee: s.privee, Parents: s.parents, PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 		}); err != nil {
 			return err
 		}
@@ -1026,7 +1076,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := q.ModifierTache(r.Context(), donnees.ModifierTacheParams{
 			Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour, Repetition: regle.String(),
 			CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel, Privee: s.privee, Parents: s.parents,
-			PourParents: s.pourParents, Description: s.description, Important: s.important, ID: t.ID, FamilleID: c.Famille.ID,
+			PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, ID: t.ID, FamilleID: c.Famille.ID,
 		}); err != nil {
 			return err
 		}

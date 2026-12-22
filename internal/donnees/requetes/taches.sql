@@ -25,12 +25,12 @@ WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
 SELECT * FROM taches WHERE id = ? AND famille_id = ? AND active = 1;
 
 -- name: CreerTache :one
-INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierTache :exec
 UPDATE taches SET titre = ?, emoji = ?, assigne_a = ?, tour = ?, repetition = ?, categorie_id = ?, rappel = ?, date_rappel = ?,
-  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?
+  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?
 WHERE id = ? AND famille_id = ?;
 
 -- Reporter : la date et l'heure d'une tache " une fois ", ou une seule fois
@@ -122,10 +122,10 @@ UPDATE taches SET assigne_a = NULL WHERE famille_id = ? AND assigne_a = ?;
 -- qui attendent.
 -- name: TachesAvecRappel :many
 SELECT t.id, t.famille_id, t.titre, t.emoji, t.assigne_a, t.tour, t.repetition, t.rappel, t.date_rappel, t.cree_le, f.fuseau,
-  t.privee, t.cree_par, t.pour_parents, t.reporte_cle, t.reporte_au, t.reporte_heure,
+  t.privee, t.cree_par, t.pour_parents, t.reporte_cle, t.reporte_au, t.reporte_heure, t.rappel_avant,
   CAST((t.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = t.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee
 FROM taches t JOIN familles f ON f.id = t.famille_id
-WHERE t.active = 1 AND (t.rappel <> '' OR t.reporte_heure <> '')
+WHERE t.active = 1 AND (t.rappel <> '' OR t.reporte_heure <> '' OR t.rappel_avant <> '')
   AND instr(',' || f.modules || ',', ',taches,') > 0
   AND NOT (t.repetition = '' AND EXISTS (
     SELECT 1 FROM taches_faites x WHERE x.tache_id = t.id AND x.occurrence = 'unique'))

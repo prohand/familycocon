@@ -7,7 +7,7 @@
     <a class="bouton secondaire petit vers-minuteur" href="/taches/minuteur" aria-label="Minuteur" title="Minuteur">⏱️</a>
     <a class="bouton" href="/taches/nouvelle{{if gt .Categorie 0}}?cat={{.Categorie}}{{end}}">＋ Tâche</a>
   </div>
-  <p>Qui fait quoi à la maison</p>
+  <p>Qui fait quoi à la maison · <a href="/taches/modeles">📋 Modèles</a></p>
 </section>
 {{/* Filtres repliés : ouverts quand un filtre vient d'être choisi ; le
      résumé dit ceux qui sont actifs (le membre gardé par l'appareil aussi). */}}
@@ -147,16 +147,23 @@
     {{- end}}
     {{- with $l.Joints}}<span class="joints-tache">{{range .}}<a href="{{.Adresse "/taches"}}"{{if not .Visible}} download{{end}}>📎 {{.Nom}}</a>{{end}}</span>{{end}}
     {{- if $l.PeutPasser}}<button class="passer-tour" hx-post="/taches/{{$l.ID}}/passer" hx-vals='{"de": "{{$l.Assigne.ID}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" hx-confirm="Passer le tour à {{$l.Suivant.Nom}} pour cette fois ?" aria-label="Passer le tour à {{$l.Suivant.Nom}}">⏭️ <span class="passer-mot">Passer à </span>{{$l.Suivant.Nom}}</button>{{end}}
-    {{- if $l.Reports}}
-    <details class="reporter-tache"><summary>{{if $l.AVenir}}⏪ Avancer{{else}}⏩ Reporter{{end}}</summary>
+    {{- if or $l.Reports $l.ReportDate}}
+    <details class="reporter-tache"><summary>{{if $l.AVenir}}📅 Déplacer{{else}}⏩ Reporter{{end}}</summary>
       <span class="choix-report">
       {{- range $l.Reports}}
       <button type="button" class="passer-tour" hx-post="/taches/{{$l.ID}}/reporter" hx-vals='{"quand": "{{.Cle}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML">{{.Texte}}</button>
       {{- end}}
       {{- if not $l.AVenir}}<a class="passer-tour" href="/taches/minuteur?tache={{$l.ID}}">⏱️ Minuteur</a>{{end}}
       </span>
+      {{- if $l.ReportDate}}
+      <form class="report-date" hx-post="/taches/{{$l.ID}}/reporter" hx-vals='{"quand": "date", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML">
+        <input type="date" name="date" min="{{$l.ReportMin}}"{{with $l.ReportMax}} max="{{.}}"{{end}} required aria-label="Reporter {{$l.Titre}} à une date">
+        <button class="passer-tour">Choisir</button>
+      </form>
+      {{- end}}
     </details>
-    {{- end}}</span>
+    {{- end}}
+    {{- if or $l.NbCommentaires (not $l.Faite)}}<a class="lien-commentaires" href="/taches/{{$l.ID}}/commentaires" aria-label="Commentaires de {{$l.Titre}}{{if $l.NbCommentaires}} : {{$l.NbCommentaires}}{{end}}">💬{{if $l.NbCommentaires}} {{$l.NbCommentaires}}{{end}}</a>{{end}}</span>
   {{if and (not $l.Assigne) (eq $l.PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" $l.Assigne}}{{end}}
   {{if $l.Modifiable}}<a class="crayon" href="/taches/{{$l.ID}}/modifier" aria-label="Modifier {{$l.Titre}}">✏️</a>{{end}}
 </div>

@@ -1793,6 +1793,7 @@ details.nouveau-montant > summary { cursor: pointer; color: var(--corail-texte);
 .rappel-tache legend { font-weight: 800; font-size: var(--t-moyen); margin-bottom: 6px; }
 .rappel-tache legend small { font-weight: 600; color: var(--texte-doux); }
 .rappel-tache .champ { margin: 0; }
+.rappel-tache .champ + .champ { margin: 12px 0; }
 /* « Quand ? » : les champs de la répétition choisie seulement. */
 .repetition .quand { display: none; margin: 12px 0 0; }
 .repetition:has(input[value="unique"]:checked) .quand-unique { display: block; }
@@ -2180,6 +2181,28 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .etape-tache.cochee span { text-decoration: line-through; color: var(--texte-doux); }
 .choix-report { display: flex; flex-wrap: wrap; gap: 6px; }
 .choix-report .passer-tour { min-height: 36px; padding: 6px 12px; margin: 0; }
+/* Fermé, « Reporter » laisse 💬 sur la même ligne. */
+.reporter-tache:not([open]) { display: inline-block; }
+.report-date { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.report-date input { flex: 0 1 11em; min-width: 0; min-height: 38px; padding: 5px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: var(--fond); color: var(--texte); font: inherit; font-size: max(16px, var(--t-petit)); }
+.report-date .passer-tour { min-height: 38px; padding: 6px 14px; margin: 0; }
+.lien-commentaires { display: inline-flex; align-items: center; min-height: 38px; padding-right: 10px; font-size: var(--t-tres-petit); font-weight: 700; color: var(--texte-doux); }
+.actions-tache { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions-tache .aide { flex-basis: 100%; margin: 0; }
+/* Commentaires d'une tâche. */
+.commentaire { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--bordure); }
+.commentaire:first-of-type { border-top: 0; }
+.commentaire .quoi { flex: 1; min-width: 0; }
+.commentaire .quoi small { display: block; font-size: var(--t-tres-petit); color: var(--texte-doux); }
+.commentaire p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+/* Modèles de tâches. */
+.modele-tache { padding: 12px 0; border-top: 1px solid var(--bordure); }
+.modele-tache:first-of-type { border-top: 0; }
+.modele-tache .tete { display: flex; align-items: center; gap: 12px; }
+.modele-tache .quoi { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+.modele-tache .quoi small { display: block; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
+.modele-tache details > summary { cursor: pointer; min-height: 38px; display: inline-flex; align-items: center; font-size: var(--t-tres-petit); font-weight: 700; color: var(--texte-doux); }
+.modele-tache details form + form { margin-top: 10px; }
 /* Minuteur. */
 .minuteur { text-align: center; }
 .minuteur-temps { font-size: clamp(4rem, 22vw, 7rem); font-weight: 900; line-height: 1.1; margin: 4px 0; font-variant-numeric: tabular-nums; color: var(--taches-t); }

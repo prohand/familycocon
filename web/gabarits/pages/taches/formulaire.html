@@ -4,6 +4,7 @@
 <section class="titre-page">
   <a class="retour" href="/taches">‹ Tâches</a>
   <h1>{{if .Nouvelle}}✨ Nouvelle tâche{{else}}✏️ {{.Tache.Titre}}{{end}}</h1>
+  {{with .Origine}}<p>📋 {{.}}</p>{{end}}
 </section>
 <form class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
@@ -44,6 +45,14 @@
   <fieldset class="rappel-tache">
     <legend>⏰ Rappel <small>(facultatif : une notification si elle n'est pas faite)</small></legend>
     <label class="champ"><span>À</span><input type="time" name="rappel" value="{{.Tache.Rappel}}"></label>
+    {{$avant := .Tache.RappelAvant}}
+    <label class="champ"><span>Et en avance</span>
+      <select name="rappel_avant">
+        <option value="">Non</option>
+        <option value="15min"{{if eq $avant "15min"}} selected{{end}}>15 minutes avant l'heure</option>
+        <option value="1h"{{if eq $avant "1h"}} selected{{end}}>1 heure avant l'heure</option>
+        <option value="veille"{{if eq $avant "veille"}} selected{{end}}>La veille à 18 h</option>
+      </select></label>
     <p class="aide">Envoyé à celui qui doit la faire (à tour de rôle : celui dont c'est le tour). Une fois, sans date : chaque jour. Chaque semaine ou chaque mois : le premier jour.</p>
   </fieldset>
   <label class="champ"><span>☑️ Sous-tâches <small class="aide">(facultatif, une par ligne)</small></span>
@@ -56,6 +65,19 @@
 <section class="carte bloc">
   <h2 class="sous-titre">📎 Pièces jointes</h2>
   {{template "pieces-jointes" .Joints}}
+</section>
+{{end}}
+{{if not .Nouvelle}}
+<section class="carte bloc actions-tache">
+  <a class="bouton secondaire" href="/taches/{{.Tache.ID}}/commentaires">💬 Commentaires</a>
+  {{if .Copiable}}
+  <a class="bouton secondaire" href="/taches/nouvelle?copie={{.Tache.ID}}">📄 Dupliquer</a>
+  <form method="post" action="/taches/{{.Tache.ID}}/modele">
+    {{template "jeton" $c.CSRF}}
+    <button class="bouton secondaire">📋 Garder comme modèle</button>
+  </form>
+  <p class="aide">Dupliquer : une nouvelle tâche déjà remplie (sans les pièces jointes ni les commentaires). Modèle : pour la refaire quand vous voulez, avec ses sous-tâches (enregistrez d'abord vos changements).</p>
+  {{end}}
 </section>
 {{end}}
 {{if and (not .Nouvelle) .Supprimable}}

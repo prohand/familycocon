@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package taches
+package phrase
 
 import (
 	"testing"
 	"time"
 
 	"familycocon/internal/donnees"
+	"familycocon/internal/repetition"
 )
 
-func TestComprendre(t *testing.T) {
+func TestLire(t *testing.T) {
 	paris, _ := time.LoadLocation("Europe/Paris")
 	lundi := time.Date(2026, 12, 21, 10, 0, 0, 0, paris) // lundi 21 décembre, 10 h
 	membres := []donnees.Membre{{ID: 1, Nom: "Marie"}, {ID: 2, Nom: "Léa"}, {ID: 3, Nom: "Tom"}, {ID: 4, Nom: "Marie Claire"},
@@ -58,7 +59,7 @@ func TestComprendre(t *testing.T) {
 		{"", "", "", "", "", 0, false},
 	}
 	for _, x := range cas {
-		got := comprendre(x.texte, lundi, membres)
+		got := Lire(x.texte, lundi, membres, Options{})
 		var membre int64
 		if got.Membre != nil {
 			membre = got.Membre.ID
@@ -67,21 +68,61 @@ func TestComprendre(t *testing.T) {
 			t.Errorf("%q → titre %q, date %q, heure %q, règle %q, membre %d, important %v", x.texte, got.Titre, got.Date, got.Heure, got.Regle.String(), membre, got.Important)
 		}
 	}
-	if s := comprendre("Poubelles demain 18h Léa !!", lundi, membres).Resume(lundi); s != "demain à 18:00 · pour Léa · importante" {
+	if s := Lire("Poubelles demain 18h Léa !!", lundi, membres, Options{}).Resume(lundi); s != "demain à 18:00 · pour Léa · importante" {
 		t.Errorf("résumé : %q", s)
 	}
-	if s := comprendre("Marché samedi", lundi, membres).Resume(lundi); s != "samedi 26/12" {
+	if s := Lire("Marché samedi", lundi, membres, Options{}).Resume(lundi); s != "samedi 26/12" {
 		t.Errorf("résumé : %q", s)
 	}
 }
 
 // Aucun texte ne doit faire planter la lecture.
-func FuzzComprendre(f *testing.F) {
-	for _, s := range []string{"Poubelles demain 18h Léa", "@ @ @Léa", "le 1er", "pour pour Léa 18h", "à à à 24/12/9999 !!"} {
+func FuzzLire(f *testing.F) {
+	for _, s := range []string{"Poubelles demain 18h Léa", "@ @ @Léa", "le 1er", "pour pour Léa 18h", "à à à 24/12/9999 !!", "Ski du 28/12 au 3/1 14h-16h", "x du 1 au 1"} {
 		f.Add(s)
 	}
 	membres := []donnees.Membre{{ID: 1, Nom: "Léa"}, {ID: 2, Nom: "Marie Claire"}}
 	f.Fuzz(func(t *testing.T, s string) {
-		comprendre(s, time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC), membres).Resume(time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC))
+		lundi := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+		Lire(s, lundi, membres, Options{}).Resume(lundi)
+		Lire(s, lundi, membres, Options{Agenda: true}).Resume(lundi)
 	})
+}
+
+// L'agenda : une fin, un jour et une répétition ensemble.
+func TestLireAgenda(t *testing.T) {
+	paris, _ := time.LoadLocation("Europe/Paris")
+	lundi := time.Date(2026, 12, 21, 10, 0, 0, 0, paris) // lundi 21 décembre, 10 h
+	membres := []donnees.Membre{{ID: 2, Nom: "Léa"}}
+	for _, x := range []struct{ texte, titre, date, fin, heure, heureFin, regle string }{
+		{"Dentiste mardi 14h Léa", "Dentiste", "2026-12-22", "", "14:00", "", ""},
+		{"Réunion jeudi 14h-16h", "Réunion", "2026-12-24", "", "14:00", "16:00", ""},
+		{"Réunion jeudi de 14h30 à 16h", "Réunion", "2026-12-24", "", "14:30", "16:00", ""},
+		{"Réunion jeudi 14h - 16h", "Réunion", "2026-12-24", "", "14:00", "16:00", ""},
+		{"Soirée samedi 20h-1h", "Soirée", "2026-12-26", "", "20:00", "01:00", ""},
+		{"Vacances du 12 au 19 juillet", "Vacances", "2027-07-12", "2027-07-19", "", "", ""},
+		{"Ski du 28 décembre au 3 janvier", "Ski", "2026-12-28", "2027-01-03", "", "", ""},
+		{"Ski du 28/12 au 3/1", "Ski", "2026-12-28", "2027-01-03", "", "", ""},
+		{"Stage du 28 au 3", "Stage", "2026-12-28", "2027-01-03", "", "", ""},
+		{"Judo mercredi 17h chaque semaine", "Judo", "2026-12-23", "", "17:00", "", "semaine"},
+		{"Judo tous les mardis et jeudis 17h", "Judo", "", "", "17:00", "", "jours:2,4"},
+		{"Fête de Jules le 24 janvier chaque année", "Fête de Jules", "2027-01-24", "", "", "", "tous:12m:2026-12-21"},
+		// Pas compris : reste dans le titre, jamais à moitié.
+		{"Stage du 31 au 31 juillet", "Stage du 31 au 31 juillet", "", "", "", "", ""},
+		{"Stage du 12/7 au 40/7", "Stage du 12/7 au 40/7", "", "", "", "", ""},
+		{"Urgent demain !!", "Urgent !!", "2026-12-22", "", "", "", ""},
+	} {
+		got := Lire(x.texte, lundi, membres, Options{Agenda: true})
+		if got.Titre != x.titre || got.Date != x.date || got.DateFin != x.fin || got.Heure != x.heure || got.HeureFin != x.heureFin || got.Regle.String() != x.regle {
+			t.Errorf("%q → titre %q, du %q au %q, de %q à %q, règle %q", x.texte, got.Titre, got.Date, got.DateFin, got.Heure, got.HeureFin, got.Regle.String())
+		}
+	}
+	// Une répétition refusée reste dans le titre.
+	refus := Options{Agenda: true, Accepte: func(repetition.Regle) bool { return false }}
+	if got := Lire("Filtre tous les 10 jours", lundi, nil, refus); got.Regle.Repete() || got.Titre != "Filtre tous les 10 jours" {
+		t.Errorf("règle refusée : %+v", got)
+	}
+	if s := Lire("Ski du 28/12 au 3/1", lundi, nil, Options{Agenda: true}).Resume(lundi); s != "du 28/12 au 03/01/2027" {
+		t.Errorf("résumé : %q", s)
+	}
 }

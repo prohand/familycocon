@@ -69,6 +69,63 @@ func (q *Queries) ChercherEvenements(ctx context.Context, arg ChercherEvenements
 	return items, nil
 }
 
+const chercherHabitudes = `-- name: ChercherHabitudes :many
+SELECT h.id, h.nom, h.emoji, h.membre_id, m.nom AS prenom FROM habitudes h JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = ?1 AND instr(plier(h.nom), plier(?2)) > 0
+  AND (h.membre_id = ?3 OR (CAST(?4 AS INTEGER) = 1 AND m.role = 'enfant'))
+ORDER BY m.role = 'enfant', h.id DESC LIMIT 8
+`
+
+type ChercherHabitudesParams struct {
+	FamilleID int64
+	Motif     interface{}
+	MembreID  int64
+	Parent    int64
+}
+
+type ChercherHabitudesRow struct {
+	ID       int64
+	Nom      string
+	Emoji    string
+	MembreID int64
+	Prenom   string
+}
+
+// Habitudes : les siennes, et celles des enfants pour un parent.
+func (q *Queries) ChercherHabitudes(ctx context.Context, arg ChercherHabitudesParams) ([]ChercherHabitudesRow, error) {
+	rows, err := q.db.QueryContext(ctx, chercherHabitudes,
+		arg.FamilleID,
+		arg.Motif,
+		arg.MembreID,
+		arg.Parent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChercherHabitudesRow{}
+	for rows.Next() {
+		var i ChercherHabitudesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nom,
+			&i.Emoji,
+			&i.MembreID,
+			&i.Prenom,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const chercherProduits = `-- name: ChercherProduits :many
 SELECT produits.id, produits.nom, produits.quantite, produits.emoji, produits.liste_id, listes.nom AS liste
 FROM produits JOIN listes ON listes.id = produits.liste_id

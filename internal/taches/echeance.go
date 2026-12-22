@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
@@ -168,9 +167,9 @@ func texteQuand(t donnees.Tache, regle repetition.Regle, p passage, maintenant t
 	heure := t.Rappel
 	var s string
 	if j, err := time.Parse(formatDate, p.Jour); err == nil {
-		s = "📅 " + jourProche(j, maintenant)
+		s = "📅 " + appli.JourProche(j, maintenant)
 		if p.Reporte {
-			s = "⏩ " + jourProche(j, maintenant)
+			s = "⏩ " + appli.JourProche(j, maintenant)
 			if p.Jour == repetition.CleJour(maintenant) && t.ReporteHeure != "" {
 				heure = t.ReporteHeure
 			}
@@ -183,19 +182,6 @@ func texteQuand(t donnees.Tache, regle repetition.Regle, p passage, maintenant t
 		s += "⏰ " + heure
 	}
 	return s
-}
-
-// jourProche : « aujourd'hui », « demain », « hier », sinon « 28/11 ».
-func jourProche(j, maintenant time.Time) string {
-	switch repetition.CleJour(j) {
-	case repetition.CleJour(maintenant):
-		return "aujourd'hui"
-	case repetition.CleJour(maintenant.AddDate(0, 0, 1)):
-		return "demain"
-	case repetition.CleJour(maintenant.AddDate(0, 0, -1)):
-		return "hier"
-	}
-	return appli.DateCourte(j, maintenant)
 }
 
 // --- Reporter ---
@@ -255,6 +241,58 @@ func revientAvant(regle repetition.Regle, cle string, auj, cible time.Time) bool
 	return false
 }
 
+// limiteReport : peut-on reporter cette fois à une date au choix, et jusqu'à
+// quand (vide : sans limite) ? Une tâche qui revient ne dépasse pas la veille
+// de sa fois suivante.
+func limiteReport(regle repetition.Regle, p passage, maintenant time.Time) (string, bool) {
+	if !p.AFaire {
+		return "", false
+	}
+	if !regle.Repete() || regle.Type == repetition.Apres {
+		return "", true
+	}
+	auj := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, maintenant.Location())
+	var suivante time.Time
+	if regle.Datee() {
+		suivante = regle.Suivant(auj)
+		if regle.CleDebut(suivante) == p.Cle { // pas encore commencée
+			suivante = regle.Suivant(suivante)
+		}
+	} else {
+		// Au plus tard dans un mois (« chaque mois »).
+		for i := 1; i <= 31 && suivante.IsZero(); i++ {
+			j := auj.AddDate(0, 0, i)
+			if cle, prevu := regle.Occurrence(j); prevu && cle != p.Cle {
+				suivante = j
+			}
+		}
+		if suivante.IsZero() {
+			return "", false
+		}
+	}
+	dernier := suivante.AddDate(0, 0, -1)
+	return repetition.CleJour(dernier), dernier.After(auj)
+}
+
+// lireReport : le choix envoyé, un des boutons ou une date (« quand » :
+// « date »). Faux : pas possible pour cette fois.
+func lireReport(quand, date string, regle repetition.Regle, p passage, maintenant time.Time) (choixReport, bool) {
+	if quand != "date" {
+		for _, x := range choixReports(regle, p, maintenant) {
+			if x.Cle == quand {
+				return x, true
+			}
+		}
+		return choixReport{}, false
+	}
+	j, err := time.ParseInLocation(formatDate, date, maintenant.Location())
+	dernier, ok := limiteReport(regle, p, maintenant)
+	if err != nil || !ok || j.Year() > 2200 || date <= repetition.CleJour(maintenant) || (dernier != "" && date > dernier) {
+		return choixReport{}, false
+	}
+	return choixReport{Cle: "date", jour: j}, true
+}
+
 // reporter : « Ce soir », « Demain », « Ce week-end »… Les mêmes droits que
 // pour changer la date dans le formulaire : un parent, ou qui a créé la tâche.
 func (m *Module) reporter(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -279,13 +317,11 @@ func (m *Module) reporter(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	maintenant := c.Maintenant()
 	regle := repetition.Lire(t.Repetition)
-	choix := choixReports(regle, p, maintenant)
-	i := slices.IndexFunc(choix, func(x choixReport) bool { return x.Cle == r.PostFormValue("quand") })
-	if i < 0 {
+	x, ok := lireReport(r.PostFormValue("quand"), r.PostFormValue("date"), regle, p, maintenant)
+	if !ok {
 		m.a.Echec(w, r, http.StatusBadRequest, "Ce report n'est pas possible pour cette tâche.")
 		return
 	}
-	x := choix[i]
 	jour, soir := repetition.CleJour(x.jour), x.Cle == "soir"
 	n := donnees.ReporterTacheParams{DateRappel: t.DateRappel, Rappel: t.Rappel, ID: t.ID, FamilleID: c.Famille.ID}
 	if regle.Repete() {
@@ -313,7 +349,10 @@ func (m *Module) reporter(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	m.a.Publier(c, mod, "")
-	texte := fmt.Sprintf("Reportée à %s ⏩", jourProche(x.jour, maintenant))
+	texte := fmt.Sprintf("Reportée à %s ⏩", appli.JourProche(x.jour, maintenant))
+	if x.jour.After(maintenant.AddDate(0, 0, 1)) {
+		texte = "Reportée au " + appli.DateCourte(x.jour, maintenant) + " ⏩"
+	}
 	switch x.Cle {
 	case "soir":
 		texte = "Rappel ce soir à " + heureSoir + " ⏰"

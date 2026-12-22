@@ -42,7 +42,7 @@ sur le téléphone de chacun.
   - le rayon choisi pour un produit est retenu ; « Souvent achetés » : un toucher pour les remettre ;
   - prix facultatif par produit, retenu d'une fois sur l'autre : total estimé, puis « Mettre au budget » (parents) ;
   - « Annuler » après une suppression ; la dernière liste reste lisible sans réseau (au magasin).
-- **Agenda** : vue semaine et vue mois, couleur par personne ; répétitions : chaque jour, certains jours,
+- **Agenda** : vue semaine et vue mois, couleur par personne ; « Dentiste mardi 14h Léa » est compris tout seul ; répétitions : chaque jour, certains jours,
   chaque semaine, toutes les 2 semaines, chaque mois (même date ou « le 2e mardi »), tous les 2 mois,
   trimestriel, semestriel, chaque année, avec date de fin ;
   les tâches ménagères du jour y apparaissent en petit (toutes, les miennes, ou masquées) ;
@@ -55,9 +55,11 @@ sur le téléphone de chacun.
   toutes les 2 semaines, chaque mois, le 15 du mois, tous les 10 jours, 3 mois après la dernière fois), qui a fait quoi ;
   cochées depuis l'accueil ;
   - « Poubelles demain 18h Léa » est compris tout seul (jour, heure, personne, répétition, « !! » : importante) ;
-  - « En retard » en premier, puis les importantes ; « Reporter » : ce soir, demain, ce week-end ;
+  - « En retard » en premier, puis les importantes ; « Reporter » : ce soir, demain, ce week-end ou une date au choix ;
+  - rappel à l'heure, et en avance (15 min, 1 h, la veille) ;
+  - modèles avec sous-tâches (départ en vacances, rentrée…), dupliquer, commentaires ;
   - sous-tâches à cocher ; minuteur dans le navigateur.
-- **Habitudes** (eau, lecture, sport) : un toucher par jour, jours de suite, calendrier des 5 dernières semaines, rappel ;
+- **Habitudes** (eau, lecture, sport) : un toucher par jour, jours de suite, calendrier des 5 dernières semaines, rappel ; cochées depuis l'accueil ;
   chacun ne voit que les siennes (les parents voient aussi celles des enfants).
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
   envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière ».
@@ -308,6 +310,7 @@ internal/base/        SQLite (WAL), migrations embarquées, sauvegarde, restaura
 internal/donnees/     requêtes SQL (requetes/*.sql) et code généré par sqlc
 internal/courses/     un paquet par module : courses, agenda, taches, menus, budget, enfants
 internal/repetition/  règles de répétition (tâches, missions)
+internal/phrase/      lecture du texte des ajouts rapides (« demain 18h Léa »)
 internal/webpush/     Web Push (RFC 8291/8292), repris de mirador-stack
 web/gabarits/         pages HTML (html/template)
 web/statique/         CSS, htmx, app.js, police Nunito, icônes, manifeste, service worker
