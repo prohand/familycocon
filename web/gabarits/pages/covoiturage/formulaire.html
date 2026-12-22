@@ -1,0 +1,44 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/covoiturage{{if not .Nouveau}}/{{.P.ID}}{{end}}">‹ {{if .Nouveau}}Covoiturage{{else}}{{.P.Nom}}{{end}}</a>
+  <h1>🚙 {{if .Nouveau}}Un covoiturage{{else}}Modifier{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/covoiturage{{if not .Nouveau}}/{{.P.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Quel trajet ?</span><input name="nom" value="{{.P.Nom}}" maxlength="{{.NomMax}}" placeholder="École, judo…" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <fieldset class="repetition"><legend>Quels jours ?</legend>
+    <div class="pilules-choix">{{range .Jours}}<label><input type="checkbox" name="jour{{.N}}" value="1"{{if .Coche}} checked{{end}}><span>{{.Nom}}</span></label>{{end}}</div>
+  </fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Heure de l'aller</span><input type="time" name="aller" value="{{.P.Aller}}"></label>
+    <label class="champ"><span>Heure du retour</span><input type="time" name="retour" value="{{.P.Retour}}"></label>
+  </div>
+  <p class="aide">Laissez vide s'il n'y a pas d'aller, ou pas de retour.</p>
+  <h2>👨‍👩‍👧 Les familles, dans l'ordre du tour</h2>
+  {{range $i, $f := .Familles}}
+  {{if eq $i 3}}<details class="partie"{{if $f.Nom}} open{{end}}><summary><span>＋ D'autres familles</span></summary>{{end}}
+  <div class="rangee">
+    <input type="hidden" name="f{{$i}}_id" value="{{$f.ID}}">{{if eq $f.Nous 1}}<input type="hidden" name="f{{$i}}_nous" value="1">{{end}}
+    <label class="champ"><span>{{ajouter $i 1}}. {{if eq $f.Nous 1}}Nous{{else}}Famille{{end}}</span><input name="f{{$i}}_nom" value="{{$f.Nom}}" maxlength="{{$.Donnees.NomMax}}" autocomplete="off"{{if eq $f.Nous 1}} required{{end}}></label>
+    {{if ne $f.Nous 1}}<label class="champ"><span>Téléphone</span><input type="tel" name="f{{$i}}_tel" value="{{$f.Tel}}" maxlength="{{$.Donnees.TelMax}}" autocomplete="off"></label>{{end}}
+  </div>
+  {{end}}
+  </details>
+  <p class="aide">La première commence. Pour commencer par une autre famille : « Le tour est décalé ? », sur la page suivante.</p>
+  <fieldset class="repetition"><legend>Chacun son tour</legend>
+    <div class="pilules-choix">
+      <label><input type="radio" name="rotation" value="semaine"{{if eq .P.Rotation "semaine"}} checked{{end}}><span>Une semaine chacun</span></label>
+      <label><input type="radio" name="rotation" value="jour"{{if eq .P.Rotation "jour"}} checked{{end}}><span>Un jour chacun</span></label>
+    </div>
+  </fieldset>
+  <label class="case-a-cocher"><input type="checkbox" name="alterne" value="1"{{if eq .P.Alterne 1}} checked{{end}}><span>Le retour est fait par la famille suivante</span></label>
+  <label class="case-a-cocher"><input type="checkbox" name="vacances" value="1"{{if eq .P.Vacances 1}} checked{{end}}><span>Aussi pendant les vacances et les jours fériés</span></label>
+  <label class="case-a-cocher"><input type="checkbox" name="rappel" value="1"{{if eq .P.Rappel 1}} checked{{end}}><span>Prévenir les parents la veille de notre tour, à 19 h</span></label>
+  <label class="champ"><span>À partir du</span><input type="date" name="depuis" value="{{.P.Depuis}}" required></label>
+  <label class="champ"><span>Note <small class="aide">(facultatif)</small></span><textarea name="note" rows="2" maxlength="{{.NoteMax}}" placeholder="Rendez-vous devant le portail, réhausseur dans le coffre…">{{.P.Note}}</textarea></label>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{end}}
+{{end}}

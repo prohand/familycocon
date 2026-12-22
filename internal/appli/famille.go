@@ -56,6 +56,9 @@ func (a *App) routesFamille() {
 	a.Route("GET /famille", "", Parent, a.pageFamille)
 	a.Route("POST /famille/reglages", "", Parent, a.reglagesFamille)
 	a.Route("POST /famille/modules", "", Parent, a.modulesFamille)
+	a.Route("GET /famille/tri", "", Parent, a.pageTri)
+	a.Route("POST /famille/tri", "", Parent, a.trier)
+	a.Route("POST /famille/tri/plus-tard", "", Parent, a.trierPlusTard)
 	a.Route("POST /famille/enfants", "", Parent, a.ajouterEnfant)
 	a.Route("POST /famille/invitations", "", Parent, a.inviter)
 	a.Route("POST /famille/invitations/annuler", "", Parent, a.annulerInvitations)
@@ -245,7 +248,7 @@ func (a *App) modulesFamille(w http.ResponseWriter, r *http.Request, c *Contexte
 			}
 		}
 	}
-	if err := a.Q.ModifierModules(r.Context(), donnees.ModifierModulesParams{Modules: strings.Join(actifs, ","), ID: c.Famille.ID}); err != nil {
+	if err := a.changerModules(r.Context(), c, actifs); err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}

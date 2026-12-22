@@ -73,6 +73,9 @@ WHERE famille_id = sqlc.arg(famille_id) AND (garage_id = sqlc.arg(contact) OR as
 -- name: CitesGaranties :many
 SELECT id, nom FROM garanties WHERE famille_id = ? AND magasin_id = ? ORDER BY nom;
 
+-- name: CitesActivites :many
+SELECT id, nom FROM activites WHERE famille_id = ? AND contact_id = ? ORDER BY nom;
+
 -- name: CitesEvenements :one
 SELECT count(*) FROM evenements_contacts
 JOIN evenements ON evenements.id = evenements_contacts.evenement_id
@@ -91,6 +94,9 @@ UPDATE vehicules SET assureur_id = sqlc.arg(garde) WHERE famille_id = sqlc.arg(f
 
 -- name: FusionMagasins :exec
 UPDATE garanties SET magasin_id = sqlc.arg(garde) WHERE famille_id = sqlc.arg(famille_id) AND magasin_id = sqlc.arg(ancien);
+
+-- name: FusionActivites :exec
+UPDATE activites SET contact_id = sqlc.arg(garde) WHERE famille_id = sqlc.arg(famille_id) AND contact_id = sqlc.arg(ancien);
 
 -- name: FusionEvenements :exec
 INSERT OR IGNORE INTO evenements_contacts (evenement_id, contact_id)

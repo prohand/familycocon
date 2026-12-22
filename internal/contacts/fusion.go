@@ -67,6 +67,15 @@ func (m *Module) citations(ctx context.Context, c *appli.Contexte, id int64) ([]
 			out = append(out, Citation{"🧾", x.Nom + " · magasin", "/garanties/" + strconv.FormatInt(x.ID, 10)})
 		}
 	}
+	if c.Voit("activites") {
+		l, err := m.a.Q.CitesActivites(ctx, donnees.CitesActivitesParams{FamilleID: c.Famille.ID, ContactID: nid})
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range l {
+			out = append(out, Citation{"🥋", x.Nom + " · contact", "/activites/" + strconv.FormatInt(x.ID, 10)})
+		}
+	}
 	if c.Voit("agenda") {
 		n, err := m.a.Q.CitesEvenements(ctx, donnees.CitesEvenementsParams{FamilleID: c.Famille.ID, ContactID: id})
 		if err != nil {
@@ -222,6 +231,7 @@ func (m *Module) fusionner(w http.ResponseWriter, r *http.Request, c *appli.Cont
 			q.FusionGarages(ctx, donnees.FusionGaragesParams{Garde: gid, FamilleID: f, Ancien: aid}),
 			q.FusionAssureurs(ctx, donnees.FusionAssureursParams{Garde: gid, FamilleID: f, Ancien: aid}),
 			q.FusionMagasins(ctx, donnees.FusionMagasinsParams{Garde: gid, FamilleID: f, Ancien: aid}),
+			q.FusionActivites(ctx, donnees.FusionActivitesParams{Garde: gid, FamilleID: f, Ancien: aid}),
 			q.FusionEvenements(ctx, donnees.FusionEvenementsParams{Garde: g.ID, Ancien: ancien.ID}),
 			q.FusionEcheances(ctx, donnees.FusionEcheancesParams{Garde: g.ID, FamilleID: f, Ancien: ancien.ID}),
 			q.FusionCarnet(ctx, donnees.FusionCarnetParams{Garde: g.ID, FamilleID: f, Ancien: ancien.ID}),

@@ -113,6 +113,14 @@ var sectionsExport = []sectionExport{
 		return donnees.ColisVisiblesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
 	}),
 	s("rangements", (*donnees.Queries).ExportRangements),
+	s("fetes", (*donnees.Queries).ExportFetes), // sans le lien secret
+	s("fetes_invites", (*donnees.Queries).ExportInvites),
+	s("activites", (*donnees.Queries).ActivitesFamille),
+	s("covoiturages", (*donnees.Queries).ExportCovoiturages), // sans le lien secret
+	s("covoiturages_familles", (*donnees.Queries).FamillesCovoiturages),
+	s("covoiturages_fois", (*donnees.Queries).FoisCovoiturages),
+	s("inventaire", (*donnees.Queries).InventaireFamille),
+	s("souvenirs", (*donnees.Queries).SouvenirsFamille),
 	s("ecole_papiers", (*donnees.Queries).ExportPapiersEcole),
 	s("frais", (*donnees.Queries).ExportFrais),
 	s("frais_retours", (*donnees.Queries).ExportFraisRetours),

@@ -6,6 +6,7 @@
 //   - Animaux : vaccins, vermifuge, vétérinaire ;
 //   - Prestataires : plombier, nounou, ramonage… et leurs interventions ;
 //   - Garanties : appareils achetés, fin de garantie, facture ;
+//   - Activités : le judo, la musique, leurs papiers ;
 //   - Papiers : carte d'identité, passeport, permis (parents) ;
 //   - Santé : rendez-vous, vaccins, taille et poids de chaque membre (parents).
 //
@@ -44,6 +45,7 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 	m.brancherAnimaux()
 	m.brancherPrestataires()
 	m.brancherGaranties()
+	m.brancherActivites()
 	m.brancherPapiers()
 	m.brancherSante()
 	m.brancherDocuments()
@@ -58,8 +60,9 @@ type Element struct {
 type vueListe struct {
 	Titre, Emoji, Module, Nouveau, TexteNouveau, Vide string
 	Elements                                          []Element
-	Anciens                                           []Element // véhicules qui ne sont plus à la famille
-	Fuelio                                            string    // import Fuelio de tous les véhicules (adresse)
+	Anciens                                           []Element // véhicules vendus, activités arrêtées
+	TitreAnciens                                      string
+	Fuelio                                            string // import Fuelio de tous les véhicules (adresse)
 	FuelioBudget                                      []OptionBudget
 }
 
@@ -171,7 +174,7 @@ func idDe(r *http.Request) int64 {
 // modulesDocuments : les fiches qui ont des documents joints (carte grise,
 // assurance, passeport et vaccins, facture et notice). Tout le monde les
 // voit (comme la fiche) ; les parents seuls en ajoutent ou en retirent.
-var modulesDocuments = map[string]bool{modVehicules: true, modAnimaux: true, modGaranties: true, modPapiers: true, modSante: true}
+var modulesDocuments = map[string]bool{modVehicules: true, modAnimaux: true, modGaranties: true, modActivites: true, modPapiers: true, modSante: true}
 
 // brancherDocuments : droits des documents de ces fiches.
 func (m *Module) brancherDocuments() {
@@ -186,6 +189,10 @@ func (m *Module) brancherDocuments() {
 		},
 		modGaranties: func(ctx context.Context, famille, id int64) bool {
 			_, err := m.a.Q.GarantieParID(ctx, donnees.GarantieParIDParams{ID: id, FamilleID: famille})
+			return err == nil
+		},
+		modActivites: func(ctx context.Context, famille, id int64) bool {
+			_, err := m.a.Q.ActiviteParID(ctx, donnees.ActiviteParIDParams{ID: id, FamilleID: famille})
 			return err == nil
 		},
 		modPapiers: func(ctx context.Context, famille, id int64) bool {
@@ -264,21 +271,8 @@ func (m *Module) supprimerObjet(w http.ResponseWriter, r *http.Request, c *appli
 	m.a.Rediriger(w, r, retour)
 }
 
-// age : « 3 ans », « 8 mois » depuis la date de naissance (« » si inconnue).
-func age(naissance string, maintenant time.Time) string {
-	n, err := time.Parse("2006-01-02", naissance)
-	if err != nil || n.After(maintenant) {
-		return ""
-	}
-	mois := (maintenant.Year()-n.Year())*12 + int(maintenant.Month()) - int(n.Month())
-	if maintenant.Day() < n.Day() {
-		mois--
-	}
-	if mois < 24 {
-		return appli.Pluriel(mois, "mois", "mois")
-	}
-	return appli.Pluriel(mois/12, "an", "ans")
-}
+// age : voir appli.Age.
+func age(naissance string, maintenant time.Time) string { return appli.Age(naissance, maintenant) }
 
 // errTropLong : un champ dépasse sa longueur (le formulaire affiche son
 // propre message).

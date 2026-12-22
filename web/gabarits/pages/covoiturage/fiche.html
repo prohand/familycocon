@@ -1,0 +1,63 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$v := .}}
+<section class="titre-page">
+  <a class="retour" href="/covoiturage">‹ Covoiturage</a>
+  <h1>🚙 {{.P.Nom}}</h1>
+  <p>{{.Horaires}}</p>
+</section>
+<div id="maj" hx-get="/covoiturage/{{.P.ID}}" hx-trigger="maj-covoiturage from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
+{{with .P.Note}}<section class="carte bloc"><p class="texte-long">{{.}}</p></section>{{end}}
+<section class="carte bloc">
+  <h2>🗓️ Prochains trajets</h2>
+  {{range $i, $j := .Jours}}{{if lt $i 4}}{{template "jour-trajets" dict "J" $j "P" $v.Changer}}{{end}}{{else}}<p class="aide">Pas de trajet dans les huit semaines.</p>{{end}}
+  {{if gt (len .Jours) 4}}
+  <details class="partie"><summary><span>La suite<small>{{len .Jours}} jours en tout</small></span></summary>
+    {{range $i, $j := .Jours}}{{if ge $i 4}}{{template "jour-trajets" dict "J" $j "P" $v.Changer}}{{end}}{{end}}
+  </details>
+  {{end}}
+</section>
+<section class="carte bloc">
+  <h2>👨‍👩‍👧 Les familles</h2>
+  <p class="aide">{{.Tour}}.</p>
+  {{range .Parts}}
+  <div class="ligne"><span class="quoi">{{.Nom}}{{if eq .Nous 1}} (nous){{end}}{{if $v.Comptes}}<small>{{pluriel .Faits "trajet fait" "trajets faits"}} depuis le {{$v.Depuis}}</small>{{end}}</span>{{if .Appel}}<a class="appel" href="tel:{{.Appel}}" aria-label="Appeler {{.Nom}}">📞</a>{{end}}</div>
+  {{end}}
+  {{if $c.EstParent}}
+  <details class="partie"><summary><span>Le tour est décalé ?</span></summary>
+    <form method="post" action="/covoiturage/{{.P.ID}}/recaler">
+      {{template "jeton" $c.CSRF}}
+      <label class="champ"><span>{{if .ParSemaine}}Cette semaine, c'est à{{else}}Le prochain jour, c'est à{{end}}</span><select name="qui">{{range .Parts}}<option value="{{.ID}}">{{.Nom}}{{if eq .Nous 1}} (nous){{end}}</option>{{end}}</select></label>
+      <p class="aide">Le tour et les comptes repartent de là.</p>
+      <div class="boutons"><button class="bouton">Repartir de là</button></div>
+    </form>
+  </details>
+  {{end}}
+</section>
+{{if $c.EstParent}}
+<section class="carte bloc">
+  <h2>🔗 Lien pour les autres familles</h2>
+  {{if .Lien}}
+  <div class="lien-copie">
+    <input id="lien-trajets" value="{{.Lien}}" readonly aria-label="Lien du covoiturage">
+    <button class="bouton petit" type="button" data-copier="#lien-trajets">Copier</button>
+  </div>
+  <div class="boutons">
+    <button class="bouton" type="button" data-partager="#lien-trajets" data-titre="{{.P.Nom}}" hidden>📤 Envoyer</button>
+    <form method="post" action="/covoiturage/{{.P.ID}}/lien" hx-confirm="Couper le lien ? Les autres familles ne verront plus rien.">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">Couper le lien</button></form>
+  </div>
+  <p class="aide">Marche jusqu'au {{.LienFin}}. Qui a ce lien voit les jours, les heures et les noms des familles, jamais les numéros. Il ne peut rien changer.</p>
+  {{else}}
+  <p>Elles voient à qui c'est, sans compte et sans rien pouvoir changer.</p>
+  <form method="post" action="/covoiturage/{{.P.ID}}/lien">{{template "jeton" $c.CSRF}}<input type="hidden" name="ouvrir" value="1"><div class="boutons"><button class="bouton">Créer le lien</button></div></form>
+  {{end}}
+</section>
+<div class="boutons">
+  <a class="bouton secondaire" href="/covoiturage/{{.P.ID}}/modifier">✏️ Modifier</a>
+  <form method="post" action="/covoiturage/{{.P.ID}}/supprimer" hx-confirm="Supprimer « {{.P.Nom}} » ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button></form>
+</div>
+{{end}}
+</div>
+{{end}}
+{{end}}

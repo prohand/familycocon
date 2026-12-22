@@ -9,13 +9,10 @@ package wifi
 
 import (
 	"database/sql"
-	"encoding/base64"
 	"errors"
 	"html/template"
 	"net/http"
 	"strings"
-
-	"rsc.io/qr"
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
@@ -71,13 +68,10 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	}
 	v := vue{W: x, Note: err == nil, NomMax: nomMax, CleMax: cleMax}
 	if v.Note {
-		code, err := qr.Encode(Code(x), qr.M)
-		if err != nil {
+		if v.QR, err = appli.CodeQR(Code(x)); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		code.Scale = 8
-		v.QR = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())) // #nosec G203 -- image produite ici
 	}
 	m.a.Afficher(w, r, c, "wifi/page", "Wi-Fi des invités", "", v)
 }

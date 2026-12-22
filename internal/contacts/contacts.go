@@ -90,6 +90,7 @@ func Brancher(a *appli.App) {
 		Citations: []appli.CitationCorbeille{
 			{Table: "vehicules", Colonne: "garage_id"}, {Table: "vehicules", Colonne: "assureur_id"},
 			{Table: "animaux", Colonne: "veterinaire_id"}, {Table: "garanties", Colonne: "magasin_id"},
+			{Table: "activites", Colonne: "contact_id"},
 		},
 		Voir: actif,
 		URL:  func(id int64) string { return "/contacts/" + strconv.FormatInt(id, 10) }})

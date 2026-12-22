@@ -1,0 +1,34 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🚙"}} Covoiturage</h1>
+    {{if $c.EstParent}}<a class="bouton" href="/covoiturage/nouveau">＋ Trajet</a>{{end}}
+  </div>
+  <p>Qui emmène, qui ramène, chacun son tour.</p>
+</section>
+<div id="maj" hx-get="/covoiturage" hx-trigger="maj-covoiturage from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- range .Donnees}}
+  <section class="carte bloc">
+    <h2><a href="/covoiturage/{{.ID}}">{{.Nom}}</a></h2>
+    <p class="aide">{{.Horaires}}</p>
+    {{range .Jours}}{{template "jour-trajets" dict "J" . "P" 0}}{{else}}<p class="aide">Pas de trajet dans les deux semaines.</p>{{end}}
+    <p><a href="/covoiturage/{{.ID}}">Tout voir ›</a></p>
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🚙</span>Aucun covoiturage.{{if $c.EstParent}} L'école, le judo… Notez les familles : l'appli dit à qui c'est, et vous prévient la veille de votre tour.{{end}}</div>
+  {{- end}}
+</div>
+{{end}}
+
+{{define "accueil-covoiturage"}}
+<details class="bloc-pliable" data-bloc="covoiturage"{{if $.C.Replie "covoiturage"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>Covoiturage <small class="nb-replie">{{len .Donnees}}</small></h2><a href="/covoiturage">Tout voir ›</a></summary>
+<div class="carte">
+  {{- range .Donnees}}{{$n := .Nom}}{{$id := .ID}}{{range .Jours}}{{$q := .Quand}}{{range .Trajets}}
+  <a class="ligne" href="/covoiturage/{{$id}}"><span class="heure">{{.Heure}}</span><span class="quoi">{{$n}}, {{.Sens}} : {{if .Qui}}{{if .Nous}}<b>à nous</b>{{else}}{{.Nom}}{{end}}{{else}}pas de trajet{{end}}<small>{{$q}}</small></span></a>
+  {{- end}}{{end}}{{end}}
+</div>
+</details>
+{{end}}

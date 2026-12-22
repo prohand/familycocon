@@ -143,6 +143,25 @@ var iconesModules = map[string]template.HTML{
 		`<path d="M17 15h20M17 23h20M17 31h11" stroke="#8A94A6" stroke-width="3" stroke-linecap="round"/>` +
 		`<path d="M47 29l12 4.5v9c0 8-6 13-12 15.5-6-2.5-12-7.5-12-15.5v-9z" fill="#5DAE48"/>` +
 		`<path d="M41 43l4 4 8-9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`),
+	// Activités : un kimono et sa ceinture.
+	"🥋": dessin(`<path d="M20 8L6 18l5 13 7-3v29h28V28l7 3 5-13L44 8z" fill="#fff" stroke="#D6DCE6" stroke-width="2.5" stroke-linejoin="round"/>` +
+		`<path d="M23 8l14 27M41 8L25 35" fill="none" stroke="#8A94A6" stroke-width="3" stroke-linecap="round"/>` +
+		`<path d="M18 37h28v7H18z" fill="#4A90E2"/><path d="M30 42l-5 12M34 42l5 12" stroke="#4A90E2" stroke-width="5" stroke-linecap="round"/>`),
+	// Covoiturage : une voiture de face et ses passagers.
+	"🚙": dessin(`<path d="M12 30l5-15c1-3 3-5 6-5h18c3 0 5 2 6 5l5 15z" fill="#CFE6FA" stroke="#4A90E2" stroke-width="4" stroke-linejoin="round"/>` +
+		`<circle cx="25" cy="22" r="5" fill="#E8735A"/><circle cx="39" cy="22" r="5" fill="#FFC94A"/>` +
+		`<rect x="6" y="28" width="52" height="21" rx="8" fill="#4A90E2"/><circle cx="16" cy="38" r="4.5" fill="#FFF3C9"/><circle cx="48" cy="38" r="4.5" fill="#FFF3C9"/>` +
+		`<rect class="ip" x="10" y="46" width="10" height="12" rx="3"/><rect class="ip" x="44" y="46" width="10" height="12" rx="3"/>`),
+	// Fêtes : un ballon et des confettis.
+	"🎉": dessin(`<path d="M30 42c-10 0-18-9-18-20S20 4 30 4s18 7 18 18-8 20-18 20z" fill="#E8735A"/><path d="M20 20c0-5 3-8 7-9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>` +
+		`<path d="M26 47l4-6 4 6z" fill="#C2573F"/><path class="it" d="M30 47c-5 5 5 7 0 13" fill="none" stroke-width="3" stroke-linecap="round"/>` +
+		`<g stroke-width="5" stroke-linecap="round"><path d="M54 12v5" stroke="#FFC94A"/><path d="M52 32l4 3" stroke="#5DAE48"/><path d="M9 48l4 3" stroke="#4A90E2"/><path d="M48 52l-1 5" stroke="#9B6BD6"/></g>`),
+	// Souvenirs : une bulle et un cœur.
+	"💭": dessin(`<path d="M32 6C17 6 5 15 5 27c0 7 4 13 10 17l-3 13 14-9c2 .3 4 .4 6 .4 15 0 27-9 27-21.400S47 6 32 6z" fill="#9B6BD6"/>` +
+		`<path d="M32 40s-11-6.500-11-14c0-3.500 2.700-6 5.700-6 2.200 0 4.200 1.300 5.300 3.300 1.100-2 3.100-3.300 5.300-3.300 3 0 5.700 2.500 5.700 6C43 33.500 32 40 32 40z" fill="#fff"/>`),
+	// Inventaire : une étiquette et un appareil photo.
+	"🏷️": dessin(`<path d="M6 10c0-2.500 1.500-4 4-4h20l27 27c1.600 1.600 1.600 4 0 5.600L38.600 57c-1.600 1.600-4 1.600-5.600 0L6 30z" fill="#B07A4F"/>` +
+		`<circle cx="18" cy="18" r="5" fill="#fff"/><path d="M26 34l12 12M33 27l12 12" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`),
 	// Projets : une cible et sa flèche.
 	"🎯": dessin(`<circle cx="29" cy="35" r="24" fill="#E8735A"/><circle cx="29" cy="35" r="17" fill="#fff"/><circle cx="29" cy="35" r="10" fill="#E8735A"/><circle cx="29" cy="35" r="4" fill="#fff"/>` +
 		`<path class="it" d="M29 35L52 12" stroke-width="3.5" stroke-linecap="round"/><path d="M49 5l2.5 8 8 2.5-6.5 6.5-8-2.5-2.5-8z" fill="#4A90E2"/>`),

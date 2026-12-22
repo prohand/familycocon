@@ -1,0 +1,12 @@
+{{/* Les trajets d'un jour. P : numéro du covoiturage quand on peut changer un trajet (0 : non). */}}
+{{define "jour-trajets"}}
+{{$p := .P}}
+<h3 class="jour-collecte">{{.J.Quand}}</h3>
+{{range .J.Trajets}}
+<div class="ligne">
+  <span class="heure">{{.Heure}}</span>
+  <span class="quoi">{{if .Qui}}{{if .Nous}}<b>À nous</b>{{else}}{{.Nom}}{{end}}{{else}}Pas de trajet{{end}}<small>{{.Sens}}{{if .Change}} · changé pour cette fois{{end}}</small></span>
+  {{if $p}}<a class="crayon" href="/covoiturage/{{$p}}/fois?jour={{.Jour}}&amp;sens={{.Sens}}" aria-label="Changer ce trajet">✏️</a>{{end}}
+</div>
+{{end}}
+{{end}}

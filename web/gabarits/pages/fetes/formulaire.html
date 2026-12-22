@@ -1,0 +1,26 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/fetes{{if not .Nouvelle}}/{{.F.ID}}{{end}}">‹ {{if .Nouvelle}}Fêtes{{else}}{{.F.Titre}}{{end}}</a>
+  <h1>🎉 {{if .Nouvelle}}Une fête{{else}}Modifier la fête{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/fetes{{if not .Nouvelle}}/{{.F.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Titre</span><input name="titre" value="{{.F.Titre}}" maxlength="{{.TitreMax}}" placeholder="Les 8 ans de Léa" autocomplete="off" required{{if .Nouvelle}} autofocus{{end}}></label>
+  <label class="champ"><span>Quel jour ?</span><input type="date" name="jour" value="{{.F.Jour}}" required></label>
+  <div class="rangee">
+    <label class="champ"><span>De</span><input type="time" name="debut" value="{{.F.Debut}}"></label>
+    <label class="champ"><span>À</span><input type="time" name="fin" value="{{.F.Fin}}"></label>
+  </div>
+  <label class="champ"><span>Où ? <small class="aide">(facultatif)</small></span><input name="lieu" value="{{.F.Lieu}}" maxlength="{{.LieuMax}}" placeholder="À la maison, 3 rue des Lilas" autocomplete="off"></label>
+  <label class="champ"><span>Message aux invités <small class="aide">(facultatif)</small></span><textarea name="message" rows="4" maxlength="{{.MessageMax}}" placeholder="Prévoir des chaussettes. En cas de souci, notre numéro…">{{.F.Message}}</textarea></label>
+  <label class="champ"><span>Répondre avant le <small class="aide">(facultatif)</small></span><input type="date" name="reponse_avant" value="{{.F.ReponseAvant}}"></label>
+  <p class="aide">Le titre, le lieu et le message sont lus par les invités.</p>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{if not .Nouvelle}}
+<form class="bloc" method="post" action="/fetes/{{.F.ID}}/supprimer" hx-confirm="Supprimer « {{.F.Titre}} » et sa liste d'invités ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer la fête</button></form>
+{{end}}
+{{end}}
+{{end}}

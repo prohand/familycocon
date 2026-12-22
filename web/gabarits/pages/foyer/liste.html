@@ -35,7 +35,7 @@
 </details>
 {{end}}
 {{if .Anciens}}
-<h2 class="sous-titre">🏁 Anciens véhicules</h2>
+<h2 class="sous-titre">{{.TitreAnciens}}</h2>
 <div class="liste-objets bloc anciens">
   {{- range .Anciens}}
   <a class="objet" href="{{.URL}}"><span class="grand-emoji">{{.Emoji}}</span><b>{{.Nom}}</b>{{if .Detail}}<small>{{.Detail}}</small>{{end}}</a>

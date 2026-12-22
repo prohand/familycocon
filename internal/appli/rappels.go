@@ -54,7 +54,7 @@ const moduleRappels = "rappels"
 const PushParDefaut = "agenda,taches,menus,enfants,sondages,cadeaux,voyages," + moduleRappels
 
 // PushParDefautParent : ceux d'un nouveau parent (plus le résumé de la semaine).
-const PushParDefautParent = PushParDefaut + "," + moduleSemaine
+const PushParDefautParent = PushParDefaut + ",fetes," + moduleSemaine
 
 // pushParDefautRole : les notifications d'un nouveau membre selon son rôle.
 func pushParDefautRole(role string) string {

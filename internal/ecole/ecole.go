@@ -164,20 +164,7 @@ func filtrer(l []donnees.Cours, jour int64, semaine string) []donnees.Cours {
 }
 
 // Heure : « 08:30 » → « 8 h 30 », « 14:00 » → « 14 h ».
-func Heure(s string) string {
-	h, mn, ok := strings.Cut(s, ":")
-	if !ok {
-		return s
-	}
-	h = strings.TrimPrefix(h, "0")
-	if h == "" {
-		h = "0"
-	}
-	if mn == "00" {
-		return h + " h"
-	}
-	return h + " h " + mn
-}
+func Heure(s string) string { return appli.Heure(s) }
 
 // ligneCours : un cours de la page.
 type ligneCours struct {

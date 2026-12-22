@@ -41,3 +41,8 @@ sql:
           allergy: Allergie
           coli: Colis
           poubelles_sorty: SortiePoubelle
+          fetes_invite: FeteInvite
+          covoiturages_famille: CovoiturageFamille
+          covoiturages_foi: CovoiturageFois
+          covoiturages_fois: CovoiturageFois
+          modules_usage: ModuleUsage

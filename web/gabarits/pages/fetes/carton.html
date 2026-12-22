@@ -1,0 +1,21 @@
+{{define "contenu"}}
+{{with .Donnees}}
+<section class="titre-page non-imprime">
+  <a class="retour" href="/fetes/{{.F.ID}}">‹ {{.F.Titre}}</a>
+  <h1>💌 Carton d'invitation</h1>
+</section>
+<section class="carte bloc carton">
+  <p class="grand-emoji">🎈</p>
+  <h2>{{.F.Titre}}</h2>
+  <p><b>{{.Quand}}</b></p>
+  {{with .F.Lieu}}<p>{{.}}</p>{{end}}
+  {{with .F.Message}}<p class="texte-long">{{.}}</p>{{end}}
+  {{if .QR}}
+  <div class="qr"><img src="{{.QR}}" alt="QR code pour répondre" width="200" height="200"></div>
+  <p>Pour répondre, visez ce carré avec votre téléphone{{with .Avant}}, avant le {{.}}{{end}}.</p>
+  {{else}}{{with .Avant}}<p>Réponse avant le {{.}}, merci.</p>{{end}}{{end}}
+</section>
+{{if not .QR}}<p class="aide non-imprime">Créez d'abord le lien pour répondre : un QR code s'ajoutera au carton.</p>{{end}}
+<div class="boutons non-imprime"><button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button></div>
+{{end}}
+{{end}}

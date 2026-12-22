@@ -2344,3 +2344,32 @@ visible à l'échelle d'une famille.
 - Écartés : suivi automatique des colis, courbes médicales, mots de passe de la famille, arbre généalogique.
 - sqlc ne remplace pas non plus `sqlc.arg()` dans un `ORDER BY` : la requête échoue à l'exécution.
 - Migration 0082. Aucune dépendance ajoutée.
+
+## 8e lot (22/12/2026) : tri des modules, fêtes, activités, covoiturage, inventaire, souvenirs
+- **Faire le tri** (`/famille/tri`, socle, parents) : l'appli a beaucoup de modules. On note le dernier jour où quelqu'un
+  a ouvert chacun (`modules_usage`, une écriture par jour et par module au plus ; ni qui, ni combien de fois). Les modules vides et pas
+  ouverts depuis 30 jours sont cochés ; ceux qui contiennent quelque chose sont montrés après 90 jours, jamais cochés,
+  car leurs rappels s'arrêteraient. Rien n'est masqué tout seul, rien n'est effacé. L'accueil en parle à partir de
+  trois modules, et plus pendant 90 jours après un tri ou un « Plus tard ».
+- **Fêtes** (module `fetes`) : un goûter, ses invités, qui vient. Un lien (et un carton avec QR code) permet de répondre
+  **sans compte**, avec une allergie, un numéro et un mot.
+  - Sécurité : jeton de 256 bits, arrêt le lendemain de la fête, bouton « Couper ». La page ne montre jamais la liste des
+    invités. `no-store`, `noindex`, `Referrer-Policy: same-origin` (avec `no-referrer`, un téléphone sans `Sec-Fetch-Site`
+    verrait sa réponse refusée) ; jeton absent du journal et de l'export. Contrairement au lien de la
+    baby-sitter, le jeton est en clair dans la base : il faut pouvoir le remontrer et réimprimer le carton.
+  - Une réponse complète un invité du même nom qui n'a pas répondu ; sinon elle s'ajoute, jamais elle n'écrase
+    (« en double ? »). 20 envois par quart d'heure et par adresse, 80 invités par fête.
+  - Allergies, numéros et mots : lus par les parents seulement, effacés un mois après la fête (et l'invité le lit sur la page).
+- **Activités** (module `activites`, dans `internal/foyer`) : club, séances, équipement, prix (parents). Réinscription, certificat
+  médical, cotisation et assurance sont des échéances comme les autres ; les papiers se joignent à la fiche. Aucune règle
+  sur le certificat médical n'est affirmée : elle change selon l'âge et le sport. Une activité arrêtée n'a plus de rappel.
+- **Covoiturage** (module `covoiturage`) : deux à six familles, une semaine ou un jour chacune, retour par la suivante en option.
+  Vacances et jours fériés ne comptent pas dans le tour. Un seul trajet se change sans décaler la suite ; « Le tour est
+  décalé ? » le fait repartir. Rappel aux parents la veille à 19 h quand c'est à nous. Lien de lecture pour les autres
+  familles (un an, à couper) : ni numéro, ni note. À ne pas confondre avec « qui emmène » de l'agenda, qui reste dans la famille.
+- **Inventaire** (module `inventaire`, parents seulement) : par pièce, une photo réduite à 900 pixels, prix, numéro de série, facture jointe,
+  page à imprimer. Reprend les achats de Garanties, une seule fois chacun.
+- **Souvenirs** (module `souvenirs`) : mots drôles, premières fois, bons moments, avec l'âge de l'enfant. L'accueil les ressort le même
+  jour, les années d'après. Du texte seulement : les photos restent hors de l'appli.
+- Écartés : aide aux impôts, suivi d'un bébé, commande vocale.
+- Migration 0083. Aucune dépendance ajoutée.

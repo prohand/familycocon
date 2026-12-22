@@ -1,0 +1,28 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🎉"}} Fêtes</h1>
+    {{if $c.EstParent}}<a class="bouton" href="/fetes/nouvelle">＋ Fête</a>{{end}}
+  </div>
+  <p>Les goûters d'anniversaire, et qui vient.</p>
+</section>
+{{with .Donnees}}
+<div id="maj" hx-get="/fetes" hx-trigger="maj-fetes from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if and (not .AVenir) (not .Passees)}}
+  <div class="carte vide bloc"><span class="emoji">🎉</span>Aucune fête.{{if $c.EstParent}} Notez la date et les invités : ils peuvent répondre par un lien, sans compte.{{end}}</div>
+  {{- end}}
+  {{- with .AVenir}}
+  <section class="carte bloc"><h2>🎈 Bientôt</h2>{{range .}}{{template "ligne-fete" .}}{{end}}</section>
+  {{- end}}
+  {{- with .Passees}}
+  <details class="carte bloc partie" id="passees"><summary><span>📷 Passées<small>{{len .}}</small></span></summary>{{range .}}{{template "ligne-fete" .}}{{end}}</details>
+  {{- end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ligne-fete"}}
+<a class="ligne" href="/fetes/{{.ID}}"><span class="quoi">{{.Titre}}<small>{{.Quand}}</small>{{with .Invites}}<small>{{.}}</small>{{end}}</span><span class="fleche-droite">›</span></a>
+{{end}}

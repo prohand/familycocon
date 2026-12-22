@@ -120,6 +120,9 @@ type donneesAccueil struct {
 	// Au moins un module activé (toutes ses tuiles masquées, le membre garde
 	// les blocs du jour et le lien « Organiser l'accueil »).
 	Modules bool
+	// Tri : nombre de modules que personne n'utilise (parents ; 0 : ne rien
+	// proposer).
+	Tri int
 }
 
 func (a *App) routesAccueil() {
@@ -139,6 +142,7 @@ func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		n, err := a.Q.CompterPasskeys(ctx, c.Membre.ID)
 		d.ConseilSecurite = err == nil && n == 0
 	}
+	usages := a.usagesPourTri(ctx, c)
 	// Dans l'ordre choisi par le membre (« Mon accueil »), sans ceux qu'il
 	// a masqués.
 	modules := ModulesAccueil(c)
@@ -151,12 +155,18 @@ func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		if f, ok := a.resumes[m.Cle]; ok {
 			t.Resume = f(ctx, c)
 		}
+		if usages != nil && aProposer(t.Vide, usages.jours(m.Cle)) {
+			d.Tri++
+		}
 		// Module encore vide, sans rien d'urgent : petite tuile en bas.
 		if t.Vide && t.Badge == 0 {
 			d.Petites = append(d.Petites, t)
 			continue
 		}
 		d.Tuiles = append(d.Tuiles, t)
+	}
+	if d.Tri < triMin {
+		d.Tri = 0
 	}
 	for _, b := range a.blocs {
 		if b.Module != "" && !c.Actif(b.Module) { // "" : bloc commun (« À venir »)
@@ -182,8 +192,8 @@ var groupesAjout = []struct {
 }{
 	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "reserves", "notes", "habitudes", "sondages"}},
 	{"💶 Argent", []string{"budget", "abonnements", "frais", "fidelite"}},
-	{"👨‍👩‍👧 Famille", []string{"enfants", "nounou", "ecole", "contacts", "anniversaires", "adresses", "papiers", "sante", "medicaments", "cadeaux", "voyages"}},
-	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "compteurs", "poubelles", "colis", "rangements", "prets", "projets"}},
+	{"👨‍👩‍👧 Famille", []string{"enfants", "nounou", "ecole", "activites", "covoiturage", "fetes", "souvenirs", "contacts", "anniversaires", "adresses", "papiers", "sante", "medicaments", "cadeaux", "voyages"}},
+	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "inventaire", "compteurs", "poubelles", "colis", "rangements", "prets", "projets"}},
 }
 
 // GroupeAjout : un groupe de la page « Ajouter ».
@@ -242,6 +252,22 @@ func DateCourte(t, maintenant time.Time) string {
 		return t.Format("02/01/2006")
 	}
 	return t.Format("02/01")
+}
+
+// Age : « 3 ans », « 8 mois » depuis la date de naissance (« » si inconnue).
+func Age(naissance string, maintenant time.Time) string {
+	n, err := time.Parse("2006-01-02", naissance)
+	if err != nil || n.After(maintenant) {
+		return ""
+	}
+	mois := (maintenant.Year()-n.Year())*12 + int(maintenant.Month()) - int(n.Month())
+	if maintenant.Day() < n.Day() {
+		mois--
+	}
+	if mois < 24 {
+		return Pluriel(mois, "mois", "mois")
+	}
+	return Pluriel(mois/12, "an", "ans")
 }
 
 // MoisFR : « novembre ».

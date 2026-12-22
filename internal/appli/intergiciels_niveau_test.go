@@ -35,6 +35,8 @@ func TestCheminJournal(t *testing.T) {
 		"/invitation/abcdef": "/invitation/…",
 		"/ical/xyz":          "/ical/…",
 		"/soiree/xyz":        "/soiree/…",
+		"/fete/xyz":          "/fete/…",
+		"/trajets/xyz":       "/trajets/…",
 		"/annuler/123":       "/annuler/…",
 		"/notes/3":           "/notes/3",
 		"/invitation/":       "/invitation/",

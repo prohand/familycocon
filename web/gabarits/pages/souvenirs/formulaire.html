@@ -1,0 +1,25 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$x := .X}}
+<section class="titre-page">
+  <a class="retour" href="/souvenirs">‹ Souvenirs</a>
+  <h1>💭 {{if .Nouveau}}Un souvenir{{else}}Modifier{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/souvenirs{{if not .Nouveau}}/{{.X.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <fieldset class="repetition"><legend>C'est…</legend>
+    <div class="pilules-choix">{{range .Genres}}<label><input type="radio" name="genre" value="{{.Cle}}"{{if eq .Cle $x.Genre}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>{{end}}</div>
+  </fieldset>
+  <label class="champ"><span>Raconte</span><textarea name="texte" rows="4" maxlength="{{.TexteMax}}" required{{if .Nouveau}} autofocus{{end}}>{{.X.Texte}}</textarea></label>
+  <div class="rangee">
+    <label class="champ"><span>De qui ?</span><select name="membre"><option value="0">Toute la famille</option>{{range .Membres}}<option value="{{.ID}}"{{if and $x.MembreID.Valid (eq .ID $x.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+    <label class="champ"><span>Quel jour ?</span><input type="date" name="jour" value="{{.X.Jour}}" max="{{.Aujourdhui}}" required></label>
+  </div>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/souvenirs/{{.X.ID}}/supprimer" hx-confirm="Supprimer ce souvenir ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button></form>
+{{end}}
+{{end}}
+{{end}}

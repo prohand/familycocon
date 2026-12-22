@@ -72,6 +72,7 @@ type App struct {
 	minutes         []MinuteFunc              // tâches de chaque minute (AjouterMinute)
 	semaines        []partSemaine             // phrases du résumé de la semaine (AjouterSemaine)
 	demains         []partDemain              // lignes du résumé du soir (AjouterDemain)
+	usages          usagesVus                 // modules déjà notés « ouverts » aujourd'hui (tri.go)
 	conges          CongesFunc                // jours sans école (AjouterConges)
 }
 

@@ -62,6 +62,11 @@ sur le téléphone de chacun.
 - **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite), le coût estimé.
 - **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
 - **Poubelles** : le jour de chaque bac, rappel la veille au soir, jours fériés compris.
+- **Activités** (judo, musique…) : club, séances, équipement, papiers à rendre, rappel de la réinscription.
+- **Covoiturage** avec d'autres familles : chacun son tour, rappel la veille du vôtre, lien à lire pour les autres.
+- **Fêtes** : la liste des invités, qui répondent par un lien ou un QR code, sans compte ; allergies et numéros sous la main.
+- **Souvenirs** : mots drôles et premières fois ; l'accueil les ressort un an après.
+- **Inventaire** (parents) : photo, prix et numéro de série des objets de valeur, à imprimer pour l'assurance.
 - **Colis** attendus : où les retirer, avant quand, avec le code.
 - **Où c'est rangé** : chercher un objet, ou voir ce que contient un carton.
 - **Frais** (parents) : ce que la Sécu et la mutuelle doivent rembourser, avec un rappel au bout d'un mois ;
@@ -131,7 +136,7 @@ sur le téléphone de chacun.
   (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours) ;
   résumé du soir au choix : le programme de demain en une seule notification.
 - **Personnalisation** :
-  - modules activables ou désactivables par un parent ;
+  - modules activables ou désactivables par un parent ; « Faire le tri » propose de masquer ceux qui ne servent pas ;
   - barre du bas personnalisable par chacun ; avatar (un emoji) à la place de l'initiale ;
   - fuseau horaire et monnaie réglables dans l'interface.
 - **Notifications** : petites notifications en bas de l'écran en temps réel, et notifications Web Push sur le téléphone,

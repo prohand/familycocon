@@ -80,6 +80,7 @@ func (a *App) Route(motif, module string, acces Acces, h Gestionnaire) {
 			a.Echec(w, r, http.StatusForbidden, "Page trop ancienne : rechargez-la puis recommencez.")
 			return
 		}
+		a.noterUsage(r, c, module)
 		h(w, r.WithContext(context.WithValue(r.Context(), cleContexte{}, c)), c)
 	})
 }

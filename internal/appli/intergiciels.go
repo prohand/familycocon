@@ -209,8 +209,8 @@ func niveauRequete(chemin string, statut int) slog.Level {
 
 // cheminsSecrets : débuts de chemin suivis d'un jeton secret (un lien
 // d'invitation crée un compte pendant 7 jours ; le lien de l'agenda donne
-// les événements ; le lien de la baby-sitter, la santé des enfants ; le jeton d'annulation rend un objet supprimé).
-var cheminsSecrets = []string{"/invitation/", "/ical/", "/soiree/", "/annuler/"}
+// les événements ; le lien de la baby-sitter, la santé des enfants ; ceux d'une fête et du covoiturage, où sont les enfants ; le jeton d'annulation rend un objet supprimé).
+var cheminsSecrets = []string{"/invitation/", "/ical/", "/soiree/", "/fete/", "/trajets/", "/annuler/"}
 
 // cheminJournal : le chemin tel qu'écrit au journal, sans les jetons
 // secrets (le journal peut partir vers CrowdSec, Loki…).

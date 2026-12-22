@@ -1,0 +1,39 @@
+{{define "contenu"}}
+{{with .Donnees}}
+{{/* Page publique : la fête et la réponse, rien d'autre. */}}
+<section class="titre-page centre">
+  <h1>🎈 {{.F.Titre}}</h1>
+  <p><b>{{.Quand}}</b></p>
+</section>
+{{if or .F.Lieu .F.Message}}
+<section class="carte bloc">
+  {{with .F.Lieu}}<p>📍 {{.}}</p>{{end}}
+  {{with .F.Message}}<p class="texte-long">{{.}}</p>{{end}}
+</section>
+{{end}}
+{{if .Merci}}
+<div class="carte vide bloc" role="status"><span class="emoji">{{if eq .Merci "oui"}}🎉{{else}}💌{{end}}</span>
+  {{if eq .Merci "oui"}}C'est noté, à bientôt !{{else}}C'est noté. Merci d'avoir répondu.{{end}}
+  <p class="aide">Un changement ? Prévenez directement les parents.</p></div>
+<p class="centre"><a href="?">Répondre pour un autre enfant</a></p>
+{{else}}
+<form class="carte bloc" method="post">
+  <h2>Votre réponse</h2>
+  {{if .Erreur}}<p class="message-erreur" role="alert">{{.Erreur}}</p>{{end}}
+  {{with .Avant}}<p class="aide">Avant le {{.}}, merci.</p>{{end}}
+  <label class="champ"><span>Prénom et nom de l'enfant</span><input name="nom" value="{{.X.Nom}}" maxlength="{{.NomMax}}" autocomplete="off" required></label>
+  <fieldset class="repetition"><legend>Vient ?</legend>
+    <div class="pilules-choix">
+      <label><input type="radio" name="reponse" value="1" required{{if eq .X.Reponse 1}} checked{{end}}><span>✅ Oui</span></label>
+      <label><input type="radio" name="reponse" value="2"{{if eq .X.Reponse 2}} checked{{end}}><span>❌ Non</span></label>
+    </div>
+  </fieldset>
+  <label class="champ"><span>Allergies <small class="aide">(facultatif)</small></span><input name="allergies" value="{{.X.Allergies}}" maxlength="{{.AllergMax}}" placeholder="Arachides, gluten…" autocomplete="off"></label>
+  <label class="champ"><span>Votre téléphone <small class="aide">(facultatif)</small></span><input type="tel" name="tel" value="{{.X.Tel}}" maxlength="{{.TelMax}}" autocomplete="tel"></label>
+  <label class="champ"><span>Un petit mot <small class="aide">(facultatif)</small></span><input name="mot" value="{{.X.Mot}}" maxlength="{{.MotMax}}" autocomplete="off"></label>
+  <button class="bouton large">Envoyer</button>
+  <p class="aide">Lu seulement par les parents ({{.Famille}}). Allergies, téléphone et petit mot sont effacés un mois après la fête.</p>
+</form>
+{{end}}
+{{end}}
+{{end}}
