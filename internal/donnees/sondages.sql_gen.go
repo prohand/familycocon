@@ -150,6 +150,25 @@ func (q *Queries) CreerSondage(ctx context.Context, arg CreerSondageParams) (int
 	return id, err
 }
 
+const marquerAvisSondage = `-- name: MarquerAvisSondage :execrows
+UPDATE sondages SET avis_le = ? WHERE id = ? AND famille_id = ? AND avis_le = 0
+`
+
+type MarquerAvisSondageParams struct {
+	AvisLe    int64
+	ID        int64
+	FamilleID int64
+}
+
+// 0 ligne : l'avis est deja parti.
+func (q *Queries) MarquerAvisSondage(ctx context.Context, arg MarquerAvisSondageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, marquerAvisSondage, arg.AvisLe, arg.ID, arg.FamilleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const retirerVote = `-- name: RetirerVote :execrows
 DELETE FROM sondages_votes WHERE choix_id = ? AND membre_id = ?
 `
@@ -183,7 +202,7 @@ func (q *Queries) RetirerVotesSondage(ctx context.Context, arg RetirerVotesSonda
 }
 
 const sondageParID = `-- name: SondageParID :one
-SELECT id, famille_id, question, plusieurs, clos_le, cree_par, cree_le FROM sondages WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, question, plusieurs, clos_le, cree_par, cree_le, avis_le FROM sondages WHERE id = ? AND famille_id = ?
 `
 
 type SondageParIDParams struct {
@@ -202,13 +221,14 @@ func (q *Queries) SondageParID(ctx context.Context, arg SondageParIDParams) (Son
 		&i.ClosLe,
 		&i.CreePar,
 		&i.CreeLe,
+		&i.AvisLe,
 	)
 	return i, err
 }
 
 const sondagesFamille = `-- name: SondagesFamille :many
 
-SELECT id, famille_id, question, plusieurs, clos_le, cree_par, cree_le FROM sondages WHERE famille_id = ? ORDER BY clos_le > 0, id DESC
+SELECT id, famille_id, question, plusieurs, clos_le, cree_par, cree_le, avis_le FROM sondages WHERE famille_id = ? ORDER BY clos_le > 0, id DESC
 `
 
 // Sondages en famille.
@@ -230,6 +250,7 @@ func (q *Queries) SondagesFamille(ctx context.Context, familleID int64) ([]Sonda
 			&i.ClosLe,
 			&i.CreePar,
 			&i.CreeLe,
+			&i.AvisLe,
 		); err != nil {
 			return nil, err
 		}

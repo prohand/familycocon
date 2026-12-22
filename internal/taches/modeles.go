@@ -108,6 +108,9 @@ func (m *Module) preremplir(r *http.Request, c *appli.Contexte, f *formTache) er
 		}
 		if t.DateRappel < repetition.CleJour(c.Maintenant()) {
 			t.DateRappel = "" // déjà passée : à choisir
+			if t.RappelAvant == avantVeille && t.Repetition == "" {
+				t.RappelAvant = "" // la veille de quoi ? refusé sans date
+			}
 		}
 		f.Tache, f.Regle = t, repetition.Lire(t.Repetition)
 		f.lireTour()

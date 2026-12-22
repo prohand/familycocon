@@ -80,6 +80,7 @@ type etat struct {
 	periodes []periode
 	Dernier  string // « 1234,5 m³, le 03/12 »
 	ParMois  string // « 12,5 m³ » pour 30 jours
+	Cout     string // « 25,20 € » pour 30 jours (parents, si le prix est connu)
 	Hausse   int    // % au-dessus de l'habitude (0 : rien d'anormal)
 	AnPasse  bool   // comparé à l'an dernier
 	ARelever bool   // plus d'un mois depuis le dernier relevé
@@ -113,6 +114,9 @@ func (m *Module) etats(ctx context.Context, c *appli.Contexte) ([]etat, error) {
 		}
 		if n := len(e.periodes); n > 0 {
 			e.ParMois = ecrireVolume(e.periodes[n-1].ParJour*30) + " " + x.Unite
+			if x.Prix > 0 && c.EstParent() {
+				e.Cout = appli.Montant(cout(e.periodes[n-1].ParJour*30, x.Prix), c.Famille.Devise)
+			}
 			e.Hausse, e.AnPasse = hausse(e.periodes)
 		}
 		out = append(out, e)
@@ -133,8 +137,8 @@ func (m *Module) nouveau(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	m.a.Afficher(w, r, c, "compteurs/formulaire", "Nouveau compteur", mod, map[string]any{"Genres": genres, "NomMax": nomMax, "UniteMax": uniteMax})
 }
 
-// lireCompteur : nom et unité ; msg : ce qui ne va pas.
-func lireCompteur(r *http.Request, g genre) (nom, unite, msg string) {
+// lireCompteur : nom, unité et prix ; msg : ce qui ne va pas.
+func lireCompteur(r *http.Request, g genre) (nom, unite string, prix int64, msg string) {
 	nom = strings.Join(strings.Fields(r.PostFormValue("nom")), " ")
 	unite = strings.Join(strings.Fields(r.PostFormValue("unite")), " ")
 	if nom == "" {
@@ -143,15 +147,18 @@ func lireCompteur(r *http.Request, g genre) (nom, unite, msg string) {
 	if unite == "" {
 		unite = g.Unite
 	}
+	prix, ok := lirePrix(r.PostFormValue("prix"))
 	switch {
 	case utf8.RuneCountInString(nom) > nomMax:
-		return "", "", "Nom trop long (40 caractères)."
+		return "", "", 0, "Nom trop long (40 caractères)."
 	case unite == "":
-		return "", "", "Indiquez l'unité (m³, kWh, L…)."
+		return "", "", 0, "Indiquez l'unité (m³, kWh, L…)."
 	case utf8.RuneCountInString(unite) > uniteMax:
-		return "", "", "Unité trop longue (8 caractères)."
+		return "", "", 0, "Unité trop longue (8 caractères)."
+	case !ok:
+		return "", "", 0, "Prix invalide (ex. : 0,2016)."
 	}
-	return nom, unite, ""
+	return nom, unite, prix, ""
 }
 
 func adresse(id int64) string { return "/compteurs/" + strconv.FormatInt(id, 10) }
@@ -163,7 +170,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, "Choisissez une sorte de compteur.")
 		return
 	}
-	nom, unite, msg := lireCompteur(r, genres[i])
+	nom, unite, prix, msg := lireCompteur(r, genres[i])
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -175,7 +182,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, "Il y a déjà 20 compteurs.")
 		return
 	}
-	id, err := m.a.Q.CreerCompteur(ctx, donnees.CreerCompteurParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genres[i].Cle, Unite: unite, CreeLe: time.Now().Unix()})
+	id, err := m.a.Q.CreerCompteur(ctx, donnees.CreerCompteurParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genres[i].Cle, Unite: unite, Prix: prix, CreeLe: time.Now().Unix()})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -206,7 +213,7 @@ type ligneReleve struct {
 	donnees.CompteurReleve
 	Date   string
 	Texte  string // « 1234,5 »
-	Volume string // « + 12,5 en 31 jours »
+	Volume string // « + 12,5 en 31 jours, 25,20 € »
 }
 
 type vueFiche struct {
@@ -217,6 +224,7 @@ type vueFiche struct {
 	Aujourdhui string
 	NomMax     int
 	UniteMax   int
+	Prix       string // du champ de saisie
 }
 
 func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -225,7 +233,7 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	maintenant := c.Maintenant()
-	v := vueFiche{E: e, Aujourdhui: repetition.CleJour(maintenant), NomMax: nomMax, UniteMax: uniteMax}
+	v := vueFiche{E: e, Aujourdhui: repetition.CleJour(maintenant), NomMax: nomMax, UniteMax: uniteMax, Prix: ecrirePrix(e.Prix)}
 	par := map[string]periode{} // jour du relevé → période qui y finit
 	for _, p := range e.periodes {
 		par[repetition.CleJour(p.Au)] = p
@@ -238,6 +246,9 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		l := ligneReleve{CompteurReleve: x, Date: appli.DateLongueAn(jourDe(x.Jour), maintenant), Texte: ecrireValeur(x.Valeur)}
 		if p, ok := par[x.Jour]; ok {
 			l.Volume = "+ " + ecrireVolume(p.Volume) + " " + e.Unite + " en " + appli.Pluriel(p.Jours, "jour", "jours")
+			if e.Prix > 0 && c.EstParent() {
+				l.Volume += ", " + appli.Montant(cout(p.Volume, e.Prix), c.Famille.Devise)
+			}
 		}
 		v.Lignes = append(v.Lignes, l)
 	}
@@ -257,12 +268,12 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if !ok {
 		return
 	}
-	nom, unite, msg := lireCompteur(r, e.Genre)
+	nom, unite, prix, msg := lireCompteur(r, e.Genre)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if err := m.a.Q.ModifierCompteur(r.Context(), donnees.ModifierCompteurParams{Nom: nom, Unite: unite, ID: e.ID, FamilleID: c.Famille.ID}); err != nil {
+	if err := m.a.Q.ModifierCompteur(r.Context(), donnees.ModifierCompteurParams{Nom: nom, Unite: unite, Prix: prix, ID: e.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -360,7 +371,18 @@ func (m *Module) supprimerReleve(w http.ResponseWriter, r *http.Request, c *appl
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("releve"), 10, 64)
-	if _, err := m.a.Q.SupprimerReleve(r.Context(), donnees.SupprimerReleveParams{ID: id, CompteurID: e.ID, FamilleID: c.Famille.ID}); err != nil {
+	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		if n, err := q.SupprimerReleve(r.Context(), donnees.SupprimerReleveParams{ID: id, CompteurID: e.ID, FamilleID: c.Famille.ID}); err != nil || n == 0 {
+			return err
+		}
+		// Le relevé « compteur neuf » retiré : le suivant, plus petit que celui
+		// d'avant, prend sa place (sinon la consommation serait négative).
+		i := slices.IndexFunc(e.releves, func(x donnees.CompteurReleve) bool { return x.ID == id })
+		if i > 0 && i < len(e.releves)-1 && e.releves[i+1].Valeur < e.releves[i-1].Valeur {
+			return q.ReleveNeuf(r.Context(), donnees.ReleveNeufParams{ID: e.releves[i+1].ID, CompteurID: e.ID})
+		}
+		return nil
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

@@ -106,6 +106,23 @@ func (m *Module) conducteurFois(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.Echec(w, r, http.StatusBadRequest, "L'événement n'a pas lieu ce jour-là.")
 		return
 	}
+	// Déplacée : c'est sa nouvelle date qui compte pour tout le monde.
+	exceptions, err := m.a.Q.ExceptionsEvenement(ctx, e.ID)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	debut := origine[0]
+	for _, x := range exceptions {
+		if x.Jour != cle {
+			continue
+		}
+		if x.Modifiee == 0 {
+			m.a.Echec(w, r, http.StatusBadRequest, "L'événement n'a pas lieu ce jour-là.")
+			return
+		}
+		debut = time.Unix(x.NouveauDebut, 0).In(c.Lieu)
+	}
 	deja, err := m.a.Q.ConducteursEvenement(ctx, e.ID)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -152,7 +169,7 @@ func (m *Module) conducteurFois(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	jour := strings.ToLower(appli.DateLongue(origine[0]))
+	jour := strings.ToLower(appli.DateLongue(debut))
 	texte := "personne n'emmène"
 	if mb := appli.MembresParID(membres)[apres.Int64]; apres.Valid && mb != nil {
 		texte = mb.Nom + " emmène"
@@ -175,11 +192,11 @@ func (m *Module) conducteurFois(w http.ResponseWriter, r *http.Request, c *appli
 				pour = append(pour, x.Int64)
 			}
 		}
-		o := Occurrence{Evt: e, Debut: origine[0], Jour: cle}
+		o := Occurrence{Evt: e, Debut: debut, Jour: cle}
 		m.a.PublierLien(c, mod, fmt.Sprintf("« %s » %s : %s 🚗", e.Titre, jour, texte), o.Lien(), pour)
 	}
 	m.a.Flash(w, "« "+e.Titre+" » "+jour+" : "+texte+" ✓")
-	m.a.Rediriger(w, r, "/agenda?date="+cle)
+	m.a.Rediriger(w, r, "/agenda?date="+repetition.CleJour(debut))
 }
 
 // demain : résumé du soir : les événements du lendemain. Un parent les a

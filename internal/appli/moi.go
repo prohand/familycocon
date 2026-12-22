@@ -238,6 +238,15 @@ func (a *App) monAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 			}
 			l = append(l, cle)
 		}
+		// Modules désactivés en ce moment : leur réglage est gardé.
+		for _, x := range strings.Split(c.Membre.Accueil, ",") {
+			if cle := strings.TrimPrefix(x, "-"); x != "" && !permis[cle] && !vus[cle] {
+				if _, ok := ModuleParCle(cle); ok {
+					vus[cle] = true
+					l = append(l, x)
+				}
+			}
+		}
 		valeur = strings.Join(l, ",")
 	}
 	if err := a.Q.ModifierAccueil(r.Context(), donnees.ModifierAccueilParams{Accueil: valeur, ID: c.Membre.ID, FamilleID: c.Famille.ID}); err != nil {

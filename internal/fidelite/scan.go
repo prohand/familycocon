@@ -20,7 +20,10 @@ import (
 
 // scanner : POST d'une photo (corps brut, image/jpeg ou image/png) →
 // {"numero": "…", "format": "ean13"} ou {"erreur": "…"}.
-func (m *Module) scanner(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+func (m *Module) scanner(w http.ResponseWriter, r *http.Request, _ *appli.Contexte) { LirePhoto(w, r) }
+
+// LirePhoto : la même lecture, pour un autre module (code-barres d'un produit).
+func LirePhoto(w http.ResponseWriter, r *http.Request) {
 	repondre := func(statut int, v any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(statut)
@@ -44,7 +47,7 @@ func (m *Module) scanner(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		return
 	}
 	if !ok {
-		repondre(http.StatusUnprocessableEntity, map[string]string{"erreur": "Aucun code-barres lu : approchez la carte, à plat et bien éclairée, ou tapez le numéro."})
+		repondre(http.StatusUnprocessableEntity, map[string]string{"erreur": "Aucun code-barres lu : approchez le code, à plat et bien éclairé, ou tapez le numéro."})
 		return
 	}
 	repondre(http.StatusOK, map[string]string{"numero": numero, "format": format, "nom": NomFormat(format)})

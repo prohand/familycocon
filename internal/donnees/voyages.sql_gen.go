@@ -558,6 +558,54 @@ func (q *Queries) ValiseVoyage(ctx context.Context, voyageID int64) ([]VoyageAff
 	return items, nil
 }
 
+const valisesAReprendre = `-- name: ValisesAReprendre :many
+SELECT v.id, v.nom, v.emoji, v.du, count(*) AS affaires FROM voyages v JOIN voyages_valise x ON x.voyage_id = v.id
+WHERE v.famille_id = ?1 AND v.id <> ?2 GROUP BY v.id ORDER BY v.du DESC, v.id DESC LIMIT 6
+`
+
+type ValisesAReprendreParams struct {
+	FamilleID int64
+	Sauf      int64
+}
+
+type ValisesAReprendreRow struct {
+	ID       int64
+	Nom      string
+	Emoji    string
+	Du       string
+	Affaires int64
+}
+
+// Valises d'autres voyages, a reprendre (les plus recents).
+func (q *Queries) ValisesAReprendre(ctx context.Context, arg ValisesAReprendreParams) ([]ValisesAReprendreRow, error) {
+	rows, err := q.db.QueryContext(ctx, valisesAReprendre, arg.FamilleID, arg.Sauf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ValisesAReprendreRow{}
+	for rows.Next() {
+		var i ValisesAReprendreRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Nom,
+			&i.Emoji,
+			&i.Du,
+			&i.Affaires,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const voyageParID = `-- name: VoyageParID :one
 SELECT id, famille_id, nom, emoji, du, au, adresse, notes, budget, cree_par, cree_le FROM voyages WHERE id = ? AND famille_id = ?
 `

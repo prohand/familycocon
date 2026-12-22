@@ -112,3 +112,19 @@ func TestAjouterMissionCacheeAuxEnfants(t *testing.T) {
 		t.Fatal("action montrée à un enfant")
 	}
 }
+
+// Double envoi : une seule ligne dans la tirelire.
+func TestPocheDoubleEnvoi(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa") // n° 2
+	marie.Get("/enfants")
+	for range 2 {
+		marie.Post("/enfants/poche/2", map[string]string{"sens": "donner", "montant": "10"})
+	}
+	marie.Post("/enfants/poche/2", map[string]string{"sens": "donner", "montant": "5"})
+	var n int
+	if err := a.DB.QueryRow("SELECT sum(montant) FROM poche").Scan(&n); err != nil || n != 1500 {
+		t.Errorf("%d %v", n, err)
+	}
+}

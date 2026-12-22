@@ -52,15 +52,17 @@ sur le téléphone de chacun.
   vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
   agendas externes (.ics de l'école, du club), en lecture seule ;
   « Qui emmène ? », avec un autre conducteur pour une seule fois ;
-  absences (« Paul du 12 au 15 ») : les tâches à tour de rôle passent au suivant.
+  absences (« Paul du 12 au 15 ») : les tâches à tour de rôle passent au suivant ;
+  garde alternée : une semaine sur deux, avec des semaines échangées.
 - **Emploi du temps** des enfants : les cours de la semaine, semaines A et B, masqués pendant les vacances.
 - **Devoirs et sac de demain** : pour quel jour, à cocher ; « Piscine → maillot, bonnet » rappelé la veille à 18 h.
 - **Sondages** : « On mange quoi samedi ? », chacun vote d'un toucher.
-- **Réserves** : ce qu'il reste au congélateur et dans les placards, avec la date limite ; « Fini » l'ajoute aux courses.
-- **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite).
+- **Réserves** : ce qu'il reste au congélateur et dans les placards, avec la date limite ; « Fini » l'ajoute aux courses,
+  « Ranger » y met les courses faites ; scan du code-barres.
+- **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite), le coût estimé.
 - **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
-- **Médicaments** (parents) : prises du jour à cocher, rappel à l'heure, ce qu'il reste dans la boîte.
-- **Cadeaux** : chacun note ses envies, les autres réservent ; la personne concernée ne voit rien.
+- **Médicaments** (parents) : prises du jour à cocher, rappel à l'heure, ce qu'il reste dans la boîte, liste à imprimer pour le médecin.
+- **Cadeaux** : chacun note ses envies, les autres réservent ; la personne concernée ne voit rien ; rappel avant son anniversaire.
 - **Voyages** : dates, réservations, valise et budget sur une seule page ; les voyageurs sont notés absents.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
   toutes les 2 semaines, chaque mois, le 15 du mois, tous les 10 jours, 3 mois après la dernière fois), qui a fait quoi ;

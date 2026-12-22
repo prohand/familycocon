@@ -5,9 +5,11 @@ package appli
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"familycocon/internal/donnees"
 	"familycocon/internal/webpush"
@@ -137,6 +140,38 @@ func (p *Pousseur) boucle(ctx context.Context) {
 	}
 }
 
+// groupe : une notification remplace celle du même groupe, à l'écran et chez
+// le service de push si le téléphone est éteint. Bien pour l'activité d'un
+// module (la dernière suffit), pas pour des rappels : chacun a le sien (32
+// signes au plus, lettres et chiffres : limite de l'en-tête Topic).
+func (an annonce) groupe() string {
+	if !an.toujours || an.voulu || an.module == moduleSemaine || an.module == moduleSoir {
+		return an.module
+	}
+	h := sha256.Sum256([]byte(an.module + "|" + an.origine + "|" + an.url + "|" + an.texte))
+	return "r" + hex.EncodeToString(h[:12])
+}
+
+// corpsNotification : ce que lit le téléphone. Un texte trop long est coupé :
+// au-delà de 3000 octets, rien ne partirait (voir internal/webpush).
+func corpsNotification(texte, url, groupe string) []byte {
+	var corps []byte
+	for _, limite := range []int{2000, 400} {
+		if len(texte) > limite {
+			n := limite
+			for !utf8.RuneStart(texte[n]) {
+				n--
+			}
+			texte = texte[:n] + "…"
+		}
+		corps, _ = json.Marshal(map[string]string{"titre": "FamilyCocon", "texte": texte, "url": url, "groupe": groupe})
+		if len(corps) <= 2900 {
+			break
+		}
+	}
+	return corps
+}
+
 // diffuser envoie l'annonce aux appareils de la famille concernés.
 func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	abos, err := p.a.Q.AbonnementsFamille(ctx, donnees.AbonnementsFamilleParams{FamilleID: an.famille, Auteur: an.auteur})
@@ -152,7 +187,8 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	if an.url != "" {
 		url = an.url
 	}
-	corps, _ := json.Marshal(map[string]string{"titre": "FamilyCocon", "texte": an.texte, "url": url, "groupe": an.module})
+	groupeNotif := an.groupe()
+	corps := corpsNotification(an.texte, url, groupeNotif)
 	// Heures calmes : une notification d'activité n'est pas envoyée pendant
 	// celles du membre (elle reste visible dans l'appli). Les rappels à une
 	// heure choisie et celui du matin partent quand même.
@@ -200,7 +236,7 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 			envoi, annuler := context.WithTimeout(ctx, 20*time.Second)
 			defer annuler()
 			err := p.envoyer(envoi, &webpush.Abonnement{Adresse: ab.Adresse, P256dh: ab.P256dh, Auth: ab.Auth}, corps,
-				webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: an.module, Urgent: an.module == "enfants"})
+				webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: groupeNotif, Urgent: an.module == "enfants"})
 			switch {
 			case errors.Is(err, webpush.ErrExpire), errors.Is(err, webpush.ErrAbonnement):
 				_ = p.a.Q.SupprimerAbonnement(ctx, ab.ID)
@@ -381,13 +417,20 @@ func (a *App) choixNotifications(w http.ResponseWriter, r *http.Request, c *Cont
 		return
 	}
 	var choix []string
+	montres := map[string]bool{}
+	for _, m := range ModulesVisibles(c) {
+		montres[m.Cle] = true
+	}
 	for _, cle := range notificationsAPart {
 		if r.PostForm.Get("push_"+cle) == "1" {
 			choix = append(choix, cle)
 		}
 	}
+	avant := strings.Split(c.Membre.PushModules, ",")
 	for _, m := range Catalogue {
-		if r.PostForm.Get("push_"+m.Cle) == "1" {
+		// Module désactivé en ce moment : pas dans le formulaire, l'ancien
+		// choix reste (il compte de nouveau si le module revient).
+		if r.PostForm.Get("push_"+m.Cle) == "1" || (!montres[m.Cle] && contient(avant, m.Cle)) {
 			choix = append(choix, m.Cle)
 		}
 	}

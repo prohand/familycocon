@@ -75,6 +75,34 @@ func ModulesParDefaut() string {
 	return strings.Join(cles, ",")
 }
 
+// Profil : un choix de modules tout prêt, pour ne pas toucher 26 boutons.
+type Profil struct {
+	Cle, Nom, Aide string
+	sans           []string // modules coupés
+}
+
+// Profils proposés dans Ma famille. Rien n'est effacé : un module coupé
+// garde ses données.
+var Profils = []Profil{
+	{"essentiel", "🌿 L'essentiel", "courses, agenda, tâches, menus, notes, contacts", []string{"reserves", "budget", "abonnements", "enfants", "habitudes", "ecole",
+		"sondages", "cadeaux", "adresses", "fidelite", "vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "papiers", "sante", "medicaments", "voyages", "projets"}},
+	{"couple", "💑 Couple", "tout, sauf ce qui concerne les enfants", []string{"enfants", "ecole"}},
+	{"petits", "🧸 Jeunes enfants", "étoiles, école, santé ; sans habitudes ni sondages", []string{"habitudes", "sondages"}},
+	{"ados", "🎧 Ados", "devoirs, habitudes, sondages ; sans les étoiles", []string{"enfants"}},
+	{"tout", "✨ Tout", "tous les modules", nil},
+}
+
+// Modules : les clés des modules de ce profil.
+func (p Profil) Modules() []string {
+	var out []string
+	for _, m := range Catalogue {
+		if !contient(p.sans, m.Cle) {
+			out = append(out, m.Cle)
+		}
+	}
+	return out
+}
+
 // ModuleParCle : définition d'un module (ok = faux si la clé est inconnue).
 func ModuleParCle(cle string) (ModuleDef, bool) {
 	for _, m := range Catalogue {

@@ -19,6 +19,11 @@ ON CONFLICT (famille_id, jour, moment) DO UPDATE SET
   envoyes = CASE WHEN repas.nom <> excluded.nom AND repas.ingredients <> excluded.ingredients THEN '' ELSE repas.envoyes END
 RETURNING *;
 
+-- Meme plat ecrit autrement (" crepes ", " Crepe ") : renomme d'abord, et
+-- EnregistrerRepas garde ses personnes et ce qui est deja aux courses.
+-- name: RenommerRepas :exec
+UPDATE repas SET nom = ? WHERE id = ? AND famille_id = ?;
+
 -- name: ViderRepas :exec
 DELETE FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?;
 

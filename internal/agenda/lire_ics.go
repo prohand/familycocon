@@ -278,7 +278,7 @@ func regleICS(rrule string, debut time.Time, decalage int, lieu *time.Location) 
 		}
 	case p["FREQ"] == "WEEKLY" && intervalle == 1 && len(jours) > 0 && (plusieurs || jours[0] != jourDebut):
 		rep = joursTexte(jours) // « le mardi » (la première fois peut être un autre jour)
-	case p["FREQ"] == "WEEKLY" && intervalle <= 2 && (len(jours) == 0 || jours[0] == jourDebut):
+	case p["FREQ"] == "WEEKLY" && intervalle <= 2 && !plusieurs && (len(jours) == 0 || jours[0] == jourDebut):
 		rep = map[int]string{1: "semaine", 2: "2semaines"}[intervalle]
 	case p["FREQ"] == "MONTHLY" && intervalle == 1 && aRang && decalage == 0 && jours[0] == jourDebut && rangICS(rang, debut):
 		rep = "mois-rang"

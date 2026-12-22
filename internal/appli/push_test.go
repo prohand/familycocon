@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -274,6 +276,81 @@ func TestTexteRappels(t *testing.T) {
 	}
 	if texte, url := texteRappels([]Echeance{e, e}, []string{"a", "b"}); url != "/" || texte != "a\nb" {
 		t.Fatalf("deux rappels : %q %q", texte, url)
+	}
+}
+
+// Beaucoup d'échéances : la notification reste assez courte pour partir.
+func TestRappelsTropLongs(t *testing.T) {
+	var ech []Echeance
+	var lignes []string
+	for range 90 {
+		ech, lignes = append(ech, Echeance{}), append(lignes, "🧊 Aujourd'hui : "+strings.Repeat("é", 40))
+	}
+	texte, _ := texteRappels(ech, lignes)
+	if strings.Count(texte, "\n") != lignesMatin || !strings.HasSuffix(texte, "… et 78 autres") {
+		t.Fatalf("%q", texte)
+	}
+	for _, x := range []string{texte, strings.Repeat("é", 5000), strings.Repeat("<", 5000), "court"} {
+		if n := len(corpsNotification(x, "/", "rappels")); n > 2900 {
+			t.Errorf("%d octets", n)
+		}
+	}
+}
+
+// Deux rappels ne se remplacent pas à l'écran ; l'activité d'un module, si.
+func TestGroupeNotification(t *testing.T) {
+	r := func(texte string) annonce {
+		return annonce{famille: 1, module: moduleRappels, origine: "ecole", texte: texte, url: "/ecole", toujours: true}
+	}
+	a, b := r("Léa, pour demain : maillot").groupe(), r("Tom, pour demain : flûte").groupe()
+	if a == b || a != r("Léa, pour demain : maillot").groupe() || len(a) > 32 {
+		t.Errorf("%q %q", a, b)
+	}
+	if g := (annonce{module: "courses", texte: "x"}).groupe(); g != "courses" {
+		t.Error(g)
+	}
+}
+
+// Modules désactivés un temps : leurs réglages (notifications, ordre de
+// l'accueil) reviennent avec eux.
+func TestReglagesModuleDesactive(t *testing.T) {
+	a, _, marie := familleTest(t)
+	for _, sql := range []string{"UPDATE familles SET modules = 'agenda,courses'", "UPDATE membres SET push_modules = 'agenda,sondages', accueil = '-courses,agenda,-sondages'"} {
+		if _, err := a.DB.Exec(sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	marie.get("/moi")
+	marie.post("/moi/notifications", map[string]string{"push_courses": "1"})
+	marie.post("/moi/accueil", map[string]string{"ordre": "agenda,courses", "affiche_agenda": "1"})
+	var push, accueil string
+	if err := a.DB.QueryRow("SELECT push_modules, accueil FROM membres WHERE id = 1").Scan(&push, &accueil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(push, "sondages") || strings.Contains(push, "agenda") || accueil != "agenda,-courses,-sondages" {
+		t.Errorf("%q %q", push, accueil)
+	}
+}
+
+// Photos impossibles à copier : la sauvegarde n'est pas annoncée bonne.
+func TestSauvegardePhotosRatee(t *testing.T) {
+	a, _, _ := familleTest(t)
+	photo := filepath.Join(a.DossierPieces(), "1", "x.jpg")
+	dossier := filepath.Join(a.Config.Donnees, "sauvegardes")
+	_ = os.MkdirAll(filepath.Dir(photo), 0o750)
+	_ = os.MkdirAll(dossier, 0o750)
+	for _, f := range []string{photo, filepath.Join(dossier, "pieces")} { // un fichier à la place du dossier
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.sauvegarder(t.Context(), dossier)
+	etat, _ := a.Q.LireServeur(t.Context(), "sauvegarde")
+	if !strings.Contains(string(etat), "photos") || strings.Contains(string(etat), `"ok":true`) {
+		t.Errorf("état : %s", etat)
+	}
+	if x, _ := a.Q.LireServeur(t.Context(), cleAlerte); len(x) == 0 {
+		t.Error("parents pas prévenus")
 	}
 }
 

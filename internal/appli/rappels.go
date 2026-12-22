@@ -377,6 +377,9 @@ func sansCaches(ech []Echeance, lignes []string, caches map[string]bool) ([]Eche
 	return e2, l2
 }
 
+// lignesMatin : lignes montrées au plus dans la notification du matin.
+const lignesMatin = 12
+
 // texteRappels : le texte de la notification du matin (une ligne par
 // rappel) et la page ouverte au toucher : celle de l'échéance s'il n'y en a
 // qu'une, l'accueil (« À venir ») sinon.
@@ -387,6 +390,10 @@ func texteRappels(ech []Echeance, lignes []string) (string, string) {
 			url = "/"
 		}
 		return lignes[0], url
+	}
+	// Trop de lignes : les premières, l'accueil a tout.
+	if n := len(lignes) - lignesMatin; n > 1 {
+		return strings.Join(lignes[:lignesMatin], "\n") + "\n… et " + strconv.Itoa(n) + " autres", "/"
 	}
 	return strings.Join(lignes, "\n"), "/"
 }

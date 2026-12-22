@@ -21,7 +21,7 @@ func (q *Queries) CompterCompteurs(ctx context.Context, familleID int64) (int64,
 }
 
 const compteurParID = `-- name: CompteurParID :one
-SELECT id, famille_id, nom, genre, unite, cree_le FROM compteurs WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, nom, genre, unite, cree_le, prix FROM compteurs WHERE id = ? AND famille_id = ?
 `
 
 type CompteurParIDParams struct {
@@ -39,13 +39,14 @@ func (q *Queries) CompteurParID(ctx context.Context, arg CompteurParIDParams) (C
 		&i.Genre,
 		&i.Unite,
 		&i.CreeLe,
+		&i.Prix,
 	)
 	return i, err
 }
 
 const compteursFamille = `-- name: CompteursFamille :many
 
-SELECT id, famille_id, nom, genre, unite, cree_le FROM compteurs WHERE famille_id = ? ORDER BY id
+SELECT id, famille_id, nom, genre, unite, cree_le, prix FROM compteurs WHERE famille_id = ? ORDER BY id
 `
 
 // Compteurs (eau, electricite, gaz) et leurs releves.
@@ -65,6 +66,7 @@ func (q *Queries) CompteursFamille(ctx context.Context, familleID int64) ([]Comp
 			&i.Genre,
 			&i.Unite,
 			&i.CreeLe,
+			&i.Prix,
 		); err != nil {
 			return nil, err
 		}
@@ -80,7 +82,7 @@ func (q *Queries) CompteursFamille(ctx context.Context, familleID int64) ([]Comp
 }
 
 const creerCompteur = `-- name: CreerCompteur :one
-INSERT INTO compteurs (famille_id, nom, genre, unite, cree_le) VALUES (?, ?, ?, ?, ?) RETURNING id
+INSERT INTO compteurs (famille_id, nom, genre, unite, prix, cree_le) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreerCompteurParams struct {
@@ -88,6 +90,7 @@ type CreerCompteurParams struct {
 	Nom       string
 	Genre     string
 	Unite     string
+	Prix      int64
 	CreeLe    int64
 }
 
@@ -97,6 +100,7 @@ func (q *Queries) CreerCompteur(ctx context.Context, arg CreerCompteurParams) (i
 		arg.Nom,
 		arg.Genre,
 		arg.Unite,
+		arg.Prix,
 		arg.CreeLe,
 	)
 	var id int64
@@ -146,12 +150,13 @@ func (q *Queries) DerniersReleves(ctx context.Context, familleID int64) ([]Derni
 }
 
 const modifierCompteur = `-- name: ModifierCompteur :exec
-UPDATE compteurs SET nom = ?, unite = ? WHERE id = ? AND famille_id = ?
+UPDATE compteurs SET nom = ?, unite = ?, prix = ? WHERE id = ? AND famille_id = ?
 `
 
 type ModifierCompteurParams struct {
 	Nom       string
 	Unite     string
+	Prix      int64
 	ID        int64
 	FamilleID int64
 }
@@ -160,6 +165,7 @@ func (q *Queries) ModifierCompteur(ctx context.Context, arg ModifierCompteurPara
 	_, err := q.db.ExecContext(ctx, modifierCompteur,
 		arg.Nom,
 		arg.Unite,
+		arg.Prix,
 		arg.ID,
 		arg.FamilleID,
 	)
@@ -186,6 +192,20 @@ func (q *Queries) NoterReleve(ctx context.Context, arg NoterReleveParams) error 
 		arg.Valeur,
 		arg.Neuf,
 	)
+	return err
+}
+
+const releveNeuf = `-- name: ReleveNeuf :exec
+UPDATE compteurs_releves SET neuf = 1 WHERE compteurs_releves.id = ? AND compteur_id = ?
+`
+
+type ReleveNeufParams struct {
+	ID         int64
+	CompteurID int64
+}
+
+func (q *Queries) ReleveNeuf(ctx context.Context, arg ReleveNeufParams) error {
+	_, err := q.db.ExecContext(ctx, releveNeuf, arg.ID, arg.CompteurID)
 	return err
 }
 

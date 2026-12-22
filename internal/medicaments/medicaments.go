@@ -23,7 +23,10 @@ import (
 )
 
 // Module : le module Médicaments.
-type Module struct{ a *appli.App }
+type Module struct {
+	a       *appli.App
+	accueil appli.MemoRequete[*vue] // tuile et bloc de l'accueil
+}
 
 const mod = "medicaments"
 
@@ -51,6 +54,7 @@ func Brancher(a *appli.App) {
 	a.Route("GET /medicaments", mod, appli.Parent, m.page)
 	a.Route("GET /medicaments/nouveau", mod, appli.Parent, m.formulaire)
 	a.Route("POST /medicaments", mod, appli.Parent, m.creer)
+	a.Route("GET /medicaments/imprimer", mod, appli.Parent, m.imprimer)
 	a.Route("GET /medicaments/{id}", mod, appli.Parent, m.formulaire)
 	a.Route("POST /medicaments/{id}", mod, appli.Parent, m.modifier)
 	a.Route("POST /medicaments/{id}/prise", mod, appli.Parent, m.prise)
@@ -294,7 +298,43 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	m.a.Afficher(w, r, c, "medicaments/liste", "Médicaments", mod, v)
 }
 
+// personne : les traitements en cours de quelqu'un, pour le médecin.
+type personne struct {
+	Membre *donnees.Membre
+	Lignes []ligne
+}
+
+// imprimer : la liste à donner au médecin ou à la nounou, une feuille par
+// personne (?membre= : une seule).
+func (m *Module) imprimer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
+	v, err := m.vue(r.Context(), c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	var tous, l []personne
+	for _, x := range v.Lignes {
+		i := slices.IndexFunc(tous, func(p personne) bool { return p.Membre.ID == x.MembreID })
+		if i < 0 {
+			i, tous = len(tous), append(tous, personne{Membre: x.Membre})
+		}
+		tous[i].Lignes = append(tous[i].Lignes, x)
+	}
+	choisi, _ := strconv.ParseInt(r.URL.Query().Get("membre"), 10, 64)
+	for _, p := range tous {
+		if choisi == 0 || p.Membre.ID == choisi {
+			l = append(l, p)
+		}
+	}
+	m.a.Afficher(w, r, c, "medicaments/imprimer", "Traitements en cours", mod,
+		map[string]any{"Date": appli.DateLongueAn(c.Maintenant(), time.Time{}), "Tous": tous, "Choisi": choisi, "Personnes": l})
+}
+
 // ---------- Prises ----------
+
+// finVeille : jusqu'à cette heure, une prise de la veille peut encore être
+// cochée (page restée ouverte).
+const finVeille = 4
 
 // prise : coche (fait=1) ou décoche une prise d'aujourd'hui. Sans heure,
 // pour un « si besoin » : maintenant. Le stock suit.
@@ -306,7 +346,10 @@ func (m *Module) prise(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	}
 	maintenant := c.Maintenant()
 	auj, heure, fait := repetition.CleJour(maintenant), r.PostFormValue("heure"), r.PostFormValue("fait") == "1"
-	if j := r.PostFormValue("jour"); j != "" && j != auj {
+	jour := auj
+	if j := r.PostFormValue("jour"); j == repetition.CleJour(maintenant.AddDate(0, 0, -1)) && maintenant.Hour() < finVeille && x.Heures != "" {
+		jour = j // la prise de 23 h, cochée après minuit
+	} else if j != "" && j != auj {
 		m.a.Echec(w, r, http.StatusBadRequest, "La journée a changé : rechargez la page.")
 		return
 	}
@@ -317,24 +360,32 @@ func (m *Module) prise(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			return
 		}
 		heure = maintenant.Format("15:04")
-	case x.Heures != "" && !slices.Contains(prevues(x, auj), heure):
+	case x.Heures != "" && !slices.Contains(prevues(x, jour), heure):
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette prise n'est pas prévue aujourd'hui.")
 		return
 	}
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		var n int64
-		var err error
-		delta := int64(1)
-		if fait {
-			delta = -1
-			n, err = q.NoterPrise(ctx, donnees.NoterPriseParams{MedicamentID: x.ID, Jour: auj, Heure: heure, PrisLe: maintenant.Unix(), Par: appli.IDMembre(c)})
-		} else {
-			n, err = q.RetirerPrise(ctx, donnees.RetirerPriseParams{MedicamentID: x.ID, Jour: auj, Heure: heure})
+		// Déjà coché (ou décoché) par l'autre parent : le stock ne bouge pas
+		// deux fois. Boîte vide : rien à enlever, donc rien à rendre.
+		if !fait {
+			l, err := q.RetirerPrise(ctx, donnees.RetirerPriseParams{MedicamentID: x.ID, Jour: jour, Heure: heure})
+			if err != nil || len(l) == 0 || l[0] == 0 {
+				return err
+			}
+			return q.BougerStock(ctx, donnees.BougerStockParams{Delta: 1, ID: x.ID, FamilleID: c.Famille.ID})
 		}
-		if err != nil || n == 0 {
-			return err // déjà coché (ou décoché) par l'autre parent : le stock ne bouge pas deux fois
+		y, err := q.MedicamentParID(ctx, donnees.MedicamentParIDParams{ID: x.ID, FamilleID: c.Famille.ID})
+		if err != nil {
+			return err
 		}
-		return q.BougerStock(ctx, donnees.BougerStockParams{Delta: delta, ID: x.ID, FamilleID: c.Famille.ID})
+		p := donnees.NoterPriseParams{MedicamentID: x.ID, Jour: jour, Heure: heure, PrisLe: maintenant.Unix(), Par: appli.IDMembre(c)}
+		if y.Stock > 0 {
+			p.Decompte = 1
+		}
+		if n, err := q.NoterPrise(ctx, p); err != nil || n == 0 || p.Decompte == 0 {
+			return err
+		}
+		return q.BougerStock(ctx, donnees.BougerStockParams{Delta: -1, ID: x.ID, FamilleID: c.Famille.ID})
 	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -491,7 +542,13 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if err := m.a.Q.ModifierMedicament(r.Context(), donnees.ModifierMedicamentParams{MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose, Heures: x.Heures,
+	// Stock pas touché dans le formulaire : une prise a pu le faire baisser
+	// depuis son ouverture.
+	garder := int64(0)
+	if v, connu := r.PostForm["stock_avant"]; connu && v[0] == r.PostFormValue("stock") {
+		garder = 1
+	}
+	if err := m.a.Q.ModifierMedicament(r.Context(), donnees.ModifierMedicamentParams{GarderStock: garder, MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose, Heures: x.Heures,
 		TousLes: x.TousLes, Du: x.Du, Au: x.Au, Stock: x.Stock, Note: x.Note, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

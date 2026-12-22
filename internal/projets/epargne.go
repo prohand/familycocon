@@ -60,7 +60,7 @@ func pourcent(total, cible int64) int64 {
 	if cible <= 0 || total <= 0 {
 		return 0
 	}
-	return min(100, int64(float64(total)/float64(cible)*100))
+	return min(100, total*100/cible)
 }
 
 // PourcentEpargne : « 45 » (liste des projets).

@@ -14,7 +14,7 @@
   {{- range .Eleves}}<a class="pilule{{if eq .ID $id}} active{{end}}" href="/ecole/devoirs?enfant={{.ID}}">{{.Nom}}</a>{{end}}
 </nav>
 {{end}}
-<div id="maj" hx-get="/ecole/devoirs?enfant={{$id}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+<div id="maj" hx-get="/ecole/devoirs?enfant={{$id}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   {{- range .Jours}}
   <section class="carte bloc">
     <h2{{if .Retard}} class="alerte"{{end}}>{{.Quand}}{{if .Retard}} · en retard{{end}}</h2>

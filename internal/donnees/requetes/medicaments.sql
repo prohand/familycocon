@@ -13,9 +13,13 @@ SELECT count(*) FROM medicaments WHERE famille_id = ?;
 INSERT INTO medicaments (famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- garder_stock = 1 : le stock n'a pas ete change dans le formulaire (il a pu
+-- baisser depuis son ouverture).
 -- name: ModifierMedicament :exec
-UPDATE medicaments SET membre_id = ?, nom = ?, dose = ?, heures = ?, tous_les = ?, du = ?, au = ?, stock = ?, note = ?
-WHERE id = ? AND famille_id = ?;
+UPDATE medicaments SET membre_id = sqlc.arg(membre_id), nom = sqlc.arg(nom), dose = sqlc.arg(dose), heures = sqlc.arg(heures),
+  tous_les = sqlc.arg(tous_les), du = sqlc.arg(du), au = sqlc.arg(au), note = sqlc.arg(note),
+  stock = CASE WHEN CAST(sqlc.arg(garder_stock) AS INTEGER) = 1 THEN stock ELSE sqlc.arg(stock) END
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
 
 -- name: SupprimerMedicament :exec
 DELETE FROM medicaments WHERE id = ? AND famille_id = ?;
@@ -27,16 +31,16 @@ DELETE FROM medicaments WHERE famille_id = ? AND membre_id = ?;
 SELECT p.* FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
 WHERE m.famille_id = sqlc.arg(famille_id) AND p.jour >= sqlc.arg(depuis) ORDER BY p.jour DESC, p.heure DESC;
 
--- La derniere prise de chaque medicament.
+-- La derniere prise des medicaments " si besoin " (seuls a la montrer).
 -- name: DernieresPrises :many
 SELECT p.medicament_id, CAST(max(p.pris_le) AS INTEGER) AS pris_le FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
-WHERE m.famille_id = ? GROUP BY p.medicament_id;
+WHERE m.famille_id = ? AND m.heures = '' GROUP BY p.medicament_id;
 
 -- name: NoterPrise :execrows
-INSERT INTO medicaments_prises (medicament_id, jour, heure, pris_le, par) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING;
+INSERT INTO medicaments_prises (medicament_id, jour, heure, pris_le, par, decompte) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING;
 
--- name: RetirerPrise :execrows
-DELETE FROM medicaments_prises WHERE medicament_id = ? AND jour = ? AND heure = ?;
+-- name: RetirerPrise :many
+DELETE FROM medicaments_prises WHERE medicament_id = ? AND jour = ? AND heure = ? RETURNING decompte;
 
 -- Stock suivi seulement, jamais sous 0.
 -- name: BougerStock :exec

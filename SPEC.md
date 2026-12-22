@@ -373,8 +373,9 @@ Les liens d'un bloc qui se recharge lui-même (`hx-select="#maj"`) héritaient
 de ce réglage : un clic (navigation hx-boost) ne gardait de la page suivante
 que son bloc `#maj`, ou rien. Visible dès le premier clic sur une tuile de
 l'accueil (v0.5.0), et sur certaines listes depuis la v0.4.4. Ces blocs ont
-maintenant `hx-disinherit="*"` ; un test (`web/web_test.go`) refuse un
-`hx-select` sans lui.
+maintenant `hx-disinherit="hx-select hx-swap hx-target"` ; un test
+(`web/web_test.go`) refuse un `hx-select` sans lui. (Jusqu'au 22/12/2026 :
+`"*"`, qui coupait aussi `hx-boost`, donc les demandes de confirmation.)
 
 ## 15. Scan des cartes de fidélité, avatars (v0.6.0)
 - **Type de code détecté** (`FormatAuto`) : EAN-13, UPC-A ou EAN-8 si les
@@ -2223,3 +2224,66 @@ aucune dépendance ajoutée. Choix faits :
 - Migration 0079. Les familles existantes reçoivent les six modules (un parent peut les
   couper) ; ceux qui recevaient les nouvelles de l'agenda reçoivent aussi celles des
   cadeaux et des voyages. Aucune dépendance ajoutée.
+
+## Liens entre modules, garde alternée, profils (22/12/2026, 5e lot)
+- **Ranger les courses** (`/reserves/ranger`) : les produits pris passent dans les réserves,
+  avec l'endroit proposé d'après le rayon, puis d'après la dernière fois
+  (`reserves_memoire`, 1000 par famille). Le produit reste sur la liste, marqué
+  `range_le` : il peut encore passer au budget. Le décocher enlève la marque.
+- **Code-barres d'une réserve** : même scan que les cartes de fidélité. Le nom est
+  demandé la première fois, puis retenu. Rien n'est cherché sur Internet.
+- **Garde alternée** (page Absences) : un enfant, un jour de changement, une semaine sur
+  deux, semaines échangeables. Les semaines sont calculées, jamais écrites :
+  elles sont rendues comme des absences, donc l'agenda, les tâches à tour de rôle, les
+  menus (« sans Léa ») et le sac suivent. Le jour du changement compte à la maison.
+- **Cadeaux ↔ anniversaires** : rappel 3 semaines puis 1 semaine avant, à tous sauf à la
+  personne fêtée.
+- **Valise reprise** d'un autre voyage, tout décoché.
+- **Coût des compteurs** : prix d'une unité (facultatif, en dix-millièmes), coût estimé
+  sans l'abonnement.
+- **Liste de médicaments à imprimer** (parents), pour le médecin.
+- **Profils de modules** (Ma famille) : cinq choix tout prêts. Un module coupé garde
+  ses données.
+- Écartés : reconnaissance des produits par Internet, et l'assistant IA, analysé le 22/12.
+  Peu cher (moins de 1 $ par mois avec un petit modèle), mais les données de la famille
+  sortiraient de la maison (pas de choix « Europe » chez le fournisseur regardé) ; en local, il
+  demande plusieurs Go de RAM contre 50 Mio pour toute l'appli. L'ajout rapide
+  et le lecteur de tickets couvrent déjà l'essentiel. S'il revenait un jour : coupé
+  par défaut, clé de la famille, réservé aux parents, jamais Santé, Médicaments,
+  Papiers ni ce qui est privé, et toujours une validation avant d'écrire.
+- Migration 0080. Aucune dépendance ajoutée.
+
+## Revue des bugs (22/12/2026)
+Relecture de tout le code ; un test pour presque chaque correction.
+
+Corrigé, le plus gênant d'abord :
+- **Confirmations perdues** : dans les blocs qui se rechargent, « Supprimer », « Offert »… agissaient
+  sans demander (voir le correctif v0.5.1).
+- **Vie privée** : quand un membre part, le texte de ses tâches privées est effacé.
+- **Médicaments** : modifier un traitement ne remet plus l'ancien stock ; décocher une prise
+  d'une boîte vide n'ajoute plus rien ; une prise de la veille se coche jusqu'à 4 h.
+- **Doubles envois** (deux téléphones, réseau lent) : une seule ligne pour le budget, l'argent
+  de poche, le carnet, « C'est fait » et « Reporter ».
+- **Ajout rapide** : « mardi 29 décembre », « samedi soir », « tous les soirs » sont compris ;
+  dans le doute, aucune date n'est inventée.
+- **Tâches** : rappels en avance avec le bon jour, tâche faite en avance, « Ce soir » dans l'agenda.
+- **Agenda** : conducteur d'une fois déplacée ou annulée ; un agenda externe n'est réécrit que
+  s'il a changé (`empreinte`).
+- **Menus** : un repas adapté garde ses quantités et la recette n'est pas recomptée.
+- **Voyages** : modifier un voyage fini garde ses absences. **Compteurs** : supprimer le
+  relevé « neuf » ne donne plus une consommation négative. **Sondages** : la fin est dite une
+  seule fois, sans attendre un enfant à qui le module est caché. **Cadeaux** : chacun
+  peut retirer une envie de sa liste. **Étoiles** : une mission validée montre celles gagnées.
+- **Sauvegarde** : si la copie des photos échoue, elle n'est plus dite réussie et les
+  parents sont prévenus. Les fichiers provisoires de plus d'une heure sont effacés.
+- **Pages ouvertes** : une note ou un formulaire en cours n'est plus perdu quand un
+  autre membre change un réglage ; une liste à cocher suit les autres téléphones.
+- **Notifications** : une par rappel, texte coupé proprement ; les réglages d'un module
+  désactivé sont gardés.
+
+Optimisé : tâches à rappeler lues par un petit index (lecture faite chaque minute) ; tuile et bloc
+de l'accueil partagent la même lecture (`MemoRequete`) ; habitudes, dernières prises et papiers
+en une requête au lieu d'une par ligne.
+
+Laissé tel quel : quelques petites lectures en double (budget, école), sans effet
+visible à l'échelle d'une famille.

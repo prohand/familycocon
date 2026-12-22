@@ -27,7 +27,10 @@ import (
 )
 
 // Module : le module Habitudes.
-type Module struct{ a *appli.App }
+type Module struct {
+	a       *appli.App
+	accueil appli.MemoRequete[[]donnees.HabitudesDuJourRow] // tuile et bloc de l'accueil
+}
 
 const mod = "habitudes"
 
@@ -104,8 +107,9 @@ type Ligne struct {
 	Nombre int64 // fois faites aujourd'hui
 	Prevue bool  // prévue aujourd'hui
 	Faite  bool
-	Serie  int // jours prévus faits à la suite
-	Taux   int // % des jours prévus faits, sur 30 jours (-1 : trop tôt)
+	Serie  int  // jours prévus faits à la suite
+	EtPlus bool // la série remonte plus loin que les jours lus (« 400 + »)
+	Taux   int  // % des jours prévus faits, sur 30 jours (-1 : trop tôt)
 	Sept   []Jour
 	Mois   []Jour // calendrier : semainesMontrees semaines, du lundi au dimanche
 }
@@ -162,6 +166,8 @@ func calculer(h donnees.Habitude, jours map[string]int64, maintenant time.Time, 
 			break
 		}
 	}
+	// Encore faite au plus ancien jour lu : la série est plus longue.
+	l.EtPlus = suite && jours[repetition.CleJour(auj.AddDate(0, 0, 1-joursLus))] >= h.Cible
 	if prevus > 0 {
 		l.Taux = (faits*100 + prevus/2) / prevus
 	}
@@ -549,11 +555,22 @@ func (m *Module) noterJour(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	m.a.Fragment(w, r, c, "habitudes/formulaire", "mois-habitude", calculer(h, jours[h.ID], auj, c.Lieu))
 }
 
+// duJour : mes habitudes et ce qui est fait aujourd'hui, lus une seule fois
+// pour la tuile et le bloc de l'accueil.
+func (m *Module) duJour(ctx context.Context, c *appli.Contexte) ([]donnees.HabitudesDuJourRow, error) {
+	return m.accueil.Lire(c, func() ([]donnees.HabitudesDuJourRow, error) {
+		return m.a.Q.HabitudesDuJour(ctx, donnees.HabitudesDuJourParams{Jour: repetition.CleJour(c.Maintenant()), FamilleID: c.Famille.ID, MembreID: c.Membre.ID})
+	})
+}
+
 // resume : la tuile de l'accueil (« 2 sur 3 aujourd'hui »).
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
-	l, err := m.a.Q.HabitudesMembre(ctx, donnees.HabitudesMembreParams{FamilleID: c.Famille.ID, MembreID: c.Membre.ID})
-	if err != nil || len(l) == 0 {
+	l, err := m.duJour(ctx, c)
+	if err != nil {
 		return appli.Resume{}
+	}
+	if len(l) == 0 {
+		return appli.Resume{Info: "Aucune habitude", Vide: true}
 	}
 	auj := c.Maintenant()
 	prevues, faites := 0, 0
@@ -562,7 +579,7 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 			continue
 		}
 		prevues++
-		if m.nombre(ctx, h.ID, repetition.CleJour(auj)) >= h.Cible {
+		if h.Fait >= h.Cible {
 			faites++
 		}
 	}

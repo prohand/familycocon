@@ -43,3 +43,11 @@ DELETE FROM cadeaux WHERE famille_id = ? AND pour_id = ?;
 
 -- name: LibererCadeauxMembre :exec
 UPDATE cadeaux SET reserve_par = NULL WHERE famille_id = ? AND reserve_par = ? AND offert_le = '';
+
+-- Rappel avant l'anniversaire d'un membre (familles qui ont les cadeaux).
+-- name: AnniversairesCadeaux :many
+SELECT m.id, m.famille_id, m.nom, m.naissance, f.fuseau,
+  (SELECT count(*) FROM cadeaux k WHERE k.pour_id = m.id AND k.offert_le = '') AS idees,
+  (SELECT count(*) FROM cadeaux k WHERE k.pour_id = m.id AND k.offert_le = '' AND k.reserve_par IS NOT NULL) AS reserves
+FROM membres m JOIN familles f ON f.id = m.famille_id
+WHERE m.actif = 1 AND m.naissance <> '' AND instr(',' || f.modules || ',', ',cadeaux,') > 0 ORDER BY m.id;

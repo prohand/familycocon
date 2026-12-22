@@ -24,7 +24,7 @@ type ligneAccueil struct {
 // blocAccueil : mes habitudes prévues aujourd'hui, pas encore faites (cinq au
 // plus, comme les tâches). Celles des enfants restent sur la page.
 func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
-	l, err := m.a.Q.HabitudesMembre(ctx, donnees.HabitudesMembreParams{FamilleID: c.Famille.ID, MembreID: c.Membre.ID})
+	l, err := m.duJour(ctx, c)
 	if err != nil {
 		return "", err
 	}
@@ -34,8 +34,9 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 		if _, prevue := repetition.Lire(h.Repetition).Occurrence(auj); !prevue || len(v) == 5 {
 			continue
 		}
-		if n := m.nombre(ctx, h.ID, repetition.CleJour(auj)); n < h.Cible {
-			v = append(v, ligneAccueil{Habitude: h, Nombre: n})
+		if h.Fait < h.Cible {
+			v = append(v, ligneAccueil{Habitude: donnees.Habitude{ID: h.ID, FamilleID: h.FamilleID, MembreID: h.MembreID, Nom: h.Nom, Emoji: h.Emoji,
+				Repetition: h.Repetition, Cible: h.Cible}, Nombre: h.Fait})
 		}
 	}
 	if len(v) == 0 {

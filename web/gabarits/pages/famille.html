@@ -120,6 +120,16 @@
 <section class="carte bloc">
   <h2>🧩 Modules</h2>
   <p class="aide">Un module désactivé disparaît pour toute la famille (ses données sont gardées).</p>
+  <details class="partie">
+    <summary><span>🎛️ Choisir un profil tout prêt</span></summary>
+    {{- range .Profils}}
+    <form class="ligne" method="post" action="/famille/modules" hx-confirm="Remplacer le choix des modules par « {{.Nom}} » ? Rien n'est effacé.">
+      {{template "jeton" $c.CSRF}}<input type="hidden" name="profil" value="{{.Cle}}">
+      <span class="quoi">{{.Nom}}<small>{{.Aide}}</small></span>
+      <button class="bouton petit secondaire" aria-label="Choisir {{.Nom}}">Choisir</button>
+    </form>
+    {{- end}}
+  </details>
   <form method="post" action="/famille/modules">
     {{template "jeton" $c.CSRF}}
     {{- range .Catalogue}}

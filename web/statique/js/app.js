@@ -125,6 +125,7 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     }
     return false;
   }
+  window.fcChange = change; // aussi pour le temps réel, plus bas
   // Blocs envoyés ouverts par le serveur : marqués à l'arrivée.
   document.addEventListener("htmx:load", function (e) {
     var el = e.detail && e.detail.elt;
@@ -202,7 +203,9 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   var source = null;
   function saisieEnCours() {
     var a = document.activeElement;
-    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value);
+    // L'éditeur de texte (notes, recettes…) n'est pas un champ ordinaire ; et
+    // un formulaire rempli compte même si le curseur n'y est plus.
+    return !!(a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value))) || window.fcChange(document);
   }
   function connecter() {
     var url = document.body && document.body.getAttribute("data-direct");
@@ -217,7 +220,8 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       // Modules de la famille changés par un parent : tuiles, barre du bas et
       // pages changent ; la page est rechargée (sauf pendant une saisie).
       if (m.module === "famille" && String(m.auteur) !== moi) {
-        if (!saisieEnCours()) window.location.reload();
+        if (saisieEnCours()) window.fcToast("Les réglages de la famille ont changé : visibles à la prochaine page.");
+        else window.location.reload();
         return;
       }
       if (m.module && window.htmx) {
@@ -668,6 +672,8 @@ document.addEventListener("change", function (e) {
 // QR code, PDF417, Aztec, EAN, Code 128…). Caméra refusée : une photo, lue
 // par zxing-wasm puis, en dernier recours, par le serveur (EAN, Code 128).
 // Le numéro et le type de code sont remplis tout seuls ; rien n'est gardé.
+// Réserves : le même bouton lit le code-barres d'un produit (data-produit :
+// où demander le nom que la famille lui a donné).
 (function () {
   "use strict";
   var types = { ean_13: "ean13", ean_8: "ean8", upc_a: "upca", code_128: "code128", code_39: "code39", code_93: "code93",
@@ -679,7 +685,31 @@ document.addEventListener("change", function (e) {
   function jeton() {
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
   }
+  function produit(f, adresse, numero) {
+    var champ = f.querySelector("[name=code]"), nom = f.querySelector("[name=nom]");
+    var info = f.querySelector("[data-format-lu]");
+    fetch(adresse + "?code=" + encodeURIComponent(numero), { credentials: "same-origin" }).then(function (rep) {
+      if (!rep.ok) throw new Error();
+      return rep.json();
+    }).then(function (j) {
+      if (!f.isConnected) return;
+      if (!j.code) { window.fcToast("Ce n'est pas le code-barres d'un produit", true); return; }
+      champ.value = j.code;
+      if (!j.nom) {
+        info.textContent = "Nouveau code : écrivez le nom, il sera retenu.";
+        nom.value = ""; nom.focus();
+        return;
+      }
+      nom.value = j.nom;
+      f.querySelector("[name=detail]").value = j.detail;
+      f.querySelectorAll("[name=lieu]").forEach(function (l) { l.checked = l.value === j.lieu; });
+      info.textContent = "Reconnu : " + j.nom;
+      window.fcToast(j.nom + " ✓");
+    }).catch(function () { window.fcToast("Produit non retrouvé : écrivez son nom", true); });
+  }
   function remplir(f, numero, type) {
+    var b = f.querySelector("[data-scanner]");
+    if (b && b.dataset.produit) { produit(f, b.dataset.produit, numero); return; }
     // Codabar : sans les lettres de début et de fin (A à D), comme le numéro
     // imprimé ; le dessin les remet.
     if (type === "codabar" && /^[A-D].+[A-D]$/i.test(numero)) numero = numero.slice(1, -1);
@@ -746,7 +776,7 @@ document.addEventListener("change", function (e) {
     d.then(function (code) {
       if (code) { remplir(f, code.texte, code.format); return; }
       return window.fcReduirePhoto(fichier, 1280).then(function (blob) {
-        return fetch("/fidelite/scanner", { method: "POST", credentials: "same-origin",
+        return fetch(f.querySelector("[data-scanner]").dataset.scanner || "/fidelite/scanner", { method: "POST", credentials: "same-origin",
           headers: { "X-Jeton": jeton(), "Content-Type": "image/jpeg" }, body: blob });
       }).then(function (rep) {
         return rep.json().then(function (j) { if (!rep.ok) throw new Error(j.erreur || "Code non lu"); return j; });
@@ -789,7 +819,7 @@ document.addEventListener("change", function (e) {
       b.className = "bouton secondaire";
       b.textContent = "Annuler";
       var aide = document.createElement("p");
-      aide.textContent = "Visez le code de la carte (code-barres, QR code…)";
+      aide.textContent = f.querySelector("[data-produit]") ? "Visez le code-barres du produit" : "Visez le code de la carte (code-barres, QR code…)";
       d.appendChild(aide); d.appendChild(v); d.appendChild(b);
       document.body.appendChild(d);
       d.showModal();
@@ -1061,7 +1091,9 @@ if ("serviceWorker" in navigator) {
       (o.allowCredentials || []).forEach(function (c) { c.id = enOctets(c.id); });
       return navigator.credentials.get({ publicKey: o });
     }).then(function (cred) {
-      return poster(mode === "connexion" ? "/connexion/passkey" : "/connexion/verification/passkey", {
+      // La page demandée avant la connexion (une notification touchée).
+      var suite = document.querySelector('input[name="suite"]');
+      return poster(mode === "connexion" ? "/connexion/passkey?suite=" + encodeURIComponent(suite ? suite.value : "/") : "/connexion/verification/passkey", {
         id: cred.id,
         clientDataJSON: enB64(cred.response.clientDataJSON),
         authenticatorData: enB64(cred.response.authenticatorData),

@@ -146,13 +146,14 @@ func (m *Module) rappelerSac(ctx context.Context, famille int64, maintenant time
 	if err := m.marquerSacs(ctx, famille, jour, l); err != nil {
 		return err
 	}
-	abs, err := m.a.AbsencesDepuis(ctx, famille, jour)
+	abs, err := m.a.AbsencesDepuis(ctx, famille, auj)
 	if err != nil {
 		return err
 	}
 	parents := m.a.Parents(ctx, c)
 	for _, e := range l {
-		if len(e.Affaires) == 0 || e.SacPret || abs.Absent(e.Membre.ID, jour) {
+		// Chez l'autre parent ce soir : le sac se fait là-bas.
+		if len(e.Affaires) == 0 || e.SacPret || abs.Absent(e.Membre.ID, jour) || abs.ChezAutre(e.Membre.ID, auj) {
 			continue
 		}
 		texte := strings.Join(e.Affaires, ", ")

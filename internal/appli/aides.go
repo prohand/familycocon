@@ -5,6 +5,7 @@ package appli
 import (
 	"database/sql"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,4 +87,12 @@ func Periode(du, au string, maintenant time.Time) string {
 		return "Du " + strconv.Itoa(d.Day()) + " au " + fin
 	}
 	return "Du " + strconv.Itoa(d.Day()) + " " + MoisFR(d.Month()) + " au " + fin
+}
+
+// Enumerer : « Léa », « Léa et Paul », « Léa, Paul et Tom ».
+func Enumerer(l []string) string {
+	if len(l) < 2 {
+		return strings.Join(l, "")
+	}
+	return strings.Join(l[:len(l)-1], ", ") + " et " + l[len(l)-1]
 }

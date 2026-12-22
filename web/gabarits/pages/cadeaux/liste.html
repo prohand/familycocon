@@ -12,7 +12,7 @@
 <nav class="pilules" aria-label="Pour qui">
   {{- range .Membres}}<a class="pilule{{if eq .ID $pour.ID}} active{{end}}" href="/cadeaux?pour={{.ID}}">{{if eq .ID $c.Membre.ID}}Moi{{else}}{{.Nom}}{{end}}</a>{{end}}
 </nav>
-<div id="maj" hx-get="/cadeaux?pour={{.Pour.ID}}" hx-trigger="maj-cadeaux from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+<div id="maj" hx-get="/cadeaux?pour={{.Pour.ID}}" hx-trigger="maj-cadeaux from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   <p class="aide centre-petit">{{if .Moi}}Vos envies. Les autres peuvent les réserver : vous ne le verrez pas.{{else}}🤫 {{.Pour.Nom}} ne voit ni les réservations, ni les idées surprises.{{end}}</p>
   {{- if .Lignes}}
   <section class="carte bloc">
@@ -32,7 +32,8 @@
         <form method="post" action="/cadeaux/{{.ID}}/reserver">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire">Je m'en occupe</button></form>
         {{- end}}
         {{- end}}
-        {{- if .Modifiable}}<a class="crayon" href="/cadeaux/{{.ID}}" aria-label="Modifier {{.Titre}}">✏️</a>{{end}}
+        {{- if .Modifiable}}<a class="crayon" href="/cadeaux/{{.ID}}" aria-label="Modifier {{.Titre}}">✏️</a>
+        {{- else if $v.Moi}}<form method="post" action="/cadeaux/{{.ID}}/supprimer" hx-confirm="Supprimer « {{.Titre}} » ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer {{.Titre}}">🗑️</button></form>{{end}}
       </span>
     </div>
     {{- end}}

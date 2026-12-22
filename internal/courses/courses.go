@@ -193,6 +193,7 @@ type vueListe struct {
 	Cout        int64 // total estimé (centimes)
 	CoutPris    int64 // celui des produits déjà pris
 	SansPrix    int   // produits sans prix (le total est incomplet)
+	ARanger     int   // pris, pas encore rangés dans les réserves
 	VersBudget  bool  // formulaire « Mettre au budget » ouvert
 	TousRayons  []Rayon
 	Suggestions []string
@@ -208,6 +209,7 @@ const souventMax = 10
 
 func (m *Module) vue(ctx context.Context, c *appli.Contexte, liste donnees.Liste) (*vueListe, error) {
 	v := &vueListe{Liste: liste, TousRayons: Rayons, Rafraichir: true}
+	reserves := c.Voit("reserves")
 	produits, err := m.a.Q.ProduitsDeListe(ctx, liste.ID)
 	if err != nil {
 		return nil, err
@@ -243,6 +245,9 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, liste donnees.Liste
 			g.Pris++
 			v.Pris++
 			v.CoutPris += l.Cout
+			if reserves && p.RangeLe == 0 {
+				v.ARanger++
+			}
 		}
 	}
 	for _, r := range Rayons { // dans l'ordre du magasin
@@ -475,6 +480,15 @@ func Additionner(avant, ajout string) string {
 		return somme
 	}
 	return ajout
+}
+
+// Compte : une quantité vue des réserves : « 3 » → 3 ; « 500 g » → 1 et le
+// détail « 500 g ».
+func Compte(quantite string) (nombre int64, detail string) {
+	if n, unite, ok := nombreEtUnite(quantite); ok && unite == "" && n > 0 {
+		return int64(n), ""
+	}
+	return 1, quantite
 }
 
 // nombreEtUnite : « 500 g » → 500, « g » ; « 3 » → 3, « » (entiers seulement).
@@ -819,7 +833,7 @@ func (m *Module) remettre(c *appli.Contexte, produits []donnees.Produit) func(ct
 					continue
 				}
 				if err := q.RemettreProduit(ctx, donnees.RemettreProduitParams{ListeID: p.ListeID, Nom: p.Nom, Quantite: p.Quantite,
-					Rayon: p.Rayon, Emoji: p.Emoji, Prix: p.Prix, AjoutePar: p.AjoutePar, Pris: p.Pris, PrisPar: p.PrisPar, PrisLe: p.PrisLe, CreeLe: p.CreeLe}); err != nil {
+					Rayon: p.Rayon, Emoji: p.Emoji, Prix: p.Prix, AjoutePar: p.AjoutePar, Pris: p.Pris, PrisPar: p.PrisPar, PrisLe: p.PrisLe, RangeLe: p.RangeLe, CreeLe: p.CreeLe}); err != nil {
 					return err
 				}
 			}

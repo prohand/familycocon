@@ -78,6 +78,10 @@ func Brancher(a *appli.App) {
 	a.Route("GET /agenda/absences", mod, appli.Membre, m.pageAbsences)
 	a.Route("POST /agenda/absences", mod, appli.Membre, m.creerAbsence)
 	a.Route("POST /agenda/absences/{id}/supprimer", mod, appli.Membre, m.supprimerAbsence)
+	// Garde alternée (garde.go).
+	a.Route("POST /agenda/garde", mod, appli.Parent, m.noterGarde)
+	a.Route("POST /agenda/garde/{membre}/echanger", mod, appli.Parent, m.echangerSemaine)
+	a.Route("POST /agenda/garde/{membre}/supprimer", mod, appli.Parent, m.supprimerGarde)
 	// Flux iCalendar : sans session, le lien secret suffit.
 	a.Mux.HandleFunc("GET /ical/{jeton}", m.flux)
 	a.Route("POST /agenda", mod, appli.Membre, m.creer)
@@ -98,6 +102,9 @@ func Brancher(a *appli.App) {
 			return err
 		}
 		if err := q.SupprimerAbsencesMembre(ctx, donnees.SupprimerAbsencesMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
+			return err
+		}
+		if _, err := q.SupprimerGarde(ctx, donnees.SupprimerGardeParams{MembreID: membre, FamilleID: famille}); err != nil {
 			return err
 		}
 		return q.LibererConducteur(ctx, donnees.LibererConducteurParams{FamilleID: famille, ConducteurID: lui})
@@ -1035,6 +1042,10 @@ func heureLongue(t time.Time) string { return strings.Replace(t.Format("15:04"),
 // « À venir » de l'accueil et la notification du matin. Seul le premier
 // jour d'un événement de plusieurs jours est rappelé.
 func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin time.Time) ([]appli.Echeance, error) {
+	out, err := m.changements(ctx, f, debut, fin)
+	if err != nil {
+		return nil, err
+	}
 	evts, err := m.a.Q.EvenementsPeriode(ctx, donnees.EvenementsPeriodeParams{FamilleID: f.ID, FinPeriode: fin.Unix(),
 		DebutPeriode: debut.Unix(), JourMin: repetition.CleJour(debut.AddDate(-1, 0, -1))})
 	if err != nil {
@@ -1051,7 +1062,6 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 	if err != nil {
 		return nil, err
 	}
-	var out []appli.Echeance
 	for _, x := range lf {
 		if x.debut.Before(debut) {
 			continue

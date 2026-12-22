@@ -11,7 +11,7 @@ import (
 )
 
 const abonnementIcsARelire = `-- name: AbonnementIcsARelire :one
-SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre FROM agenda_abonnements WHERE lu_le < ? ORDER BY lu_le LIMIT 1
+SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre, empreinte FROM agenda_abonnements WHERE lu_le < ? ORDER BY lu_le LIMIT 1
 `
 
 // Le plus ancien a relire (toutes familles), s'il y en a un.
@@ -29,12 +29,13 @@ func (q *Queries) AbonnementIcsARelire(ctx context.Context, luLe int64) (AgendaA
 		&i.CreePar,
 		&i.CreeLe,
 		&i.Genre,
+		&i.Empreinte,
 	)
 	return i, err
 }
 
 const abonnementIcsParID = `-- name: AbonnementIcsParID :one
-SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre FROM agenda_abonnements WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre, empreinte FROM agenda_abonnements WHERE id = ? AND famille_id = ?
 `
 
 type AbonnementIcsParIDParams struct {
@@ -56,13 +57,14 @@ func (q *Queries) AbonnementIcsParID(ctx context.Context, arg AbonnementIcsParID
 		&i.CreePar,
 		&i.CreeLe,
 		&i.Genre,
+		&i.Empreinte,
 	)
 	return i, err
 }
 
 const abonnementsIcs = `-- name: AbonnementsIcs :many
 
-SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre FROM agenda_abonnements WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre, empreinte FROM agenda_abonnements WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
 `
 
 // Abonnements a un agenda externe (.ics).
@@ -86,6 +88,7 @@ func (q *Queries) AbonnementsIcs(ctx context.Context, familleID int64) ([]Agenda
 			&i.CreePar,
 			&i.CreeLe,
 			&i.Genre,
+			&i.Empreinte,
 		); err != nil {
 			return nil, err
 		}
@@ -113,7 +116,7 @@ func (q *Queries) CompterAbonnementsIcs(ctx context.Context, familleID int64) (i
 
 const creerAbonnementIcs = `-- name: CreerAbonnementIcs :one
 INSERT INTO agenda_abonnements (famille_id, nom, url, genre, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?) RETURNING id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre
+VALUES (?, ?, ?, ?, ?, ?) RETURNING id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre, empreinte
 `
 
 type CreerAbonnementIcsParams struct {
@@ -146,6 +149,7 @@ func (q *Queries) CreerAbonnementIcs(ctx context.Context, arg CreerAbonnementIcs
 		&i.CreePar,
 		&i.CreeLe,
 		&i.Genre,
+		&i.Empreinte,
 	)
 	return i, err
 }
@@ -240,6 +244,20 @@ func (q *Queries) ExportAbonnementsIcs(ctx context.Context, familleID int64) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const noterEmpreinteIcs = `-- name: NoterEmpreinteIcs :exec
+UPDATE agenda_abonnements SET empreinte = ? WHERE id = ?
+`
+
+type NoterEmpreinteIcsParams struct {
+	Empreinte string
+	ID        int64
+}
+
+func (q *Queries) NoterEmpreinteIcs(ctx context.Context, arg NoterEmpreinteIcsParams) error {
+	_, err := q.db.ExecContext(ctx, noterEmpreinteIcs, arg.Empreinte, arg.ID)
+	return err
 }
 
 const noterLectureIcs = `-- name: NoterLectureIcs :exec

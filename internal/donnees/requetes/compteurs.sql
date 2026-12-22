@@ -10,10 +10,10 @@ SELECT * FROM compteurs WHERE id = ? AND famille_id = ?;
 SELECT count(*) FROM compteurs WHERE famille_id = ?;
 
 -- name: CreerCompteur :one
-INSERT INTO compteurs (famille_id, nom, genre, unite, cree_le) VALUES (?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO compteurs (famille_id, nom, genre, unite, prix, cree_le) VALUES (?, ?, ?, ?, ?, ?) RETURNING id;
 
 -- name: ModifierCompteur :exec
-UPDATE compteurs SET nom = ?, unite = ? WHERE id = ? AND famille_id = ?;
+UPDATE compteurs SET nom = ?, unite = ?, prix = ? WHERE id = ? AND famille_id = ?;
 
 -- name: SupprimerCompteur :exec
 DELETE FROM compteurs WHERE id = ? AND famille_id = ?;
@@ -29,6 +29,9 @@ ON CONFLICT (compteur_id, jour) DO UPDATE SET valeur = excluded.valeur, neuf = e
 -- name: SupprimerReleve :execrows
 DELETE FROM compteurs_releves WHERE compteurs_releves.id = sqlc.arg(id) AND compteur_id = sqlc.arg(compteur_id)
   AND EXISTS (SELECT 1 FROM compteurs c WHERE c.id = sqlc.arg(compteur_id) AND c.famille_id = sqlc.arg(famille_id));
+
+-- name: ReleveNeuf :exec
+UPDATE compteurs_releves SET neuf = 1 WHERE compteurs_releves.id = ? AND compteur_id = ?;
 
 -- Le dernier releve de chaque compteur (rappel du suivant).
 -- name: DerniersReleves :many

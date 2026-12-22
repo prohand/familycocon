@@ -2413,6 +2413,8 @@ details.partie[open] { padding-bottom: 16px; }
   details.rayon > summary::-webkit-details-marker { display: none; }
   .produit .coche { border: 1.5px solid #000 !important; background: #fff !important; }
   .produit .avatar { display: none; }
+  /* Traitements pour le médecin : une feuille par personne. */
+  .feuille + .feuille { break-before: page; }
 }
 /* Tableau de cuisine (pages/tableau.html) : plein écran pour une tablette
    posée, gros caractères ; ni en-tête ni barre du bas. */
@@ -2534,3 +2536,9 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .titre-ligne.large { flex-wrap: wrap; }
 .titre-ligne.large h1 { flex: none; }
 .modeles-valise { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Ranger les courses : la case, puis où et jusqu'à quand. */
+.a-ranger { padding: 10px 0; border-bottom: 1px solid var(--bordure); }
+.a-ranger:last-child { border-bottom: 0; }
+.a-ranger .case-a-cocher { min-height: 44px; margin: 0; font-size: var(--t-normal); color: var(--texte); }
+.a-ranger .champ { margin: 0; }

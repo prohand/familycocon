@@ -58,7 +58,11 @@ func Brancher(a *appli.App) {
 			{Table: "pieces_jointes", Colonne: "objet_id", De: "notes", Module: mod},
 		},
 		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
-		URL:  func(id int64) string { return "/notes/" + strconv.FormatInt(id, 10) }})
+		URL:  func(id int64) string { return "/notes/" + strconv.FormatInt(id, 10) },
+		// Un rappel passé pendant son séjour dans la corbeille ne part pas.
+		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			return q.PasserRappelNote(ctx, donnees.PasserRappelNoteParams{ID: id, FamilleID: famille, Maintenant: time.Now().Unix()})
+		}})
 	// Pièces jointes : vues par ceux qui voient la note, ajoutées par ceux
 	// qui peuvent la modifier.
 	a.AjouterJoints(mod, func(ctx context.Context, c *appli.Contexte, id int64) (bool, bool) {

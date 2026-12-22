@@ -138,3 +138,39 @@ func TestSondageAutreFamille(t *testing.T) {
 		}
 	}
 }
+
+// « Tout le monde a voté » : dit une fois, sans attendre un enfant à qui le
+// module est caché.
+func TestAvisUneSeuleFois(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	essai.Enfant(t, srv, marie, "Tom") // n° 3
+	if _, err := a.DB.Exec("UPDATE membres SET modules_caches = 'sondages' WHERE id = 3"); err != nil {
+		t.Fatal(err)
+	}
+	marie.Get("/sondages/nouveau")
+	marie.Post("/sondages", map[string]string{"question": "Où ?", "choix": "Mer\nMontagne"})
+	lea.Get("/sondages")
+	marie.Post("/sondages/1/voter", map[string]string{"choix": "1"})
+	avis := func() (n int64) {
+		if err := a.DB.QueryRow("SELECT avis_le FROM sondages").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if avis() != 0 {
+		t.Error("Léa n'a pas voté")
+	}
+	if _, p := lea.Post("/sondages/1/voter", map[string]string{"choix": "1"}); avis() == 0 || !strings.Contains(p, "2 sur 2") {
+		t.Error("tout le monde a voté")
+	}
+	if _, err := a.DB.Exec("UPDATE sondages SET avis_le = 5"); err != nil {
+		t.Fatal(err)
+	}
+	lea.Post("/sondages/1/voter", map[string]string{"choix": "1"})
+	lea.Post("/sondages/1/voter", map[string]string{"choix": "2"})
+	if avis() != 5 {
+		t.Error("dit deux fois")
+	}
+}

@@ -10,6 +10,56 @@ import (
 	"database/sql"
 )
 
+const anniversairesCadeaux = `-- name: AnniversairesCadeaux :many
+SELECT m.id, m.famille_id, m.nom, m.naissance, f.fuseau,
+  (SELECT count(*) FROM cadeaux k WHERE k.pour_id = m.id AND k.offert_le = '') AS idees,
+  (SELECT count(*) FROM cadeaux k WHERE k.pour_id = m.id AND k.offert_le = '' AND k.reserve_par IS NOT NULL) AS reserves
+FROM membres m JOIN familles f ON f.id = m.famille_id
+WHERE m.actif = 1 AND m.naissance <> '' AND instr(',' || f.modules || ',', ',cadeaux,') > 0 ORDER BY m.id
+`
+
+type AnniversairesCadeauxRow struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Naissance string
+	Fuseau    string
+	Idees     int64
+	Reserves  int64
+}
+
+// Rappel avant l'anniversaire d'un membre (familles qui ont les cadeaux).
+func (q *Queries) AnniversairesCadeaux(ctx context.Context) ([]AnniversairesCadeauxRow, error) {
+	rows, err := q.db.QueryContext(ctx, anniversairesCadeaux)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnniversairesCadeauxRow{}
+	for rows.Next() {
+		var i AnniversairesCadeauxRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.Nom,
+			&i.Naissance,
+			&i.Fuseau,
+			&i.Idees,
+			&i.Reserves,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cadeauVisible = `-- name: CadeauVisible :one
 SELECT id, famille_id, pour_id, propose_par, titre, lien, detail, prix, secret, reserve_par, offert_le, cree_le FROM cadeaux WHERE id = ?1 AND famille_id = ?2
   AND NOT (pour_id = ?3 AND secret = 1 AND offert_le = '')

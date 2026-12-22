@@ -147,10 +147,11 @@ func lireRappelAvant(v string, s saisieTache) (string, string) {
 
 // rappelAvance : faut-il envoyer maintenant le rappel en avance d'une fois
 // d'aujourd'hui ou de demain ? Renvoie cette fois, sa clé d'envoi (une par
-// jour et heure prévus : reportée, elle est de nouveau rappelée) et le texte.
-func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage, cle, texte string, du bool) {
+// jour et heure prévus : reportée, elle est de nouveau rappelée), le texte et
+// le jour visé (qui est absent ce jour-là ne compte pas dans le tour).
+func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage, cle, texte, leJour string, du bool) {
 	if t.RappelAvant == "" {
-		return p, "", "", false
+		return p, "", "", "", false
 	}
 	regle := repetition.Lire(t.Repetition)
 	for i := range 2 {
@@ -176,10 +177,10 @@ func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage,
 			prevu, texte = cible.Add(-time.Hour), "À "+cible.Format(formatHeure)
 		}
 		if aLHeure(t, prevu, maintenant) {
-			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure), texte, true
+			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure), texte, repetition.CleJour(jour), true
 		}
 	}
-	return p, "", "", false
+	return p, "", "", "", false
 }
 
 // envoyerRappels : chaque minute, les rappels arrivés à leur heure.
@@ -212,10 +213,10 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			dern = l[t.ID]
 		}
 		if p, du := rappelDu(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, ici)
+			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, repetition.CleJour(ici), ici)
 		}
-		if p, cle, quand, du := rappelAvance(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, ici)
+		if p, cle, quand, jour, du := rappelAvance(tache, ici, dern); du {
+			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, jour, ici)
 		}
 	}
 	// Une fois par jour : les traces de plus de 60 jours sont oubliées.
@@ -228,7 +229,8 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 
 // envoyerRappel : le rappel de la fois p, à ceux qui doivent la faire, si elle
 // n'est pas faite. ici : maintenant, à l'heure de la famille. cle : ce rappel-là, envoyé une seule fois.
-func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte string, ici time.Time) {
+// jour : celui où elle est à faire (demain pour « la veille »).
+func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte, jour string, ici time.Time) {
 	// Déjà faite ?
 	if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
 		return
@@ -248,14 +250,13 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 	var pour []int64 // vide : toute la famille
 	// Tour de rôle : avec les tours passés (« ⏭️ Passer au suivant »).
 	var s tours
-	auj := repetition.CleJour(ici)
 	if t.Tour != "" {
-		if s, _, err = m.toursTache(ctx, tache, auj); err != nil {
+		if s, _, err = m.toursTache(ctx, tache, repetition.CleJour(ici)); err != nil {
 			m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
 			return
 		}
 	}
-	qui := assigneNumero(tache, p.Numero, jourFait(p, auj), appli.MembresParID(membres), s)
+	qui := assigneNumero(tache, p.Numero, jourFait(p, jour), appli.MembresParID(membres), s)
 	switch {
 	case t.Privee == 1:
 		// Privée : son créateur seul.

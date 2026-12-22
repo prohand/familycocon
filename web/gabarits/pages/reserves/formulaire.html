@@ -8,6 +8,15 @@
 </section>
 <form class="carte bloc" method="post" action="/reserves{{if not .Nouveau}}/{{$x.ID}}{{end}}">
   {{template "jeton" $c.CSRF}}
+  {{- if .Nouveau}}
+  {{/* Scan : le nom retenu pour ce code-barres est rempli tout seul (app.js). */}}
+  <p class="scanner-carte">
+    <button class="bouton secondaire" type="button" data-scanner="/reserves/scanner" data-produit="/reserves/code">📷 Scanner le code-barres</button>
+    <input type="file" accept="image/*" capture="environment" data-photo hidden>
+    <input type="hidden" name="code">
+    <small class="aide" data-format-lu></small>
+  </p>
+  {{- end}}
   <label class="champ"><span>Quoi ?</span><input name="nom" value="{{$x.Nom}}" maxlength="{{.NomMax}}" placeholder="Steaks hachés" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
   <fieldset class="repetition"><legend>Où ?</legend>
     <div class="pilules-choix">

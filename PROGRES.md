@@ -85,6 +85,8 @@
 | 8 ajouts : date au choix, rappel en avance, modèles, dupliquer, commentaires, ajout rapide de l'agenda, habitudes sur l'accueil et dans la recherche (SPEC « 2e lot ») | **fait** (tests ; essai Chromium) |
 | Absences, emploi du temps, sondages, résumé du soir, conducteur d'une fois, tâches à la corbeille, recherche dans les sous-tâches et commentaires (SPEC « 3e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications : voir « Non vérifié ici ») |
 | Réserves, compteurs, prêts, devoirs, sac de demain, médicaments, cadeaux, voyages, `/metrics` (SPEC « 4e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications : voir « Non vérifié ici ») |
+| Ranger les courses, code-barres des réserves, garde alternée, cadeaux ↔ anniversaires, valise reprise, coût des compteurs, liste de médicaments, profils (SPEC « 5e lot ») | **fait** (tests ; essai Chromium de 320 à 1280 px) |
+| Revue des bugs du 22/12/2026 (SPEC « Revue des bugs (22/12/2026) ») | **fait** (tests -race ; essai Chromium) |
 
 ## Mesures
 
@@ -111,6 +113,7 @@
 | 22/12/2026 | 8 ajouts (tâches, agenda, habitudes) | 23,9 Mo (amd64, `-s -w`), contre 23,8 (+0,12 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 53 Mio (RSS) au démarrage, base neuve, contre 51 pour la version d'avant mesurée au même moment | 54 Mio après 100 pages de connexion, contre 51 ; base existante migrée de 76 à 77 sans erreur |
 | 22/12/2026 | 3e lot (absences, école, sondages, résumé du soir…) | 24,2 Mo (amd64, `-s -w`), contre 23,9 (+0,3 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage, base neuve, contre 51 pour la version d'avant mesurée au même moment | 55 Mio après 100 pages de connexion, contre 52 ; base existante migrée de 77 à 78 sans erreur |
 | 22/12/2026 | 4e lot (réserves, compteurs, prêts, devoirs, médicaments, cadeaux, voyages, /metrics) | 24,9 Mo (amd64, `-s -w`), contre 24,2 (+0,7 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 42 Mio (RSS) au démarrage, base neuve, contre 54 pour la version d'avant (63 avant d'alléger les gabarits, voir SPEC) | 43 Mio après 100 pages de connexion, contre 55 ; 49 Mio après 260 pages différentes ; base existante migrée de 78 à 79 sans erreur |
+| 22/12/2026 | 5e lot et revue des bugs | 25,1 Mo (amd64, `-s -w`), contre 24,9 (+0,2 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 39 Mio (RSS) au démarrage, base d'essai migrée de 79 à 80 sans erreur | 47 Mio après 260 pages différentes, contre 49 |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -142,6 +145,8 @@ Notes :
   un vrai téléphone.
 - Rappels des médicaments et du sac, nouvelles des cadeaux et des voyages : pas
   essayés sur un vrai téléphone.
+- Code-barres d'un produit : lecture d'image testée, pas scanné avec un vrai téléphone.
+- Rappels « Anniversaire dans 3 semaines » : pas reçus sur un vrai téléphone.
 - `/metrics` : format vérifié par un test, pas lu par un vrai Prometheus.
 - Import CSV : formats inventés d'après les banques courantes ; à essayer
   avec un vrai relevé.

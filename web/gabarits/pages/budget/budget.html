@@ -16,7 +16,7 @@
   <h2>{{.Titre}}</h2>
   <a class="fleche" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{.Suivant}}" aria-label="Mois suivant">›</a>
 </div>
-<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-budget from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*" data-maj-prudent>
+<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-budget from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
 
 {{/* Le mois : ce qui rentre, ce qui est prélevé, ce qui est dépensé au quotidien, et ce qui reste. */}}
 <section class="carte bloc carte-dispo">

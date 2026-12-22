@@ -9,7 +9,7 @@
 </section>
 {{$csrf := .C.CSRF}}
 {{with .Donnees}}
-<div id="maj" hx-get="/prets" hx-trigger="maj-prets from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+<div id="maj" hx-get="/prets" hx-trigger="maj-prets from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   {{- with .Pretes}}
   <section class="carte bloc"><h2>📤 Prêtés</h2>{{range .}}{{template "ligne-pret" dict "P" . "J" $csrf}}{{end}}</section>
   {{- end}}

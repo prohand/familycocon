@@ -55,6 +55,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /cadeaux/{id}/offert", mod, appli.Membre, m.offert)
 	a.Route("POST /cadeaux/{id}/supprimer", mod, appli.Membre, m.supprimer)
 	a.AjouterResume(mod, m.resume)
+	a.AjouterMinute(m.rappelerAnniversaires)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🎁", Texte: "Une envie, une idée cadeau", URL: "/cadeaux/nouveau"})
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {

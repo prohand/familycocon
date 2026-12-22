@@ -76,9 +76,13 @@ var Categories = []Categorie{
 
 // CategorieParCle : la catégorie (ok = faux si inconnue).
 func CategorieParCle(cle string) (Categorie, bool) {
-	for _, c := range append(Categories, CategoriesVirement...) {
-		if c.Cle == cle {
-			return c, true
+	// Deux parcours : réunir les deux listes les recopierait à chaque appel
+	// (une fois par opération d'un export).
+	for _, l := range [][]Categorie{Categories, CategoriesVirement} {
+		for i := range l {
+			if l[i].Cle == cle {
+				return l[i], true
+			}
 		}
 	}
 	return Categorie{}, false
@@ -723,17 +727,21 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	} else {
 		// Double envoi (double clic, réseau lent) : la même opération, écrite
 		// par la même personne dans les 10 dernières secondes, n'est pas répétée.
-		deja, err := m.a.Q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{
-			FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
-			Jour: s.jour, CreePar: auteur, CreeLe: time.Now().Unix() - 10,
-		})
-		if err == nil && deja == 0 {
-			_, err = m.a.Q.CreerOperation(ctx, donnees.CreerOperationParams{
+		// Vérifié et écrit d'un bloc : deux envois au même instant n'en font qu'un.
+		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{
+				FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
+				Jour: s.jour, CreePar: auteur, CreeLe: time.Now().Unix() - 10,
+			})
+			if err != nil || deja > 0 {
+				return err
+			}
+			_, err = q.CreerOperation(ctx, donnees.CreerOperationParams{
 				FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
 				Jour: s.jour, MembreID: s.membre, CreePar: auteur, CreeLe: time.Now().Unix(),
 			})
-		}
-		if err != nil {
+			return err
+		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

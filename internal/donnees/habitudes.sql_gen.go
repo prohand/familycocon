@@ -183,6 +183,68 @@ func (q *Queries) HabitudesAvecRappel(ctx context.Context) ([]HabitudesAvecRappe
 	return items, nil
 }
 
+const habitudesDuJour = `-- name: HabitudesDuJour :many
+SELECT h.id, h.famille_id, h.membre_id, h.nom, h.emoji, h.repetition, h.cible, h.rappel, h.rappele_le, h.cree_le, CAST(coalesce(j.nombre, 0) AS INTEGER) AS fait FROM habitudes h
+LEFT JOIN habitudes_jours j ON j.habitude_id = h.id AND j.jour = ?1
+WHERE h.famille_id = ?2 AND h.membre_id = ?3 ORDER BY h.id
+`
+
+type HabitudesDuJourParams struct {
+	Jour      string
+	FamilleID int64
+	MembreID  int64
+}
+
+type HabitudesDuJourRow struct {
+	ID         int64
+	FamilleID  int64
+	MembreID   int64
+	Nom        string
+	Emoji      string
+	Repetition string
+	Cible      int64
+	Rappel     string
+	RappeleLe  string
+	CreeLe     int64
+	Fait       int64
+}
+
+// Celles d'un membre, avec ce qui est deja fait ce jour-la (accueil).
+func (q *Queries) HabitudesDuJour(ctx context.Context, arg HabitudesDuJourParams) ([]HabitudesDuJourRow, error) {
+	rows, err := q.db.QueryContext(ctx, habitudesDuJour, arg.Jour, arg.FamilleID, arg.MembreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HabitudesDuJourRow{}
+	for rows.Next() {
+		var i HabitudesDuJourRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.MembreID,
+			&i.Nom,
+			&i.Emoji,
+			&i.Repetition,
+			&i.Cible,
+			&i.Rappel,
+			&i.RappeleLe,
+			&i.CreeLe,
+			&i.Fait,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const habitudesEnfants = `-- name: HabitudesEnfants :many
 SELECT h.id, h.famille_id, h.membre_id, h.nom, h.emoji, h.repetition, h.cible, h.rappel, h.rappele_le, h.cree_le FROM habitudes h JOIN membres m ON m.id = h.membre_id
 WHERE h.famille_id = ? AND m.role = 'enfant' ORDER BY m.id, h.id

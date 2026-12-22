@@ -37,8 +37,9 @@ func (a *App) AjouterCalendrier(module string, f CalendrierFunc) { a.calendrier[
 // ElementsCalendrier : les éléments des modules activés et visibles par ce membre.
 func (a *App) ElementsCalendrier(ctx context.Context, c *Contexte, debut, fin time.Time) []ElementJour {
 	var out []ElementJour
-	for module, f := range a.calendrier {
-		def, ok := ModuleParCle(module)
+	for _, def := range Catalogue { // toujours dans le même ordre
+		module := def.Cle
+		f, ok := a.calendrier[module]
 		if !ok || !c.Actif(module) || (def.Parents && !c.EstParent()) {
 			continue
 		}

@@ -324,6 +324,23 @@ func (q *Queries) RenommerRecette(ctx context.Context, arg RenommerRecetteParams
 	return err
 }
 
+const renommerRepas = `-- name: RenommerRepas :exec
+UPDATE repas SET nom = ? WHERE id = ? AND famille_id = ?
+`
+
+type RenommerRepasParams struct {
+	Nom       string
+	ID        int64
+	FamilleID int64
+}
+
+// Meme plat ecrit autrement (" crepes ", " Crepe ") : renomme d'abord, et
+// EnregistrerRepas garde ses personnes et ce qui est deja aux courses.
+func (q *Queries) RenommerRepas(ctx context.Context, arg RenommerRepasParams) error {
+	_, err := q.db.ExecContext(ctx, renommerRepas, arg.Nom, arg.ID, arg.FamilleID)
+	return err
+}
+
 const repasDuCreneau = `-- name: RepasDuCreneau :one
 SELECT id, famille_id, jour, moment, nom, ingredients, dans_courses, cree_par, cree_le, envoyes, personnes FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?
 `

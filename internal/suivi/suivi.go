@@ -596,17 +596,17 @@ func (s *Suivi) ajouterCarnet(w http.ResponseWriter, r *http.Request, c *appli.C
 	}
 	// Double envoi (double clic, réseau lent) : la même ligne, écrite par la
 	// même personne dans les 10 dernières secondes, n'est pas répétée.
-	deja, err := s.a.Q.CarnetIdentiqueRecent(ctx, donnees.CarnetIdentiqueRecentParams{FamilleID: c.Famille.ID, Module: o.Module, ObjetID: objet,
-		Jour: x.jour, Libelle: x.libelle, Montant: x.montant, Km: x.km, Note: x.note, CreePar: memberID(c), CreeLe: time.Now().Unix() - 10})
+	// Vérifié et écrit d'un bloc : deux envois au même instant n'en font qu'un.
 	var ligne int64
-	if err == nil && deja == 0 {
-		err = s.a.Transaction(ctx, func(q *donnees.Queries) error {
-			var e error
-			ligne, e = s.ecrireCarnet(ctx, q, c, o, objet, x)
-			return e
-		})
-	}
-	if err != nil {
+	if err := s.a.Transaction(ctx, func(q *donnees.Queries) error {
+		deja, err := q.CarnetIdentiqueRecent(ctx, donnees.CarnetIdentiqueRecentParams{FamilleID: c.Famille.ID, Module: o.Module, ObjetID: objet,
+			Jour: x.jour, Libelle: x.libelle, Montant: x.montant, Km: x.km, Note: x.note, CreePar: memberID(c), CreeLe: time.Now().Unix() - 10})
+		if err != nil || deja > 0 {
+			return err
+		}
+		ligne, err = s.ecrireCarnet(ctx, q, c, o, objet, x)
+		return err
+	}); err != nil {
 		s.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -640,6 +640,11 @@ func (s *Suivi) faite(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	o, ok := s.cible(r, c, e.Module, e.ObjetID)
 	if !ok {
 		s.a.Echec(w, r, http.StatusNotFound, "Introuvable.")
+		return
+	}
+	if dejaVue(r, e) {
+		s.a.Flash(w, "Déjà noté ✓")
+		s.a.Rediriger(w, r, o.URL(e.ObjetID))
 		return
 	}
 	x, msg := lireCarnetComplet(r, c)
@@ -695,6 +700,14 @@ func (s *Suivi) faite(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		s.a.Publier(c, "budget", "")
 	}
 	s.a.Rediriger(w, r, o.URL(e.ObjetID))
+}
+
+// dejaVue : l'échéance a changé de date depuis que cette page a été ouverte
+// (champ « vu ») : quelqu'un d'autre s'en est occupé, ou le bouton a été
+// envoyé deux fois.
+func dejaVue(r *http.Request, e donnees.Echeance) bool {
+	vu := r.PostFormValue("vu")
+	return vu != "" && vu != e.Jour
 }
 
 func (s *Suivi) supprimerEcheance(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -889,6 +902,11 @@ func (s *Suivi) reporter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	e, o, ok := s.echeance(r, c)
 	if !ok {
 		s.a.Echec(w, r, http.StatusNotFound, "Échéance introuvable.")
+		return
+	}
+	if dejaVue(r, e) {
+		s.a.Flash(w, "Déjà reportée ✓")
+		s.a.Rediriger(w, r, o.URL(e.ObjetID))
 		return
 	}
 	j, err := time.Parse("2006-01-02", e.Jour)

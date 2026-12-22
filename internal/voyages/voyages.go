@@ -181,6 +181,7 @@ type vueFiche struct {
 	Prets    int // affaires prêtes
 	Affaires int
 	Modeles  []modele
+	Reprises []donnees.ValisesAReprendreRow // valises d'autres voyages
 	Joints   appli.VueJoints
 	Carte    string // plan de l'adresse
 	Depense  int64  // total des réservations
@@ -269,6 +270,10 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		v.Restant = -v.Restant
 	}
 	if v.Valise, err = m.valise(ctx, x.ID, v.K.Voyageurs); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if v.Reprises, err = m.a.Q.ValisesAReprendre(ctx, donnees.ValisesAReprendreParams{FamilleID: c.Famille.ID, Sauf: x.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -470,6 +475,23 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := q.ModifierVoyage(ctx, donnees.ModifierVoyageParams{Nom: v.Nom, Emoji: v.Emoji, Du: v.Du, Au: v.Au, Adresse: v.Adresse,
 			Notes: v.Notes, Budget: v.Budget, ID: v.ID, FamilleID: c.Famille.ID}); err != nil {
 			return err
+		}
+		// Mêmes dates, mêmes voyageurs (une note ajoutée au retour) : les
+		// absences d'un voyage fini restent.
+		avant, err := q.VoyageursFamille(ctx, c.Famille.ID)
+		if err != nil {
+			return err
+		}
+		partis := map[int64]bool{}
+		for _, x := range avant {
+			if x.VoyageID == v.ID {
+				partis[x.MembreID] = true
+			}
+		}
+		memes := v.Du == ancien.Du && v.Au == ancien.Au && len(partis) == len(partants) &&
+			!slices.ContainsFunc(partants, func(mb donnees.Membre) bool { return !partis[mb.ID] })
+		if memes && v.Au < repetition.CleJour(c.Maintenant()) {
+			return nil
 		}
 		return noterVoyageurs(ctx, q, c, v, partants)
 	}); err != nil {

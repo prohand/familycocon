@@ -43,6 +43,25 @@ func TestLire(t *testing.T) {
 		{"Litière chaque jour", "Litière", "", "", "jour", 0, false},
 		{"Loyer le 5 du mois", "Loyer", "", "", "lemois:5:2026-12-21", 0, false},
 		{"Filtre tous les 10 jours", "Filtre", "", "", "tous:10j:2026-12-21", 0, false},
+		// Relecture du 22/12 : un vrai jour n'est jamais remplacé par aujourd'hui.
+		{"Dentiste mardi 29 décembre 14h", "Dentiste", "2026-12-29", "14:00", "", 0, false},
+		{"Dentiste le mardi 29/12 14h", "Dentiste", "2026-12-29", "14:00", "", 0, false},
+		{"Dentiste mardi 29 14h", "Dentiste", "2026-12-29", "14:00", "", 0, false},
+		{"Dentiste 24 décembre 14h", "Dentiste", "2026-12-24", "14:00", "", 0, false},
+		{"Dentiste le jeudi 14h", "Dentiste", "2026-12-24", "14:00", "", 0, false},
+		{"Dentiste lundi 29 décembre 14h", "Dentiste lundi", "2026-12-29", "14:00", "", 0, false}, // le 29 est un mardi
+		{"Dentiste le 31 avril 14h", "Dentiste le 31 avril", "", "14:00", "", 0, false},
+		{"Dîner samedi soir 20h", "Dîner", "2026-12-26", "20:00", "", 0, false},
+		{"Dîner samedi soir", "Dîner", "2026-12-26", "19:00", "", 0, false},
+		{"Piscine demain matin 10h", "Piscine", "2026-12-22", "10:00", "", 0, false},
+		{"Piscine demain matin", "Piscine (matin)", "2026-12-22", "", "", 0, false},
+		{"Appeler demain matin le plombier", "Appeler le plombier (matin)", "2026-12-22", "", "", 0, false},
+		{"Cinéma 20h ce soir", "Cinéma", "2026-12-21", "20:00", "", 0, false},
+		{"Ce soir 20h cinéma", "cinéma", "2026-12-21", "20:00", "", 0, false},
+		{"Judo les mercredis 17h", "Judo", "", "17:00", "jours:3", 0, false},
+		{"Judo mardi toutes les semaines 17h", "Judo", "", "17:00", "jours:2", 0, false},
+		{"Piscine tous les samedis matin 10h", "Piscine", "", "10:00", "jours:6", 0, false},
+		{"Vaisselle tous les soirs", "Vaisselle", "", "19:00", "jour", 0, false},
 		// Ce qui ne doit PAS être compris.
 		{"Cadeau Léa", "Cadeau Léa", "", "", "", 0, false},
 		{"Emmener Léa demain", "Emmener Léa", "2026-12-22", "", "", 0, false},
@@ -53,7 +72,7 @@ func TestLire(t *testing.T) {
 		{"Truc le 40 du mois", "Truc le 40 du mois", "", "", "", 0, false},
 		{"Truc tous les 900 jours", "Truc tous les 900 jours", "", "", "", 0, false},
 		{"Demain", "Demain", "", "", "", 0, false},
-		{"Demain 18h", "Demain", "2026-12-21", "18:00", "", 0, false},
+		{"Demain 18h", "Demain", "", "18:00", "", 0, false}, // surtout pas aujourd'hui
 		{"!!", "!!", "", "", "", 0, false},
 		{"@Léa", "@Léa", "", "", "", 0, false},
 		{"", "", "", "", "", 0, false},
@@ -73,6 +92,14 @@ func TestLire(t *testing.T) {
 	}
 	if s := Lire("Marché samedi", lundi, membres, Options{}).Resume(lundi); s != "samedi 26/12" {
 		t.Errorf("résumé : %q", s)
+	}
+}
+
+// « Ce soir » écrit après 19 h : pas une heure déjà passée.
+func TestCeSoirPasse(t *testing.T) {
+	soir := time.Date(2026, 12, 21, 20, 30, 0, 0, time.UTC)
+	if x := Lire("Appeler Mamie ce soir", soir, nil, Options{}); x.Date != "2026-12-21" || x.Heure != "" || x.Titre != "Appeler Mamie (soir)" {
+		t.Errorf("%+v", x)
 	}
 }
 
@@ -107,6 +134,9 @@ func TestLireAgenda(t *testing.T) {
 		{"Judo mercredi 17h chaque semaine", "Judo", "2026-12-23", "", "17:00", "", "semaine"},
 		{"Judo tous les mardis et jeudis 17h", "Judo", "", "", "17:00", "", "jours:2,4"},
 		{"Fête de Jules le 24 janvier chaque année", "Fête de Jules", "2027-01-24", "", "", "", "tous:12m:2026-12-21"},
+		{"Judo mardi toutes les semaines 17h", "Judo", "2026-12-22", "", "17:00", "", "semaine"},
+		{"Réunion jeudi 14-16h", "Réunion", "2026-12-24", "", "14:00", "16:00", ""},
+		{"Randonnée samedi 2-3h", "Randonnée samedi 2-3h", "", "", "", "", ""},
 		// Pas compris : reste dans le titre, jamais à moitié.
 		{"Stage du 31 au 31 juillet", "Stage du 31 au 31 juillet", "", "", "", "", ""},
 		{"Stage du 12/7 au 40/7", "Stage du 12/7 au 40/7", "", "", "", "", ""},

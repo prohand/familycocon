@@ -216,8 +216,12 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 				}
 			}
 			e := appli.ElementJour{Jour: cle, Emoji: x.t.Emoji, Titre: x.t.Titre, URL: "/taches", Module: mod}
-			if x.t.Rappel != "" {
-				e.Titre += " · ⏰ " + x.t.Rappel
+			heure := x.t.Rappel
+			if x.reportAu == cle && x.t.ReporteHeure != "" {
+				heure = x.t.ReporteHeure // reportée à « Ce soir »
+			}
+			if heure != "" {
+				e.Titre += " · ⏰ " + heure
 			}
 			if e.Membre = membre; membre == nil {
 				e.Membre = assigneLe(x.t, x.regle, j, parID, trs)
@@ -539,9 +543,13 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 			l.Etapes, l.NbCochees = nil, 0
 			p := passage{}
 			if l.Regle.Type != repetition.Jours {
-				p.Jour = repetition.CleJour(l.Regle.Suivant(maintenant))
+				suivant := l.Regle.Suivant(maintenant)
+				if l.Regle.CleDebut(suivant) == passages[i].Cle {
+					suivant = l.Regle.Suivant(suivant) // faite en avance
+				}
+				p.Jour = repetition.CleJour(suivant)
 				l.Jour = p.Jour
-				l.Assigne, l.Remplace = assigneNumero(l.Tache, l.Regle.Numero(l.Regle.Suivant(maintenant)), p.Jour, parID, trs), nil
+				l.Assigne, l.Remplace = assigneNumero(l.Tache, l.Regle.Numero(suivant), p.Jour, parID, trs), nil
 			}
 			l.Rappel = texteQuand(l.Tache, l.Regle, p, maintenant)
 		}

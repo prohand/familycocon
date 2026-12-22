@@ -77,6 +77,10 @@ func (m *Module) remplirValise(w http.ResponseWriter, r *http.Request, c *appli.
 	if !ok {
 		return
 	}
+	if s := r.PostFormValue("reprendre"); s != "" {
+		m.reprendreValise(w, r, c, v, s)
+		return
+	}
 	var pour sql.NullInt64
 	if id, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64); id > 0 {
 		l, err := m.a.Q.VoyageursFamille(ctx, c.Famille.ID)
@@ -114,6 +118,49 @@ func (m *Module) remplirValise(w http.ResponseWriter, r *http.Request, c *appli.
 		m.a.Echec(w, r, http.StatusBadRequest, "Écrivez entre 1 et 40 affaires, une par ligne.")
 		return
 	}
+	affaires := make([]donnees.CreerAffaireParams, len(lignes))
+	for i, t := range lignes {
+		affaires[i] = donnees.CreerAffaireParams{VoyageID: v.ID, MembreID: pour, Texte: t}
+	}
+	m.ajouterAffaires(w, r, c, v, affaires)
+}
+
+// reprendreValise : tout ce qu'il y avait dans la valise d'un autre voyage,
+// à recocher. Les affaires de ceux qui ne partent pas cette fois sont sautées.
+func (m *Module) reprendreValise(w http.ResponseWriter, r *http.Request, c *appli.Contexte, v donnees.Voyage, id string) {
+	ctx := r.Context()
+	n, _ := strconv.ParseInt(id, 10, 64)
+	autre, err := m.a.Q.VoyageParID(ctx, donnees.VoyageParIDParams{ID: n, FamilleID: c.Famille.ID})
+	if err != nil {
+		m.a.Echec(w, r, http.StatusNotFound, "Ce voyage n'existe plus.")
+		return
+	}
+	l, err := m.a.Q.ValiseVoyage(ctx, autre.ID)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	voyageurs, err := m.a.Q.VoyageursFamille(ctx, c.Famille.ID)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	var affaires []donnees.CreerAffaireParams
+	for _, x := range l {
+		if !x.MembreID.Valid || slices.Contains(voyageurs, donnees.Voyageur{VoyageID: v.ID, MembreID: x.MembreID.Int64}) {
+			affaires = append(affaires, donnees.CreerAffaireParams{VoyageID: v.ID, MembreID: x.MembreID, Texte: x.Texte})
+		}
+	}
+	m.ajouterAffaires(w, r, c, v, affaires)
+}
+
+// ajouterAffaires : sauf ce qui est déjà dans la valise de la même personne.
+func (m *Module) ajouterAffaires(w http.ResponseWriter, r *http.Request, c *appli.Contexte, v donnees.Voyage, affaires []donnees.CreerAffaireParams) {
+	ctx := r.Context()
+	type cle struct {
+		pour  sql.NullInt64
+		texte string
+	}
 	n, plein := 0, false
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		n, plein = 0, false
@@ -121,22 +168,21 @@ func (m *Module) remplirValise(w http.ResponseWriter, r *http.Request, c *appli.
 		if err != nil {
 			return err
 		}
-		deja := map[string]bool{}
+		deja := map[cle]bool{}
 		for _, x := range l {
-			if x.MembreID == pour {
-				deja[texte.Plier(x.Texte)] = true
-			}
+			deja[cle{x.MembreID, texte.Plier(x.Texte)}] = true
 		}
-		for _, t := range lignes {
-			if deja[texte.Plier(t)] {
+		for _, x := range affaires {
+			k := cle{x.MembreID, texte.Plier(x.Texte)}
+			if deja[k] {
 				continue
 			}
 			if len(l)+n >= affairesMax {
 				plein = true
 				return nil
 			}
-			deja[texte.Plier(t)] = true
-			if err := q.CreerAffaire(ctx, donnees.CreerAffaireParams{VoyageID: v.ID, MembreID: pour, Texte: t}); err != nil {
+			deja[k] = true
+			if err := q.CreerAffaire(ctx, x); err != nil {
 				return err
 			}
 			n++

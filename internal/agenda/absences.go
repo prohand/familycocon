@@ -71,6 +71,7 @@ type vueAbsences struct {
 	Membres         []donnees.Membre // pour qui (un parent choisit)
 	Aujourdhui, Max string
 	MotifMax        int
+	Gardes          []ligneGarde // garde alternée (garde.go)
 }
 
 // peutAbsence : un parent, ou la personne elle-même.
@@ -98,7 +99,15 @@ func (m *Module) pageAbsences(w http.ResponseWriter, r *http.Request, c *appli.C
 			v.Membres = append(v.Membres, mb)
 		}
 	}
-	for _, x := range absents(l, appli.MembresParID(membres)) {
+	parID := appli.MembresParID(membres)
+	if v.Gardes, err = m.gardes(ctx, c, parID); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	for _, x := range absents(l, parID) {
+		if x.ID == 0 {
+			continue // garde alternée : montrée à part
+		}
 		v.Lignes = append(v.Lignes, ligneAbsence{absent: x, Quand: appli.Periode(x.Du, x.Au, maintenant), EnCours: x.Du <= auj, Retirable: peutAbsence(c, x.MembreID)})
 	}
 	m.a.Afficher(w, r, c, "agenda/absences", "Absences", mod, v)

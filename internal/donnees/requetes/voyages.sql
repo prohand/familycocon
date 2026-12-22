@@ -78,3 +78,8 @@ SELECT * FROM voyages WHERE famille_id = sqlc.arg(famille_id)
   AND (instr(plier(nom), plier(sqlc.arg(motif))) > 0 OR instr(plier(adresse), plier(sqlc.arg(motif))) > 0
     OR EXISTS (SELECT 1 FROM voyages_resas r WHERE r.voyage_id = voyages.id AND instr(plier(r.titre), plier(sqlc.arg(motif))) > 0))
 ORDER BY du DESC LIMIT 8;
+
+-- Valises d'autres voyages, a reprendre (les plus recents).
+-- name: ValisesAReprendre :many
+SELECT v.id, v.nom, v.emoji, v.du, count(*) AS affaires FROM voyages v JOIN voyages_valise x ON x.voyage_id = v.id
+WHERE v.famille_id = sqlc.arg(famille_id) AND v.id <> sqlc.arg(sauf) GROUP BY v.id ORDER BY v.du DESC, v.id DESC LIMIT 6;

@@ -10,7 +10,7 @@
 </section>
 {{with .Donnees}}
 {{$v := .}}
-<div id="maj" hx-get="/medicaments" hx-trigger="maj-medicaments from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+<div id="maj" hx-get="/medicaments" hx-trigger="maj-medicaments from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   {{- if .Prises}}
   <section class="carte bloc">
     <h2>{{.Titre}}</h2>
@@ -36,6 +36,7 @@
   <section class="carte bloc">
     <h2>Traitements</h2>
     {{- range .Lignes}}{{template "ligne-traitement" .}}{{end}}
+    <p class="centre"><a class="bouton discret" href="/medicaments/imprimer">🖨️ Liste pour le médecin</a></p>
   </section>
   {{- else}}
   <div class="carte vide bloc"><span class="emoji">💊</span>Notez un traitement : les parents ont un rappel à chaque prise.</div>

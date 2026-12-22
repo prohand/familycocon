@@ -47,7 +47,7 @@
 {{define "mois-habitude"}}
 {{with .Donnees}}
 <section class="carte bloc" id="mois-habitude">
-  <p class="chiffres-habitude"><span>🔥 <b>{{.Serie}}</b> {{if gt .Serie 1}}jours{{else}}jour{{end}} de suite</span>{{if ge .Taux 0}}<span><b>{{.Taux}} %</b> sur 30 jours</span>{{end}}</p>
+  <p class="chiffres-habitude"><span>🔥 <b>{{.Serie}}</b> {{if gt .Serie 1}}jours{{else}}jour{{end}}{{if .EtPlus}} ou plus{{end}} de suite</span>{{if ge .Taux 0}}<span><b>{{.Taux}} %</b> sur 30 jours</span>{{end}}</p>
   <div class="mois-habitude">
     {{- range $i, $nom := joursSemaine}}{{if $i}}<b>{{$nom}}</b>{{end}}{{end}}
     {{- $id := .ID}}

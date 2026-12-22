@@ -106,7 +106,11 @@ GROUP BY taches_faites.fait_par;
 -- Membre retire : ses taches privees disparaissent (personne d'autre ne les
 -- voit ; l'historique est garde).
 -- name: RetirerTachesPriveesMembre :exec
-UPDATE taches SET active = 0 WHERE famille_id = ? AND cree_par = ? AND privee = 1;
+UPDATE taches SET active = 0, titre = '', description = '' WHERE famille_id = ? AND cree_par = ? AND privee = 1;
+-- name: SupprimerEtapesPriveesMembre :exec
+DELETE FROM taches_etapes WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.famille_id = ? AND t.cree_par = ? AND t.privee = 1);
+-- name: SupprimerCommentairesPrivesMembre :exec
+DELETE FROM taches_commentaires WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.famille_id = ? AND t.cree_par = ? AND t.privee = 1);
 
 -- Membre retire : ses taches reviennent a tout le monde.
 -- name: LibererTachesMembre :exec

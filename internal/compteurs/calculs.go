@@ -132,6 +132,38 @@ func lireValeur(s string) (int64, bool) {
 	return n, err == nil
 }
 
+// Prix d'une unité, en dix-millièmes (un kWh coûte 0,2016 €).
+const prixMax = 1000 * 10000
+
+// lirePrix : « 0,2016 » → 2016 (vide : 0, pas indiqué).
+func lirePrix(s string) (int64, bool) {
+	s = strings.Replace(strings.TrimSpace(s), ",", ".", 1)
+	if s == "" {
+		return 0, true
+	}
+	entier, dec, _ := strings.Cut(s, ".")
+	if entier == "" || len(entier) > 4 || len(dec) > 4 || strings.Trim(entier+dec, "0123456789") != "" {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(entier+(dec + "0000")[:4], 10, 64)
+	return n, err == nil && n <= prixMax
+}
+
+// ecrirePrix : 2016 → « 0,2016 » ; 45000 → « 4,5 » ; 0 → « ».
+func ecrirePrix(v int64) string {
+	if v == 0 {
+		return ""
+	}
+	s := strconv.FormatInt(v/10000, 10)
+	if d := v % 10000; d != 0 {
+		s += "," + strings.TrimRight(strconv.FormatInt(10000+d, 10)[1:], "0")
+	}
+	return s
+}
+
+// cout : ce volume, en centimes.
+func cout(volume float64, prix int64) int64 { return int64(math.Round(volume * float64(prix) / 100)) }
+
 // ecrireValeur : 1234567 → « 1234,567 » ; 1234000 → « 1234 ».
 func ecrireValeur(v int64) string {
 	s := strconv.FormatInt(v/1000, 10)

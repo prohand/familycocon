@@ -111,7 +111,7 @@ func (m *Module) menage(ctx context.Context, maintenant time.Time) {
 }
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
-	v, err := m.vue(ctx, c)
+	v, err := m.accueil.Lire(c, func() (*vue, error) { return m.vue(ctx, c) })
 	if err != nil {
 		return appli.Resume{}
 	}
@@ -139,13 +139,14 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 	if !c.EstParent() {
 		return "", nil
 	}
-	v, err := m.vue(ctx, c)
-	if err != nil || v.Reste == 0 {
+	commune, err := m.accueil.Lire(c, func() (*vue, error) { return m.vue(ctx, c) })
+	if err != nil || commune.Reste == 0 {
 		return "", err
 	}
+	v := *commune // la tuile lit la même : on n'y touche pas
 	v.DeLAccueil = true
-	v.Prises = slices.DeleteFunc(v.Prises, func(p prise) bool { return p.Faite })
-	return m.a.RendreBloc("medicaments/liste", "accueil-medicaments", c, v)
+	v.Prises = slices.DeleteFunc(slices.Clone(v.Prises), func(p prise) bool { return p.Faite })
+	return m.a.RendreBloc("medicaments/liste", "accueil-medicaments", c, &v)
 }
 
 // echeances : « Racheter », quelques jours avant la fin de la boîte.

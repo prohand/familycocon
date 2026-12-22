@@ -120,7 +120,7 @@ func (q *Queries) CreerMedicament(ctx context.Context, arg CreerMedicamentParams
 
 const dernieresPrises = `-- name: DernieresPrises :many
 SELECT p.medicament_id, CAST(max(p.pris_le) AS INTEGER) AS pris_le FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
-WHERE m.famille_id = ? GROUP BY p.medicament_id
+WHERE m.famille_id = ? AND m.heures = '' GROUP BY p.medicament_id
 `
 
 type DernieresPrisesRow struct {
@@ -128,7 +128,7 @@ type DernieresPrisesRow struct {
 	PrisLe       int64
 }
 
-// La derniere prise de chaque medicament.
+// La derniere prise des medicaments " si besoin " (seuls a la montrer).
 func (q *Queries) DernieresPrises(ctx context.Context, familleID int64) ([]DernieresPrisesRow, error) {
 	rows, err := q.db.QueryContext(ctx, dernieresPrises, familleID)
 	if err != nil {
@@ -153,7 +153,7 @@ func (q *Queries) DernieresPrises(ctx context.Context, familleID int64) ([]Derni
 }
 
 const exportPrises = `-- name: ExportPrises :many
-SELECT p.medicament_id, p.jour, p.heure, p.pris_le, p.par FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id WHERE m.famille_id = ? ORDER BY p.medicament_id, p.jour, p.heure
+SELECT p.medicament_id, p.jour, p.heure, p.pris_le, p.par, p.decompte FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id WHERE m.famille_id = ? ORDER BY p.medicament_id, p.jour, p.heure
 `
 
 func (q *Queries) ExportPrises(ctx context.Context, familleID int64) ([]MedicamentPrise, error) {
@@ -171,6 +171,7 @@ func (q *Queries) ExportPrises(ctx context.Context, familleID int64) ([]Medicame
 			&i.Heure,
 			&i.PrisLe,
 			&i.Par,
+			&i.Decompte,
 		); err != nil {
 			return nil, err
 		}
@@ -342,24 +343,29 @@ func (q *Queries) MedicamentsFamille(ctx context.Context, familleID int64) ([]Me
 }
 
 const modifierMedicament = `-- name: ModifierMedicament :exec
-UPDATE medicaments SET membre_id = ?, nom = ?, dose = ?, heures = ?, tous_les = ?, du = ?, au = ?, stock = ?, note = ?
-WHERE id = ? AND famille_id = ?
+UPDATE medicaments SET membre_id = ?1, nom = ?2, dose = ?3, heures = ?4,
+  tous_les = ?5, du = ?6, au = ?7, note = ?8,
+  stock = CASE WHEN CAST(?9 AS INTEGER) = 1 THEN stock ELSE ?10 END
+WHERE id = ?11 AND famille_id = ?12
 `
 
 type ModifierMedicamentParams struct {
-	MembreID  int64
-	Nom       string
-	Dose      string
-	Heures    string
-	TousLes   int64
-	Du        string
-	Au        string
-	Stock     int64
-	Note      string
-	ID        int64
-	FamilleID int64
+	MembreID    int64
+	Nom         string
+	Dose        string
+	Heures      string
+	TousLes     int64
+	Du          string
+	Au          string
+	Note        string
+	GarderStock int64
+	Stock       int64
+	ID          int64
+	FamilleID   int64
 }
 
+// garder_stock = 1 : le stock n'a pas ete change dans le formulaire (il a pu
+// baisser depuis son ouverture).
 func (q *Queries) ModifierMedicament(ctx context.Context, arg ModifierMedicamentParams) error {
 	_, err := q.db.ExecContext(ctx, modifierMedicament,
 		arg.MembreID,
@@ -369,8 +375,9 @@ func (q *Queries) ModifierMedicament(ctx context.Context, arg ModifierMedicament
 		arg.TousLes,
 		arg.Du,
 		arg.Au,
-		arg.Stock,
 		arg.Note,
+		arg.GarderStock,
+		arg.Stock,
 		arg.ID,
 		arg.FamilleID,
 	)
@@ -378,7 +385,7 @@ func (q *Queries) ModifierMedicament(ctx context.Context, arg ModifierMedicament
 }
 
 const noterPrise = `-- name: NoterPrise :execrows
-INSERT INTO medicaments_prises (medicament_id, jour, heure, pris_le, par) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+INSERT INTO medicaments_prises (medicament_id, jour, heure, pris_le, par, decompte) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
 `
 
 type NoterPriseParams struct {
@@ -387,6 +394,7 @@ type NoterPriseParams struct {
 	Heure        string
 	PrisLe       int64
 	Par          sql.NullInt64
+	Decompte     int64
 }
 
 func (q *Queries) NoterPrise(ctx context.Context, arg NoterPriseParams) (int64, error) {
@@ -396,6 +404,7 @@ func (q *Queries) NoterPrise(ctx context.Context, arg NoterPriseParams) (int64, 
 		arg.Heure,
 		arg.PrisLe,
 		arg.Par,
+		arg.Decompte,
 	)
 	if err != nil {
 		return 0, err
@@ -430,7 +439,7 @@ func (q *Queries) PriseNotee(ctx context.Context, arg PriseNoteeParams) (int64, 
 }
 
 const prisesDepuis = `-- name: PrisesDepuis :many
-SELECT p.medicament_id, p.jour, p.heure, p.pris_le, p.par FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
+SELECT p.medicament_id, p.jour, p.heure, p.pris_le, p.par, p.decompte FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
 WHERE m.famille_id = ?1 AND p.jour >= ?2 ORDER BY p.jour DESC, p.heure DESC
 `
 
@@ -454,6 +463,7 @@ func (q *Queries) PrisesDepuis(ctx context.Context, arg PrisesDepuisParams) ([]M
 			&i.Heure,
 			&i.PrisLe,
 			&i.Par,
+			&i.Decompte,
 		); err != nil {
 			return nil, err
 		}
@@ -468,8 +478,8 @@ func (q *Queries) PrisesDepuis(ctx context.Context, arg PrisesDepuisParams) ([]M
 	return items, nil
 }
 
-const retirerPrise = `-- name: RetirerPrise :execrows
-DELETE FROM medicaments_prises WHERE medicament_id = ? AND jour = ? AND heure = ?
+const retirerPrise = `-- name: RetirerPrise :many
+DELETE FROM medicaments_prises WHERE medicament_id = ? AND jour = ? AND heure = ? RETURNING decompte
 `
 
 type RetirerPriseParams struct {
@@ -478,12 +488,27 @@ type RetirerPriseParams struct {
 	Heure        string
 }
 
-func (q *Queries) RetirerPrise(ctx context.Context, arg RetirerPriseParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, retirerPrise, arg.MedicamentID, arg.Jour, arg.Heure)
+func (q *Queries) RetirerPrise(ctx context.Context, arg RetirerPriseParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, retirerPrise, arg.MedicamentID, arg.Jour, arg.Heure)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var decompte int64
+		if err := rows.Scan(&decompte); err != nil {
+			return nil, err
+		}
+		items = append(items, decompte)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const supprimerMedicament = `-- name: SupprimerMedicament :exec

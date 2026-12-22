@@ -12,7 +12,9 @@ import (
 // Un bloc qui se recharge lui-même (hx-select="#maj") ne doit pas passer
 // ses réglages à ses liens : htmx fait hériter hx-select, et un lien
 // (navigation hx-boost) ne garderait de la page suivante que son bloc
-// « #maj » (page vide s'il n'y en a pas). D'où hx-disinherit="*".
+// « #maj » (page vide s'il n'y en a pas). D'où hx-disinherit, avec le nom
+// des réglages : « * » autour d'un bloc couperait aussi hx-boost, et les
+// demandes de confirmation (hx-confirm) des formulaires ne s'affichaient plus.
 func TestHxSelectSansHeritage(t *testing.T) {
 	balise := regexp.MustCompile(`<[a-z]+[^>]*hx-select=[^>]*>`)
 	err := fs.WalkDir(Fichiers, "gabarits", func(p string, d fs.DirEntry, err error) error {
@@ -24,8 +26,12 @@ func TestHxSelectSansHeritage(t *testing.T) {
 			return err
 		}
 		for _, m := range balise.FindAllString(string(b), -1) {
-			if !strings.Contains(m, `hx-disinherit="*"`) {
-				t.Errorf("%s : hx-select sans hx-disinherit : %.90s…", p, m)
+			if strings.HasPrefix(m, "<button") {
+				continue // rien dedans qui hérite
+			}
+			bloc := strings.HasPrefix(m, "<div") || strings.HasPrefix(m, "<section")
+			if bloc && !strings.Contains(m, `hx-disinherit="hx-select hx-swap hx-target"`) || !bloc && !strings.Contains(m, "hx-disinherit=") {
+				t.Errorf("%s : hx-select sans le bon hx-disinherit : %.90s…", p, m)
 			}
 		}
 		return nil

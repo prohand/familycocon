@@ -19,10 +19,11 @@ import (
 
 // Ce qui est compris :
 //   - un jour : aujourd'hui, ce soir, demain, après-demain, lundi, ce
-//     week-end, 24/12, le 24, le 24 décembre, dans 3 jours ;
+//     week-end, 24/12, le 24, le 24 décembre, mardi 29 décembre, dans 3
+//     jours, et le moment : demain matin, samedi soir ;
 //   - une heure : 18h, 18h30, 18:30, à midi ;
-//   - une répétition : chaque jour, tous les lundis, chaque semaine, tous les
-//     10 jours, le 15 du mois ;
+//   - une répétition : chaque jour, tous les lundis, les lundis, tous les
+//     soirs, chaque semaine, tous les 10 jours, le 15 du mois ;
 //   - une personne : son prénom (ou « pour Léa ») tout à la fin, APRÈS un
 //     jour ou une heure, ou « @Léa » n'importe où ;
 //   - tâches : « !! », importante ;
@@ -30,7 +31,8 @@ import (
 //
 // Prudence : ces mots ne sont lus qu'au début ou à la fin du texte (seuls
 // « demain », « ce soir »… le sont au milieu), et un prénom seul reste dans
-// le titre : « Cadeau Léa » ne doit pas prévenir Léa.
+// le titre : « Cadeau Léa » ne doit pas prévenir Léa. Un jour resté dans le
+// titre (pas compris) : aucune date n'est inventée à sa place.
 
 const (
 	formatDate  = "2006-01-02"
@@ -57,7 +59,8 @@ type Comprise struct {
 	Membre       *donnees.Membre
 	Important    bool
 	options      Options
-	joursSemaine bool // la date vient d'un nom de jour (« lundi »)
+	joursSemaine bool   // la date vient d'un nom de jour (« lundi »)
+	moment       string // « matin », « midi », « soir », « apres-midi »
 }
 
 var numerosJours = map[string]int{"lundi": 1, "mardi": 2, "mercredi": 3, "jeudi": 4, "vendredi": 5, "samedi": 6, "dimanche": 7}
@@ -65,20 +68,35 @@ var numerosJours = map[string]int{"lundi": 1, "mardi": 2, "mercredi": 3, "jeudi"
 var numerosMois = map[string]int{"janvier": 1, "fevrier": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7,
 	"aout": 8, "septembre": 9, "octobre": 10, "novembre": 11, "decembre": 12}
 
+// Morceaux des expressions : un jour, un mois, un moment de la journée.
+const (
+	unJour   = `(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)`
+	unMois   = `(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)`
+	unMoment = `(matin|midi|apres-midi|soir)`
+)
+
 // Expressions comprises, sur le texte sans majuscules ni accents.
 var (
 	reHeure     = regexp.MustCompile(`^(?:(a|vers|pour|avant) )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$`)
 	reMidi      = regexp.MustCompile(`^(?:a )?midi$`)
-	reNumerique = regexp.MustCompile(`^(?:(?:le|pour le|avant le) )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?$`)
-	reLe        = regexp.MustCompile(`^(?:pour |avant )?le (1er|\d{1,2})(?: ([a-z]+))?(?: (\d{4}))?$`)
+	reProche    = regexp.MustCompile(`^(?:pour )?(aujourd'hui|demain|apres-demain|apres demain|ce|cet)(?: ` + unMoment + `)?$`)
+	reNumerique = regexp.MustCompile(`^(?:pour |avant )?(?:le )?(?:` + unJour + ` )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?$`)
+	reDate      = regexp.MustCompile(`^(?:pour |avant )?(?:le )?(?:` + unJour + ` )?(1er|\d{1,2}) ` + unMois + `(?: (\d{4}))?$`)
+	reLe        = regexp.MustCompile(`^(?:pour |avant )?(?:le |le ` + unJour + ` |` + unJour + ` )(1er|\d{1,2})$`)
 	reDans      = regexp.MustCompile(`^dans (un|une|\d{1,3}) (jours?|semaines?|mois)$`)
-	reJour      = regexp.MustCompile(`^(?:pour |avant )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?$`)
-	reChaque    = regexp.MustCompile(`^(?:chaque|tous les) (jour|semaine|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|an|annee)s?$`)
-	reDeuxJours = regexp.MustCompile(`^(?:chaque|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? et (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?$`)
-	rePlage     = regexp.MustCompile(`^(?:de )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))?(?: ?- ?| a )([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$`)
+	reJour      = regexp.MustCompile(`^(?:pour |avant )?(?:le |ce )?` + unJour + `(?: prochain)?(?: ` + unMoment + `)?$`)
+	reChaque    = regexp.MustCompile(`^(?:chaque|tous les|toutes les) (jour|semaine|mois|an|annee|matin|midi|apres-midi|soir)s?$`)
+	reChaqueJ   = regexp.MustCompile(`^(?:(?:chaque|tous les) ` + unJour + `s?|les ` + unJour + `s)(?: ` + unMoment + `)?$`)
+	reDeuxJours = regexp.MustCompile(`^(?:chaque|tous les|les) ` + unJour + `s? et ` + unJour + `s?(?: ` + unMoment + `)?$`)
+	rePlage     = regexp.MustCompile(`^(?:de )?([01]?\d|2[0-3])(h|:)?([0-5]\d)?(?: ?- ?| a )([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$`)
 	rePeriode   = regexp.MustCompile(`^du (1er|\d{1,2})(?:/(\d{1,2})| ([a-z]+))? au (1er|\d{1,2})(?:/(\d{1,2})| ([a-z]+))?$`)
 	reTousLesN  = regexp.MustCompile(`^(?:tous|toutes) les (\d{1,3}) (jours|semaines|mois)$`)
 	reDuMois    = regexp.MustCompile(`^le (1er|\d{1,2}) (?:du mois|de chaque mois)$`)
+	// « … de demain matin » : la suite du titre, pas une date.
+	reFinMoment = regexp.MustCompile(` ` + unMoment + `$`)
+	// Un jour écrit dans le titre, donc pas compris.
+	reReste = regexp.MustCompile(`\b` + unJour + `s?\b|\bdemain\b|\bweek[- ]?ends?\b|\b\d{1,2} ` + unMois + `\b|\b\d{1,2}/\d{1,2}\b` +
+		`|\b(?:chaque|tous les|toutes les) (?:\w+ )?(?:jour|semaine|mois|an|annee|nuit|` + unMoment + `)s?\b|\bdans \w+ (?:jours?|semaines?|mois|ans?)\b`)
 )
 
 // motsExpression : longueur de la plus longue expression (« du 28 décembre
@@ -120,18 +138,24 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 		t.Heure = ecrireHeure(h, m)
 		return true
 	}
-	switch strings.TrimPrefix(s, "pour ") {
-	case "aujourd'hui":
-		return date(auj)
-	case "demain":
-		return date(auj.AddDate(0, 0, 1))
-	case "apres-demain", "apres demain":
-		return date(auj.AddDate(0, 0, 2))
-	case "ce soir":
-		if t.Heure != "" { // « ce soir 20h »
-			return date(auj)
+	moment := func(ok bool, quand string) bool {
+		if ok && quand != "" {
+			t.moment = quand
 		}
-		return date(auj) && heure(19, 0)
+		return ok
+	}
+	if m := reProche.FindStringSubmatch(s); m != nil {
+		switch m[1] {
+		case "demain":
+			return moment(date(auj.AddDate(0, 0, 1)), m[2])
+		case "apres-demain", "apres demain":
+			return moment(date(auj.AddDate(0, 0, 2)), m[2])
+		case "ce", "cet": // « ce soir »
+			return m[2] != "" && moment(date(auj), m[2])
+		}
+		return moment(date(auj), m[2])
+	}
+	switch strings.TrimPrefix(s, "pour ") {
 	case "ce week-end", "ce weekend", "ce week end":
 		if n := repetition.NumeroJour(auj); n < 6 {
 			return date(auj.AddDate(0, 0, 6-n))
@@ -141,7 +165,12 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 	if t.options.Agenda {
 		if m := rePlage.FindStringSubmatch(s); m != nil {
 			h, _ := strconv.Atoi(m[1])
-			mn, _ := strconv.Atoi(m[2] + m[3])
+			mn, _ := strconv.Atoi(m[3])
+			// « 14-16h » oui, « 1430-16h » non ; « Randonnée 2-3h » : une
+			// durée, pas deux heures du matin.
+			if m[2] == "" && (m[3] != "" || h < 6) || m[2] == ":" && m[3] == "" {
+				return false
+			}
 			hf, _ := strconv.Atoi(m[4])
 			mf, _ := strconv.Atoi(m[5] + m[6])
 			if (h == hf && mn == mf) || !heure(h, mn) {
@@ -171,32 +200,29 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 		}
 		return heure(h, mn)
 	}
+	// « mardi 29 décembre » : le jour écrit doit être le bon.
+	bonJour := func(d time.Time, nom string) bool { return nom == "" || numerosJours[nom] == repetition.NumeroJour(d) }
 	if m := reNumerique.FindStringSubmatch(s); m != nil {
-		j, _ := strconv.Atoi(m[1])
-		mois, _ := strconv.Atoi(m[2])
-		an, _ := strconv.Atoi(m[3])
-		if d, ok := jourDansAnnee(auj, j, mois, an); ok {
-			return date(d)
-		}
-		return false
+		j, _ := strconv.Atoi(m[2])
+		mois, _ := strconv.Atoi(m[3])
+		an, _ := strconv.Atoi(m[4])
+		d, ok := jourDansAnnee(auj, j, mois, an)
+		return ok && bonJour(d, m[1]) && date(d)
 	}
 	if m := reDuMois.FindStringSubmatch(s); m != nil {
 		n, _ := strconv.Atoi(strings.TrimSuffix(m[1], "er"))
 		return regle(repetition.Regle{Type: repetition.JourDuMois, N: n})
 	}
+	if m := reDate.FindStringSubmatch(s); m != nil {
+		j, _ := strconv.Atoi(strings.TrimSuffix(m[2], "er"))
+		an, _ := strconv.Atoi(m[4])
+		d, ok := jourDansAnnee(auj, j, numerosMois[m[3]], an)
+		return ok && bonJour(d, m[1]) && date(d)
+	}
 	if m := reLe.FindStringSubmatch(s); m != nil {
-		j, _ := strconv.Atoi(strings.TrimSuffix(m[1], "er"))
-		if m[2] == "" {
-			if d, ok := jourDansMois(auj, j); ok && m[3] == "" {
-				return date(d)
-			}
-			return false
-		}
-		an, _ := strconv.Atoi(m[3])
-		if d, ok := jourDansAnnee(auj, j, numerosMois[m[2]], an); ok {
-			return date(d)
-		}
-		return false
+		j, _ := strconv.Atoi(strings.TrimSuffix(m[3], "er"))
+		d, ok := jourDansMois(auj, j)
+		return ok && bonJour(d, m[1]+m[2]) && date(d)
 	}
 	if m := reDans.FindStringSubmatch(s); m != nil {
 		n, err := strconv.Atoi(m[1])
@@ -207,6 +233,15 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 		return n > 0 && date(r.Plus(auj, n))
 	}
 	if m := reJour.FindStringSubmatch(s); m != nil {
+		// Tâche, « Judo mardi toutes les semaines » : tous les mardis.
+		if !t.options.Agenda && t.Date == "" && t.Regle.Type == repetition.Semaine {
+			t.Regle = repetition.Regle{}
+			if !regle(lesJours(m[1])) {
+				t.Regle = repetition.Regle{Type: repetition.Semaine}
+				return false
+			}
+			return moment(true, m[2])
+		}
 		// Le prochain (dans 7 jours si c'est aujourd'hui).
 		n := (numerosJours[m[1]] - repetition.NumeroJour(auj) + 7) % 7
 		if n == 0 {
@@ -216,7 +251,7 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 			return false
 		}
 		t.joursSemaine = true
-		return true
+		return moment(true, m[2])
 	}
 	if m := reChaque.FindStringSubmatch(s); m != nil {
 		switch m[1] {
@@ -229,20 +264,28 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 		case "an", "annee":
 			return regle(repetition.Regle{Type: repetition.Tous, N: 12, Unite: repetition.UniteMois})
 		}
-		r := repetition.Regle{Type: repetition.Jours}
-		r.Jours[numerosJours[m[1]]] = true
-		return regle(r)
+		return moment(regle(repetition.Regle{Type: repetition.Jour}), m[1]) // « tous les soirs »
+	}
+	if m := reChaqueJ.FindStringSubmatch(s); m != nil {
+		return moment(regle(lesJours(m[1]+m[2])), m[3])
 	}
 	if m := reDeuxJours.FindStringSubmatch(s); m != nil {
-		r := repetition.Regle{Type: repetition.Jours}
-		r.Jours[numerosJours[m[1]]], r.Jours[numerosJours[m[2]]] = true, true
-		return regle(r)
+		return moment(regle(lesJours(m[1], m[2])), m[3])
 	}
 	if m := reTousLesN.FindStringSubmatch(s); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		return regle(repetition.Regle{Type: repetition.Tous, N: n, Unite: uniteDe(m[2])})
 	}
 	return false
+}
+
+// lesJours : « tous les mardis et jeudis ».
+func lesJours(noms ...string) repetition.Regle {
+	r := repetition.Regle{Type: repetition.Jours}
+	for _, n := range noms {
+		r.Jours[numerosJours[n]] = true
+	}
+	return r
 }
 
 func ecrireHeure(h, m int) string {
@@ -331,7 +374,8 @@ func jourDansMois(auj time.Time, j int) (time.Time, bool) {
 
 // milieu : expressions assez claires pour être lues au milieu du texte
 // (« Appeler demain le plombier »).
-var milieu = map[string]bool{"aujourd'hui": true, "demain": true, "apres-demain": true, "ce soir": true}
+var milieu = map[string]bool{"aujourd'hui": true, "demain": true, "apres-demain": true, "ce matin": true, "ce midi": true,
+	"cet apres-midi": true, "ce soir": true, "demain matin": true, "demain midi": true, "demain apres-midi": true, "demain soir": true}
 
 // Lire comprend le texte d'un ajout rapide.
 func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options Options) Comprise {
@@ -367,10 +411,11 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	aLaFin := func() bool {
 		for n := min(motsExpression, len(mots)-1); n >= 1; n-- {
 			// « … du 12/7 au 19/7 » : jamais la fin seule.
-			if avant := plies[len(plies)-n-1]; avant == "au" || avant == "du" || avant == "jusqu'au" {
+			avant, x := plies[len(plies)-n-1], strings.Join(plies[len(plies)-n:], " ")
+			if avant == "au" || avant == "du" || avant == "jusqu'au" || (avant == "de" && reFinMoment.MatchString(x)) {
 				continue
 			}
-			if t.lireExpression(strings.Join(plies[len(plies)-n:], " "), maintenant) {
+			if t.lireExpression(x, maintenant) {
 				retirer(len(mots)-n, n)
 				return true
 			}
@@ -422,7 +467,7 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		}
 	}
 	t.Titre = strings.TrimRight(strings.Join(mots, " "), " ,")
-	t.completer(maintenant)
+	t.completer(maintenant, strings.Join(plies, " "))
 	return t
 }
 
@@ -431,10 +476,25 @@ func dependDe(mot string) bool {
 	return mot == "de" || mot == "d'" || mot == "pour" || mot == "a"
 }
 
-// completer : une heure sans jour, c'est aujourd'hui, ou demain si elle est
-// passée.
-func (t *Comprise) completer(maintenant time.Time) {
+// completer : ce qui n'est pas écrit. « soir » sans heure : 19 h ; « midi » :
+// 12 h ; un autre moment reste dans le titre. Une heure sans jour, c'est
+// aujourd'hui, ou demain si elle est passée. reste : les mots du titre.
+func (t *Comprise) completer(maintenant time.Time, reste string) {
+	if t.moment != "" && t.Heure == "" {
+		t.Heure = map[string]string{"midi": "12:00", "soir": "19:00"}[t.moment]
+		// Déjà passée (« ce soir » écrit à 20 h 30) : pas d'heure.
+		if t.Date == repetition.CleJour(maintenant) && t.Heure <= maintenant.Format(formatHeure) {
+			t.Heure = ""
+		}
+		if t.Heure == "" {
+			t.Titre += " (" + strings.Replace(t.moment, "apres", "après", 1) + ")"
+		}
+	}
 	if t.Heure == "" || t.Date != "" || t.Regle.Repete() {
+		return
+	}
+	// « Dentiste le 31 avril 14h » : surtout pas aujourd'hui.
+	if reReste.MatchString(reste) {
 		return
 	}
 	if t.Heure <= maintenant.Format(formatHeure) {

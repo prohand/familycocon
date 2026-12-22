@@ -6,7 +6,7 @@
     {{if .C.EstParent}}<a class="bouton" href="/voyages/nouveau">＋ Voyage</a>{{end}}
   </div>
 </section>
-<div id="maj" hx-get="/voyages" hx-trigger="maj-voyages from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+<div id="maj" hx-get="/voyages" hx-trigger="maj-voyages from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   {{- with .Donnees}}
   {{- if .AVenir}}
   <section class="carte bloc">{{range .AVenir}}{{template "ligne-voyage" .}}{{end}}</section>

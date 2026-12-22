@@ -97,7 +97,7 @@ func TestRappelAvance(t *testing.T) {
 		{"la veille, tous les 10 jours", "tous:10j:2026-12-13", "", "", "veille", h(22, 18, 0), "Demain"},
 	} {
 		tache := donnees.Tache{Repetition: x.regle, DateRappel: x.date, Rappel: x.rappel, RappelAvant: x.avant, CreeLe: h(1, 9, 0).Unix()}
-		_, cle, texte, du := rappelAvance(tache, x.quand, derniere{})
+		_, cle, texte, _, du := rappelAvance(tache, x.quand, derniere{})
 		if texte = map[bool]string{true: texte}[du]; texte != x.texte || du != (cle != "") {
 			t.Errorf("%s : %q (clé %q), attendu %q", x.nom, texte, cle, x.texte)
 		}

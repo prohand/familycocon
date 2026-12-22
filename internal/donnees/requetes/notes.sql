@@ -178,3 +178,7 @@ WHERE notes.categorie_id = sqlc.arg(id) AND notes.famille_id = sqlc.arg(famille_
 UPDATE notes SET parents = 1
 WHERE notes.id = sqlc.arg(id) AND notes.famille_id = sqlc.arg(famille_id) AND notes.privee = 0
   AND EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = notes.categorie_id AND k.parents = 1);
+
+-- Remise de la corbeille : un rappel deja passe n'est pas envoye.
+-- name: PasserRappelNote :exec
+UPDATE notes SET rappel_envoye = 1 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND rappel_le > 0 AND rappel_le <= sqlc.arg(maintenant);

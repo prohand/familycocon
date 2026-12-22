@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,6 +42,7 @@ type donneesFamille struct {
 	Fuseaux   []string
 	Devises   []string
 	Catalogue []ModuleDef
+	Profils   []Profil
 	// ModulesEnfants : pour chaque enfant, les modules qu'un parent peut
 	// lui ouvrir ou lui cacher (ceux de la famille, sauf ceux des parents).
 	ModulesEnfants map[int64][]moduleEnfant
@@ -73,7 +75,7 @@ func (a *App) afficherFamille(w http.ResponseWriter, r *http.Request, c *Context
 	}
 	inv, _ := a.Q.InvitationsEnCours(r.Context(), donnees.InvitationsEnCoursParams{FamilleID: c.Famille.ID, ExpireLe: time.Now().Unix()})
 	d.Invitations = len(inv)
-	d.Fuseaux, d.Devises, d.Catalogue = Fuseaux, Devises, Catalogue
+	d.Fuseaux, d.Devises, d.Catalogue, d.Profils = Fuseaux, Devises, Catalogue, Profils
 	d.ModulesEnfants = map[int64][]moduleEnfant{}
 	for _, m := range d.Membres {
 		if m.Role == RoleEnfant {
@@ -228,9 +230,19 @@ func (a *App) modulesFamille(w http.ResponseWriter, r *http.Request, c *Contexte
 		return
 	}
 	var actifs []string
-	for _, m := range Catalogue {
-		if r.PostForm.Get("module_"+m.Cle) == "1" {
-			actifs = append(actifs, m.Cle)
+	texte := "Modules enregistrés ✓"
+	if cle := r.PostForm.Get("profil"); cle != "" {
+		i := slices.IndexFunc(Profils, func(p Profil) bool { return p.Cle == cle })
+		if i < 0 {
+			a.Echec(w, r, http.StatusBadRequest, "Choix inconnu.")
+			return
+		}
+		actifs, texte = Profils[i].Modules(), "« "+Profils[i].Nom+" » choisi ✓"
+	} else {
+		for _, m := range Catalogue {
+			if r.PostForm.Get("module_"+m.Cle) == "1" {
+				actifs = append(actifs, m.Cle)
+			}
 		}
 	}
 	if err := a.Q.ModifierModules(r.Context(), donnees.ModifierModulesParams{Modules: strings.Join(actifs, ","), ID: c.Famille.ID}); err != nil {
@@ -241,7 +253,7 @@ func (a *App) modulesFamille(w http.ResponseWriter, r *http.Request, c *Contexte
 	// Les autres membres connectés rechargent leur page : tuiles, barre du
 	// bas et pages changent avec les modules.
 	a.Publier(c, ModuleFamille, "")
-	a.Flash(w, "Modules enregistrés ✓")
+	a.Flash(w, texte)
 	a.Rediriger(w, r, "/famille")
 }
 
@@ -452,13 +464,17 @@ func (a *App) retirerMembre(w http.ResponseWriter, r *http.Request, c *Contexte)
 		}
 		// Le membre reste en base (désactivé) : les « ON DELETE » ne jouent pas.
 		// Ses tâches reviennent à tout le monde (ses tâches privées sont
-		// retirées) ; ses notes privées, que
+		// retirées et vidées) ; ses notes privées, que
 		// personne d'autre ne peut voir ni supprimer, sont effacées.
 		moi := sql.NullInt64{Int64: m.ID, Valid: true}
 		if err := q.LibererTachesMembre(ctx, donnees.LibererTachesMembreParams{FamilleID: c.Famille.ID, AssigneA: moi}); err != nil {
 			return err
 		}
 		if err := q.RetirerTachesPriveesMembre(ctx, donnees.RetirerTachesPriveesMembreParams{FamilleID: c.Famille.ID, CreePar: moi}); err != nil {
+			return err
+		}
+		if err := errors.Join(q.SupprimerEtapesPriveesMembre(ctx, donnees.SupprimerEtapesPriveesMembreParams{FamilleID: c.Famille.ID, CreePar: moi}),
+			q.SupprimerCommentairesPrivesMembre(ctx, donnees.SupprimerCommentairesPrivesMembreParams{FamilleID: c.Famille.ID, CreePar: moi})); err != nil {
 			return err
 		}
 		if err := q.SupprimerNotesPriveesMembre(ctx, donnees.SupprimerNotesPriveesMembreParams{FamilleID: c.Famille.ID, AuteurID: moi}); err != nil {

@@ -23,6 +23,9 @@ SELECT * FROM agenda_abonnements WHERE lu_le < ? ORDER BY lu_le LIMIT 1;
 -- name: NoterLectureIcs :exec
 UPDATE agenda_abonnements SET lu_le = ?, erreur = ?, nb = ? WHERE id = ?;
 
+-- name: NoterEmpreinteIcs :exec
+UPDATE agenda_abonnements SET empreinte = ? WHERE id = ?;
+
 -- Avant de remettre les evenements relus.
 -- name: EffacerEvenementsAbonnement :exec
 DELETE FROM evenements WHERE abonnement_id = ?;

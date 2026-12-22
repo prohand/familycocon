@@ -58,6 +58,10 @@ func Brancher(a *appli.App) {
 	m := &Module{a: a}
 	a.Route("GET /reserves", mod, appli.Membre, m.page)
 	a.Route("GET /reserves/contenu", mod, appli.Membre, m.contenu)
+	a.Route("GET /reserves/ranger", mod, appli.Membre, m.pageRanger)
+	a.Route("POST /reserves/ranger", mod, appli.Membre, m.ranger)
+	a.Route("GET /reserves/code", mod, appli.Membre, m.code)
+	a.Route("POST /reserves/scanner", mod, appli.Membre, m.scanner)
 	a.Route("GET /reserves/nouveau", mod, appli.Membre, m.formulaire)
 	a.Route("POST /reserves", mod, appli.Membre, m.creer)
 	a.Route("GET /reserves/{id}", mod, appli.Membre, m.formulaire)
@@ -216,12 +220,19 @@ func lire(r *http.Request) (x donnees.Reserve, msg string) {
 	case x.Nombre < 1 || x.Nombre > nombreMax:
 		return x, "Le nombre doit être entre 1 et 999."
 	}
-	if x.Limite != "" {
-		if j, err := time.Parse(formatJour, x.Limite); err != nil || j.Year() < 2000 || j.Year() > 2100 {
-			return x, "Date invalide."
-		}
+	if !limiteValide(x.Limite) {
+		return x, "Date invalide."
 	}
 	return x, ""
+}
+
+// limiteValide : une date (2026-12-24), ou rien.
+func limiteValide(s string) bool {
+	if s == "" {
+		return true
+	}
+	j, err := time.Parse(formatJour, s)
+	return err == nil && j.Year() >= 2000 && j.Year() <= 2100
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -238,8 +249,20 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, "Il y a déjà 500 produits : retirez-en d'abord.")
 		return
 	}
-	if err := m.a.Q.CreerReserve(ctx, donnees.CreerReserveParams{FamilleID: c.Famille.ID, Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre,
-		Detail: x.Detail, Limite: x.Limite, CreeLe: time.Now().Unix()}); err != nil {
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := q.CreerReserve(ctx, donnees.CreerReserveParams{FamilleID: c.Famille.ID, Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre,
+			Detail: x.Detail, Limite: x.Limite, CreeLe: time.Now().Unix()}); err != nil {
+			return err
+		}
+		// Code-barres scanné : son nom est retenu pour la prochaine fois.
+		if code, ok := lireCode(r.PostFormValue("code")); ok {
+			if err := retenir(ctx, q, c, cleCode(code), x); err != nil {
+				return err
+			}
+			return q.OublierReserves(ctx, donnees.OublierReservesParams{FamilleID: c.Famille.ID, Garder: memoiresMax})
+		}
+		return nil
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -299,10 +322,11 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	if !ok {
 		return
 	}
-	texte, ajoute := x.Nom+" retiré", 0
+	texte, ajoute, retires := x.Nom+" retiré", 0, int64(0)
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		n, err := q.SupprimerReserve(ctx, donnees.SupprimerReserveParams{ID: x.ID, FamilleID: c.Famille.ID})
-		if err != nil || n == 0 || !c.Voit("courses") {
+		var err error
+		retires, err = q.SupprimerReserve(ctx, donnees.SupprimerReserveParams{ID: x.ID, FamilleID: c.Famille.ID})
+		if err != nil || retires == 0 || !c.Voit("courses") {
 			return err // 0 : quelqu'un vient de le retirer, pas deux fois aux courses
 		}
 		ajoute, err = courses.AjouterProduits(ctx, q, c, []string{x.Nom})
@@ -326,7 +350,9 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		m.a.Rediriger(w, r, "/reserves")
 		return
 	}
-	m.a.NotifierAnnulable(w, c, mod, texte, m.remettre(x))
+	if retires > 0 { // sinon l'autre a déjà son « Annuler » : pas de doublon
+		m.a.NotifierAnnulable(w, c, mod, texte, m.remettre(x))
+	}
 	m.contenu(w, r, c)
 }
 

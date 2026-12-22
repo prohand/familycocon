@@ -54,13 +54,18 @@ func TestEffacerProvisoires(t *testing.T) {
 	_ = os.MkdirAll(dossier, 0o750)
 	essai := filepath.Join(a.Config.Donnees, "sauvegardes", "essai", "ici")
 	_ = os.MkdirAll(essai, 0o700)
-	provisoires := []string{filepath.Join(a.Config.Donnees, "fuelio-123.tmp"), filepath.Join(dossier, "abc.pdf.tmp"), filepath.Join(essai, "familycocon.db")}
-	gardes := []string{filepath.Join(dossier, "abc.pdf"), filepath.Join(a.Config.Donnees, "familycocon.db")}
-	for _, f := range append(provisoires, gardes[0]) {
+	provisoires := []string{filepath.Join(a.Config.Donnees, "fuelio-123.tmp"), filepath.Join(dossier, "abc.pdf.tmp"), filepath.Join(essai, "familycocon.db"),
+		filepath.Join(a.Config.Donnees, "sauvegardes", "auto-20261222-030000.db.partiel"), filepath.Join(a.Config.Donnees, "familycocon.db.restauration"),
+		filepath.Join(a.Config.Donnees, "sauvegardes", ".flux-1.db")}
+	gardes := []string{filepath.Join(dossier, "abc.pdf"), filepath.Join(a.Config.Donnees, "familycocon.db"),
+		filepath.Join(a.Config.Donnees, "sauvegardes", ".flux-2.db"), filepath.Join(a.Config.Donnees, "sauvegardes", "auto-20261221-030000.db")}
+	for _, f := range append(append(provisoires, gardes[0]), gardes[2:]...) {
 		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
+	vieux := time.Now().Add(-2 * time.Hour)
+	_ = os.Chtimes(provisoires[5], vieux, vieux) // .flux-2 : une copie en cours
 	a.EffacerProvisoires()
 	for _, f := range provisoires {
 		if _, err := os.Stat(f); err == nil {

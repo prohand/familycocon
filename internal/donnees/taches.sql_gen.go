@@ -812,7 +812,7 @@ func (q *Queries) ReporterTache(ctx context.Context, arg ReporterTacheParams) er
 }
 
 const retirerTachesPriveesMembre = `-- name: RetirerTachesPriveesMembre :exec
-UPDATE taches SET active = 0 WHERE famille_id = ? AND cree_par = ? AND privee = 1
+UPDATE taches SET active = 0, titre = '', description = '' WHERE famille_id = ? AND cree_par = ? AND privee = 1
 `
 
 type RetirerTachesPriveesMembreParams struct {
@@ -892,6 +892,34 @@ type SupprimerCategorieTacheParams struct {
 // Les taches de la categorie restent, sans categorie (ON DELETE SET NULL).
 func (q *Queries) SupprimerCategorieTache(ctx context.Context, arg SupprimerCategorieTacheParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerCategorieTache, arg.ID, arg.FamilleID, arg.Parent)
+	return err
+}
+
+const supprimerCommentairesPrivesMembre = `-- name: SupprimerCommentairesPrivesMembre :exec
+DELETE FROM taches_commentaires WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.famille_id = ? AND t.cree_par = ? AND t.privee = 1)
+`
+
+type SupprimerCommentairesPrivesMembreParams struct {
+	FamilleID int64
+	CreePar   sql.NullInt64
+}
+
+func (q *Queries) SupprimerCommentairesPrivesMembre(ctx context.Context, arg SupprimerCommentairesPrivesMembreParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerCommentairesPrivesMembre, arg.FamilleID, arg.CreePar)
+	return err
+}
+
+const supprimerEtapesPriveesMembre = `-- name: SupprimerEtapesPriveesMembre :exec
+DELETE FROM taches_etapes WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.famille_id = ? AND t.cree_par = ? AND t.privee = 1)
+`
+
+type SupprimerEtapesPriveesMembreParams struct {
+	FamilleID int64
+	CreePar   sql.NullInt64
+}
+
+func (q *Queries) SupprimerEtapesPriveesMembre(ctx context.Context, arg SupprimerEtapesPriveesMembreParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerEtapesPriveesMembre, arg.FamilleID, arg.CreePar)
 	return err
 }
 

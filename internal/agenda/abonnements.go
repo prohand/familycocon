@@ -4,7 +4,9 @@ package agenda
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -90,7 +92,16 @@ func (m *Module) relire(ctx context.Context, ab donnees.AgendaAbonnement, lieu *
 	if err != nil {
 		return echec(errors.New("fichier illisible"))
 	}
+	// Rien de changé depuis la dernière lecture (le plus souvent) : la base
+	// n'est pas réécrite, et les liens vers ces événements restent bons.
+	empreinte := empreinteICS(evts, lieu)
+	if empreinte == ab.Empreinte {
+		return noter(m.a.Q, "", ab.Nb, maintenant)
+	}
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := q.NoterEmpreinteIcs(ctx, donnees.NoterEmpreinteIcsParams{Empreinte: empreinte, ID: ab.ID}); err != nil {
+			return err
+		}
 		if err := q.EffacerEvenementsAbonnement(ctx, sql.NullInt64{Int64: ab.ID, Valid: true}); err != nil {
 			return err
 		}
@@ -116,6 +127,17 @@ func (m *Module) relire(ctx context.Context, ab donnees.AgendaAbonnement, lieu *
 	// Les pages ouvertes de l'agenda se mettent à jour.
 	m.a.Direct.PublierPour(ab.FamilleID, appli.Message{Module: mod}, nil)
 	return nil
+}
+
+// empreinteICS : ce qui sera écrit en base, en court. « v1 » : à changer si
+// la lecture des agendas change, pour que tout soit relu une fois.
+func empreinteICS(evts []evtExterne, lieu *time.Location) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "v1 %s\n", lieu)
+	for _, e := range evts {
+		fmt.Fprintf(h, "%q %q %q %d %d %t %q %q %q\n", e.Titre, e.Lieu, e.Note, e.Debut.Unix(), e.Fin.Unix(), e.Journee, e.Repetition, e.RepFin, e.Exclus)
+	}
+	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
 // lieuFamille : le fuseau de la famille (celui du serveur s'il est inconnu).

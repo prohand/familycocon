@@ -38,6 +38,12 @@ SELECT j.* FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN 
 WHERE h.famille_id = sqlc.arg(famille_id) AND j.jour >= sqlc.arg(depuis)
   AND (h.membre_id = sqlc.arg(membre_id) OR (CAST(sqlc.arg(parent) AS INTEGER) = 1 AND m.role = 'enfant'));
 
+-- Celles d'un membre, avec ce qui est deja fait ce jour-la (accueil).
+-- name: HabitudesDuJour :many
+SELECT h.*, CAST(coalesce(j.nombre, 0) AS INTEGER) AS fait FROM habitudes h
+LEFT JOIN habitudes_jours j ON j.habitude_id = h.id AND j.jour = sqlc.arg(jour)
+WHERE h.famille_id = sqlc.arg(famille_id) AND h.membre_id = sqlc.arg(membre_id) ORDER BY h.id;
+
 -- name: JourHabitude :one
 SELECT nombre FROM habitudes_jours WHERE habitude_id = ? AND jour = ?;
 

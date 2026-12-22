@@ -831,6 +831,22 @@ func (q *Queries) NotesVisibles(ctx context.Context, arg NotesVisiblesParams) ([
 	return items, nil
 }
 
+const passerRappelNote = `-- name: PasserRappelNote :exec
+UPDATE notes SET rappel_envoye = 1 WHERE id = ?1 AND famille_id = ?2 AND rappel_le > 0 AND rappel_le <= ?3
+`
+
+type PasserRappelNoteParams struct {
+	ID         int64
+	FamilleID  int64
+	Maintenant int64
+}
+
+// Remise de la corbeille : un rappel deja passe n'est pas envoye.
+func (q *Queries) PasserRappelNote(ctx context.Context, arg PasserRappelNoteParams) error {
+	_, err := q.db.ExecContext(ctx, passerRappelNote, arg.ID, arg.FamilleID, arg.Maintenant)
+	return err
+}
+
 const photoNoteParID = `-- name: PhotoNoteParID :one
 SELECT id, famille_id, note_id, fichier, taille, cree_par, cree_le FROM photos_notes WHERE id = ? AND famille_id = ?
 `

@@ -12,6 +12,7 @@ import (
 
 	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
+	"familycocon/internal/repetition"
 )
 
 func TestPrevues(t *testing.T) {
@@ -193,5 +194,55 @@ func TestRappels(t *testing.T) {
 	m.envoyerRappels(t.Context(), time.Date(demain.Year(), demain.Month(), demain.Day(), 8, 1, 0, 0, lieu).UTC())
 	if l := rappeles(); !slices.Equal(l, []string{"Matin " + du + " 08:00"}) {
 		t.Fatalf("à l'heure : %v", l)
+	}
+}
+
+// Revue du 22/12 : le stock ne revient pas en arrière.
+func TestStockGarde(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	auj := repetition.CleJour(essai.Maintenant())
+	marie.Get("/medicaments/nouveau")
+	champs := func(stock, avant string) url.Values {
+		return url.Values{"membre": {"1"}, "nom": {"Sirop"}, "heure": {"08:00"}, "tous_les": {"1"}, "du": {auj}, "stock": {stock}, "stock_avant": {avant}}
+	}
+	stock := func() (n int) {
+		if err := a.DB.QueryRow("SELECT stock FROM medicaments WHERE id = 1").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	prise := func(fait string) {
+		t.Helper()
+		if code, _ := marie.Post("/medicaments/1/prise", map[string]string{"heure": "08:00", "fait": fait}); code != 200 {
+			t.Fatal(code)
+		}
+	}
+	marie.PostValeurs("/medicaments", champs("10", ""))
+	prise("1")
+	// Formulaire ouvert avant la prise, stock pas touché : reste 9.
+	marie.PostValeurs("/medicaments/1", champs("10", "10"))
+	if n := stock(); n != 9 {
+		t.Errorf("reste %d", n)
+	}
+	marie.PostValeurs("/medicaments/1", champs("0", "9"))
+	if n := stock(); n != 0 {
+		t.Errorf("changé à la main : %d", n)
+	}
+	// Boîte vide : cocher puis décocher ne crée pas une prise.
+	prise("0")
+	marie.PostValeurs("/medicaments/1", champs("0", "1"))
+	prise("1")
+	prise("0")
+	if n := stock(); n != 0 {
+		t.Errorf("boîte vide : %d", n)
+	}
+	// La liste pour le médecin.
+	if code, p := marie.Get("/medicaments/imprimer"); code != 200 || !strings.Contains(p, "Sirop") || !strings.Contains(p, "Marie") {
+		t.Errorf("imprimer : %d", code)
+	}
+	lea := essai.Enfant(t, srv, marie, "Léa")
+	if code, p := lea.Get("/medicaments/imprimer"); code == 200 || strings.Contains(p, "Sirop") {
+		t.Errorf("Léa imprime : %d", code)
 	}
 }

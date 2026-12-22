@@ -1189,6 +1189,34 @@ func (q *Queries) PasFaitesOccurrences(ctx context.Context, arg PasFaitesOccurre
 	return items, nil
 }
 
+const pocheIdentiqueRecente = `-- name: PocheIdentiqueRecente :one
+SELECT count(*) FROM poche WHERE famille_id = ? AND enfant_id = ? AND montant = ? AND libelle = ? AND cree_par = ? AND auto = 0 AND cree_le >= ?
+`
+
+type PocheIdentiqueRecenteParams struct {
+	FamilleID int64
+	EnfantID  int64
+	Montant   int64
+	Libelle   string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+// Double envoi : la meme ligne, ecrite par la meme personne a l'instant.
+func (q *Queries) PocheIdentiqueRecente(ctx context.Context, arg PocheIdentiqueRecenteParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, pocheIdentiqueRecente,
+		arg.FamilleID,
+		arg.EnfantID,
+		arg.Montant,
+		arg.Libelle,
+		arg.CreePar,
+		arg.CreeLe,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const recompenseParID = `-- name: RecompenseParID :one
 SELECT id, famille_id, titre, emoji, prix, active, cree_le FROM recompenses WHERE id = ? AND famille_id = ? AND active = 1
 `

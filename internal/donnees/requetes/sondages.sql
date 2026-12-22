@@ -35,6 +35,10 @@ DELETE FROM sondages_votes WHERE membre_id = sqlc.arg(membre_id)
 -- name: CloreSondage :execrows
 UPDATE sondages SET clos_le = ? WHERE id = ? AND famille_id = ? AND clos_le = 0;
 
+-- 0 ligne : l'avis est deja parti.
+-- name: MarquerAvisSondage :execrows
+UPDATE sondages SET avis_le = ? WHERE id = ? AND famille_id = ? AND avis_le = 0;
+
 -- name: SupprimerSondage :exec
 DELETE FROM sondages WHERE id = ? AND famille_id = ?;
 

@@ -109,6 +109,64 @@ func (q *Queries) CreerReserve(ctx context.Context, arg CreerReserveParams) erro
 	return err
 }
 
+const memoireReserve = `-- name: MemoireReserve :one
+SELECT famille_id, cle, nom, lieu, detail, vu_le FROM reserves_memoire WHERE famille_id = ? AND cle = ?
+`
+
+type MemoireReserveParams struct {
+	FamilleID int64
+	Cle       string
+}
+
+// Memoire : nom d'un code-barres, endroit d'un produit.
+func (q *Queries) MemoireReserve(ctx context.Context, arg MemoireReserveParams) (ReservesMemoire, error) {
+	row := q.db.QueryRowContext(ctx, memoireReserve, arg.FamilleID, arg.Cle)
+	var i ReservesMemoire
+	err := row.Scan(
+		&i.FamilleID,
+		&i.Cle,
+		&i.Nom,
+		&i.Lieu,
+		&i.Detail,
+		&i.VuLe,
+	)
+	return i, err
+}
+
+const memoiresReserves = `-- name: MemoiresReserves :many
+SELECT famille_id, cle, nom, lieu, detail, vu_le FROM reserves_memoire WHERE famille_id = ? ORDER BY cle
+`
+
+func (q *Queries) MemoiresReserves(ctx context.Context, familleID int64) ([]ReservesMemoire, error) {
+	rows, err := q.db.QueryContext(ctx, memoiresReserves, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReservesMemoire{}
+	for rows.Next() {
+		var i ReservesMemoire
+		if err := rows.Scan(
+			&i.FamilleID,
+			&i.Cle,
+			&i.Nom,
+			&i.Lieu,
+			&i.Detail,
+			&i.VuLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const modifierReserve = `-- name: ModifierReserve :exec
 UPDATE reserves SET nom = ?, lieu = ?, nombre = ?, detail = ?, limite = ? WHERE id = ? AND famille_id = ?
 `
@@ -133,6 +191,22 @@ func (q *Queries) ModifierReserve(ctx context.Context, arg ModifierReserveParams
 		arg.ID,
 		arg.FamilleID,
 	)
+	return err
+}
+
+const oublierReserves = `-- name: OublierReserves :exec
+DELETE FROM reserves_memoire WHERE reserves_memoire.famille_id = ?1 AND cle NOT IN (
+  SELECT r.cle FROM reserves_memoire r WHERE r.famille_id = ?1 ORDER BY r.vu_le DESC, r.cle LIMIT ?2)
+`
+
+type OublierReservesParams struct {
+	FamilleID int64
+	Garder    int64
+}
+
+// Les plus anciennes au-dela du plafond.
+func (q *Queries) OublierReserves(ctx context.Context, arg OublierReservesParams) error {
+	_, err := q.db.ExecContext(ctx, oublierReserves, arg.FamilleID, arg.Garder)
 	return err
 }
 
@@ -240,6 +314,32 @@ func (q *Queries) ReservesLimites(ctx context.Context, arg ReservesLimitesParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const retenirReserve = `-- name: RetenirReserve :exec
+INSERT INTO reserves_memoire (famille_id, cle, nom, lieu, detail, vu_le) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (famille_id, cle) DO UPDATE SET nom = excluded.nom, lieu = excluded.lieu, detail = excluded.detail, vu_le = excluded.vu_le
+`
+
+type RetenirReserveParams struct {
+	FamilleID int64
+	Cle       string
+	Nom       string
+	Lieu      string
+	Detail    string
+	VuLe      int64
+}
+
+func (q *Queries) RetenirReserve(ctx context.Context, arg RetenirReserveParams) error {
+	_, err := q.db.ExecContext(ctx, retenirReserve,
+		arg.FamilleID,
+		arg.Cle,
+		arg.Nom,
+		arg.Lieu,
+		arg.Detail,
+		arg.VuLe,
+	)
+	return err
 }
 
 const supprimerReserve = `-- name: SupprimerReserve :execrows

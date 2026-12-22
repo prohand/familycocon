@@ -31,7 +31,7 @@
 <div class="habitude">
   <span class="p-emoji">{{.Emoji}}</span>
   <a class="quoi" href="/habitudes/{{.ID}}">{{.Nom}}
-    <small>{{if .Serie}}🔥 {{pluriel .Serie "jour" "jours"}} de suite{{else}}{{.Regle.Texte}}{{end}}{{if not .Prevue}} · pas aujourd'hui{{end}}{{with .Rappel}} · ⏰ {{.}}{{end}}</small>
+    <small>{{if .Serie}}🔥 {{if .EtPlus}}{{.Serie}} jours ou plus{{else}}{{pluriel .Serie "jour" "jours"}}{{end}} de suite{{else}}{{.Regle.Texte}}{{end}}{{if not .Prevue}} · pas aujourd'hui{{end}}{{with .Rappel}} · ⏰ {{.}}{{end}}</small>
     <span class="sept-jours" role="img" aria-label="7 derniers jours">{{range .Sept}}<i class="{{.Etat}}" title="{{.Texte}}"></i>{{end}}</span></a>
   <span class="habitude-geste">
     {{- if gt .Nombre 0}}<button class="moins" hx-post="/habitudes/{{.ID}}/moins" hx-target="#habitudes" hx-swap="outerHTML" aria-label="{{.Nom}} : une fois de moins">−</button>{{end}}

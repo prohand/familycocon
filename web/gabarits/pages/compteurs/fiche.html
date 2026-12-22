@@ -25,7 +25,7 @@
 <section class="carte bloc">
   <h2>Consommation pour 30 jours</h2>
   {{.Courbe}}
-  <p class="aide">Dernière : {{$e.ParMois}}. En pointillé : la moyenne.</p>
+  <p class="aide">Dernière : {{$e.ParMois}}{{with $e.Cout}}, environ {{.}}{{end}}. En pointillé : la moyenne.</p>
 </section>
 {{end}}
 {{if .Lignes}}
@@ -49,6 +49,7 @@
       <label class="champ"><span>Nom</span><input name="nom" value="{{$e.Nom}}" maxlength="{{.NomMax}}" required></label>
       <label class="champ"><span>Unité</span><input name="unite" value="{{$e.Unite}}" maxlength="{{.UniteMax}}" required></label>
     </div>
+    <label class="champ"><span>Prix d'un {{$e.Unite}} <small class="aide">(facultatif, abonnement non compris)</small></span><input name="prix" inputmode="decimal" placeholder="0,2016" value="{{.Prix}}" maxlength="9" autocomplete="off"></label>
     <div class="boutons"><button class="bouton">Enregistrer</button></div>
   </form>
   <form method="post" action="/compteurs/{{$e.ID}}/supprimer" hx-confirm="Supprimer « {{$e.Nom}} » et tous ses relevés ?">

@@ -51,6 +51,7 @@ type AgendaAbonnement struct {
 	CreePar   sql.NullInt64
 	CreeLe    int64
 	Genre     string
+	Empreinte string
 }
 
 type AgendaIcal struct {
@@ -167,6 +168,7 @@ type Compteur struct {
 	Genre     string
 	Unite     string
 	CreeLe    int64
+	Prix      int64
 }
 
 type CompteurReleve struct {
@@ -367,6 +369,19 @@ type Garantie struct {
 	CreeLe       int64
 }
 
+type Garde struct {
+	MembreID  int64
+	FamilleID int64
+	Debut     string
+	Depuis    string
+	Chez      string
+}
+
+type GardesEchange struct {
+	MembreID int64
+	Semaine  string
+}
+
 type Habitude struct {
 	ID         int64
 	FamilleID  int64
@@ -435,6 +450,7 @@ type MedicamentPrise struct {
 	Heure        string
 	PrisLe       int64
 	Par          sql.NullInt64
+	Decompte     int64
 }
 
 type Membre struct {
@@ -632,6 +648,7 @@ type Produit struct {
 	CreeLe    int64
 	PrisLe    sql.NullInt64
 	Prix      int64
+	RangeLe   int64
 }
 
 type ProduitsConnu struct {
@@ -755,6 +772,15 @@ type Reserve struct {
 	CreeLe    int64
 }
 
+type ReservesMemoire struct {
+	FamilleID int64
+	Cle       string
+	Nom       string
+	Lieu      string
+	Detail    string
+	VuLe      int64
+}
+
 type SanteMesure struct {
 	ID        int64
 	FamilleID int64
@@ -787,6 +813,7 @@ type Sondage struct {
 	ClosLe    int64
 	CreePar   sql.NullInt64
 	CreeLe    int64
+	AvisLe    int64
 }
 
 type SondagesChoix struct {

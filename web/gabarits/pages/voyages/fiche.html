@@ -2,7 +2,7 @@
 {{$c := .C}}
 {{with .Donnees}}
 {{$v := .}}{{$k := .K}}
-<div id="maj" hx-get="/voyages/{{$k.ID}}" hx-trigger="maj-voyages from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*" data-maj-prudent>
+<div id="maj" hx-get="/voyages/{{$k.ID}}" hx-trigger="maj-voyages from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
 <section class="titre-page">
   <a class="retour" href="/voyages">‹ Voyages</a>
   <div class="titre-ligne">
@@ -77,6 +77,13 @@
       <p class="aide">Ou une liste toute prête :</p>
       <div class="modeles-valise">{{range .Modeles}}<button class="bouton petit secondaire" name="modele" value="{{.Cle}}">{{.Nom}}</button>{{end}}</div>
     </form>
+    {{- if .Reprises}}
+    <form method="post" action="/voyages/{{$k.ID}}/valise">
+      {{template "jeton" $c.CSRF}}
+      <p class="aide">Ou la valise d'un autre voyage, à recocher :</p>
+      <div class="modeles-valise">{{range .Reprises}}<button class="bouton petit secondaire" name="reprendre" value="{{.ID}}">{{.Emoji}} {{.Nom}} ({{.Affaires}})</button>{{end}}</div>
+    </form>
+    {{- end}}
   </details>
 </section>
 {{template "pieces-jointes" .Joints}}

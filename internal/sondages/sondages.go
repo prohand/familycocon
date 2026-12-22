@@ -23,7 +23,10 @@ import (
 )
 
 // Module : le module Sondages.
-type Module struct{ a *appli.App }
+type Module struct {
+	a       *appli.App
+	accueil appli.MemoRequete[[]carte] // tuile et bloc de l'accueil
+}
 
 const mod = "sondages"
 
@@ -137,7 +140,7 @@ func (m *Module) cartes(ctx context.Context, c *appli.Contexte) ([]carte, error)
 	}
 	out := make([]carte, 0, len(l))
 	for _, s := range l {
-		k := carte{Sondage: s, Choix: parSondage[s.ID], NbVotants: len(votants[s.ID]), NbMembres: len(membres), AiVote: votants[s.ID][c.Membre.ID],
+		k := carte{Sondage: s, Choix: parSondage[s.ID], NbVotants: len(votants[s.ID]), NbMembres: attendus(membres, votants[s.ID]), AiVote: votants[s.ID][c.Membre.ID],
 			Clos: s.ClosLe > 0, Modifiable: appli.PeutModifier(c, s.CreePar.Int64, s.CreePar.Valid)}
 		if s.CreePar.Valid {
 			k.Auteur = parID[s.CreePar.Int64]
@@ -152,6 +155,17 @@ func (m *Module) cartes(ctx context.Context, c *appli.Contexte) ([]carte, error)
 		out = append(out, k)
 	}
 	return out, nil
+}
+
+// attendus : ceux qui peuvent voter (pas un enfant à qui le module est
+// caché), et ceux qui l'ont déjà fait.
+func attendus(membres []donnees.Membre, votants map[int64]bool) (n int) {
+	for _, mb := range membres {
+		if votants[mb.ID] || !appli.ModulesCaches(mb)[mod] {
+			n++
+		}
+	}
+	return n
 }
 
 func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -302,8 +316,16 @@ func (m *Module) voter(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	// Le dernier vient de voter : celui qui a posé la question le sait.
-	if !avant.AiVote && k.NbVotants == k.NbMembres && k.NbMembres > 1 && k.Auteur != nil && k.Auteur.ID != c.Membre.ID {
+	// Le dernier vient de voter : celui qui a posé la question le sait (une
+	// seule fois, même si un vote est retiré puis remis).
+	avis := int64(0)
+	if k.NbVotants == k.NbMembres && k.NbMembres > 1 && k.Auteur != nil && k.Auteur.ID != c.Membre.ID {
+		if avis, err = m.a.Q.MarquerAvisSondage(ctx, donnees.MarquerAvisSondageParams{AvisLe: time.Now().Unix(), ID: s.ID, FamilleID: c.Famille.ID}); err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
+	}
+	if avis == 1 {
 		m.a.PublierPour(c, mod, "Tout le monde a voté : « "+s.Question+" » → "+strings.Join(k.gagnants(), ", ")+" 🗳️", []int64{k.Auteur.ID})
 	} else {
 		m.a.Publier(c, mod, "")
@@ -375,7 +397,7 @@ func (m *Module) menage(ctx context.Context, maintenant time.Time) {
 
 // aVoter : les sondages ouverts où ce membre n'a pas encore voté.
 func (m *Module) aVoter(ctx context.Context, c *appli.Contexte) (l []carte, ouverts, total int, err error) {
-	toutes, err := m.cartes(ctx, c)
+	toutes, err := m.accueil.Lire(c, func() ([]carte, error) { return m.cartes(ctx, c) })
 	for _, k := range toutes {
 		if !k.Clos {
 			ouverts++

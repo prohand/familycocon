@@ -40,9 +40,21 @@ func (l Absences) Du(jour string) []donnees.Absence {
 	return out
 }
 
-// AbsencesDepuis : les absences qui ne sont pas finies ce jour-là.
+// AbsencesDepuis : les absences qui ne sont pas finies ce jour-là, semaines
+// de garde chez l'autre parent comprises (ID 0, voir garde.go).
 func (a *App) AbsencesDepuis(ctx context.Context, famille int64, jour string) (Absences, error) {
-	return a.Q.AbsencesDepuis(ctx, donnees.AbsencesDepuisParams{FamilleID: famille, Depuis: jour})
+	l, err := a.Q.AbsencesDepuis(ctx, donnees.AbsencesDepuisParams{FamilleID: famille, Depuis: jour})
+	if err != nil {
+		return nil, err
+	}
+	gardes, err := a.Gardes(ctx, famille)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range gardes {
+		l = append(l, g.absences(jour)...)
+	}
+	return l, nil
 }
 
 // CongesFunc : les jours sans école de [debut, fin[ (jour → « Noël »,
