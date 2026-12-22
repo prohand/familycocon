@@ -1,0 +1,30 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/courses/liste/{{.Liste.ID}}">‹ Courses</a>
+  <h1>🧊 Ranger les courses</h1>
+  {{if .Produits}}<p>Cochez ce que vous gardez en réserve. L'endroit est retenu pour la prochaine fois.</p>{{end}}
+</section>
+{{if .Produits}}
+<form method="post" action="/reserves/ranger">
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="liste" value="{{.Liste.ID}}">
+  <div class="carte bloc">
+    {{- range .Produits}}{{$p := .}}
+    <div class="a-ranger">
+      <input type="hidden" name="vu" value="{{.ID}}">
+      <label class="case-a-cocher"><input type="checkbox" name="p" value="{{.ID}}"{{if .Garde}} checked{{end}}> <span>{{.Emoji}} {{.Nom}}{{with .Quantite}} <small class="aide">{{.}}</small>{{end}}</span></label>
+      <div class="rangee">
+        <span class="champ"><select name="lieu_{{.ID}}" aria-label="Où ranger {{.Nom}} ?">{{range $.Donnees.Lieux}}<option value="{{.Cle}}"{{if eq .Cle $p.Lieu}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}</select></span>
+        <span class="champ"><input type="date" name="limite_{{.ID}}" aria-label="Date limite de {{.Nom}} (facultatif)"></span>
+      </div>
+    </div>
+    {{- end}}
+  </div>
+  <div class="boutons"><button class="bouton">Ranger</button></div>
+</form>
+{{else}}
+<div class="carte vide bloc"><span class="emoji">🧺</span>Rien à ranger : cochez d'abord des produits dans la liste.</div>
+{{end}}
+{{end}}
+{{end}}

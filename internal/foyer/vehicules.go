@@ -146,7 +146,7 @@ func (m *Module) listeVehicules(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	v := vueListe{Titre: "Véhicules", Emoji: "🚗", Module: modVehicules, Nouveau: "/vehicules/nouveau", TexteNouveau: "＋ Véhicule",
+	v := vueListe{Titre: "Véhicules", Emoji: "🚗", Module: modVehicules, TitreAnciens: "🏁 Anciens véhicules", Nouveau: "/vehicules/nouveau", TexteNouveau: "＋ Véhicule",
 		Vide: "Ajoutez la voiture, le scooter… pour ne plus oublier le contrôle technique ou l'assurance."}
 	alertes := m.alertes(r.Context(), c, modVehicules)
 	for _, x := range l {

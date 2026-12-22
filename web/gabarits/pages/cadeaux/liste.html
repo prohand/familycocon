@@ -1,0 +1,62 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$v := .}}{{$pour := .Pour}}
+<section class="titre-page">
+  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🎁"}} Cadeaux</h1>
+    <a class="bouton" href="/cadeaux/nouveau?pour={{.Pour.ID}}">＋ {{if .Moi}}Envie{{else}}Idée{{end}}</a>
+  </div>
+</section>
+<nav class="pilules" aria-label="Pour qui">
+  {{- range .Membres}}<a class="pilule{{if eq .ID $pour.ID}} active{{end}}" href="/cadeaux?pour={{.ID}}">{{if eq .ID $c.Membre.ID}}Moi{{else}}{{.Nom}}{{end}}</a>{{end}}
+</nav>
+<div id="maj" hx-get="/cadeaux?pour={{.Pour.ID}}" hx-trigger="maj-cadeaux from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  <p class="aide centre-petit">{{if .Moi}}Vos envies. Les autres peuvent les réserver : vous ne le verrez pas.{{else}}🤫 {{.Pour.Nom}} ne voit ni les réservations, ni les idées surprises.{{end}}</p>
+  <p class="aide centre-petit"><a href="/tailles#m{{.Pour.ID}}">📏 {{or .Tailles "Noter les tailles"}}</a></p>
+  {{- if .Lignes}}
+  <section class="carte bloc">
+    {{- range .Lignes}}
+    <div class="ligne cadeau">
+      <span class="quoi">{{.Titre}}{{if .Prix}} <span class="etiquette">{{montant .Prix $c.Famille.Devise}}</span>{{end}}
+        {{- with .Detail}}<small>{{.}}</small>{{end}}
+        {{- if .Lien}}<small><a href="{{.Lien}}" target="_blank" rel="noopener noreferrer">Voir sur le site ↗</a></small>{{end}}
+        {{- if .Proposeur}}<small>💡 Idée de {{.Proposeur.Nom}}</small>{{end}}
+        {{- if .Mien}}<small class="cadeau-pris">✓ Vous vous en occupez</small>{{else if .Reserveur}}<small class="cadeau-pris">✓ {{.Reserveur.Nom}} s'en occupe</small>{{end}}</span>
+      <span class="gestes">
+        {{- if not $v.Moi}}
+        {{- if .Mien}}
+        <form method="post" action="/cadeaux/{{.ID}}/offert" hx-confirm="Déjà offert ? {{$pour.Nom}} le verra dans ses cadeaux reçus.">{{template "jeton" $c.CSRF}}<button class="bouton petit">Offert</button></form>
+        <form method="post" action="/cadeaux/{{.ID}}/reserver">{{template "jeton" $c.CSRF}}<input type="hidden" name="annuler" value="1"><button class="bouton petit secondaire">Laisser</button></form>
+        {{- else if not .Reserveur}}
+        <form method="post" action="/cadeaux/{{.ID}}/reserver">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire">Je m'en occupe</button></form>
+        {{- end}}
+        {{- end}}
+        {{- if .Modifiable}}<a class="crayon" href="/cadeaux/{{.ID}}" aria-label="Modifier {{.Titre}}">✏️</a>
+        {{- else if $v.Moi}}<form method="post" action="/cadeaux/{{.ID}}/supprimer" hx-confirm="Supprimer « {{.Titre}} » ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer {{.Titre}}">🗑️</button></form>{{end}}
+      </span>
+    </div>
+    {{- end}}
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🎁</span>{{if .Moi}}Qu'est-ce qui vous ferait plaisir ?{{else}}Pas encore d'idée pour {{.Pour.Nom}}.{{end}}</div>
+  {{- end}}
+  {{- with .MesListe}}
+  <section class="carte bloc">
+    <h2>🛍️ Je m'en occupe</h2>
+    {{- range .}}<a class="ligne" href="/cadeaux?pour={{.Pour.ID}}">{{template "avatar-petit" .Pour}}<span class="quoi">{{.Titre}}<small>pour {{.Pour.Nom}}</small></span></a>{{end}}
+  </section>
+  {{- end}}
+  {{- with .Offerts}}
+  <details class="carte bloc partie">
+    <summary><span>🎉 Déjà reçus<small>{{len .}}</small></span></summary>
+    {{- range .}}
+    <div class="ligne"><span class="quoi">{{.Titre}}<small>{{.Offert}}</small></span>
+      {{- if or .Modifiable $v.Moi}}<form method="post" action="/cadeaux/{{.ID}}/supprimer" hx-confirm="Supprimer « {{.Titre}} » ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer {{.Titre}}">🗑️</button></form>{{end}}</div>
+    {{- end}}
+  </details>
+  {{- end}}
+</div>
+{{end}}
+{{end}}

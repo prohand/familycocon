@@ -64,6 +64,25 @@
   --vehicules: #E2E6EE;     --vehicules-t: #4A5A78;
   --animaux: #FBE7C9;       --animaux-t: #9A5B12;
   --garanties: #E3ECF2;     --garanties-t: #3B6680;
+  --habitudes: #DDF3D3;     --habitudes-t: #3B7429;
+  --ecole: #DCEBFB;         --ecole-t: #2A5F9E;
+  --sondages: #EFE3FA;      --sondages-t: #7440A8;
+  --reserves: #DCF1FB;    --reserves-t: #1B6E93;
+  --compteurs: #E8ECDD;   --compteurs-t: #566528;
+  --prets: #E0F2E9;       --prets-t: #2B7250;
+  --poubelles: #E6EEDC;   --poubelles-t: #4F6A2A;
+  --colis: #F6E7D2;       --colis-t: #855416;
+  --rangements: #E3E9F7;  --rangements-t: #405A97;
+  --inventaire: #EFE9DF; --inventaire-t: #6F5A35;
+  --souvenirs: #EFE8FB; --souvenirs-t: #6A4BA6;
+  --fetes: #FDE4F4; --fetes-t: #A13A80;
+  --covoiturage: #DDF1F0; --covoiturage-t: #226A66;
+  --activites: #E1EAFB; --activites-t: #36589C;
+  --frais: #E4F0D6;       --frais-t: #4B6E1C;
+  --nounou: #FBE3EE;      --nounou-t: #A63A6E;
+  --medicaments: #FFE3DC; --medicaments-t: #B3402A;
+  --cadeaux: #FFE6EF;     --cadeaux-t: #B0366B;
+  --voyages: #F4E5D3;     --voyages-t: #8A5722;
   --papiers: #EAE6F7;       --papiers-t: #5A4A9C;
   --sante: #FDE4E4;         --sante-t: #B03A48;
   --prestataires: #EDE3D6;  --prestataires-t: #7A5A3A;
@@ -133,6 +152,25 @@
     --vehicules: #262B36;     --vehicules-t: #B5C2DA;
     --animaux: #3D2C16;       --animaux-t: #F0BF7A;
     --garanties: #1E2E38;     --garanties-t: #9CC6E0;
+    --habitudes: #20331A;     --habitudes-t: #A4D98F;
+    --ecole: #1B2D42;         --ecole-t: #96C3F2;
+    --sondages: #32253F;      --sondages-t: #D0ADF0;
+    --reserves: #16323F;    --reserves-t: #93D2F0;
+    --compteurs: #2C311E;   --compteurs-t: #C6D398;
+    --prets: #19342A;       --prets-t: #97D9BA;
+    --poubelles: #28321A;   --poubelles-t: #BBD492;
+    --colis: #3A2A16;       --colis-t: #EBC083;
+    --rangements: #212A43;  --rangements-t: #B0C3F2;
+    --inventaire: #332B1D; --inventaire-t: #DCC79C;
+    --souvenirs: #2D2542; --souvenirs-t: #CBB6F2;
+    --fetes: #3E1F34; --fetes-t: #F0AEDA;
+    --covoiturage: #173532; --covoiturage-t: #92D6D0;
+    --activites: #1E2A44; --activites-t: #AFC6F5;
+    --frais: #26331A;       --frais-t: #BEDB95;
+    --nounou: #40202F;      --nounou-t: #F2A9CB;
+    --medicaments: #40241D; --medicaments-t: #F5AD9C;
+    --cadeaux: #40202E;     --cadeaux-t: #F5A6C8;
+    --voyages: #38291A;     --voyages-t: #E8BC8C;
     --papiers: #2A2540;       --papiers-t: #BFB2F0;
     --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
@@ -177,6 +215,25 @@
     --vehicules: #262B36;     --vehicules-t: #B5C2DA;
     --animaux: #3D2C16;       --animaux-t: #F0BF7A;
     --garanties: #1E2E38;     --garanties-t: #9CC6E0;
+    --habitudes: #20331A;     --habitudes-t: #A4D98F;
+    --ecole: #1B2D42;         --ecole-t: #96C3F2;
+    --sondages: #32253F;      --sondages-t: #D0ADF0;
+    --reserves: #16323F;    --reserves-t: #93D2F0;
+    --compteurs: #2C311E;   --compteurs-t: #C6D398;
+    --prets: #19342A;       --prets-t: #97D9BA;
+    --poubelles: #28321A;   --poubelles-t: #BBD492;
+    --colis: #3A2A16;       --colis-t: #EBC083;
+    --rangements: #212A43;  --rangements-t: #B0C3F2;
+    --inventaire: #332B1D; --inventaire-t: #DCC79C;
+    --souvenirs: #2D2542; --souvenirs-t: #CBB6F2;
+    --fetes: #3E1F34; --fetes-t: #F0AEDA;
+    --covoiturage: #173532; --covoiturage-t: #92D6D0;
+    --activites: #1E2A44; --activites-t: #AFC6F5;
+    --frais: #26331A;       --frais-t: #BEDB95;
+    --nounou: #40202F;      --nounou-t: #F2A9CB;
+    --medicaments: #40241D; --medicaments-t: #F5AD9C;
+    --cadeaux: #40202E;     --cadeaux-t: #F5A6C8;
+    --voyages: #38291A;     --voyages-t: #E8BC8C;
     --papiers: #2A2540;       --papiers-t: #BFB2F0;
     --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
@@ -403,6 +460,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.vehicules { --bg: var(--vehicules); --t: var(--vehicules-t); }
 .tuile.animaux { --bg: var(--animaux); --t: var(--animaux-t); }
 .tuile.garanties { --bg: var(--garanties); --t: var(--garanties-t); }
+.tuile.habitudes { --bg: var(--habitudes); --t: var(--habitudes-t); }
+.tuile.ecole { --bg: var(--ecole); --t: var(--ecole-t); }
+.tuile.sondages { --bg: var(--sondages); --t: var(--sondages-t); }
+.tuile.reserves { --bg: var(--reserves); --t: var(--reserves-t); }
+.tuile.compteurs { --bg: var(--compteurs); --t: var(--compteurs-t); }
+.tuile.prets { --bg: var(--prets); --t: var(--prets-t); }
+.tuile.poubelles { --bg: var(--poubelles); --t: var(--poubelles-t); }
+.tuile.colis { --bg: var(--colis); --t: var(--colis-t); }
+.tuile.rangements { --bg: var(--rangements); --t: var(--rangements-t); }
+.tuile.inventaire { --bg: var(--inventaire); --t: var(--inventaire-t); }
+.tuile.souvenirs { --bg: var(--souvenirs); --t: var(--souvenirs-t); }
+.tuile.fetes { --bg: var(--fetes); --t: var(--fetes-t); }
+.tuile.covoiturage { --bg: var(--covoiturage); --t: var(--covoiturage-t); }
+.tuile.activites { --bg: var(--activites); --t: var(--activites-t); }
+.tuile.frais { --bg: var(--frais); --t: var(--frais-t); }
+.tuile.nounou { --bg: var(--nounou); --t: var(--nounou-t); }
+.tuile.medicaments { --bg: var(--medicaments); --t: var(--medicaments-t); }
+.tuile.cadeaux { --bg: var(--cadeaux); --t: var(--cadeaux-t); }
+.tuile.voyages { --bg: var(--voyages); --t: var(--voyages-t); }
 .tuile.papiers { --bg: var(--papiers); --t: var(--papiers-t); }
 .tuile.sante { --bg: var(--sante); --t: var(--sante-t); }
 .tuile.prestataires { --bg: var(--prestataires); --t: var(--prestataires-t); }
@@ -912,6 +988,7 @@ details.membre .reglages-membre { padding: 0 0 14px 46px; }
 }
 /* Agenda : jour férié et vacances scolaires, à côté de la date. */
 .etiquette.ferie { background: var(--corail-doux); color: var(--corail-texte); }
+.etiquette.absence { background: var(--ecole); color: var(--ecole-t); }
 .etiquette.vacances { background: var(--menus); color: var(--menus-t); }
 .jour-entete h3 .etiquette { display: inline-block; }
 @media (min-width: 1000px) {
@@ -1785,13 +1862,22 @@ details.nouveau-montant > summary { cursor: pointer; color: var(--corail-texte);
 
 /* Tâches : les membres du tour de rôle, seulement si « À tour de rôle » est choisi. */
 .tour-membres { display: none; }
-/* Rappel d'une tâche : la date seulement pour « Une fois ». */
 .rappel-tache { border: 0; padding: 0; margin: 12px 0; }
 .rappel-tache legend { font-weight: 800; font-size: var(--t-moyen); margin-bottom: 6px; }
 .rappel-tache legend small { font-weight: 600; color: var(--texte-doux); }
 .rappel-tache .champ { margin: 0; }
-.rappel-tache .date-rappel { display: none; }
-form:has(input[name=repetition][value="unique"]:checked) .rappel-tache .date-rappel { display: block; }
+.rappel-tache .champ + .champ { margin: 12px 0; }
+/* « Quand ? » : les champs de la répétition choisie seulement. */
+.repetition .quand { display: none; margin: 12px 0 0; }
+.repetition:has(input[value="unique"]:checked) .quand-unique { display: block; }
+.repetition:has(input[value="lemois"]:checked) .quand-lemois,
+.repetition:has(input[value="tous"]:checked) .quand-tous,
+.repetition:has(input[value="apres"]:checked) .quand-apres { display: flex; }
+.repetition:has(input:is([value="tous"], [value="apres"]):checked) .quand-debut { display: block; }
+.ligne-quand { flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 700; }
+.ligne-quand input, .ligne-quand select { width: auto; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--bordure); border-radius: var(--rayon-petit); background: var(--fond); color: var(--texte); font: inherit; }
+.ligne-quand input { width: 5em; }
+.ligne-quand .aide { flex-basis: 100%; margin: 0; }
 .filtre-categories { margin: -4px 0 10px; }
 .tache .etiquette-categorie { margin: 0 0 0 4px; vertical-align: 1px; }
 form:has(option[value="tour"]:checked) .tour-membres { display: block; }
@@ -2146,6 +2232,64 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .passer-tour { display: inline-block; margin-top: 4px; padding: 3px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: none; color: var(--texte-doux); font: inherit; font-size: var(--t-tres-petit); font-weight: 700; cursor: pointer; min-height: 30px; }
 .passer-tour:hover { color: var(--texte); border-color: var(--texte-doux); }
 .tour-passe .quoi { color: var(--texte-doux); }
+/* Tâches : retard, astuce de l'ajout rapide, sous-tâches, report. */
+.titre-retard { color: var(--corail-texte); }
+.en-retard { border-left: 4px solid var(--rouge); }
+.astuce-taches { margin: -6px 0 12px; font-size: var(--t-petit); color: var(--texte-doux); }
+.astuce-taches > summary { cursor: pointer; font-weight: 700; min-height: 30px; }
+.astuce-taches ul { margin: 6px 0 0; padding-left: 20px; }
+.astuce-taches li { margin: 4px 0; }
+.etapes-tache, .reporter-tache { margin-top: 0; font-size: var(--t-petit); font-weight: 600; }
+.vers-minuteur { margin-left: auto; }
+.etapes-tache > summary, .reporter-tache > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 38px; padding-right: 14px; font-size: var(--t-tres-petit); font-weight: 700; color: var(--texte-doux); }
+.etapes-tache > summary::-webkit-details-marker, .reporter-tache > summary::-webkit-details-marker { display: none; }
+.etapes-tache > summary::after { content: " ▸"; white-space: pre; }
+.etapes-tache[open] > summary::after { content: " ▾"; }
+.etape-tache { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--texte); font: inherit; text-align: left; cursor: pointer; }
+.etape-tache:disabled { cursor: default; }
+.etape-tache span { min-width: 0; overflow-wrap: anywhere; }
+.etape-tache i { width: 20px; height: 20px; flex: none; border: 2px solid var(--bordure-forte); border-radius: 6px; display: grid; place-items: center; font-style: normal; font-size: 13px; line-height: 1; }
+.etape-tache.cochee i { background: var(--taches-t); border-color: var(--taches-t); color: var(--carte); }
+.etape-tache.cochee i::before { content: "✓"; font-weight: 900; }
+.etape-tache.cochee span { text-decoration: line-through; color: var(--texte-doux); }
+.choix-report { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix-report .passer-tour { min-height: 36px; padding: 6px 12px; margin: 0; }
+/* Fermé, « Reporter » laisse 💬 sur la même ligne. */
+.reporter-tache:not([open]) { display: inline-block; }
+.report-date { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.report-date input { flex: 0 1 11em; min-width: 0; min-height: 38px; padding: 5px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: var(--fond); color: var(--texte); font: inherit; font-size: max(16px, var(--t-petit)); }
+.report-date .passer-tour { min-height: 38px; padding: 6px 14px; margin: 0; }
+.lien-commentaires { display: inline-flex; align-items: center; min-height: 38px; padding-right: 10px; font-size: var(--t-tres-petit); font-weight: 700; color: var(--texte-doux); }
+.actions-tache { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions-tache .aide { flex-basis: 100%; margin: 0; }
+/* Commentaires d'une tâche. */
+.commentaire { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--bordure); }
+.commentaire:first-of-type { border-top: 0; }
+.commentaire .quoi { flex: 1; min-width: 0; }
+.commentaire .quoi small { display: block; font-size: var(--t-tres-petit); color: var(--texte-doux); }
+.commentaire p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+/* Modèles de tâches. */
+.modele-tache { padding: 12px 0; border-top: 1px solid var(--bordure); }
+.modele-tache:first-of-type { border-top: 0; }
+.modele-tache .tete { display: flex; align-items: center; gap: 12px; }
+.modele-tache .quoi { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+.modele-tache .quoi small { display: block; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
+.modele-tache details > summary { cursor: pointer; min-height: 38px; display: inline-flex; align-items: center; font-size: var(--t-tres-petit); font-weight: 700; color: var(--texte-doux); }
+.modele-tache details form + form { margin-top: 10px; }
+/* Minuteur. */
+.minuteur { text-align: center; }
+.minuteur-temps { font-size: clamp(4rem, 22vw, 7rem); font-weight: 900; line-height: 1.1; margin: 4px 0; font-variant-numeric: tabular-nums; color: var(--taches-t); }
+.minuteur .progres { width: 100%; }
+.minuteur-fin { font-size: var(--t-titre); font-weight: 800; margin: 10px 0 0; }
+.minuteur .pilules-choix { justify-content: center; align-items: center; margin: 18px 0; }
+.minuteur-durees[hidden] { display: none; }
+.minuteur-libre { display: inline-flex; align-items: center; gap: 6px; }
+.pilules-choix .minuteur-libre span { padding: 0; border: 0; background: none; }
+.pilules-choix .minuteur-libre input { position: static; opacity: 1; width: 5em; min-height: 40px; padding: 6px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: var(--fond); color: var(--texte); font: inherit; }
+.minuteur .boutons { justify-content: center; }
+.minuteur form, .minuteur .aide { margin-top: 14px; }
+.mois-habitude + p.aide { margin: 12px 0 0; }
+@media (max-width: 360px) { .ligne.tache { gap: 8px; } }
 /* Projets : une étape touchée s'ouvre pour être modifiée. */
 .etape-modif { flex: 1; min-width: 0; }
 .etape-modif > summary { display: block; list-style: none; cursor: pointer; overflow-wrap: anywhere; }
@@ -2309,6 +2453,8 @@ details.partie[open] { padding-bottom: 16px; }
   details.rayon > summary::-webkit-details-marker { display: none; }
   .produit .coche { border: 1.5px solid #000 !important; background: #fff !important; }
   .produit .avatar { display: none; }
+  /* Traitements pour le médecin : une feuille par personne. */
+  .feuille + .feuille { break-before: page; }
 }
 /* Tableau de cuisine (pages/tableau.html) : plein écran pour une tablette
    posée, gros caractères ; ni en-tête ni barre du bas. */
@@ -2352,3 +2498,125 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .ligne-corbeille .quoi { flex: 1 1 9.5em; }
 .ligne-corbeille .bientot { color: var(--rouge); }
 .actions-corbeille { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+
+/* ---------- Habitudes ---------- */
+.habitude { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--bordure); }
+.habitude:first-of-type { border-top: 0; }
+.habitude .quoi { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; color: var(--texte); }
+.habitude .quoi small { display: block; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
+.habitude-geste { display: flex; align-items: center; gap: 6px; flex: none; }
+.habitude-geste .compte { min-width: 2.6em; text-align: center; font-weight: 800; font-size: var(--t-petit); font-variant-numeric: tabular-nums; }
+.habitude-geste button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--habitudes-t); background: transparent; color: var(--habitudes-t); font: inherit; font-size: var(--t-grand); font-weight: 900; line-height: 1; cursor: pointer; }
+.habitude-geste button.moins { border-color: transparent; width: 34px; color: var(--texte-doux); }
+.habitude-geste button.fait { background: var(--habitudes-t); color: var(--carte); }
+.sept-jours { display: flex; gap: 5px; margin-top: 6px; }
+.sept-jours i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--bordure-forte); }
+.sept-jours i.fait { background: var(--habitudes-t); border-color: var(--habitudes-t); }
+.sept-jours i.partiel { background: var(--habitudes); border-color: var(--habitudes-t); }
+.sept-jours i.libre { border-style: dotted; opacity: .5; }
+.mois-habitude { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.mois-habitude b { font-size: var(--t-mini); color: var(--texte-doux); }
+.mois-habitude button { width: 100%; min-height: 42px; border-radius: 12px; border: 1.5px solid var(--bordure); background: transparent; color: var(--texte); font: inherit; font-size: var(--t-petit); font-weight: 700; cursor: pointer; }
+.mois-habitude button.fait { background: var(--habitudes-t); border-color: var(--habitudes-t); color: var(--carte); }
+.mois-habitude button.partiel { background: var(--habitudes); border-color: var(--habitudes-t); }
+.mois-habitude button.libre { border-style: dashed; color: var(--texte-doux); }
+.mois-habitude button:disabled { opacity: .35; cursor: default; }
+.mois-habitude button.aujourdhui { outline: 2px solid var(--corail); outline-offset: 1px; }
+.chiffres-habitude { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 14px; font-weight: 700; }
+.chiffres-habitude b { font-size: var(--t-titre); color: var(--habitudes-t); }
+
+/* ---------- Sondages ---------- */
+.sondage h2 { overflow-wrap: anywhere; }
+.reponses { display: flex; flex-direction: column; gap: 8px; }
+.reponse { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; width: 100%; min-height: 48px; padding: 10px 14px;
+  border: 2px solid var(--bordure); border-radius: 14px; background: transparent; color: var(--texte); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.reponse .texte { overflow-wrap: anywhere; }
+.reponse .votants { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.reponse .votants b { min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.reponse.mienne { border-color: var(--sondages-t); background: var(--sondages); }
+.reponse:disabled { cursor: default; }
+.reponse.tete { border-color: var(--sondages-t); }
+.reponse progress { grid-column: 1 / -1; width: 100%; height: 6px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--bordure); }
+.reponse progress::-webkit-progress-bar { background: var(--bordure); }
+.reponse progress::-webkit-progress-value { background: var(--sondages-t); }
+.reponse progress::-moz-progress-bar { background: var(--sondages-t); }
+.actions-sondage { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* Mois de l'agenda : quelqu'un est absent ce jour-là. */
+.case { position: relative; }
+.case .absents { position: absolute; top: 5px; right: 4px; font-size: 11px; line-height: 1; }
+@media (max-width: 480px) { .case .absents { top: 1px; right: 0; font-size: 8px; } }
+
+/* Emploi du temps : un peu d'air sous les boutons et au-dessus de l'aide. */
+#ecole > .barre-actions, #ecole > .pilules { margin-bottom: 12px; }
+#ecole > .aide { margin-top: 14px; }
+
+/* ---------- Sac, devoirs, réserves, cadeaux, voyages… ---------- */
+.ligne.sac .quoi { font-weight: 600; font-size: var(--t-petit); }
+.ligne.devoir a.quoi { text-decoration: none; }
+.ligne > .heure { min-width: 3em; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Des gestes à droite ; sur un petit écran, ils passent sous le texte. */
+.ligne.reserve, .ligne.cadeau, .ligne.si-besoin { flex-wrap: wrap; }
+.ligne.reserve .quoi, .ligne.cadeau .quoi, .ligne.si-besoin .quoi { flex: 1 1 9.5em; overflow-wrap: anywhere; }
+.ligne > .gestes { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.ligne > .gestes b { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.rond { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--reserves-t); background: transparent; color: var(--reserves-t);
+  font: inherit; font-size: var(--t-grand); font-weight: 900; line-height: 1; cursor: pointer; }
+.rond:disabled { opacity: .35; cursor: default; }
+.ligne .quoi small.cadeau-pris { color: var(--cadeaux-t); font-weight: 800; }
+.heures-prises { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: 8px; }
+.heures-prises .champ { margin: 0; }
+.voyageurs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.voyageurs.grands { gap: 8px; font-weight: 700; }
+.voyageurs.grands span + .avatar { margin-left: 8px; }
+.valise-qui { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: var(--t-normal); }
+.valise-qui small { margin: 0; }
+/* Titre long : le bouton passe dessous plutôt que sur le titre. */
+.titre-ligne.large { flex-wrap: wrap; }
+.titre-ligne.large h1 { flex: none; }
+.modeles-valise { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Ranger les courses : la case, puis où et jusqu'à quand. */
+.a-ranger { padding: 10px 0; border-bottom: 1px solid var(--bordure); }
+.a-ranger:last-child { border-bottom: 0; }
+.a-ranger .case-a-cocher { min-height: 44px; margin: 0; font-size: var(--t-normal); color: var(--texte); }
+.a-ranger .champ { margin: 0; }
+/* Frais partagés, heures de la nounou (6e lot, 22/12/2026) */
+.solde-partage, .pointage { text-align: center; }
+.solde-partage p, .pointage p { margin: 4px 0 8px; }
+.solde-partage .chiffre { display: block; font-size: var(--t-gros-titre); color: var(--frais-t); font-variant-numeric: tabular-nums; }
+.solde-partage details { margin: 8px 0; }
+.solde-partage summary { cursor: pointer; font-weight: 700; padding: 10px; }
+.solde-partage form { text-align: left; }
+.pointage .bouton { min-height: 60px; min-width: min(100%, 260px); font-size: var(--t-tres-grand); }
+.ligne .chiffre { font-size: var(--t-tres-grand); color: var(--nounou-t); font-variant-numeric: tabular-nums; }
+.fleche.invisible { visibility: hidden; }
+/* Relevés à imprimer : le tableau défile seul sur un petit écran. */
+.defile { overflow-x: auto; }
+.releve { width: 100%; border-collapse: collapse; font-size: var(--t-petit); }
+.releve th, .releve td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--bordure); }
+.releve .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media print { .defile { overflow: visible; } }
+.alerte-allergie { border: 2px solid var(--rouge); }
+.alerte-allergie p { margin: 4px 0; }
+.cle-wifi { font-family: ui-monospace, monospace; font-size: var(--t-tres-grand); overflow-wrap: anywhere; user-select: all; }
+.entretien { align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--bordure); color: var(--texte); }
+.entretien:last-child { border-bottom: 0; }
+.entretien .quoi { flex: 1; min-width: 0; }
+.entretien small { display: block; color: var(--texte-doux); }
+.sans-bord > legend { font-weight: 800; padding: 0; margin-bottom: 6px; }
+.sans-bord > legend small { font-weight: 600; color: var(--texte-doux); }
+.entretien .etiquette { white-space: nowrap; }
+.creneau small.alerte { color: var(--rouge); font-weight: 700; }
+/* Poubelles, colis, page de la baby-sitter (7e lot, 22/12/2026) */
+.jour-collecte { margin: 12px 0 0; font-size: var(--t-petit); color: var(--texte-doux); }
+.code-colis { font-family: ui-monospace, monospace; user-select: all; overflow-wrap: anywhere; }
+/* Inventaire et carton d'invitation (8e lot, 22/12/2026) */
+.mini-photo { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 10px; }
+.photo-recette.entiere img { width: auto; max-width: 100%; max-height: 420px; object-fit: contain; }
+.photo-inventaire { display: block; width: 90px; max-height: 90px; object-fit: contain; }
+.carton { text-align: center; border: 3px dashed var(--corail); }
+.carton .texte-long { text-align: center; }
+.souvenir .texte-long { font-size: var(--t-moyen); }
+@media print { .souvenir { break-inside: avoid; } }

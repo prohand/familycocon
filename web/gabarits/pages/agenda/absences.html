@@ -1,0 +1,64 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/agenda">‹ Agenda</a>
+  <h1>🧳 Absences</h1>
+  <p>Montrées dans l'agenda de toute la famille. Pendant ce temps, les tâches à tour de rôle passent au suivant.</p>
+</section>
+<div class="carte bloc">
+  {{- range .Lignes}}
+  <div class="ligne">
+    {{template "avatar-petit" .Membre}}
+    <span class="quoi">{{.Membre.Nom}}{{if .EnCours}} <span class="etiquette absence">en ce moment</span>{{end}}<small>{{.Quand}}{{with .Motif}} · {{.}}{{end}}</small></span>
+    {{if .Retirable}}<form method="post" action="/agenda/absences/{{.ID}}/supprimer" hx-confirm="Retirer l'absence de {{.Membre.Nom}} ({{.Quand}}) ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Retirer l'absence de {{.Membre.Nom}}">🗑️</button></form>{{end}}
+  </div>
+  {{- else}}
+  <p class="vide"><span class="emoji">🏡</span>Tout le monde est là.</p>
+  {{- end}}
+</div>
+<form class="carte bloc" method="post" action="/agenda/absences">
+  {{template "jeton" $c.CSRF}}
+  <h2>Noter une absence</h2>
+  {{if gt (len .Membres) 1}}
+  <label class="champ"><span>Qui ?</span>
+    <select name="membre">{{range .Membres}}<option value="{{.ID}}"{{if eq .ID $c.Membre.ID}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  {{end}}
+  <div class="rangee">
+    <label class="champ"><span>Du</span><input type="date" name="du" value="{{.Aujourdhui}}" max="{{.Max}}" required></label>
+    <label class="champ"><span>Au <small class="aide">(vide : un seul jour)</small></span><input type="date" name="au" min="{{.Aujourdhui}}"></label>
+  </div>
+  <label class="champ"><span>Pourquoi ? <small class="aide">(facultatif)</small></span><input name="motif" maxlength="{{.MotifMax}}" placeholder="Déplacement, colonie, chez Mamie…"></label>
+  <div class="boutons"><button class="bouton">Noter l'absence</button></div>
+</form>
+{{- if .Gardes}}
+<section class="carte bloc" id="garde">
+  <h2>🔁 Garde alternée</h2>
+  <p class="aide">Une semaine sur deux à la maison. L'agenda, les tâches à tour de rôle, les menus et le sac suivent.</p>
+  {{- range .Gardes}}{{$g := .}}
+  <details class="partie"{{if .Garde}} open{{end}}>
+    <summary><span>{{template "avatar-petit" .Membre}} {{.Membre.Nom}}{{if .Garde}}<small>{{if .Ici}}à la maison{{else}}{{.Garde.Ou}}{{end}}, change le {{.Jour}}</small>{{end}}</span></summary>
+    {{- range .Semaines}}
+    <div class="ligne">
+      <span class="quoi">{{if .Ici}}🏡 À la maison{{else}}🧳 {{$g.Garde.Ou}}{{end}}{{if .Echangee}} <span class="etiquette">échangée</span>{{end}}<small>{{.Quand}}</small></span>
+      {{if $c.EstParent}}<form method="post" action="/agenda/garde/{{$g.Membre.ID}}/echanger">{{template "jeton" $c.CSRF}}<input type="hidden" name="semaine" value="{{.Cle}}"><input type="hidden" name="echange" value="{{if .Echangee}}0{{else}}1{{end}}">
+        <button class="bouton petit secondaire" aria-label="{{if .Echangee}}Annuler l'échange{{else}}Échanger{{end}} : {{.Quand}}">{{if .Echangee}}Annuler{{else}}Échanger{{end}}</button></form>{{end}}
+    </div>
+    {{- end}}
+    {{- if $c.EstParent}}
+    <form method="post" action="/agenda/garde">
+      {{template "jeton" $c.CSRF}}<input type="hidden" name="membre" value="{{.Membre.ID}}">
+      <div class="rangee">
+        <label class="champ"><span>Un jour d'arrivée à la maison</span><input type="date" name="debut" value="{{with .Garde}}{{.Debut}}{{end}}" required></label>
+        <label class="champ"><span>L'autre semaine, chez <small class="aide">(facultatif)</small></span><input name="chez" value="{{with .Garde}}{{.Chez}}{{end}}" maxlength="40" placeholder="Papa" autocomplete="off"></label>
+      </div>
+      <div class="boutons"><button class="bouton petit">Enregistrer</button></div>
+    </form>
+    {{if .Garde}}<form method="post" action="/agenda/garde/{{.Membre.ID}}/supprimer" hx-confirm="Retirer la garde alternée de {{.Membre.Nom}} ?">{{template "jeton" $c.CSRF}}<div class="boutons"><button class="bouton petit danger">Retirer</button></div></form>{{end}}
+    {{- end}}
+  </details>
+  {{- end}}
+</section>
+{{- end}}
+{{end}}
+{{end}}

@@ -40,9 +40,20 @@ var Catalogue = []ModuleDef{
 	{Cle: "agenda", Nom: "Agenda", Emoji: "🗓️", URL: "/agenda", Notifie: true},
 	{Cle: "taches", Nom: "Tâches", Emoji: "✅", URL: "/taches", Notifie: true},
 	{Cle: "menus", Nom: "Menus", Emoji: "🍽️", URL: "/menus", Notifie: true},
+	{Cle: "reserves", Nom: "Réserves", Emoji: "🧊", URL: "/reserves"},
 	{Cle: "budget", Nom: "Budget", Emoji: "💶", URL: "/budget", Parents: true},
 	{Cle: "abonnements", Nom: "Abonnements", Emoji: "📺", URL: "/abonnements", Parents: true},
+	{Cle: "frais", Nom: "Frais", Emoji: "💸", URL: "/frais", Parents: true},
 	{Cle: "enfants", Nom: "Espace enfants", Court: "Étoiles", Emoji: "⭐", URL: "/enfants", Notifie: true},
+	{Cle: "habitudes", Nom: "Habitudes", Emoji: "🌱", URL: "/habitudes"},
+	{Cle: "nounou", Nom: "Nounou", Emoji: "🍼", URL: "/nounou", Parents: true},
+	{Cle: "ecole", Nom: "Emploi du temps", Court: "Cours", Emoji: "🎒", URL: "/ecole"},
+	{Cle: "activites", Nom: "Activités", Emoji: "🥋", URL: "/activites"},
+	{Cle: "covoiturage", Nom: "Covoiturage", Court: "Trajets", Emoji: "🚙", URL: "/covoiturage"},
+	{Cle: "sondages", Nom: "Sondages", Emoji: "🗳️", URL: "/sondages", Notifie: true},
+	{Cle: "cadeaux", Nom: "Cadeaux", Emoji: "🎁", URL: "/cadeaux", Notifie: true},
+	{Cle: "fetes", Nom: "Fêtes", Emoji: "🎉", URL: "/fetes", Notifie: true},
+	{Cle: "souvenirs", Nom: "Souvenirs", Emoji: "💭", URL: "/souvenirs"},
 	{Cle: "notes", Nom: "Notes", Emoji: "📝", URL: "/notes", Notifie: true},
 	{Cle: "contacts", Nom: "Contacts", Emoji: "👥", URL: "/contacts"},
 	{Cle: "anniversaires", Nom: "Anniversaires", Emoji: "🎂", URL: "/anniversaires"},
@@ -52,8 +63,16 @@ var Catalogue = []ModuleDef{
 	{Cle: "animaux", Nom: "Animaux", Emoji: "🐾", URL: "/animaux"},
 	{Cle: "prestataires", Nom: "Prestataires", Emoji: "🧰", URL: "/prestataires"},
 	{Cle: "garanties", Nom: "Garanties", Emoji: "🧾", URL: "/garanties"},
+	{Cle: "inventaire", Nom: "Inventaire", Emoji: "🏷️", URL: "/inventaire", Parents: true},
+	{Cle: "compteurs", Nom: "Compteurs", Emoji: "🔢", URL: "/compteurs"},
+	{Cle: "prets", Nom: "Prêts", Emoji: "🤝", URL: "/prets"},
+	{Cle: "poubelles", Nom: "Poubelles", Emoji: "🗑️", URL: "/poubelles"},
+	{Cle: "colis", Nom: "Colis", Emoji: "📦", URL: "/colis"},
+	{Cle: "rangements", Nom: "Où c'est rangé", Court: "Rangé où ?", Emoji: "🗄️", URL: "/rangements"},
 	{Cle: "papiers", Nom: "Papiers", Emoji: "🛂", URL: "/papiers", Parents: true},
 	{Cle: "sante", Nom: "Santé", Emoji: "🩺", URL: "/sante", Parents: true},
+	{Cle: "medicaments", Nom: "Médicaments", Emoji: "💊", URL: "/medicaments", Parents: true},
+	{Cle: "voyages", Nom: "Voyages", Emoji: "🧳", URL: "/voyages", Notifie: true},
 	{Cle: "projets", Nom: "Projets", Emoji: "🎯", URL: "/projets", Notifie: true},
 }
 
@@ -64,6 +83,34 @@ func ModulesParDefaut() string {
 		cles = append(cles, m.Cle)
 	}
 	return strings.Join(cles, ",")
+}
+
+// Profil : un choix de modules tout prêt, pour ne pas toucher 26 boutons.
+type Profil struct {
+	Cle, Nom, Aide string
+	sans           []string // modules coupés
+}
+
+// Profils proposés dans Ma famille. Rien n'est effacé : un module coupé
+// garde ses données.
+var Profils = []Profil{
+	{"essentiel", "🌿 L'essentiel", "courses, agenda, tâches, menus, notes, contacts, poubelles", []string{"reserves", "budget", "abonnements", "frais", "enfants", "habitudes", "nounou", "ecole",
+		"activites", "covoiturage", "fetes", "souvenirs", "inventaire", "sondages", "cadeaux", "adresses", "fidelite", "vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "colis", "rangements", "papiers", "sante", "medicaments", "voyages", "projets"}},
+	{"couple", "💑 Couple", "tout, sauf ce qui concerne les enfants", []string{"enfants", "nounou", "ecole", "covoiturage", "souvenirs"}},
+	{"petits", "🧸 Jeunes enfants", "étoiles, école, santé ; sans habitudes ni sondages", []string{"habitudes", "sondages"}},
+	{"ados", "🎧 Ados", "devoirs, habitudes, sondages ; sans les étoiles ni la nounou", []string{"enfants", "nounou"}},
+	{"tout", "✨ Tout", "tous les modules", nil},
+}
+
+// Modules : les clés des modules de ce profil.
+func (p Profil) Modules() []string {
+	var out []string
+	for _, m := range Catalogue {
+		if !contient(p.sans, m.Cle) {
+			out = append(out, m.Cle)
+		}
+	}
+	return out
 }
 
 // ModuleParCle : définition d'un module (ok = faux si la clé est inconnue).

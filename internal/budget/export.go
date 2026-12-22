@@ -3,7 +3,6 @@
 package budget
 
 import (
-	"encoding/csv"
 	"fmt"
 	"net/http"
 	"strings"
@@ -85,15 +84,7 @@ func (m *Module) exporter(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if coupe {
 		ops = ops[:maxExport]
 	}
-	h := w.Header()
-	h.Set("Content-Type", "text/csv; charset=utf-8")
-	h.Set("Content-Disposition", `attachment; filename="`+nom+`.csv"`)
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Cache-Control", "no-store")
-	_, _ = w.Write([]byte("\uFEFF")) // BOM : Excel reconnaît l'UTF-8
-	cw := csv.NewWriter(w)
-	cw.Comma = ';'
-	cw.UseCRLF = true // fin de ligne Windows, attendue par Excel
+	cw := appli.Tableur(w, nom)
 	_ = cw.Write([]string{"Date", "Libellé", "Catégorie", "Montant", "Qui", "Compte"})
 	nomCpt := "Commun"
 	if compte > 0 {
@@ -132,15 +123,5 @@ func ligneCSV(o donnees.Operation, noms map[int64]string, compte string) []strin
 	if o.MembreID.Valid {
 		qui = noms[o.MembreID.Int64]
 	}
-	return []string{date, sansFormule(o.Libelle), cat.Nom, montant, sansFormule(qui), compte}
-}
-
-// sansFormule : un texte qui commence par = + - @ (ou une tabulation) serait
-// pris pour une formule par le tableur : une apostrophe devant le garde
-// comme texte (« injection CSV »).
-func sansFormule(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
+	return []string{date, appli.SansFormule(o.Libelle), cat.Nom, montant, appli.SansFormule(qui), compte}
 }

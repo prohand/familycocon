@@ -16,18 +16,23 @@
   </form>
   <p class="aide">Collez l'adresse de la page : nom, ingrédients, étapes et photo sont repris (quelques secondes). Depuis le téléphone, « Partager » vers FamilyCocon marche aussi.</p>
 </details>
-{{- if .Donnees}}
+{{- with .Donnees}}
+{{- if .NbPreferes}}
+<nav class="pilules bloc" aria-label="Quelles recettes"><a class="pilule{{if not .Preferees}} active{{end}}" href="/menus/recettes">Toutes ({{.Total}})</a><a class="pilule{{if .Preferees}} active{{end}}" href="/menus/recettes?preferees=1">❤️ Préférées ({{.NbPreferes}})</a></nav>
+{{- end}}
+{{- if .Lignes}}
 <div class="carte bloc">
-  {{- range .Donnees}}
+  {{- range .Lignes}}
   <a class="ligne" href="/menus/recettes/voir?cle={{.Cle}}">
     {{if .Photo}}<img class="vignette-recette" src="/menus/recettes/photo?cle={{.Cle}}&amp;f={{.Photo}}" alt="" loading="lazy">{{else}}<span class="vignette-recette" aria-hidden="true">🍽️</span>{{end}}
-    <span class="quoi">{{.Nom}}
-      <small>{{pluriel .NbIngr "ingrédient" "ingrédients"}}{{if .Personnes}} · {{pluriel .Personnes "personne" "personnes"}}{{end}}{{if .Duree}} · {{.Duree}}{{end}} · {{if .Compte}}prévu {{pluriel .Compte "fois" "fois"}}{{else}}jamais prévu{{end}}</small></span>
+    <span class="quoi">{{.Nom}}{{if .Favori}} ❤️{{end}}
+      <small>{{pluriel .NbIngr "ingrédient" "ingrédients"}}{{if .Personnes}} · {{pluriel .Personnes "personne" "personnes"}}{{end}}{{if .Duree}} · {{.Duree}}{{end}} · {{if .Compte}}prévu {{pluriel .Compte "fois" "fois"}}{{else}}jamais prévu{{end}}</small>{{with .Alerte}}<small class="alerte">⚠️ {{.}}</small>{{end}}</span>
     <span class="fleche-droite">›</span>
   </a>
   {{- end}}
 </div>
 {{- else}}
 <div class="carte vide bloc"><span class="emoji">📖</span>Les plats prévus dans les menus seront retenus ici, avec leurs ingrédients. Ou ajoutez une recette avec « ＋ Recette ».</div>
+{{- end}}
 {{- end}}
 {{end}}

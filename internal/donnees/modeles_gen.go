@@ -28,6 +28,34 @@ type AbonnementsPush struct {
 	CreeLe   int64
 }
 
+type Absence struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Du        string
+	Au        string
+	Motif     string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+	VoyageID  sql.NullInt64
+}
+
+type Activite struct {
+	ID         int64
+	FamilleID  int64
+	MembreID   sql.NullInt64
+	Nom        string
+	Club       string
+	ContactID  sql.NullInt64
+	Lieu       string
+	Seances    string
+	Prix       int64
+	Equipement string
+	Notes      string
+	Arretee    int64
+	CreeLe     int64
+}
+
 type AgendaAbonnement struct {
 	ID        int64
 	FamilleID int64
@@ -39,6 +67,7 @@ type AgendaAbonnement struct {
 	CreePar   sql.NullInt64
 	CreeLe    int64
 	Genre     string
+	Empreinte string
 }
 
 type AgendaIcal struct {
@@ -47,6 +76,12 @@ type AgendaIcal struct {
 	Empreinte []byte
 	CreeLe    int64
 	LuLe      int64
+}
+
+type Allergie struct {
+	MembreID  int64
+	FamilleID int64
+	Texte     string
 }
 
 type Animal struct {
@@ -75,6 +110,21 @@ type BudgetPlafond struct {
 	PersoDe   int64
 	Categorie string
 	Montant   int64
+}
+
+type Cadeau struct {
+	ID         int64
+	FamilleID  int64
+	PourID     int64
+	ProposePar sql.NullInt64
+	Titre      string
+	Lien       string
+	Detail     string
+	Prix       int64
+	Secret     int64
+	ReservePar sql.NullInt64
+	OffertLe   string
+	CreeLe     int64
 }
 
 type Carnet struct {
@@ -133,6 +183,41 @@ type CodesSecour struct {
 	UtiliseLe int64
 }
 
+type Colis struct {
+	ID        int64
+	FamilleID int64
+	Quoi      string
+	De        string
+	Lieu      string
+	Prevu     string
+	Limite    string
+	Code      string
+	Lien      string
+	Arrive    int64
+	Prive     int64
+	RecuLe    string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+type Compteur struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Genre     string
+	Unite     string
+	CreeLe    int64
+	Prix      int64
+}
+
+type CompteurReleve struct {
+	ID         int64
+	CompteurID int64
+	Jour       string
+	Valeur     int64
+	Neuf       int64
+}
+
 type Contact struct {
 	ID         int64
 	FamilleID  int64
@@ -165,6 +250,7 @@ type Corbeille struct {
 	SupprimePar sql.NullInt64
 	SupprimeLe  int64
 	Contenu     string
+	ObjetID     int64
 }
 
 type CorbeilleFichier struct {
@@ -172,6 +258,55 @@ type CorbeilleFichier struct {
 	FamilleID   int64
 	Fichier     string
 	Taille      int64
+}
+
+type Cours struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Jour      int64
+	Debut     string
+	Fin       string
+	Nom       string
+	Salle     string
+	Semaine   string
+	CreeLe    int64
+	Affaires  string
+}
+
+type Covoiturage struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Jours     string
+	Aller     string
+	Retour    string
+	Rotation  string
+	Alterne   int64
+	Vacances  int64
+	Depuis    string
+	Rappel    int64
+	Rappele   string
+	Note      string
+	Jeton     string
+	JetonFin  string
+	CreeLe    int64
+}
+
+type CovoiturageFamille struct {
+	ID            int64
+	CovoiturageID int64
+	Nom           string
+	Tel           string
+	Nous          int64
+	Rang          int64
+}
+
+type CovoiturageFois struct {
+	CovoiturageID int64
+	Jour          string
+	Sens          string
+	Qui           sql.NullInt64
 }
 
 type Echange struct {
@@ -194,6 +329,39 @@ type Echeance struct {
 	Jour           string
 	RepetitionMois int64
 	CreeLe         int64
+}
+
+type EcoleDevoir struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Matiere   string
+	Texte     string
+	Jour      string
+	FaitLe    int64
+	CreeLe    int64
+}
+
+type EcolePapier struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Quoi      string
+	Jour      string
+	RenduLe   int64
+	CreeLe    int64
+}
+
+type EcoleSac struct {
+	MembreID  int64
+	Jour      string
+	FamilleID int64
+}
+
+type EcoleSemaine struct {
+	MembreID  int64
+	FamilleID int64
+	LundiA    string
 }
 
 type EtoilesBonus struct {
@@ -225,6 +393,12 @@ type Evenement struct {
 	RappelAvant   string
 	ConducteurID  sql.NullInt64
 	AbonnementID  sql.NullInt64
+}
+
+type EvenementsConducteur struct {
+	EvenementID  int64
+	Jour         string
+	ConducteurID sql.NullInt64
 }
 
 type EvenementsContact struct {
@@ -262,6 +436,58 @@ type Famille struct {
 	Modules string
 	CreeLe  int64
 	Feries  string
+	TriLe   string
+}
+
+type Fete struct {
+	ID           int64
+	FamilleID    int64
+	Titre        string
+	Jour         string
+	Debut        string
+	Fin          string
+	Lieu         string
+	Message      string
+	ReponseAvant string
+	Jeton        string
+	CreeLe       int64
+}
+
+type FeteInvite struct {
+	ID        int64
+	FeteID    int64
+	Nom       string
+	Reponse   int64
+	Allergies string
+	Tel       string
+	Mot       string
+	ReponduLe int64
+	CreeLe    int64
+}
+
+type Frais struct {
+	ID          int64
+	FamilleID   int64
+	MembreID    sql.NullInt64
+	Titre       string
+	Jour        string
+	Montant     int64
+	Secu        int64
+	Mutuelle    int64
+	Clos        int64
+	Rappel      string
+	OperationID sql.NullInt64
+	CreePar     sql.NullInt64
+	CreeLe      int64
+}
+
+type FraisRetour struct {
+	ID          int64
+	FraisID     int64
+	Source      string
+	Jour        string
+	Montant     int64
+	OperationID sql.NullInt64
 }
 
 type Garantie struct {
@@ -277,6 +503,53 @@ type Garantie struct {
 	Facture      string
 	Notes        string
 	CreeLe       int64
+}
+
+type Garde struct {
+	MembreID  int64
+	FamilleID int64
+	Debut     string
+	Depuis    string
+	Chez      string
+}
+
+type GardesEchange struct {
+	MembreID int64
+	Semaine  string
+}
+
+type Habitude struct {
+	ID         int64
+	FamilleID  int64
+	MembreID   int64
+	Nom        string
+	Emoji      string
+	Repetition string
+	Cible      int64
+	Rappel     string
+	RappeleLe  string
+	CreeLe     int64
+}
+
+type HabitudesJour struct {
+	HabitudeID int64
+	Jour       string
+	Nombre     int64
+}
+
+type Inventaire struct {
+	ID         int64
+	FamilleID  int64
+	Nom        string
+	Piece      string
+	Marque     string
+	Serie      string
+	Valeur     int64
+	Achat      string
+	Note       string
+	Photo      string
+	GarantieID sql.NullInt64
+	CreeLe     int64
 }
 
 type Invitation struct {
@@ -304,6 +577,31 @@ type Liste struct {
 	FamilleID int64
 	Nom       string
 	CreeLe    int64
+}
+
+type Medicament struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Nom       string
+	Dose      string
+	Heures    string
+	TousLes   int64
+	Du        string
+	Au        string
+	Stock     int64
+	Note      string
+	Rappele   string
+	CreeLe    int64
+}
+
+type MedicamentPrise struct {
+	MedicamentID int64
+	Jour         string
+	Heure        string
+	PrisLe       int64
+	Par          sql.NullInt64
+	Decompte     int64
 }
 
 type Membre struct {
@@ -358,6 +656,12 @@ type MissionFaite struct {
 	DecideLe   sql.NullInt64
 }
 
+type ModuleUsage struct {
+	FamilleID int64
+	Module    string
+	Jour      string
+}
+
 type Note struct {
 	ID           int64
 	FamilleID    int64
@@ -375,6 +679,22 @@ type Note struct {
 	CategorieID  sql.NullInt64
 	Parents      int64
 	Modele       int64
+}
+
+type Nounou struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	CreeLe    int64
+}
+
+type NounouHeures struct {
+	ID       int64
+	NounouID int64
+	Jour     string
+	Arrivee  string
+	Depart   string
+	Note     string
 }
 
 type Operation struct {
@@ -406,6 +726,28 @@ type Papier struct {
 	Rangement  string
 	Notes      string
 	CreeLe     int64
+}
+
+type Partage struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Part      int64
+	CreeLe    int64
+}
+
+type PartageLigne struct {
+	ID        int64
+	PartageID int64
+	MembreID  sql.NullInt64
+	Jour      string
+	Libelle   string
+	Montant   int64
+	ParNous   int64
+	Reglement int64
+	Part      int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
 }
 
 type Passkey struct {
@@ -475,6 +817,34 @@ type PocheRegle struct {
 	Dernier   string
 }
 
+type Poubelle struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Emoji     string
+	Jour      int64
+	Rythme    string
+	Depuis    string
+	Ferie     string
+	Rappel    int64
+	MembreID  sql.NullInt64
+	Rappele   string
+	CreeLe    int64
+}
+
+type Pret struct {
+	ID        int64
+	FamilleID int64
+	Objet     string
+	Emprunte  int64
+	Qui       string
+	Depuis    string
+	Retour    string
+	RenduLe   string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
 type Produit struct {
 	ID        int64
 	ListeID   int64
@@ -488,6 +858,7 @@ type Produit struct {
 	CreeLe    int64
 	PrisLe    sql.NullInt64
 	Prix      int64
+	RangeLe   int64
 }
 
 type ProduitsConnu struct {
@@ -540,6 +911,17 @@ type ProjetVersement struct {
 	CreeLe      int64
 }
 
+type Rangement struct {
+	ID        int64
+	FamilleID int64
+	Quoi      string
+	Lieu      string
+	Note      string
+	Parents   int64
+	CreePar   sql.NullInt64
+	ModifieLe int64
+}
+
 type Recette struct {
 	FamilleID   int64
 	Cle         string
@@ -552,6 +934,7 @@ type Recette struct {
 	Minutes     int64
 	Source      string
 	Photo       string
+	Favori      int64
 }
 
 type Recompense struct {
@@ -600,6 +983,26 @@ type Repas struct {
 	Personnes   int64
 }
 
+type Reserve struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Lieu      string
+	Nombre    int64
+	Detail    string
+	Limite    string
+	CreeLe    int64
+}
+
+type ReservesMemoire struct {
+	FamilleID int64
+	Cle       string
+	Nom       string
+	Lieu      string
+	Detail    string
+	VuLe      int64
+}
+
 type SanteMesure struct {
 	ID        int64
 	FamilleID int64
@@ -624,24 +1027,83 @@ type Session struct {
 	ExpireLe  int64
 }
 
-type Tache struct {
+type Soiree struct {
 	ID          int64
 	FamilleID   int64
-	Titre       string
-	Emoji       string
-	AssigneA    sql.NullInt64
-	Repetition  string
-	Active      int64
-	CreePar     sql.NullInt64
+	Empreinte   []byte
+	Nom         string
+	Consignes   string
+	Wifi        int64
+	Programme   int64
+	Medicaments int64
+	ExpireLe    int64
+	OuvertLe    int64
+	CreePar     int64
 	CreeLe      int64
-	Tour        string
-	CategorieID sql.NullInt64
-	Rappel      string
-	DateRappel  string
-	Privee      int64
-	Parents     int64
-	PourParents int64
-	Description string
+}
+
+type Sondage struct {
+	ID        int64
+	FamilleID int64
+	Question  string
+	Plusieurs int64
+	ClosLe    int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+	AvisLe    int64
+}
+
+type SondagesChoix struct {
+	ID        int64
+	SondageID int64
+	Texte     string
+}
+
+type SondagesVote struct {
+	ChoixID  int64
+	MembreID int64
+}
+
+type SortiePoubelle struct {
+	PoubelleID int64
+	Jour       string
+	MembreID   sql.NullInt64
+}
+
+type Souvenir struct {
+	ID        int64
+	FamilleID int64
+	MembreID  sql.NullInt64
+	Genre     string
+	Texte     string
+	Jour      string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+type Tache struct {
+	ID           int64
+	FamilleID    int64
+	Titre        string
+	Emoji        string
+	AssigneA     sql.NullInt64
+	Repetition   string
+	Active       int64
+	CreePar      sql.NullInt64
+	CreeLe       int64
+	Tour         string
+	CategorieID  sql.NullInt64
+	Rappel       string
+	DateRappel   string
+	Privee       int64
+	Parents      int64
+	PourParents  int64
+	Description  string
+	Important    int64
+	ReporteCle   string
+	ReporteAu    string
+	ReporteHeure string
+	RappelAvant  string
 }
 
 type TacheFaite struct {
@@ -650,6 +1112,35 @@ type TacheFaite struct {
 	Occurrence string
 	FaitPar    sql.NullInt64
 	FaitLe     int64
+}
+
+type TachesCommentaire struct {
+	ID       int64
+	TacheID  int64
+	MembreID sql.NullInt64
+	Texte    string
+	CreeLe   int64
+}
+
+type TachesEtape struct {
+	ID      int64
+	TacheID int64
+	Rang    int64
+	Texte   string
+	Cochee  string
+}
+
+type TachesModele struct {
+	ID          int64
+	FamilleID   int64
+	Titre       string
+	Description string
+	Etapes      string
+	Important   int64
+	Privee      int64
+	Parents     int64
+	CreePar     sql.NullInt64
+	CreeLe      int64
 }
 
 type TachesRappel struct {
@@ -666,6 +1157,17 @@ type TachesToursPass struct {
 	AMembre  sql.NullInt64
 	PassePar sql.NullInt64
 	PasseLe  int64
+	Crans    int64
+}
+
+type Taille struct {
+	MembreID   int64
+	FamilleID  int64
+	Haut       string
+	Bas        string
+	Chaussures string
+	Note       string
+	ModifieLe  int64
 }
 
 type Urgence struct {
@@ -703,4 +1205,50 @@ type Vehicule struct {
 	VenduLe         string
 	Budget          string
 	BudgetPersoDe   int64
+}
+
+type Voyage struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Emoji     string
+	Du        string
+	Au        string
+	Adresse   string
+	Notes     string
+	Budget    int64
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
+type VoyageAffaire struct {
+	ID       int64
+	VoyageID int64
+	MembreID sql.NullInt64
+	Texte    string
+	Pret     int64
+}
+
+type VoyageResa struct {
+	ID          int64
+	VoyageID    int64
+	Genre       string
+	Titre       string
+	Jour        string
+	Heure       string
+	Reference   string
+	Prix        int64
+	OperationID sql.NullInt64
+}
+
+type Voyageur struct {
+	VoyageID int64
+	MembreID int64
+}
+
+type Wifi struct {
+	FamilleID int64
+	Nom       string
+	Cle       string
+	Cache     int64
 }

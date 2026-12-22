@@ -1,0 +1,27 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$x := .X}}
+<section class="titre-page">
+  <a class="retour" href="/activites{{if not .Nouvelle}}/{{.X.ID}}{{end}}">‹ Retour</a>
+  <h1>{{if .Nouvelle}}🥋 Nouvelle activité{{else}}✏️ {{.X.Nom}}{{end}}</h1>
+</section>
+<form class="carte" method="post" action="/activites{{if not .Nouvelle}}/{{.X.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <div class="rangee">
+    <label class="champ"><span>Quoi ?</span><input name="nom" value="{{.X.Nom}}" maxlength="60" placeholder="Judo, solfège, dessin…" autocomplete="off" required{{if .Nouvelle}} autofocus{{end}}></label>
+    <label class="champ"><span>Pour qui ?</span><select name="membre"><option value="0">Toute la famille</option>{{range .Membres}}<option value="{{.ID}}"{{if and $x.MembreID.Valid (eq .ID $x.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  </div>
+  <label class="champ"><span>Club ou professeur</span><input name="club" value="{{.X.Club}}" maxlength="80" autocomplete="off"></label>
+  <label class="champ"><span>Séances</span><input name="seances" value="{{.X.Seances}}" maxlength="120" placeholder="Mercredi, 14 h – 15 h" autocomplete="off"></label>
+  <label class="champ"><span>Où ?</span><input name="lieu" value="{{.X.Lieu}}" maxlength="200" placeholder="Gymnase des Tilleuls" autocomplete="off"></label>
+  {{if .Contacts}}{{template "choix-contact" dict "Nom" "contact_id" "Titre" "📇 Contact" "Choisi" .X.ContactID "Contacts" .Contacts}}{{end}}
+  {{if $c.EstParent}}<label class="champ"><span>Prix de la saison</span><input name="prix" value="{{.Prix}}" inputmode="decimal" placeholder="0,00"></label>{{end}}
+  <label class="champ"><span>Équipement (un par ligne)</span><textarea name="equipement" rows="3" maxlength="500" placeholder="Kimono&#10;Ceinture&#10;Gourde">{{.X.Equipement}}</textarea></label>
+  <label class="champ"><span>Notes</span><textarea name="notes" rows="2" maxlength="1000" data-riche>{{.X.Notes}}</textarea><template data-editeur-contenu>{{richeEdition .X.Notes}}</template></label>
+  {{if not .Nouvelle}}<label class="case-a-cocher"><input type="checkbox" name="arretee" value="1"{{if eq .X.Arretee 1}} checked{{end}}><span>Activité arrêtée (plus de rappels)</span></label>{{end}}
+  {{if .Nouvelle}}<p class="aide">Après avoir enregistré : ajoutez la réinscription, le certificat médical, et joignez les papiers.</p>{{end}}
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{end}}
+{{end}}

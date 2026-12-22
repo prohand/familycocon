@@ -19,6 +19,11 @@ ON CONFLICT (famille_id, jour, moment) DO UPDATE SET
   envoyes = CASE WHEN repas.nom <> excluded.nom AND repas.ingredients <> excluded.ingredients THEN '' ELSE repas.envoyes END
 RETURNING *;
 
+-- Meme plat ecrit autrement (" crepes ", " Crepe ") : renomme d'abord, et
+-- EnregistrerRepas garde ses personnes et ce qui est deja aux courses.
+-- name: RenommerRepas :exec
+UPDATE repas SET nom = ? WHERE id = ? AND famille_id = ?;
+
 -- name: ViderRepas :exec
 DELETE FROM repas WHERE famille_id = ? AND jour = ? AND moment = ?;
 
@@ -79,3 +84,10 @@ UPDATE recettes SET preparation = ?, personnes = ?, minutes = ? WHERE famille_id
 -- Photo d'une recette ('' : aucune).
 -- name: PhotoRecette :execrows
 UPDATE recettes SET photo = ? WHERE famille_id = ? AND cle = ?;
+
+-- name: PrefererRecette :execrows
+UPDATE recettes SET favori = ? WHERE famille_id = ? AND cle = ?;
+
+-- Derniere fois ou chaque plat a ete prevu (a venir compris).
+-- name: DerniersRepas :many
+SELECT nom, CAST(max(jour) AS TEXT) AS jour FROM repas WHERE famille_id = ? GROUP BY nom;

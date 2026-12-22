@@ -12,8 +12,8 @@ import (
 
 const ajouterCorbeille = `-- name: AjouterCorbeille :one
 
-INSERT INTO corbeille (famille_id, genre, titre, prive_de, supprime_par, supprime_le, contenu)
-VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO corbeille (famille_id, genre, titre, prive_de, supprime_par, supprime_le, contenu, objet_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type AjouterCorbeilleParams struct {
@@ -24,6 +24,7 @@ type AjouterCorbeilleParams struct {
 	SupprimePar sql.NullInt64
 	SupprimeLe  int64
 	Contenu     string
+	ObjetID     int64
 }
 
 // Corbeille de 30 jours : voir internal/appli/corbeille.go.
@@ -36,6 +37,7 @@ func (q *Queries) AjouterCorbeille(ctx context.Context, arg AjouterCorbeillePara
 		arg.SupprimePar,
 		arg.SupprimeLe,
 		arg.Contenu,
+		arg.ObjetID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -104,7 +106,7 @@ func (q *Queries) CorbeilleEnTrop(ctx context.Context, arg CorbeilleEnTropParams
 }
 
 const corbeilleParID = `-- name: CorbeilleParID :one
-SELECT id, famille_id, genre, titre, prive_de, supprime_par, supprime_le, contenu FROM corbeille WHERE id = ? AND famille_id = ? AND supprime_le = ?
+SELECT id, famille_id, genre, titre, prive_de, supprime_par, supprime_le, contenu, objet_id FROM corbeille WHERE id = ? AND famille_id = ? AND supprime_le = ?
 `
 
 type CorbeilleParIDParams struct {
@@ -126,6 +128,7 @@ func (q *Queries) CorbeilleParID(ctx context.Context, arg CorbeilleParIDParams) 
 		&i.SupprimePar,
 		&i.SupprimeLe,
 		&i.Contenu,
+		&i.ObjetID,
 	)
 	return i, err
 }
@@ -340,6 +343,28 @@ func (q *Queries) ListerCorbeille(ctx context.Context, arg ListerCorbeilleParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const objetCorbeille = `-- name: ObjetCorbeille :one
+SELECT genre, objet_id FROM corbeille WHERE id = ? AND famille_id = ?
+`
+
+type ObjetCorbeilleParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+type ObjetCorbeilleRow struct {
+	Genre   string
+	ObjetID int64
+}
+
+// Genre et objet d'un element (objet reste dans sa table : une tache).
+func (q *Queries) ObjetCorbeille(ctx context.Context, arg ObjetCorbeilleParams) (ObjetCorbeilleRow, error) {
+	row := q.db.QueryRowContext(ctx, objetCorbeille, arg.ID, arg.FamilleID)
+	var i ObjetCorbeilleRow
+	err := row.Scan(&i.Genre, &i.ObjetID)
+	return i, err
 }
 
 const supprimerCorbeille = `-- name: SupprimerCorbeille :exec

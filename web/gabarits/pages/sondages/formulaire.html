@@ -1,0 +1,18 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  <a class="retour" href="/sondages">‹ Sondages</a>
+  <h1>🗳️ Nouveau sondage</h1>
+</section>
+<form class="carte bloc" method="post" action="/sondages">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>La question</span><input name="question" placeholder="On mange quoi samedi ?" maxlength="{{.Donnees.QuestionMax}}" autocomplete="off" required autofocus></label>
+  <label class="champ"><span>Les réponses <small class="aide">(une par ligne, de 2 à {{.Donnees.ChoixMax}})</small></span><textarea name="choix" rows="5" maxlength="800" placeholder="Pizza&#10;Crêpes&#10;Couscous" required></textarea></label>
+  <label class="interrupteur">
+    <span class="emoji">☑️</span><span class="nom">Plusieurs réponses possibles</span>
+    <input type="checkbox" name="plusieurs" value="1"><span class="glissiere"></span>
+  </label>
+  <p class="aide">Toute la famille le reçoit et voit qui a voté quoi.</p>
+  <div class="boutons"><button class="bouton">Envoyer à la famille</button></div>
+</form>
+{{end}}

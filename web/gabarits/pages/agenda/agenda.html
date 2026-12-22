@@ -11,8 +11,22 @@
   </nav>
   <a class="bouton" href="/agenda/nouveau">＋ Événement</a>
 </div>
+{{/* Ajout rapide : le jour, l'heure et la personne sont compris. */}}
+<form class="ajout ajout-tache" method="post" action="/agenda/rapide" hx-post="/agenda/rapide" hx-swap="none">
+  {{template "jeton" $.C.CSRF}}
+  <input name="texte" placeholder="Coiffeur mardi 14h…" aria-label="Événement à ajouter, avec son jour" maxlength="160" autocomplete="off" required>
+  <button class="bouton">Ajouter</button>
+</form>
+<details class="astuce-taches"><summary>💡 Ce que je comprends</summary>
+  <ul>
+    <li>« Coiffeur <b>mardi 14h Léa</b> » : le jour, l'heure, et pour qui (à la fin, ou « @Léa »)</li>
+    <li>« Réunion <b>jeudi 14h-16h</b> », « Vacances <b>du 12 au 19 juillet</b> »</li>
+    <li>« Natation <b>tous les mercredis 17h</b> », « Anniversaire de Jules <b>le 24 janvier chaque année</b> »</li>
+  </ul>
+</details>
 {{template "agenda" $}}
 <p class="boutons centre-boutons bloc"><a class="bouton secondaire petit" href="/agenda/calendrier">📱 Voir l'agenda dans le calendrier du téléphone</a>
+ <a class="bouton secondaire petit" href="/agenda/absences">🧳 Absences</a>
 {{- if $.C.EstParent}} <a class="bouton secondaire petit" href="/agenda/abonnements">🏖️ Vacances, école, club…</a>{{end}}</p>
 {{end}}
 {{end}}
@@ -57,8 +71,8 @@
     {{- range .Jours}}
     <a class="case{{if not .DansMois}} hors-mois{{end}}{{if .Aujourdhui}} aujourdhui{{end}}{{if .Vacances}} vacances{{end}}{{if .Ferie}} ferie{{end}}{{$cle := .Cle}}{{with $.Donnees.Choisi}}{{if eq .Cle $cle}} choisie{{end}}{{end}}"
        href="/agenda?vue=mois&amp;date={{.Cle}}&amp;jour={{.Cle}}" role="gridcell"
-       aria-label="{{.Titre}} {{$.Donnees.Titre}} : {{with .Ferie}}{{.}}, {{end}}{{with .Vacances}}{{.}}, {{end}}{{pluriel (ajouter (len .Occurrences) .Plus) "événement" "événements"}}"{{if or .Ferie .Vacances}} title="{{.Ferie}}{{if and .Ferie .Vacances}} · {{end}}{{.Vacances}}"{{end}}>
-      <span class="num">{{.Date.Day}}</span>
+       aria-label="{{.Titre}} {{$.Donnees.Titre}} : {{with .Ferie}}{{.}}, {{end}}{{with .Vacances}}{{.}}, {{end}}{{range .Absents}}sans {{.Membre.Nom}}, {{end}}{{pluriel (ajouter (len .Occurrences) .Plus) "événement" "événements"}}"{{if or .Ferie .Vacances}} title="{{.Ferie}}{{if and .Ferie .Vacances}} · {{end}}{{.Vacances}}"{{end}}>
+      <span class="num">{{.Date.Day}}</span>{{if .Absents}}<span class="absents" aria-hidden="true">🧳</span>{{end}}
       {{- range .Occurrences}}
       <span class="evt-mini {{if .Membres}}c{{(index .Membres 0).Couleur}}{{else}}ctous{{end}}">{{.Evt.Titre}}</span>
       {{- end}}
@@ -82,8 +96,8 @@
 {{end}}
 {{end}}
 
-{{/* Jour férié et vacances : à côté de la date. */}}
-{{define "mentions-jour"}}{{with .Ferie}} <span class="etiquette ferie">🎉 {{.}}</span>{{end}}{{with .Vacances}} <span class="etiquette vacances">🏖️ {{.}}</span>{{end}}{{end}}
+{{/* Jour férié, vacances et absences : à côté de la date. */}}
+{{define "mentions-jour"}}{{with .Ferie}} <span class="etiquette ferie">🎉 {{.}}</span>{{end}}{{with .Vacances}} <span class="etiquette vacances">🏖️ {{.}}</span>{{end}}{{range .Absents}} <span class="etiquette absence"{{with .Motif}} title="{{.}}"{{end}}>🧳 sans {{.Membre.Nom}}</span>{{end}}{{end}}
 
 {{/* Tâches du jour : en petit, sous les événements. */}}
 {{define "elements-jour"}}
@@ -99,7 +113,7 @@
 {{define "ligne-evt"}}
 <a class="ligne evt" href="{{.Lien}}">
   <span class="heure">{{.Heure}}{{with .HeureFin}}<small>{{.}}</small>{{end}}</span>
-  <span class="quoi">{{.Evt.Titre}}{{if .Modifiee}}<small>✏️ modifié cette fois</small>{{end}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{if .Contacts}}<small>👤 {{range $i, $x := .Contacts}}{{if $i}}, {{end}}{{$x.Nom}}{{end}}</small>{{end}}{{with .Conducteur}}<small class="conducteur">🚗 {{.Nom}} emmène</small>{{end}}</span>
+  <span class="quoi">{{.Evt.Titre}}{{if .Modifiee}}<small>✏️ modifié cette fois</small>{{end}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{if .Contacts}}<small>👤 {{range $i, $x := .Contacts}}{{if $i}}, {{end}}{{$x.Nom}}{{end}}</small>{{end}}{{with .Conducteur}}<small class="conducteur">🚗 {{.Nom}} emmène{{if $.AutreConducteur}} cette fois{{end}}</small>{{else}}{{if .AutreConducteur}}<small class="conducteur">🚗 personne n'emmène cette fois</small>{{end}}{{end}}</span>
   <span class="pastilles">{{template "pastilles" .Membres}}</span>
 </a>
 {{end}}

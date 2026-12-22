@@ -13,9 +13,19 @@
 </a>
 {{end}}
 
+{{if .Donnees.Tri}}
+<section class="carte conseil-securite">
+  <span class="grand-emoji">🧹</span>
+  <span class="quoi"><b>{{pluriel .Donnees.Tri "module" "modules"}} que personne n'utilise</b>
+    <small>Les masquer rend l'accueil plus clair. Rien n'est effacé.</small>
+    <span class="boutons"><a class="bouton petit" href="/famille/tri">Faire le tri</a></span></span>
+  <form method="post" action="/famille/tri/plus-tard">{{template "jeton" .C.CSRF}}<button class="crayon" aria-label="Plus tard">✕</button></form>
+</section>
+{{end}}
+
 {{/* Tuiles et blocs rechargés quand un autre membre change quelque chose
      (événement « maj » envoyé par app.js à chaque message temps réel). */}}
-<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj from:body delay:1s, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj from:body delay:1s, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
 {{if .Donnees.Modules}}
 <div class="tuiles{{if .Donnees.Compact}} compactes{{end}}">
   {{- if .Donnees.JourHaut}}{{range .Donnees.Blocs}}

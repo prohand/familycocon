@@ -1,0 +1,86 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne large">
+    <h1>{{emoji "💊"}} Médicaments</h1>
+    <a class="bouton" href="/medicaments/nouveau">＋ Ajouter</a>
+  </div>
+  <p>🔒 Visible des parents seulement.</p>
+</section>
+{{with .Donnees}}
+{{$v := .}}
+<div id="maj" hx-get="/medicaments" hx-trigger="maj-medicaments from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .Prises}}
+  <section class="carte bloc">
+    <h2>{{.Titre}}</h2>
+    {{- range .Prises}}{{template "ligne-prise" dict "P" . "J" $c.CSRF "Jour" $v.Jour "Accueil" false}}{{end}}
+  </section>
+  {{- end}}
+  {{- if .SiBesoin}}
+  <section class="carte bloc">
+    <h2>Si besoin</h2>
+    {{- range .SiBesoin}}
+    <div class="ligne si-besoin">
+      {{template "avatar-petit" .Membre}}
+      <span class="quoi">{{.Nom}}{{with .Dose}} · {{.}}{{end}}<small>{{or .Derniere "Pas encore pris"}}</small></span>
+      <form class="gestes" method="post" action="/medicaments/{{.ID}}/prise" hx-confirm="{{.Membre.Nom}} prend {{.Nom}} maintenant ?{{with .Derniere}} {{.}}.{{end}}">
+        {{template "jeton" $c.CSRF}}<input type="hidden" name="jour" value="{{$v.Jour}}"><input type="hidden" name="fait" value="1">
+        <button class="bouton petit secondaire">Pris maintenant</button></form>
+    </div>
+    {{- end}}
+    {{- range .Libres}}{{template "ligne-prise" dict "P" . "J" $c.CSRF "Jour" $v.Jour "Accueil" false}}{{end}}
+  </section>
+  {{- end}}
+  {{- if .Lignes}}
+  <section class="carte bloc">
+    <h2>Traitements</h2>
+    {{- range .Lignes}}{{template "ligne-traitement" .}}{{end}}
+    <p class="centre"><a class="bouton discret" href="/medicaments/imprimer">🖨️ Liste pour le médecin</a></p>
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">💊</span>Notez un traitement : les parents ont un rappel à chaque prise.</div>
+  {{- end}}
+  {{- with .Termines}}
+  <details class="carte bloc partie">
+    <summary><span>✅ Terminés<small>{{len .}}</small></span></summary>
+    {{- range .}}{{template "ligne-traitement" .}}{{end}}
+  </details>
+  {{- end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ligne-traitement"}}
+<a class="ligne" href="/medicaments/{{.ID}}">
+  {{template "avatar-petit" .Membre}}
+  <span class="quoi">{{.Nom}}{{with .Dose}} · {{.}}{{end}}<small>{{.Quand}}</small>
+    {{- with .Note}}<small>📝 {{.}}</small>{{end}}
+    {{- if .Reste}}<small{{if .Bas}} class="alerte"{{end}}>{{if .Bas}}⚠️ {{end}}{{.Reste}}</small>{{end}}</span>
+  <span class="fleche-droite">›</span>
+</a>
+{{end}}
+
+{{/* Une prise à cocher : P (prise), J (jeton), Jour, Accueil. */}}
+{{define "ligne-prise"}}
+{{$p := .P}}
+<div class="ligne{{if $p.Faite}} faite{{end}}">
+  <form method="post" action="/medicaments/{{$p.ID}}/prise">
+    {{template "jeton" .J}}<input type="hidden" name="jour" value="{{.Jour}}"><input type="hidden" name="heure" value="{{$p.Heure}}">
+    <input type="hidden" name="fait" value="{{if $p.Faite}}0{{else}}1{{end}}">{{if .Accueil}}<input type="hidden" name="retour" value="accueil">{{end}}
+    <button class="coche{{if $p.Faite}} cochee{{end}}" aria-label="{{if $p.Faite}}Pas pris : {{else}}Pris : {{end}}{{$p.Nom}}, {{$p.Membre.Nom}}, {{$p.Heure}}"></button>
+  </form>
+  <span class="heure">{{$p.Heure}}</span>
+  <span class="quoi">{{$p.Membre.Nom}} · {{$p.Nom}}{{if or $p.Dose $p.Par $p.Retard}}<small>{{$p.Dose}}{{if $p.Par}}{{if $p.Dose}} · {{end}}coché par {{$p.Par}}{{end}}{{if $p.Retard}}{{if $p.Dose}} · {{end}}<span class="alerte">heure passée</span>{{end}}</small>{{end}}</span>
+</div>
+{{end}}
+
+{{define "accueil-medicaments"}}
+<details class="bloc-pliable" data-bloc="medicaments"{{if $.C.Replie "medicaments"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>Médicaments <small class="nb-replie">{{.Donnees.Reste}}</small></h2><a href="/medicaments">Tout voir ›</a></summary>
+<div class="carte">
+  {{- $csrf := .C.CSRF}}{{$jour := .Donnees.Jour}}
+  {{- range .Donnees.Prises}}{{template "ligne-prise" dict "P" . "J" $csrf "Jour" $jour "Accueil" true}}{{end}}
+</div>
+</details>
+{{end}}

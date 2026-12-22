@@ -40,6 +40,9 @@ type Config struct {
 	DureeSession time.Duration // sans visite pendant ce temps, la session expire
 	SessionMax   time.Duration // durée maximale d'une session, même utilisée chaque jour
 	ContactPush  string        // adresse « mailto: » ou « https: » transmise aux services de push (VAPID)
+	// JetonMetriques ouvre GET /metrics (Prometheus) ; vide : page absente.
+	// Jamais écrit au journal.
+	JetonMetriques string
 	// Copie de chaque sauvegarde automatique hors de la maison (stockage
 	// compatible S3), chiffrée avec CleSauvegarde. nil : pas d'envoi.
 	S3            *S3
@@ -84,6 +87,8 @@ func LireDepuis(env func(string) string) (*Config, error) {
 		FormatLogs:   val("FC_FORMAT_LOGS", "texte"),
 		SauvegardeA:  val("FC_SAUVEGARDE_HEURE", "03:30"),
 		ContactPush:  val("FC_CONTACT_PUSH", ""),
+
+		JetonMetriques: val("FC_METRICS_JETON", ""),
 	}
 
 	u, err := url.Parse(val("FC_URL_PUBLIQUE", "http://localhost:8080"))
@@ -153,6 +158,12 @@ func LireDepuis(env func(string) string) (*Config, error) {
 		errs = append(errs, errors.New("FC_SESSION_MAX_JOURS : nombre entre FC_DUREE_SESSION_JOURS et 3650"))
 	}
 	c.SessionMax = time.Duration(jm) * 24 * time.Hour
+
+	// Trop court, il se devinerait : /metrics n'a pas d'autre protection.
+	if n := len(c.JetonMetriques); n > 0 && (n < 24 || strings.ContainsAny(c.JetonMetriques, " \t")) {
+		errs = append(errs, errors.New("FC_METRICS_JETON : 24 caractères au moins, sans espace (créer avec : openssl rand -hex 32)"))
+		c.JetonMetriques = ""
+	}
 
 	c.S3, c.CleSauvegarde = lireS3(env, val, &errs)
 

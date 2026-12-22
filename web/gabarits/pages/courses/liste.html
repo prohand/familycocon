@@ -37,7 +37,7 @@
 
 {{template "liste" $}}
 {{/* Imprimer : utile dans l'appli installée, où le téléphone n'a pas de menu « Imprimer ». */}}
-<p class="centre non-imprime"><button class="bouton discret" type="button" data-imprimer>🖨️ Imprimer la liste</button></p>
+<p class="centre non-imprime"><button class="bouton discret" type="button" data-imprimer>🖨️ Imprimer la liste</button> <a class="bouton discret" href="/tailles">📏 Tailles de chacun</a></p>
 
 {{/* En bas de page : en haut, ce champ se confondait avec « Ajouter un produit ». */}}
 <details class="nouvelle-liste">
@@ -133,6 +133,9 @@
     </ul>
   </details>
   {{- end}}
+  {{if and .ARanger (not .VersBudget)}}
+  <p class="centre"><a class="bouton petit" href="/reserves/ranger?liste={{.Liste.ID}}">🧊 Ranger {{pluriel .ARanger "produit" "produits"}} à la maison</a></p>
+  {{end}}
   {{if and $c.EstParent .Pris}}
   {{if .VersBudget}}
   <form class="edition-produit vers-budget" hx-post="/courses/liste/{{.Liste.ID}}/budget" hx-target="#liste-courses" hx-swap="outerHTML">
@@ -140,7 +143,8 @@
       <label class="champ etroit"><span>Ticket</span><input name="montant" inputmode="decimal" placeholder="0,00" value="{{if .CoutPris}}{{montantSaisie .CoutPris}}{{end}}" required autofocus></label>
       <label class="champ"><span>Libellé</span><input name="libelle" value="{{.LibelleBudget}}" maxlength="80"></label>
     </div>
-    <label class="interrupteur"><span class="nom">Retirer les produits pris de la liste</span><input type="checkbox" name="retirer" value="1" checked><span class="glissiere"></span></label>
+    <label class="interrupteur"><span class="nom">Retirer les produits pris de la liste</span><input type="checkbox" name="retirer" value="1"{{if not .ARanger}} checked{{end}}><span class="glissiere"></span></label>
+    {{if .ARanger}}<p class="aide">{{pluriel .ARanger "produit n'est pas encore rangé" "produits ne sont pas encore rangés"}} dans les réserves : gardez-les sur la liste pour le faire après.</p>{{end}}
     <p class="aide">Dépense « Courses » du compte commun, à la date du jour.</p>
     <div class="boutons">
       <button class="bouton petit">Mettre au budget</button>

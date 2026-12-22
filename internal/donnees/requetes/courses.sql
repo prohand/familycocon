@@ -91,8 +91,8 @@ DELETE FROM produits_connus WHERE famille_id = ? AND cle = ?;
 
 -- Produit remis apres une suppression annulee (bouton "Annuler").
 -- name: RemettreProduit :exec
-INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, pris, pris_par, pris_le, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, pris, pris_par, pris_le, range_le, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- Prix d'un produit (centimes, 0 : aucun), sur sa ligne et pour la prochaine fois.
 -- name: PrixProduit :exec
@@ -108,3 +108,8 @@ UPDATE produits SET prix = ? WHERE id = ? AND prix = 0;
 -- Produit deplace vers une autre liste de la famille (verifiee en Go).
 -- name: DeplacerProduit :exec
 UPDATE produits SET liste_id = ? WHERE id = ?;
+
+-- Range dans les reserves (0 ligne : quelqu'un vient de le faire, ou plus pris).
+-- name: RangerProduit :execrows
+UPDATE produits SET range_le = sqlc.arg(quand) WHERE id = sqlc.arg(id) AND liste_id = sqlc.arg(liste_id) AND pris = 1 AND range_le = 0;
+

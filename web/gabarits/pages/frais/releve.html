@@ -1,0 +1,35 @@
+{{define "contenu"}}
+{{$devise := .C.Famille.Devise}}
+{{with .Donnees}}
+{{$p := .P}}{{$annee := .Annee}}
+<section class="titre-page">
+  <a class="retour" href="/partages?avec={{$p.ID}}">‹ Frais partagés</a>
+  <h1>⚖️ Frais partagés</h1>
+  <p>{{.Famille}} et {{$p.Nom}}{{with $annee}} · {{.}}{{end}} · {{.Date}}</p>
+</section>
+{{if gt (len .Annees) 1}}
+<nav class="pilules" aria-label="Année">
+  <a class="pilule{{if not $annee}} active{{end}}" href="/partages/{{$p.ID}}/releve">Tout</a>
+  {{- range .Annees}}<a class="pilule{{if eq . $annee}} active{{end}}" href="/partages/{{$p.ID}}/releve?annee={{.}}">{{.}}</a>{{end}}
+</nav>
+{{end}}
+<section class="carte bloc feuille">
+  <h2>{{.PhraseReleve}}{{if .Du}} : {{montant .Du $devise}}{{end}}</h2>
+  <div class="defile"><table class="releve">
+    <thead><tr><th>Date</th><th>Quoi</th><th>Montant</th><th>Payé par</th><th>Part {{$p.Nom}}</th><th>Part {{.Famille}}</th></tr></thead>
+    <tbody>
+    {{- if .Avant}}<tr><td></td><td>Solde des années d'avant</td><td colspan="4">{{if gt .Avant 0}}dû par {{$p.Nom}}{{else}}dû par {{.Famille}}{{end}} : {{montant .AvantDu $devise}}</td></tr>{{end}}
+    {{- range .Lignes}}
+    <tr><td>{{.Date}}</td><td>{{.Libelle}}{{with .Pour}} ({{.}}){{end}}</td><td class="n">{{montant .Montant $devise}}</td><td>{{.PayePar}}</td>
+      {{if .Reglement}}<td colspan="2">règlement</td>{{else}}<td class="n">{{montant .Sienne $devise}}</td><td class="n">{{montant .Notre $devise}}</td>{{end}}</tr>
+    {{- else}}<tr><td colspan="6">Rien cette année-là.</td></tr>
+    {{- end}}
+    </tbody></table></div>
+</section>
+<p class="aide non-imprime">Imprimez, ou choisissez « Enregistrer en PDF » pour l'envoyer par mail ou message.</p>
+<div class="boutons non-imprime">
+  <button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button>
+  <a class="bouton secondaire" href="/partages/{{$p.ID}}/csv{{with $annee}}?annee={{.}}{{end}}" download hx-boost="false">⬇️ Fichier pour tableur</a>
+</div>
+{{end}}
+{{end}}

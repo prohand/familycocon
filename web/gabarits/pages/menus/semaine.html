@@ -31,12 +31,13 @@
   <div class="semaine">
     {{- range .Jours}}
     <section class="carte jour-menu{{if .Aujourdhui}} aujourdhui{{end}}{{if .Passe}} passe{{end}}">
-      <h3>{{.Titre}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}</h3>
+      <h3>{{.Titre}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}{{with .Absents}} <small class="aide">🧳 {{.}}</small>{{end}}</h3>
       {{template "creneau" dict "Cr" .Midi "Courses" $.Donnees.Courses}}
       {{template "creneau" dict "Cr" .Soir "Courses" $.Donnees.Courses}}
     </section>
     {{- end}}
   </div>
+  {{if .Allergies}}<p class="aide">⚠️ Allergies de la <a href="/urgence" hx-boost="false">fiche urgence</a> : l'appli cherche des mots, lisez toujours les étiquettes.</p>{{end}}
   {{/* Après la semaine : on prévoit les repas d'abord. */}}
   {{if and .Courses .AjoutPossible}}
   <form class="choix-liste envoi-semaine" hx-post="/menus/semaine/courses" hx-target="#menus" hx-swap="outerHTML">
@@ -44,6 +45,14 @@
     {{template "choix-liste" .}}
     <button class="bouton secondaire">🛒 Ingrédients de la semaine aux courses</button>
   </form>
+  {{end}}
+  {{with .Idees}}
+  <section class="carte bloc">
+    <h3>💡 Pas mangé depuis longtemps</h3>
+    {{- range .}}
+    <a class="ligne" href="/menus/recettes/voir?cle={{.Cle}}"><span class="quoi">{{if .Favori}}❤️ {{end}}{{.Nom}}<small>{{.Depuis}}</small>{{with .Alerte}}<small class="alerte">⚠️ {{.}}</small>{{end}}</span><span class="fleche-droite">›</span></a>
+    {{- end}}
+  </section>
   {{end}}
 </div>
 {{end}}
@@ -54,7 +63,7 @@
 <div class="creneau{{if $cr.Repas}} rempli{{end}}">
   <span class="moment">{{$cr.Libelle}}</span>
   {{if $cr.Repas}}
-  <a class="plat" href="/menus/{{$cr.Jour}}/{{$cr.Moment}}">{{$cr.Repas.Nom}}{{if $cr.NbIngr}}<small>{{pluriel $cr.NbIngr "ingrédient" "ingrédients"}}</small>{{end}}</a>
+  <a class="plat" href="/menus/{{$cr.Jour}}/{{$cr.Moment}}">{{$cr.Repas.Nom}}{{if $cr.NbIngr}}<small>{{pluriel $cr.NbIngr "ingrédient" "ingrédients"}}</small>{{end}}{{with $cr.Alerte}}<small class="alerte">⚠️ {{.}}</small>{{end}}</a>
   {{if and .Courses $cr.NbIngr}}
     {{if eq $cr.Repas.DansCourses 1}}<span class="dans-courses" title="Ingrédients dans la liste de courses">🛒✓</span>
     {{else}}<button class="mini" hx-post="/menus/{{$cr.Jour}}/{{$cr.Moment}}/courses" hx-target="#menus" hx-swap="outerHTML" title="Ajouter les ingrédients aux courses" aria-label="Ajouter les ingrédients de {{$cr.Repas.Nom}} aux courses">🛒＋</button>{{end}}

@@ -15,7 +15,7 @@
     <details class="fait">
       <summary class="bouton petit">✓ C'est fait</summary>
       <form method="post" action="/suivi/echeances/{{.ID}}/faite" class="rangee">
-        {{template "jeton" $j}}
+        {{template "jeton" $j}}<input type="hidden" name="vu" value="{{.Jour}}">
         <label class="champ"><span>Le</span><input type="date" name="jour" value="{{$s.Aujourdhui}}" required></label>
         {{- /* Sans carnet (papiers) : rien d'autre à noter, il ne se verrait nulle part. */}}
         {{if not $s.SansCarnet}}
@@ -27,7 +27,7 @@
         <button class="bouton petit">Enregistrer</button>
       </form>
     </details>
-    <form method="post" action="/suivi/echeances/{{.ID}}/reporter">{{template "jeton" $j}}<button class="bouton petit secondaire" aria-label="Reporter {{.Libelle}} d'un mois">⏭️ Dans 1 mois</button></form>
+    <form method="post" action="/suivi/echeances/{{.ID}}/reporter">{{template "jeton" $j}}<input type="hidden" name="vu" value="{{.Jour}}"><button class="bouton petit secondaire" aria-label="Reporter {{.Libelle}} d'un mois">⏭️ Dans 1 mois</button></form>
     <details class="fait">
       <summary class="bouton petit secondaire" aria-label="Modifier {{.Libelle}}">✏️</summary>
       <form method="post" action="/suivi/echeances/{{.ID}}" class="rangee">

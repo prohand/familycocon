@@ -93,6 +93,7 @@ func TestRegleICS(t *testing.T) {
 		{"FREQ=WEEKLY;BYDAY=TU", "jours:2", ""},
 		{"FREQ=WEEKLY;BYDAY=MO", "semaine", ""},
 		{"FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", "", ""},
+		{"FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE", "", ""}, // semaines A/B : le mercredi serait perdu
 		// Certains mois, un jour du mois.
 		{"FREQ=MONTHLY;BYMONTH=9,10", "", ""},
 		{"FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=4", "an", ""},
@@ -242,6 +243,10 @@ func TestAbonnementICS(t *testing.T) {
 		t.Fatalf("pas relu après 6 heures : %d lectures", lectures.Load())
 	}
 	time.Sleep(100 * time.Millisecond) // fin de la tâche de fond
+	// Rien n'a changé : le même événement, au même numéro.
+	if code, page := marie.Get("/agenda/" + id); code != 200 || !strings.Contains(page, "Sortie au musée") {
+		t.Fatalf("événement réécrit pour rien : %d", code)
+	}
 
 	// Un lien qui n'est pas un agenda : erreur notée, anciens événements gardés.
 	marie.Get("/agenda/abonnements")

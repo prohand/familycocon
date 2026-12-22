@@ -12,7 +12,7 @@ import (
 
 const ajouterProduit = `-- name: AjouterProduit :one
 INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le, prix
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le, prix, range_le
 `
 
 type AjouterProduitParams struct {
@@ -51,6 +51,7 @@ func (q *Queries) AjouterProduit(ctx context.Context, arg AjouterProduitParams) 
 		&i.CreeLe,
 		&i.PrisLe,
 		&i.Prix,
+		&i.RangeLe,
 	)
 	return i, err
 }
@@ -335,7 +336,7 @@ func (q *Queries) ProduitConnu(ctx context.Context, arg ProduitConnuParams) (Pro
 }
 
 const produitParID = `-- name: ProduitParID :one
-SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le, produits.prix FROM produits JOIN listes ON listes.id = produits.liste_id
+SELECT produits.id, produits.liste_id, produits.nom, produits.quantite, produits.rayon, produits.emoji, produits.pris, produits.ajoute_par, produits.pris_par, produits.cree_le, produits.pris_le, produits.prix, produits.range_le FROM produits JOIN listes ON listes.id = produits.liste_id
 WHERE produits.id = ? AND listes.famille_id = ?
 `
 
@@ -360,6 +361,7 @@ func (q *Queries) ProduitParID(ctx context.Context, arg ProduitParIDParams) (Pro
 		&i.CreeLe,
 		&i.PrisLe,
 		&i.Prix,
+		&i.RangeLe,
 	)
 	return i, err
 }
@@ -407,7 +409,7 @@ func (q *Queries) ProduitsCles(ctx context.Context, listeID int64) ([]ProduitsCl
 }
 
 const produitsDeListe = `-- name: ProduitsDeListe :many
-SELECT id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le, prix FROM produits WHERE liste_id = ? ORDER BY pris, id
+SELECT id, liste_id, nom, quantite, rayon, emoji, pris, ajoute_par, pris_par, cree_le, pris_le, prix, range_le FROM produits WHERE liste_id = ? ORDER BY pris, id
 `
 
 func (q *Queries) ProduitsDeListe(ctx context.Context, listeID int64) ([]Produit, error) {
@@ -432,6 +434,7 @@ func (q *Queries) ProduitsDeListe(ctx context.Context, listeID int64) ([]Produit
 			&i.CreeLe,
 			&i.PrisLe,
 			&i.Prix,
+			&i.RangeLe,
 		); err != nil {
 			return nil, err
 		}
@@ -446,9 +449,28 @@ func (q *Queries) ProduitsDeListe(ctx context.Context, listeID int64) ([]Produit
 	return items, nil
 }
 
+const rangerProduit = `-- name: RangerProduit :execrows
+UPDATE produits SET range_le = ?1 WHERE id = ?2 AND liste_id = ?3 AND pris = 1 AND range_le = 0
+`
+
+type RangerProduitParams struct {
+	Quand   int64
+	ID      int64
+	ListeID int64
+}
+
+// Range dans les reserves (0 ligne : quelqu'un vient de le faire, ou plus pris).
+func (q *Queries) RangerProduit(ctx context.Context, arg RangerProduitParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, rangerProduit, arg.Quand, arg.ID, arg.ListeID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const remettreProduit = `-- name: RemettreProduit :exec
-INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, pris, pris_par, pris_le, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO produits (liste_id, nom, quantite, rayon, emoji, prix, ajoute_par, pris, pris_par, pris_le, range_le, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type RemettreProduitParams struct {
@@ -462,6 +484,7 @@ type RemettreProduitParams struct {
 	Pris      int64
 	PrisPar   sql.NullInt64
 	PrisLe    sql.NullInt64
+	RangeLe   int64
 	CreeLe    int64
 }
 
@@ -478,6 +501,7 @@ func (q *Queries) RemettreProduit(ctx context.Context, arg RemettreProduitParams
 		arg.Pris,
 		arg.PrisPar,
 		arg.PrisLe,
+		arg.RangeLe,
 		arg.CreeLe,
 	)
 	return err

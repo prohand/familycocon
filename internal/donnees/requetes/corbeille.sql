@@ -1,8 +1,8 @@
 -- Corbeille de 30 jours : voir internal/appli/corbeille.go.
 
 -- name: AjouterCorbeille :one
-INSERT INTO corbeille (famille_id, genre, titre, prive_de, supprime_par, supprime_le, contenu)
-VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO corbeille (famille_id, genre, titre, prive_de, supprime_par, supprime_le, contenu, objet_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;
 
 -- name: AjouterFichierCorbeille :exec
 INSERT INTO corbeille_fichiers (corbeille_id, famille_id, fichier, taille) VALUES (?, ?, ?, ?);
@@ -25,6 +25,10 @@ SELECT famille_id, fichier FROM corbeille_fichiers WHERE corbeille_id = ?;
 
 -- name: SupprimerCorbeille :exec
 DELETE FROM corbeille WHERE id = ? AND famille_id = ?;
+
+-- Genre et objet d'un element (objet reste dans sa table : une tache).
+-- name: ObjetCorbeille :one
+SELECT genre, objet_id FROM corbeille WHERE id = ? AND famille_id = ?;
 
 -- name: CorbeillePerimee :many
 SELECT id, famille_id FROM corbeille WHERE supprime_le < ? ORDER BY id LIMIT 500;

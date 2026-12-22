@@ -13,6 +13,7 @@ package taches
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -52,11 +53,44 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}/faire", mod, appli.Membre, m.faire)
 	a.Route("POST /taches/{id}/defaire", mod, appli.Membre, m.defaire)
 	a.Route("POST /taches/{id}/passer", mod, appli.Membre, m.passer)
+	a.Route("POST /taches/{id}/reporter", mod, appli.Membre, m.reporter)
+	a.Route("POST /taches/{id}/etapes/{etape}", mod, appli.Membre, m.cocherEtape)
+	a.Route("GET /taches/minuteur", mod, appli.Membre, m.minuteur)
 	a.Route("POST /taches/rapide", mod, appli.Membre, m.ajoutRapide)
 	a.Route("POST /taches/{id}/supprimer", mod, appli.Membre, m.supprimer) // voir supprimable
 	a.Route("GET /taches/categories", mod, appli.Membre, m.pageCategories)
 	a.Route("POST /taches/categories", mod, appli.Membre, m.categoriesPost)
+	// Modèles, copie, commentaires.
+	a.Route("GET /taches/modeles", mod, appli.Membre, m.pageModeles)
+	a.Route("GET /taches/maison", mod, appli.Membre, m.pageMaison)
+	a.Route("POST /taches/maison", mod, appli.Membre, m.ajouterMaison)
+	a.Route("POST /taches/modeles", mod, appli.Membre, m.modelesPost)
+	a.Route("POST /taches/{id}/modele", mod, appli.Membre, m.garderModele)
+	a.Route("GET /taches/{id}/commentaires", mod, appli.Membre, m.commentaires)
+	a.Route("POST /taches/{id}/commentaires", mod, appli.Membre, m.commenter)
+	a.Route("POST /taches/{id}/commentaires/{commentaire}/supprimer", mod, appli.Membre, m.retirerCommentaire)
+	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		return q.SupprimerModelesPrivesMembre(ctx, donnees.SupprimerModelesPrivesMembreParams{FamilleID: famille,
+			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
+	})
 	a.AjouterMinute(m.envoyerRappels)
+	// Corbeille : la tâche reste dans sa table (l'historique « Qui a fait
+	// quoi » la cite), seulement cachée.
+	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "✅", Nom: "Tâche", Module: mod, Table: "taches", Max: tachesMax, Douce: true,
+		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:  func(int64) string { return "/taches" },
+		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			return q.OublierAssigneParti(ctx, donnees.OublierAssignePartiParams{ID: id, FamilleID: famille})
+		},
+		Efface: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			if err := q.ViderTacheRetiree(ctx, donnees.ViderTacheRetireeParams{ID: id, FamilleID: famille}); err != nil {
+				return err
+			}
+			if err := q.SupprimerEtapesRetiree(ctx, donnees.SupprimerEtapesRetireeParams{ID: id, FamilleID: famille}); err != nil {
+				return err
+			}
+			return q.SupprimerCommentairesRetiree(ctx, donnees.SupprimerCommentairesRetireeParams{ID: id, FamilleID: famille})
+		}})
 	// Pièces jointes : vues par ceux qui voient la tâche, ajoutées par ceux
 	// qui peuvent la modifier.
 	a.AjouterJoints(mod, func(ctx context.Context, c *appli.Contexte, id int64) (bool, bool) {
@@ -73,13 +107,17 @@ func Brancher(a *appli.App) {
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "✅", Texte: "Une tâche", URL: "/taches/nouvelle"})
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterCalendrier(mod, m.calendrier)
+	a.AjouterDemain(mod, 3, m.demain)
 }
 
 // calendrier : les tâches des jours affichés dans l'agenda :
-//   - chaque jour, certains jours : à leurs jours ;
-//   - une fois, avec une date de rappel : ce jour-là ;
+//   - chaque jour, certains jours, le 15 du mois, tous les 10 jours : à
+//     leurs jours ;
+//   - une fois, avec une date : ce jour-là ;
+//   - « 3 mois après la dernière fois » : le prochain jour prévu ;
 //   - chaque semaine, quinzaine, mois, avec un rappel : le jour où il part
-//     (premier jour de la période).
+//     (premier jour de la période) ;
+//   - une fois reportée : le jour du report, plus à son jour d'origine.
 //
 // Les autres (une fois sans date, semaine sans rappel…) n'ont pas de jour
 // précis. L'heure du rappel suit le titre (« Poubelles · ⏰ 18:00 »).
@@ -94,28 +132,48 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 		return nil, err
 	}
 	parID := appli.MembresParID(membres)
-	dec, err := m.decalagesFamille(ctx, c.Famille.ID)
+	trs, err := m.toursFamille(ctx, c.Famille.ID, repetition.CleJour(debut))
 	if err != nil {
 		return nil, err
 	}
 	// Règle et jour de création : calculés une fois par tâche (et pas une
 	// fois par jour affiché).
+	derns, err := m.dernieresFaites(ctx, c.Famille.ID, 0, c.Lieu)
+	if err != nil {
+		return nil, err
+	}
 	type tacheDuJour struct {
 		t     donnees.Tache
 		regle repetition.Regle
 		cree  string
+		// report : la fois reportée (jour et clé) ; vide : aucune.
+		reportAu, reportCle string
+		reportNumero        int64
+		// apres : le prochain jour d'une tâche « … après la dernière fois ».
+		apres string
+		dern  derniere
 	}
 	var duJour []tacheDuJour
 	for _, t := range taches {
-		regle := repetition.Lire(t.Repetition)
+		x := tacheDuJour{t: t, regle: repetition.Lire(t.Repetition), cree: repetition.CleJour(c.Heure(t.CreeLe)), dern: derns[t.ID]}
+		p := passageDuJour(t, x.regle, c.Maintenant(), x.dern)
+		if p.Reporte {
+			x.reportAu, x.reportCle, x.reportNumero = p.Jour, p.Cle, p.Numero
+		}
 		switch {
-		case regle.Type == repetition.Jour || regle.Type == repetition.Jours:
-		case regle.Type == repetition.Unique && t.DateRappel != "" && t.Rappel != "":
-		case regle.Repete() && t.Rappel != "":
+		case x.regle.Type == repetition.Jour || x.regle.Type == repetition.Jours:
+		case x.regle.Type == repetition.Unique && t.DateRappel != "":
+		case x.regle.Type == repetition.Apres:
+			if x.reportAu == "" {
+				x.apres = echeanceApres(x.regle, x.dern, c.Maintenant())
+			}
+		case x.regle.Datee():
+		case x.regle.Repete() && t.Rappel != "":
+		case x.reportAu != "":
 		default:
 			continue
 		}
-		duJour = append(duJour, tacheDuJour{t: t, regle: regle, cree: repetition.CleJour(c.Heure(t.CreeLe))})
+		duJour = append(duJour, x)
 	}
 	if len(duJour) == 0 {
 		return nil, nil
@@ -129,27 +187,47 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 		cle := repetition.CleJour(j)
 		for _, x := range duJour {
 			occ, aFaire := x.regle.Occurrence(j)
-			switch x.regle.Type {
-			case repetition.Jour, repetition.Jours:
+			var membre *donnees.Membre
+			switch {
+			case x.reportAu == cle:
+				occ, membre = x.reportCle, assigneNumero(x.t, x.reportNumero, cle, parID, trs)
+			case x.reportCle != "" && occ == x.reportCle:
+				continue // reportée : plus à son jour d'origine
+			case x.regle.Type == repetition.Apres:
+				if cle != x.apres {
+					continue
+				}
+				occ, membre = "a"+strconv.FormatInt(x.dern.Nombre, 10), assigneNumero(x.t, x.dern.Nombre, cle, parID, trs)
+			case x.regle.Type == repetition.Jour || x.regle.Type == repetition.Jours:
 				// Rien avant le jour où la tâche a été créée.
 				if !aFaire || cle < x.cree {
 					continue
 				}
-			case repetition.Unique:
+			case x.regle.Datee():
+				if d, ok := x.regle.Debut(j); !ok || repetition.CleJour(d) != cle {
+					continue
+				}
+			case x.regle.Type == repetition.Unique:
 				if cle != x.t.DateRappel {
 					continue
 				}
 			default:
-				// Le premier jour de la période seulement.
-				if hier, _ := x.regle.Occurrence(j.AddDate(0, 0, -1)); hier == occ || cle < x.cree {
+				// Le premier jour de la période seulement (et rien sans rappel).
+				if hier, _ := x.regle.Occurrence(j.AddDate(0, 0, -1)); hier == occ || cle < x.cree || x.t.Rappel == "" {
 					continue
 				}
 			}
 			e := appli.ElementJour{Jour: cle, Emoji: x.t.Emoji, Titre: x.t.Titre, URL: "/taches", Module: mod}
-			if x.t.Rappel != "" {
-				e.Titre += " · ⏰ " + x.t.Rappel
+			heure := x.t.Rappel
+			if x.reportAu == cle && x.t.ReporteHeure != "" {
+				heure = x.t.ReporteHeure // reportée à « Ce soir »
 			}
-			e.Membre = assigneLe(x.t, x.regle, j, parID, dec)
+			if heure != "" {
+				e.Titre += " · ⏰ " + heure
+			}
+			if e.Membre = membre; membre == nil {
+				e.Membre = assigneLe(x.t, x.regle, j, parID, trs)
+			}
 			e.PourParents = e.Membre == nil && x.t.PourParents == 1
 			out = append(out, e)
 			ids = append(ids, x.t.ID)
@@ -189,6 +267,7 @@ var emojis = []struct{ mot, emoji string }{
 	{"lire", "📖"}, {"dent", "🪥"}, {"douche", "🚿"}, {"bain", "🛁"}, {"cuisine", "🍳"},
 	{"repas", "🍝"}, {"voiture", "🚗"}, {"vitre", "🪟"}, {"poussière", "🪶"}, {"frigo", "🧊"},
 	{"piano", "🎹"}, {"musique", "🎵"}, {"sport", "⚽"}, {"cartable", "🎒"},
+	{"vacances", "🧳"}, {"valise", "🧳"}, {"rentrée", "🎒"}, {"rentree", "🎒"}, {"anniversaire", "🎂"}, {"invité", "🍽️"},
 }
 
 // DevinerEmoji : un emoji qui va avec le titre (✅ par défaut).
@@ -231,6 +310,7 @@ type ligneTache struct {
 	Regle     repetition.Regle
 	Assigne   *donnees.Membre   // à qui revient la tâche aujourd'hui
 	Tour      []*donnees.Membre // tour de rôle (vide : pas de tour)
+	Remplace  *donnees.Membre   // celui dont c'était le tour, absent ce jour-là
 	Faite     bool
 	ParQui    *donnees.Membre
 	FaiteLe   string // « 18:42 »
@@ -239,11 +319,14 @@ type ligneTache struct {
 	// AVenir : tâche « une fois » prévue un autre jour (sa date est plus
 	// tard) : dans « Les autres jours », pas dans celles du jour (accueil),
 	// mais on peut déjà la cocher.
-	AVenir     bool
+	AVenir bool
+	// Retard : prévue un jour précis, déjà passé, et pas faite.
+	Retard     bool
+	Jour       string // jour prévu (« 2026-12-24 » ; vide : aucun)
 	Modifiable bool
 	Decochable bool
 	Categorie  string // « 🧹 Ménage » (vide : sans catégorie)
-	Rappel     string // « ⏰ 18:00 » (vide : pas de rappel)
+	Rappel     string // « ⏰ 18:00 », « 📅 demain » (vide : ni jour ni rappel)
 	Cachee     bool   // réservée aux parents (la tâche ou sa catégorie)
 	Joints     []appli.Joint
 	Resume     string // première ligne de la description, en texte simple
@@ -251,6 +334,14 @@ type ligneTache struct {
 	// (tâche du jour pas faite ; celui dont c'est le tour, ou un parent).
 	Suivant    *donnees.Membre
 	PeutPasser bool
+	Reports    []choixReport // « Ce soir », « Demain »… (vide : pas permis)
+	// ReportDate : une date au choix est possible, de ReportMin à ReportMax
+	// (vide : sans limite).
+	ReportDate           bool
+	ReportMin, ReportMax string
+	Etapes               []Etape // sous-tâches
+	NbCochees            int
+	NbCommentaires       int64
 }
 
 type score struct {
@@ -279,6 +370,7 @@ type vueTaches struct {
 	Nombres    map[string]int // tâches de chaque filtre « Voir » (clé : sa valeur)
 	Categories []Categorie
 	Membres    []donnees.Membre
+	Retard     []ligneTache // prévues un jour passé, pas faites
 	AFaire     []ligneTache
 	Faites     []ligneTache
 	PlusTard   []ligneTache // pas aujourd'hui (certains jours)
@@ -333,11 +425,17 @@ func membresTour(t donnees.Tache, parID map[int64]*donnees.Membre) []*donnees.Me
 }
 
 // assigneLe : à qui revient la tâche le jour j (tour de rôle, avec ses
-// tours passés, ou membre choisi ; nil : tout le monde).
-func assigneLe(t donnees.Tache, regle repetition.Regle, j time.Time, parID map[int64]*donnees.Membre, d decalages) *donnees.Membre {
+// tours passés et les absences, ou membre choisi ; nil : tout le monde).
+func assigneLe(t donnees.Tache, regle repetition.Regle, j time.Time, parID map[int64]*donnees.Membre, s tours) *donnees.Membre {
+	return assigneNumero(t, regle.Numero(j), repetition.CleJour(j), parID, s)
+}
+
+// assigneNumero : comme assigneLe, pour l'occurrence de ce rang, faite le
+// jour jour (2026-12-24).
+func assigneNumero(t donnees.Tache, numero int64, jour string, parID map[int64]*donnees.Membre, s tours) *donnees.Membre {
 	if tour := membresTour(t, parID); len(tour) > 0 {
-		numero := regle.Numero(j)
-		return tour[rang(numero, d.avant(t.ID, numero), len(tour))]
+		qui, _, _ := s.place(t.ID, tour, numero, jour)
+		return qui
 	}
 	if t.AssigneA.Valid {
 		return parID[t.AssigneA.Int64]
@@ -357,28 +455,49 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		return nil, nil, nil, err
 	}
 	parID := appli.MembresParID(membres)
-	dec, err := m.decalagesFamille(ctx, c.Famille.ID)
+	trs, err := m.toursFamille(ctx, c.Famille.ID, repetition.CleJour(c.Maintenant()))
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	derns, err := m.dernieresFaites(ctx, c.Famille.ID, 0, c.Lieu)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	etapes, err := m.etapesFamille(ctx, c.Famille.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	comms, err := m.a.Q.NombreCommentairesTaches(ctx, c.Famille.ID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	nbComms := make(map[int64]int64, len(comms))
+	for _, x := range comms {
+		nbComms[x.TacheID] = x.Nombre
+	}
 	maintenant := c.Maintenant()
+	aujourdhui := repetition.CleJour(maintenant)
 	var lignes []ligneTache
 	cles := map[string]bool{}
-	clesLignes := make([]string, 0, len(taches)) // clé de l'occurrence du jour, par ligne
+	passages := make([]passage, 0, len(taches)) // la fois en cours, par ligne
 	for _, t := range taches {
 		l := ligneTache{Tache: t, Regle: repetition.Lire(t.Repetition)}
-		var cle string
-		cle, l.AFaire = l.Regle.Occurrence(maintenant)
-		l.AVenir = l.Regle.Type == repetition.Unique && t.DateRappel > repetition.CleJour(maintenant)
-		cles[cle] = true
-		clesLignes = append(clesLignes, cle)
-		l.Assigne, l.Tour = assigneLe(t, l.Regle, maintenant, parID, dec), membresTour(t, parID)
+		p := passageDuJour(t, l.Regle, maintenant, derns[t.ID])
+		l.AFaire, l.AVenir, l.Jour = p.AFaire, p.AVenir, p.Jour
+		cles[p.Cle] = true
+		passages = append(passages, p)
+		jour := jourFait(p, aujourdhui)
+		l.Assigne, l.Tour = assigneNumero(t, p.Numero, jour, parID, trs), membresTour(t, parID)
 		if len(l.Tour) > 1 {
-			numero := l.Regle.Numero(maintenant)
-			l.Suivant = l.Tour[rang(numero, dec.avant(t.ID, numero)+1, len(l.Tour))]
+			l.Suivant, _ = trs.suivant(t.ID, l.Tour, p.Numero, jour)
+			if qui, prevu, _ := trs.place(t.ID, l.Tour, p.Numero, jour); qui.ID != prevu.ID {
+				l.Remplace = prevu
+			}
 		}
 		l.Modifiable = modifiable(c, t)
-		l.Rappel = texteRappel(t, maintenant)
+		l.Rappel = texteQuand(t, l.Regle, p, maintenant)
+		l.Etapes, l.NbCochees = etapesDe(etapes[t.ID], p.Cle)
+		l.NbCommentaires = nbComms[t.ID]
 		lignes = append(lignes, l)
 	}
 	if len(cles) > 0 {
@@ -400,7 +519,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 			parCle[cleFaite{f.TacheID, f.Occurrence}] = f
 		}
 		for i := range lignes {
-			f, ok := parCle[cleFaite{lignes[i].ID, clesLignes[i]}]
+			f, ok := parCle[cleFaite{lignes[i].ID, passages[i].Cle}]
 			if !ok {
 				continue
 			}
@@ -418,6 +537,32 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 	// « ⏭️ Passer au suivant » : tâche du jour à tour de rôle, pas faite.
 	for i := range lignes {
 		l := &lignes[i]
+		// Règle datée (le 15 du mois) faite un autre jour, ou fois reportée
+		// déjà faite : plus rien jusqu'à la prochaine fois, dont le jour est
+		// montré dans « Les autres jours ».
+		if l.Faite && l.FaiteJour != aujourdhui && (l.Regle.Datee() || (passages[i].Reporte && l.Regle.Type == repetition.Jours)) {
+			l.Faite, l.AFaire, l.AVenir, l.Jour = false, false, false, ""
+			l.Etapes, l.NbCochees = nil, 0
+			p := passage{}
+			if l.Regle.Type != repetition.Jours {
+				suivant := l.Regle.Suivant(maintenant)
+				if l.Regle.CleDebut(suivant) == passages[i].Cle {
+					suivant = l.Regle.Suivant(suivant) // faite en avance
+				}
+				p.Jour = repetition.CleJour(suivant)
+				l.Jour = p.Jour
+				l.Assigne, l.Remplace = assigneNumero(l.Tache, l.Regle.Numero(suivant), p.Jour, parID, trs), nil
+			}
+			l.Rappel = texteQuand(l.Tache, l.Regle, p, maintenant)
+		}
+		l.Retard = !l.Faite && passages[i].enRetard(maintenant) && l.AFaire
+		if l.Modifiable && !l.Faite {
+			p := passage{Cle: passages[i].Cle, AFaire: l.AFaire, AVenir: l.AVenir}
+			l.Reports = choixReports(l.Regle, p, maintenant)
+			if l.ReportMax, l.ReportDate = limiteReport(l.Regle, p, maintenant); l.ReportDate {
+				l.ReportMin = repetition.CleJour(maintenant.AddDate(0, 0, 1))
+			}
+		}
 		l.PeutPasser = l.Suivant != nil && l.Assigne != nil && l.AFaire && !l.AVenir && !l.Faite &&
 			(c.EstParent() || l.Assigne.ID == c.Membre.ID)
 	}
@@ -495,6 +640,27 @@ func dansCategorie(t donnees.Tache, cat int64) bool {
 	return t.CategorieID.Valid && t.CategorieID.Int64 == cat
 }
 
+// trierAFaire : les tâches en retard, puis les importantes, puis les autres
+// (dans l'ordre où elles ont été créées).
+func trierAFaire(l []ligneTache) {
+	poids := func(t ligneTache) int {
+		n := 0
+		if !t.Retard {
+			n += 2
+		}
+		if t.Important == 0 {
+			n++
+		}
+		return n
+	}
+	sort.SliceStable(l, func(i, j int) bool {
+		if a, b := poids(l[i]), poids(l[j]); a != b {
+			return a < b
+		}
+		return l[i].Retard && l[i].Jour < l[j].Jour
+	})
+}
+
 func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, voir string) (*vueTaches, error) {
 	lignes, parID, membres, err := m.etat(ctx, c)
 	if err != nil {
@@ -546,15 +712,19 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, vo
 		switch {
 		case l.Faite:
 			v.Faites = append(v.Faites, l)
+		case l.Retard:
+			v.Retard = append(v.Retard, l)
 		case l.AFaire && !l.AVenir:
 			v.AFaire = append(v.AFaire, l)
 		default:
 			v.PlusTard = append(v.PlusTard, l)
 		}
 	}
-	// Les autres jours : les tâches « une fois » datées, de la plus proche à
-	// la plus lointaine (les autres d'abord).
-	sort.SliceStable(v.PlusTard, func(i, j int) bool { return v.PlusTard[i].DateRappel < v.PlusTard[j].DateRappel })
+	trierAFaire(v.Retard)
+	trierAFaire(v.AFaire)
+	// Les autres jours : les tâches datées, de la plus proche à la plus
+	// lointaine (les autres d'abord).
+	sort.SliceStable(v.PlusTard, func(i, j int) bool { return v.PlusTard[i].Jour < v.PlusTard[j].Jour })
 	// Historique : 7 jours ; scores : depuis lundi.
 	maintenant := c.Maintenant()
 	debut := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, c.Lieu).AddDate(0, 0, -6)
@@ -686,8 +856,21 @@ type formTache struct {
 	// création, puis pour son créateur) ; PeutCacher, « Parents seulement »
 	// (parents).
 	PeutPriver, PeutCacher bool
-	CacheeParCategorie     bool // déjà cachée aux enfants par sa catégorie
-	Supprimable            bool // bouton « Supprimer la tâche »
+	CacheeParCategorie     bool   // déjà cachée aux enfants par sa catégorie
+	Supprimable            bool   // bouton « Supprimer la tâche »
+	Etapes                 string // sous-tâches, une par ligne
+	APartir                string // premier jour d'une règle datée
+	Copiable               bool   // « Dupliquer » et « Garder comme modèle »
+	Origine                string // « modèle « Valise » », « copie de… » (nouvelle tâche)
+}
+
+// lireTour : les cases cochées du tour de rôle.
+func (f *formTache) lireTour() {
+	for _, x := range strings.Split(f.Tache.Tour, ",") {
+		if id, err := strconv.ParseInt(x, 10, 64); err == nil {
+			f.DansTour[id] = true
+		}
+	}
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -696,6 +879,14 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		// Venue d'un filtre de la liste : la tâche y est rangée.
 		if id := lireFiltreCategorie(r.URL.Query().Get("cat")); id > 0 {
 			f.Tache.CategorieID = sql.NullInt64{Int64: id, Valid: true}
+		}
+		// Venue d'un modèle, d'une idée ou d'une tâche à copier.
+		if err := m.preremplir(r, c, f); errors.Is(err, sql.ErrNoRows) {
+			m.a.PageErreur(w, r, c, http.StatusNotFound, "Introuvable", "Ce modèle ou cette tâche n'existe plus.")
+			return
+		} else if err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
 		}
 	} else {
 		t, err := m.tache(r, c)
@@ -708,18 +899,19 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			return
 		}
 		f.Tache, f.Regle = t, repetition.Lire(t.Repetition)
+		f.APartir = f.Regle.Depuis
+		if f.Etapes, err = m.texteEtapes(r.Context(), t.ID); err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
 		f.PeutPriver = t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID
 		f.CacheeParCategorie = m.categorieParents(r.Context(), t.CategorieID)
-		f.Supprimable = supprimable(c, t)
+		f.Supprimable, f.Copiable = supprimable(c, t), m.copiable(r.Context(), c, t)
 		if f.Joints, err = m.a.Joints(r.Context(), c, mod, t.ID, true, "/taches/"+strconv.FormatInt(t.ID, 10)+"/modifier"); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		for _, x := range strings.Split(t.Tour, ",") {
-			if id, err := strconv.ParseInt(x, 10, 64); err == nil {
-				f.DansTour[id] = true
-			}
-		}
+		f.lireTour()
 	}
 	var err error
 	if f.Membres, err = m.a.Membres(r.Context(), c); err != nil {
@@ -752,11 +944,15 @@ type saisieTache struct {
 	// qu'elle soit faite).
 	categorie          sql.NullInt64
 	rappel, dateRappel string
-	privee, parents    int64 // privée ; réservée aux parents
+	rappelAvant        string // en avance : '', 15min, 1h, veille
+	privee, parents    int64  // privée ; réservée aux parents
+	important          int64
+	etapes             []string // sous-tâches
 }
 
 // lireFormulaire : titre, membre (ou tour de rôle) et répétition d'une tâche.
-func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte) (s saisieTache, msg string) {
+// ancienne : la règle d'avant (tâche modifiée), pour garder son premier jour.
+func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte, ancienne repetition.Regle) (s saisieTache, msg string) {
 	if err := r.ParseForm(); err != nil {
 		return s, "Formulaire invalide."
 	}
@@ -812,11 +1008,20 @@ func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte) (s saisieTac
 		s.pour = []int64{id}
 	}
 	var err error
-	if s.regle, err = repetition.DepuisFormulaire(r.PostForm); err != nil {
+	if s.regle, err = repetition.DepuisFormulaireLibre(r.PostForm, ancienne, repetition.CleJour(c.Maintenant())); err != nil {
 		return s, err.Error()
 	}
 	if s.rappel, s.dateRappel, msg = lireRappel(r.PostForm.Get("rappel"), r.PostForm.Get("date_rappel"), s.regle); msg != "" {
 		return s, msg
+	}
+	if s.rappelAvant, msg = lireRappelAvant(r.PostForm.Get("rappel_avant"), s); msg != "" {
+		return s, msg
+	}
+	if s.etapes, msg = lireEtapes(r.PostForm.Get("etapes")); msg != "" {
+		return s, msg
+	}
+	if r.PostForm.Get("important") == "1" {
+		s.important = 1
 	}
 	s.categorie = m.lireCategorie(r, c)
 	// « Qui la voit ? » : toute la famille, parents seulement ou moi seul.
@@ -832,7 +1037,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.EchecCreation(w, r, err)
 		return
 	}
-	s, msg := m.lireFormulaire(r, c)
+	s, msg := m.lireFormulaire(r, c, repetition.Regle{})
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -848,10 +1053,17 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		// Privée : elle revient à celui qui la crée (personne d'autre ne la voit).
 		s.assigne, s.tour, s.pour, s.pourParents = moi(c), "", nil, 0
 	}
-	t, err := m.a.Q.CreerTache(r.Context(), donnees.CreerTacheParams{
-		FamilleID: c.Famille.ID, Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour,
-		Repetition: s.regle.String(), CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel,
-		Privee: s.privee, Parents: s.parents, PourParents: s.pourParents, Description: s.description, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
+	var t donnees.Tache
+	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		var err error
+		if t, err = q.CreerTache(r.Context(), donnees.CreerTacheParams{
+			FamilleID: c.Famille.ID, Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour,
+			Repetition: s.regle.String(), CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel,
+			Privee: s.privee, Parents: s.parents, PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
+		}); err != nil {
+			return err
+		}
+		return ecrireEtapes(r.Context(), q, t.ID, s.etapes)
 	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -873,7 +1085,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent (ou qui l'a créée) peut la modifier.")
 		return
 	}
-	s, msg := m.lireFormulaire(r, c)
+	s, msg := m.lireFormulaire(r, c, repetition.Lire(t.Repetition))
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -895,10 +1107,21 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		s.assigne, s.tour, s.pourParents = t.CreePar, "", 0
 	}
 	regle := s.regle
-	if err := m.a.Q.ModifierTache(r.Context(), donnees.ModifierTacheParams{
-		Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour, Repetition: regle.String(),
-		CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel, Privee: s.privee, Parents: s.parents,
-		PourParents: s.pourParents, Description: s.description, ID: t.ID, FamilleID: c.Famille.ID,
+	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		if err := q.ModifierTache(r.Context(), donnees.ModifierTacheParams{
+			Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour, Repetition: regle.String(),
+			CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel, Privee: s.privee, Parents: s.parents,
+			PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, ID: t.ID, FamilleID: c.Famille.ID,
+		}); err != nil {
+			return err
+		}
+		// Autre répétition : le report d'une fois ne veut plus rien dire.
+		if t.ReporteAu != "" && regle.String() != t.Repetition {
+			if err := q.ReporterTache(r.Context(), donnees.ReporterTacheParams{DateRappel: s.dateRappel, Rappel: s.rappel, ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
+				return err
+			}
+		}
+		return ecrireEtapes(r.Context(), q, t.ID, s.etapes)
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -922,8 +1145,13 @@ func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusNotFound, "Tâche introuvable.")
 		return
 	}
-	cle, aFaire := repetition.Lire(t.Repetition).Occurrence(c.Maintenant())
-	if !aFaire {
+	p, err := m.passageDe(r.Context(), c, t)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	cle := p.Cle
+	if !p.AFaire {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette tâche n'est pas prévue aujourd'hui.")
 		return
 	}
@@ -977,7 +1205,12 @@ func (m *Module) defaire(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		m.a.Echec(w, r, http.StatusNotFound, "Tâche introuvable.")
 		return
 	}
-	cle, _ := repetition.Lire(t.Repetition).Occurrence(c.Maintenant())
+	p, err := m.passageDe(ctx, c, t)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	cle := p.Cle
 	f, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: cle})
 	if err != nil {
 		m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c)) // déjà décochée
@@ -1005,12 +1238,17 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut supprimer cette tâche.")
 		return
 	}
-	if err := m.a.Q.RetirerTache(r.Context(), donnees.RetirerTacheParams{ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
+	// Privée : elle n'est montrée qu'à son créateur, dans la corbeille aussi.
+	ctx, j := r.Context(), appli.Jete{Genre: mod, ID: t.ID, Titre: t.Titre}
+	if t.Privee == 1 {
+		j.PriveDe = t.CreePar.Int64
+	}
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error { return m.a.Jeter(ctx, q, c, j) }); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Tâche « "+t.Titre+" » supprimée")
+	m.a.Flash(w, "« "+t.Titre+" » mise à la corbeille (30 jours)")
 	m.a.Rediriger(w, r, "/taches")
 }
 
@@ -1028,6 +1266,7 @@ func (m *Module) aFaireAujourdhui(ctx context.Context, c *appli.Contexte) ([]lig
 				out = append(out, l)
 			}
 		}
+		trierAFaire(out)
 		return out, nil
 	})
 }

@@ -1,0 +1,27 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🔢"}} Compteurs</h1>
+    {{if .C.EstParent}}<a class="bouton" href="/compteurs/nouveau">＋ Compteur</a>{{end}}
+  </div>
+  <p>Un relevé par mois suffit pour voir une fuite.</p>
+</section>
+<div id="maj" hx-get="/compteurs" hx-trigger="maj-compteurs from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .Donnees}}
+  <section class="carte bloc">
+    {{- range .Donnees}}
+    <a class="ligne" href="/compteurs/{{.ID}}">
+      <span class="p-emoji">{{.Genre.Emoji}}</span>
+      <span class="quoi">{{.Nom}}<small>{{if .Dernier}}{{.Dernier}}{{with .ParMois}} · {{.}} en 30 jours{{end}}{{with .Cout}}, environ {{.}}{{end}}{{else}}Pas encore de relevé{{end}}</small>
+        {{- if .Hausse}}<small class="alerte">⚠️ {{.Hausse}} % de plus que {{if .AnPasse}}l'an dernier{{else}}d'habitude{{end}}</small>{{end}}
+        {{- if .ARelever}}<small class="alerte">Relevé à faire</small>{{end}}</span>
+      <span class="fleche-droite">›</span>
+    </a>
+    {{- end}}
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">💧</span>{{if .C.EstParent}}Ajoutez le compteur d'eau, d'électricité ou de gaz.{{else}}Pas encore de compteur.{{end}}</div>
+  {{- end}}
+</div>
+{{end}}

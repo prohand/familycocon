@@ -170,3 +170,31 @@ DELETE FROM agenda_ical WHERE membre_id = ?;
 UPDATE evenements SET conducteur_id = NULL
 WHERE evenements.id = sqlc.arg(id) AND evenements.famille_id = sqlc.arg(famille_id)
   AND EXISTS (SELECT 1 FROM membres m WHERE m.id = evenements.conducteur_id AND m.actif = 0);
+
+-- Qui emmene, une seule fois (voir migration 0078).
+
+-- name: ConducteursDesFois :many
+SELECT * FROM evenements_conducteurs WHERE evenement_id IN (sqlc.slice(ids));
+
+-- name: ConducteursFamille :many
+SELECT x.* FROM evenements_conducteurs x JOIN evenements e ON e.id = x.evenement_id WHERE e.famille_id = ?;
+
+-- name: ConducteursEvenement :many
+SELECT * FROM evenements_conducteurs WHERE evenement_id = ? ORDER BY jour;
+
+-- name: ChoisirConducteurFois :exec
+INSERT INTO evenements_conducteurs (evenement_id, jour, conducteur_id) VALUES (?, ?, ?)
+ON CONFLICT (evenement_id, jour) DO UPDATE SET conducteur_id = excluded.conducteur_id;
+
+-- name: RetirerConducteurFois :exec
+DELETE FROM evenements_conducteurs WHERE evenement_id = ? AND jour = ?;
+
+-- name: EffacerConducteursFois :exec
+DELETE FROM evenements_conducteurs WHERE evenement_id = ?;
+
+-- name: LibererConducteurFois :exec
+DELETE FROM evenements_conducteurs WHERE conducteur_id = ?;
+
+-- name: OublierConducteursPartis :exec
+DELETE FROM evenements_conducteurs WHERE evenement_id = ?
+  AND conducteur_id IN (SELECT m.id FROM membres m WHERE m.actif = 0);

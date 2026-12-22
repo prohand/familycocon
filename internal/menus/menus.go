@@ -20,11 +20,13 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"familycocon/internal/allergies"
 	"familycocon/internal/appli"
 	"familycocon/internal/courses"
 	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
+	"familycocon/internal/reserves"
 )
 
 // Module : le module Menus.
@@ -51,6 +53,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterSemaine(mod, 2, m.semaine)
+	a.AjouterProgramme(mod, m.programme)
 	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 2, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🍽️", Texte: "Un repas", URL: "/menus"})
 }
@@ -61,6 +64,7 @@ type Creneau struct {
 	Moment string // midi | soir
 	Repas  *donnees.Repas
 	NbIngr int
+	Alerte string // « Léa : arachide »
 }
 
 // Libelle : « ☀️ Midi », « 🌙 Soir ».
@@ -77,6 +81,7 @@ type jourMenu struct {
 	Aujourdhui bool
 	Passe      bool // jour déjà passé de la semaine en cours (replié sur téléphone)
 	Midi, Soir Creneau
+	Absents    string // « sans Léa et Paul »
 }
 
 type vueMenus struct {
@@ -89,6 +94,8 @@ type vueMenus struct {
 	Courses       bool            // module Courses activé
 	Listes        []donnees.Liste // listes de courses (s'il y en a plusieurs)
 	Liste         int64           // la dernière choisie sur cet appareil
+	Idees         []idee          // « Pas mangé depuis longtemps »
+	Allergies     bool            // un plat de la semaine pose problème
 	Passes        string          // « Lundi, mardi : passés » : jours repliés (semaine en cours)
 }
 
@@ -116,13 +123,26 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 	if err != nil {
 		return nil, err
 	}
+	absences, err := m.a.AbsencesDepuis(ctx, c.Famille.ID, repetition.CleJour(lundi))
+	if err != nil {
+		return nil, err
+	}
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	parID := appli.MembresParID(membres)
 	aujourdhui := repetition.CleJour(c.Maintenant())
+	personnes := m.allergiques(ctx, c)
 	trouver := func(jour, moment string) Creneau {
 		cr := Creneau{Jour: jour, Moment: moment}
 		for i := range repas {
 			if repas[i].Jour == jour && repas[i].Moment == moment {
 				cr.Repas = &repas[i]
 				cr.NbIngr = len(lignes(repas[i].Ingredients))
+				if cr.Alerte = allergies.Texte(allergies.Chercher(personnes, repas[i].Nom, repas[i].Ingredients)); cr.Alerte != "" {
+					v.Allergies = true
+				}
 				// Un repas déjà passé n'a plus besoin de courses.
 				if cr.NbIngr > 0 && repas[i].DansCourses == 0 && jour >= aujourdhui {
 					v.AjoutPossible++
@@ -142,10 +162,26 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 			Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: cle == aujourdhui, Passe: enCours && cle < aujourdhui,
 			Midi: trouver(cle, "midi"), Soir: trouver(cle, "soir"),
 		}
+		// Pour combien de personnes cuisiner.
+		var noms []string
+		for _, x := range absences.Du(cle) {
+			if mb := parID[x.MembreID]; mb != nil {
+				noms = append(noms, mb.Nom)
+			}
+		}
+		if len(noms) > 0 {
+			jm.Absents = "sans " + appli.Enumerer(noms)
+		}
 		if jm.Passe {
 			passes = append(passes, appli.JourFR(j))
 		}
 		v.Jours = append(v.Jours, jm)
+	}
+	// Des idées, pour une semaine qui reste à remplir.
+	if aujourdhui <= repetition.CleJour(dimanche) {
+		if v.Idees, err = m.idees(ctx, c, personnes); err != nil {
+			return nil, err
+		}
 	}
 	if len(passes) > 0 {
 		v.Passes = strings.ToUpper(passes[0][:1]) + strings.Join(passes, ", ")[1:] + " : passé"
@@ -218,13 +254,20 @@ func creneau(r *http.Request, c *appli.Contexte) (time.Time, string, bool) {
 	return j, moment, err == nil && anneeValide(j) && (moment == "midi" || moment == "soir")
 }
 
+// aCocher : un ingrédient du repas, à cocher avant l'envoi aux courses.
+type aCocher struct {
+	Texte     string
+	EnReserve bool // il en reste à la maison (module Réserves)
+}
+
 type formRepas struct {
 	Creneau     Creneau
 	Titre       string
 	Recettes    []string
 	Courses     bool
-	Lignes      []string // ingrédients, à cocher avant l'envoi aux courses
+	Lignes      []aCocher // à cocher avant l'envoi aux courses
 	Ingredients string
+	Alertes     []allergies.Alerte
 	Listes      []donnees.Liste // listes de courses (choix s'il y en a plusieurs)
 	Liste       int64           // la dernière choisie sur cet appareil
 	Preparation string          // préparation de la recette du plat (texte mis en forme)
@@ -242,7 +285,14 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 	if rp, err := m.a.Q.RepasDuCreneau(ctx, donnees.RepasDuCreneauParams{FamilleID: c.Famille.ID, Jour: f.Creneau.Jour, Moment: moment}); err == nil {
 		f.Creneau.Repas = &rp
 		// À cocher : seulement les ingrédients pas encore envoyés aux courses.
-		f.Lignes, f.Ingredients = nouvelles(lignes(rp.Ingredients), rp.Envoyes), rp.Ingredients
+		f.Ingredients = rp.Ingredients
+		f.Alertes = allergies.Chercher(m.allergiques(ctx, c), rp.Nom, rp.Ingredients)
+		// Déjà en réserve : montré, mais pas coché.
+		maison := reserves.Noms(ctx, m.a, c)
+		for _, l := range nouvelles(lignes(rp.Ingredients), rp.Envoyes) {
+			nom, _ := courses.Analyser(l)
+			f.Lignes = append(f.Lignes, aCocher{Texte: l, EnReserve: maison[courses.Cle(nom)]})
+		}
 		f.Listes, f.Liste = m.listes(r, c)
 		// La préparation de la recette, sous la main pour cuisiner.
 		if rec, err := m.a.Q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(rp.Nom)}); err == nil {
@@ -285,8 +335,20 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	// Recette connue et aucun ingrédient saisi : on reprend les siens.
 	rec, err := m.a.Q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle})
 	connue := err == nil
+	// Le même plat était déjà prévu là (seule l'écriture du nom a pu changer).
+	ancien, err := m.a.Q.RepasDuCreneau(ctx, donnees.RepasDuCreneauParams{FamilleID: c.Famille.ID, Jour: repetition.CleJour(j), Moment: moment})
+	memePlat := err == nil && courses.Cle(ancien.Nom) == cle
 	if ingr == "" && connue {
 		ingr = rec.Ingredients
+		if memePlat { // prévu pour 8 : les quantités de la recette, pour 8
+			ingr = adapter(ingr, rec.Personnes, ancien.Personnes)
+		}
+	}
+	if memePlat && ancien.Nom != nom {
+		if err := m.a.Q.RenommerRepas(ctx, donnees.RenommerRepasParams{Nom: nom, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
 	}
 	rp, err := m.a.Q.EnregistrerRepas(ctx, donnees.EnregistrerRepasParams{
 		FamilleID: c.Famille.ID, Jour: repetition.CleJour(j), Moment: moment, Nom: nom, Ingredients: ingr,
@@ -307,14 +369,28 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		n, err := m.a.Q.CompterRecettes(ctx, c.Famille.ID)
 		retenir = err == nil && n < recettesMax
 	}
-	if retenir {
+	if connue && memePlat {
+		// Déjà comptée quand il a été prévu.
+		if err := m.a.Q.ModifierRecette(ctx, donnees.ModifierRecetteParams{Nom: nom, Ingredients: ingr, FamilleID: c.Famille.ID, Cle: cle}); err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
+	} else if retenir {
 		if err := m.a.Q.RetenirRecette(ctx, donnees.RetenirRecetteParams{FamilleID: c.Famille.ID, Cle: cle, Nom: nom, Ingredients: ingr, VuLe: time.Now().Unix()}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
 	}
-	m.a.Publier(c, mod, fmt.Sprintf("%s a prévu « %s » 🍽️", c.Membre.Nom, nom))
-	m.a.Flash(w, "Repas enregistré ✓")
+	if memePlat {
+		m.a.Publier(c, mod, "") // déjà annoncé
+	} else {
+		m.a.Publier(c, mod, fmt.Sprintf("%s a prévu « %s » 🍽️", c.Membre.Nom, nom))
+	}
+	bilan := "Repas enregistré ✓"
+	if s := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), nom, rp.Ingredients)); s != "" {
+		bilan += " ⚠️ Allergie : " + s
+	}
+	m.a.Flash(w, bilan)
 	m.a.Rediriger(w, r, "/menus?date="+repetition.CleJour(j))
 }
 

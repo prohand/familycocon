@@ -1,0 +1,28 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$v := .}}
+<section class="titre-page">
+  <a class="retour" href="/inventaire">‹ Inventaire</a>
+  <h1>🧾 Reprendre des achats</h1>
+  <p>Vos achats notés dans Garanties, avec leur prix et leur date.</p>
+</section>
+{{if .L}}
+<form class="carte bloc" method="post" action="/inventaire/reprendre">
+  {{template "jeton" $c.CSRF}}
+  <datalist id="pieces-maison">{{range .Pieces}}<option value="{{.}}"></option>{{end}}</datalist>
+  {{range .L}}
+  <div class="entretien case-a-cocher">
+    <input type="checkbox" id="g{{.ID}}" name="g_{{.ID}}" value="1" checked>
+    <span class="quoi"><label for="g{{.ID}}">{{.Nom}}{{with .Marque}}<small>{{.}}</small>{{end}}{{if .Prix}}<small>{{montant .Prix $c.Famille.Devise}}</small>{{end}}</label>
+    <input name="piece_{{.ID}}" maxlength="{{$v.PieceMax}}" list="pieces-maison" placeholder="Pièce" aria-label="Pièce de {{.Nom}}" autocomplete="off"></span>
+  </div>
+  {{end}}
+  <p class="aide">Sans pièce, l'objet va dans « Maison ». Les achats restent aussi dans Garanties.</p>
+  <div class="boutons"><button class="bouton">Reprendre</button></div>
+</form>
+{{else}}
+<div class="carte vide bloc"><span class="emoji">✨</span>Tous vos achats sont déjà dans l'inventaire.</div>
+{{end}}
+{{end}}
+{{end}}

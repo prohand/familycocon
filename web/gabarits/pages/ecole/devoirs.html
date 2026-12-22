@@ -1,0 +1,42 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/ecole{{with .Eleve}}?enfant={{.ID}}{{end}}">‹ Emploi du temps</a>
+  <h1>📚 Devoirs</h1>
+</section>
+{{if not .Eleve}}
+<div class="carte vide"><span class="emoji">📚</span>Les devoirs sont faits pour les enfants de la famille.</div>
+{{else}}
+{{$id := .Eleve.ID}}
+{{if gt (len .Eleves) 1}}
+<nav class="pilules" aria-label="Enfant">
+  {{- range .Eleves}}<a class="pilule{{if eq .ID $id}} active{{end}}" href="/ecole/devoirs?enfant={{.ID}}">{{.Nom}}</a>{{end}}
+</nav>
+{{end}}
+<div id="maj" hx-get="/ecole/devoirs?enfant={{$id}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- range .Jours}}
+  <section class="carte bloc">
+    <h2{{if .Retard}} class="alerte"{{end}}>{{.Quand}}{{if .Retard}} · en retard{{end}}</h2>
+    {{- range .Lignes}}{{template "ligne-devoir" dict "D" . "J" $c.CSRF "Prenom" false "Accueil" false}}{{end}}
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🎉</span>Rien à faire.</div>
+  {{- end}}
+  {{- with .Faits}}
+  <details class="carte bloc partie">
+    <summary><span>✅ Faits<small>{{pluriel (len .) "devoir cette semaine" "devoirs cette semaine"}}</small></span></summary>
+    {{- range .}}{{template "ligne-devoir" dict "D" . "J" $c.CSRF "Prenom" false "Accueil" false}}{{end}}
+  </details>
+  {{- end}}
+</div>
+<form class="carte bloc" method="post" action="/ecole/devoirs">
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="enfant" value="{{$id}}">
+  <h2>＋ Noter un devoir</h2>
+  {{template "champs-devoir" .}}
+  <p class="aide">Sans date : pour le prochain cours de la matière.</p>
+  <div class="boutons"><button class="bouton">Ajouter</button></div>
+</form>
+{{end}}
+{{end}}
+{{end}}

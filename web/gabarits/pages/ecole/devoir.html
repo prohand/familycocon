@@ -1,0 +1,18 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/ecole/devoirs?enfant={{.Devoir.MembreID}}">‹ Devoirs</a>
+  <h1>📚 {{or .Devoir.Matiere "Devoir"}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/ecole/devoirs/{{.Devoir.ID}}/modifier">
+  {{template "jeton" $c.CSRF}}
+  {{template "champs-devoir" .}}
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+<form class="bloc" method="post" action="/ecole/devoirs/{{.Devoir.ID}}/supprimer" hx-confirm="Supprimer ce devoir ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer le devoir</button>
+</form>
+{{end}}
+{{end}}

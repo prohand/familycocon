@@ -25,16 +25,49 @@ WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
 SELECT * FROM taches WHERE id = ? AND famille_id = ? AND active = 1;
 
 -- name: CreerTache :one
-INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierTache :exec
 UPDATE taches SET titre = ?, emoji = ?, assigne_a = ?, tour = ?, repetition = ?, categorie_id = ?, rappel = ?, date_rappel = ?,
-  privee = ?, parents = ?, pour_parents = ?, description = ?
+  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?
 WHERE id = ? AND famille_id = ?;
 
--- name: RetirerTache :exec
-UPDATE taches SET active = 0 WHERE id = ? AND famille_id = ?;
+-- Reporter : la date et l'heure d'une tache " une fois ", ou une seule fois
+-- d'une tache qui revient (reporte_*).
+-- name: ReporterTache :exec
+UPDATE taches SET date_rappel = ?, rappel = ?, reporte_cle = ?, reporte_au = ?, reporte_heure = ?
+WHERE id = ? AND famille_id = ?;
+
+-- Derniere fois ou chaque tache " ... apres la derniere fois " a ete faite,
+-- et combien de fois en tout (la famille ; tache_id : 0, toutes).
+-- name: DernieresFaites :many
+SELECT f.tache_id, f.occurrence, f.fait_le,
+  (SELECT count(*) FROM taches_faites n WHERE n.tache_id = f.tache_id) AS nombre
+FROM taches_faites f JOIN taches t ON t.id = f.tache_id
+WHERE t.famille_id = sqlc.arg(famille_id) AND t.active = 1 AND t.repetition LIKE 'apres:%'
+  AND (CAST(sqlc.arg(tache_id) AS INTEGER) = 0 OR t.id = CAST(sqlc.arg(tache_id) AS INTEGER))
+  AND f.id = (SELECT max(x.id) FROM taches_faites x WHERE x.tache_id = f.tache_id);
+
+-- Sous-taches des taches en cours de la famille (la page n'en montre que
+-- celles des taches que le membre voit).
+-- name: EtapesTaches :many
+SELECT e.* FROM taches_etapes e JOIN taches t ON t.id = e.tache_id
+WHERE t.famille_id = ? AND t.active = 1
+ORDER BY e.tache_id, e.rang, e.id;
+
+-- name: EtapesTache :many
+SELECT * FROM taches_etapes WHERE tache_id = ? ORDER BY rang, id;
+
+-- name: AjouterEtapeTache :exec
+INSERT INTO taches_etapes (tache_id, rang, texte, cochee) VALUES (?, ?, ?, ?);
+
+-- name: SupprimerEtapesTache :exec
+DELETE FROM taches_etapes WHERE tache_id = ?;
+
+-- 0 ligne : la sous-tache n'existe plus (liste modifiee entre-temps).
+-- name: CocherEtapeTache :execrows
+UPDATE taches_etapes SET cochee = ? WHERE id = ? AND tache_id = ?;
 
 -- name: TachesFaitesOccurrences :many
 SELECT taches_faites.* FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
@@ -73,7 +106,11 @@ GROUP BY taches_faites.fait_par;
 -- Membre retire : ses taches privees disparaissent (personne d'autre ne les
 -- voit ; l'historique est garde).
 -- name: RetirerTachesPriveesMembre :exec
-UPDATE taches SET active = 0 WHERE famille_id = ? AND cree_par = ? AND privee = 1;
+UPDATE taches SET active = 0, titre = '', description = '' WHERE famille_id = ? AND cree_par = ? AND privee = 1;
+-- name: SupprimerEtapesPriveesMembre :exec
+DELETE FROM taches_etapes WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.famille_id = ? AND t.cree_par = ? AND t.privee = 1);
+-- name: SupprimerCommentairesPrivesMembre :exec
+DELETE FROM taches_commentaires WHERE tache_id IN (SELECT t.id FROM taches t WHERE t.famille_id = ? AND t.cree_par = ? AND t.privee = 1);
 
 -- Membre retire : ses taches reviennent a tout le monde.
 -- name: LibererTachesMembre :exec
@@ -86,10 +123,10 @@ UPDATE taches SET assigne_a = NULL WHERE famille_id = ? AND assigne_a = ?;
 -- qui attendent.
 -- name: TachesAvecRappel :many
 SELECT t.id, t.famille_id, t.titre, t.emoji, t.assigne_a, t.tour, t.repetition, t.rappel, t.date_rappel, t.cree_le, f.fuseau,
-  t.privee, t.cree_par, t.pour_parents,
+  t.privee, t.cree_par, t.pour_parents, t.reporte_cle, t.reporte_au, t.reporte_heure, t.rappel_avant,
   CAST((t.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = t.categorie_id AND k.parents = 1)) AS INTEGER) AS cachee
 FROM taches t JOIN familles f ON f.id = t.famille_id
-WHERE t.active = 1 AND t.rappel <> ''
+WHERE t.active = 1 AND (t.rappel <> '' OR t.reporte_heure <> '' OR t.rappel_avant <> '')
   AND instr(',' || f.modules || ',', ',taches,') > 0
   AND NOT (t.repetition = '' AND EXISTS (
     SELECT 1 FROM taches_faites x WHERE x.tache_id = t.id AND x.occurrence = 'unique'))
@@ -99,6 +136,10 @@ ORDER BY t.id DESC LIMIT 5000;
 -- name: MarquerRappelTache :execrows
 INSERT INTO taches_rappels (tache_id, jour, envoye_le) VALUES (?, ?, ?)
 ON CONFLICT (tache_id, jour) DO NOTHING;
+
+-- Tache reportee a ce soir : le rappel d'aujourd'hui peut repartir.
+-- name: OublierRappelTache :exec
+DELETE FROM taches_rappels WHERE tache_id = ? AND jour = ?;
 
 -- name: OublierRappelsTaches :exec
 DELETE FROM taches_rappels WHERE envoye_le < ?;
@@ -146,19 +187,19 @@ WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 O
 
 -- Decalages du tour des taches en cours de la famille.
 -- name: ToursPassesFamille :many
-SELECT p.tache_id, p.numero FROM taches_tours_passes p JOIN taches t ON t.id = p.tache_id
+SELECT p.tache_id, p.numero, p.crans FROM taches_tours_passes p JOIN taches t ON t.id = p.tache_id
 WHERE t.famille_id = ? AND t.active = 1 AND t.tour <> ''
 ORDER BY p.tache_id, p.numero;
 
 -- Decalages du tour d'une tache (rappels).
 -- name: ToursPassesTache :many
-SELECT numero FROM taches_tours_passes WHERE tache_id = ? ORDER BY numero;
+SELECT numero, crans FROM taches_tours_passes WHERE tache_id = ? ORDER BY numero;
 
 -- Passer le tour. deja : le nombre de decalages vus par celui qui passe ;
 -- 0 ligne si un autre l'a passe entre-temps (double envoi, deux membres).
 -- name: PasserTour :execrows
-INSERT INTO taches_tours_passes (tache_id, numero, de_membre, a_membre, passe_par, passe_le)
-SELECT t.id, sqlc.arg(numero), sqlc.arg(de_membre), sqlc.arg(a_membre), sqlc.arg(passe_par), sqlc.arg(passe_le)
+INSERT INTO taches_tours_passes (tache_id, numero, crans, de_membre, a_membre, passe_par, passe_le)
+SELECT t.id, sqlc.arg(numero), sqlc.arg(crans), sqlc.arg(de_membre), sqlc.arg(a_membre), sqlc.arg(passe_par), sqlc.arg(passe_le)
 FROM taches t WHERE t.id = sqlc.arg(tache_id) AND t.famille_id = sqlc.arg(famille_id)
   AND (SELECT count(*) FROM taches_tours_passes x WHERE x.tache_id = t.id) = CAST(sqlc.arg(deja) AS INTEGER);
 
@@ -177,3 +218,8 @@ ORDER BY p.passe_le DESC LIMIT 50;
 UPDATE taches SET parents = 1
 WHERE taches.categorie_id = sqlc.arg(id) AND taches.famille_id = sqlc.arg(famille_id) AND taches.privee = 0
   AND EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = sqlc.arg(id) AND k.famille_id = sqlc.arg(famille_id) AND k.parents = 1);
+
+-- Entretien de la maison : les titres des taches en cours.
+-- name: TitresTachesVisibles :many
+SELECT titre FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
+  AND (privee = 0 OR cree_par = sqlc.arg(membre_id));

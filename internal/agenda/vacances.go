@@ -53,8 +53,8 @@ func paques(an int) time.Time {
 	return time.Date(an, time.Month(n/31), n%31+1, 0, 0, 0, 0, time.UTC)
 }
 
-// ferie : le nom du jour férié, « » si ce jour n'en est pas un.
-func ferie(j time.Time, choix string) string {
+// Ferie : le nom du jour férié, « » si ce jour n'en est pas un.
+func Ferie(j time.Time, choix string) string {
 	if choix != "france" && choix != "alsace" {
 		return ""
 	}
@@ -118,12 +118,27 @@ func (m *Module) vacances(ctx context.Context, c *appli.Contexte, debut, fin tim
 	return noms, nil
 }
 
+// conges : les jours sans école (vacances et jours fériés), pour l'emploi du
+// temps des enfants.
+func (m *Module) conges(ctx context.Context, c *appli.Contexte, debut, fin time.Time) (map[string]string, error) {
+	noms, err := m.vacances(ctx, c, debut, fin)
+	if err != nil {
+		return nil, err
+	}
+	for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
+		if f := Ferie(j, c.Famille.Feries); f != "" {
+			noms[repetition.CleJour(j)] = f
+		}
+	}
+	return noms, nil
+}
+
 // mentions : ce qui est écrit à côté de la date, sur l'accueil et le tableau
 // de cuisine (« 🎉 Noël », « 🏖️ Vacances de Noël »).
 func (m *Module) mentions(ctx context.Context, c *appli.Contexte) []string {
 	j := minuit(c.Maintenant())
 	var out []string
-	if f := ferie(j, c.Famille.Feries); f != "" {
+	if f := Ferie(j, c.Famille.Feries); f != "" {
 		out = append(out, "🎉 "+f)
 	}
 	v, err := m.vacances(ctx, c, j, j.AddDate(0, 0, 1))
@@ -133,6 +148,26 @@ func (m *Module) mentions(ctx context.Context, c *appli.Contexte) []string {
 	}
 	if n := v[repetition.CleJour(j)]; n != "" {
 		out = append(out, "🏖️ "+n)
+	}
+	abs, err := m.a.AbsencesDepuis(ctx, c.Famille.ID, repetition.CleJour(j))
+	if err != nil {
+		m.a.Journal.Error("absences du jour", "erreur", err)
+		return out
+	}
+	if len(abs) == 0 {
+		return out
+	}
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		return out
+	}
+	l := absents(abs.Du(repetition.CleJour(j)), appli.MembresParID(membres))
+	// Toute la famille en voyage : le nom du voyage, une seule fois.
+	if len(l) > 1 && len(l) == len(membres) && !slices.ContainsFunc(l, func(x absent) bool { return !x.VoyageID.Valid || x.VoyageID != l[0].VoyageID }) {
+		return append(out, "🧳 "+l[0].Motif)
+	}
+	for _, x := range l {
+		out = append(out, "🧳 sans "+x.Membre.Nom)
 	}
 	return out
 }

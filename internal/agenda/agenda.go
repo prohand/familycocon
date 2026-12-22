@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -71,21 +72,43 @@ func Brancher(a *appli.App) {
 	a.Route("POST /agenda/vacances", mod, appli.Parent, m.reglerVacances)
 	a.AjouterMinute(m.relireEnFond)
 	a.AjouterMention(mod, m.mentions)
+	a.AjouterConges(m.conges)
+	a.AjouterDemain(mod, 2, m.demain)
+	a.AjouterProgramme(mod, m.programme)
+	// « Paul en déplacement du 12 au 15 » (absences.go).
+	a.Route("GET /agenda/absences", mod, appli.Membre, m.pageAbsences)
+	a.Route("POST /agenda/absences", mod, appli.Membre, m.creerAbsence)
+	a.Route("POST /agenda/absences/{id}/supprimer", mod, appli.Membre, m.supprimerAbsence)
+	// Garde alternée (garde.go).
+	a.Route("POST /agenda/garde", mod, appli.Parent, m.noterGarde)
+	a.Route("POST /agenda/garde/{membre}/echanger", mod, appli.Parent, m.echangerSemaine)
+	a.Route("POST /agenda/garde/{membre}/supprimer", mod, appli.Parent, m.supprimerGarde)
 	// Flux iCalendar : sans session, le lien secret suffit.
 	a.Mux.HandleFunc("GET /ical/{jeton}", m.flux)
 	a.Route("POST /agenda", mod, appli.Membre, m.creer)
+	a.Route("POST /agenda/rapide", mod, appli.Membre, m.ajoutRapide)
 	a.Route("GET /agenda/{id}", mod, appli.Membre, m.formulaire)
 	a.Route("POST /agenda/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /agenda/{id}/supprimer", mod, appli.Parent, m.supprimer)
 	a.Route("POST /agenda/{id}/sauter", mod, appli.Membre, m.sauter)
 	a.Route("POST /agenda/{id}/retablir", mod, appli.Membre, m.retablir)
 	a.Route("POST /agenda/{id}/fois", mod, appli.Membre, m.modifierFois)
+	a.Route("POST /agenda/{id}/conducteur", mod, appli.Membre, m.conducteurFois)
 	// Rappel juste avant (15 min, 1 h, la veille à 18 h) : vérifié chaque minute.
 	a.AjouterMinute(m.envoyerRappelsAvant)
 	// « Qui emmène ? » : un membre qui quitte la famille n'emmène plus personne.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
-		return q.LibererConducteur(ctx, donnees.LibererConducteurParams{FamilleID: famille,
-			ConducteurID: sql.NullInt64{Int64: membre, Valid: true}})
+		lui := sql.NullInt64{Int64: membre, Valid: true}
+		if err := q.LibererConducteurFois(ctx, lui); err != nil {
+			return err
+		}
+		if err := q.SupprimerAbsencesMembre(ctx, donnees.SupprimerAbsencesMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
+			return err
+		}
+		if _, err := q.SupprimerGarde(ctx, donnees.SupprimerGardeParams{MembreID: membre, FamilleID: famille}); err != nil {
+			return err
+		}
+		return q.LibererConducteur(ctx, donnees.LibererConducteurParams{FamilleID: famille, ConducteurID: lui})
 	})
 
 	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "🗓️", Nom: "Événement", Module: mod, Table: "evenements", Max: evenementsMax,
@@ -93,12 +116,16 @@ func Brancher(a *appli.App) {
 			{Table: "evenements_membres", Colonne: "evenement_id", De: "evenements"},
 			{Table: "evenements_contacts", Colonne: "evenement_id", De: "evenements"},
 			{Table: "evenements_exceptions", Colonne: "evenement_id", De: "evenements"},
+			{Table: "evenements_conducteurs", Colonne: "evenement_id", De: "evenements"},
 			// Rappels déjà partis : ils ne repartent pas après la remise.
 			{Table: "evenements_rappels", Colonne: "evenement_id", De: "evenements"},
 		},
 		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
 		URL:  func(id int64) string { return "/agenda/" + strconv.FormatInt(id, 10) },
 		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
+			if err := q.OublierConducteursPartis(ctx, id); err != nil {
+				return err
+			}
 			return q.OublierConducteurParti(ctx, donnees.OublierConducteurPartiParams{ID: id, FamilleID: famille})
 		}})
 
@@ -125,6 +152,8 @@ type Occurrence struct {
 	Modifiee bool              // fois modifiée (date, heure, lieu ou titre)
 	// Conducteur : « Qui emmène ? » (nil : personne de choisi).
 	Conducteur *donnees.Membre
+	// AutreConducteur : choisi pour cette fois seulement.
+	AutreConducteur bool
 }
 
 // ContactEvt : un contact cité par un événement.
@@ -257,7 +286,7 @@ func (m *Module) Occurrences(ctx context.Context, c *appli.Contexte, debut, fin 
 	var out []Occurrence
 	for _, f := range lf {
 		o := Occurrence{Evt: f.evt, Debut: f.debut, Fin: f.fin, Membres: parEvt[f.evt.ID], Contacts: cites[f.evt.ID],
-			Jour: f.jour, Modifiee: f.modifiee}
+			Jour: f.jour, Modifiee: f.modifiee, AutreConducteur: f.autreConducteur}
 		if f.evt.ConducteurID.Valid {
 			o.Conducteur = parID[f.evt.ConducteurID.Int64] // nil s'il a quitté la famille
 		}
@@ -301,6 +330,7 @@ type Jour struct {
 	Elements    []appli.ElementJour // tâches du jour (en petit)
 	Ferie       string              // « Noël »
 	Vacances    string              // « Vacances de Noël »
+	Absents     []absent            // « 🧳 sans Paul »
 }
 
 type vueAgenda struct {
@@ -385,6 +415,15 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 	if err != nil {
 		return nil, err
 	}
+	absences, err := m.a.AbsencesDepuis(ctx, c.Famille.ID, repetition.CleJour(debut))
+	if err != nil {
+		return nil, err
+	}
+	membres, err := m.a.Membres(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	parID := appli.MembresParID(membres)
 	choisi := q.Get("jour")
 	if choisi == "" {
 		choisi = v.Aujourdhui
@@ -393,7 +432,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 		cle := repetition.CleJour(j)
 		jour := Jour{Date: j, Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: j.Equal(aujourdhui),
 			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle],
-			Ferie: ferie(j, c.Famille.Feries), Vacances: vacances[cle]}
+			Ferie: Ferie(j, c.Famille.Feries), Vacances: vacances[cle], Absents: absents(absences.Du(cle), parID)}
 		v.Jours = append(v.Jours, jour)
 	}
 	if v.Vue == "mois" {
@@ -454,6 +493,7 @@ type formEvt struct {
 	Fois       *formFois         // « Modifier cette fois seulement » (ouvert depuis une date)
 	ChoixAvant []ChoixRepetition // rappel juste avant
 	Adultes    []donnees.Membre  // « Qui emmène ? » : les parents
+	Conduit    *choixConducteur  // « Qui emmène cette fois ? » (ouvert depuis une date)
 	Externe    string            // nom de l'agenda externe d'où il vient (lecture seule)
 }
 
@@ -583,7 +623,12 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			}
 			if j, err := time.ParseInLocation("2006-01-02", r.URL.Query().Get("jour"), c.Lieu); err == nil {
 				f.Jour, f.JourTitre = repetition.CleJour(j), appli.DateLongue(j)
-				f.Fois = preparerFois(e, c.Lieu, f.Jour, lignes)
+				if f.Fois = preparerFois(e, c.Lieu, f.Jour, lignes); f.Fois != nil {
+					if f.Conduit, err = m.lireConducteurFois(ctx, e, f.Jour); err != nil {
+						m.a.ErreurInterne(w, r, err)
+						return
+					}
+				}
 			}
 		}
 	}
@@ -618,11 +663,15 @@ type saisie struct {
 }
 
 func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
-	var s saisie
 	if err := r.ParseForm(); err != nil {
-		return s, "Formulaire invalide."
+		return saisie{}, "Formulaire invalide."
 	}
-	f := r.PostForm
+	return m.lireValeurs(r.Context(), r.PostForm, c)
+}
+
+// lireValeurs : contrôle les champs d'un événement (formulaire, ajout rapide).
+func (m *Module) lireValeurs(ctx context.Context, f url.Values, c *appli.Contexte) (saisie, string) {
+	var s saisie
 	s.titre = strings.TrimSpace(f.Get("titre"))
 	s.lieu = strings.TrimSpace(f.Get("lieu"))
 	s.note = strings.TrimSpace(f.Get("note"))
@@ -698,7 +747,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
 	if max := dureeMax(rg.Type) + time.Hour; s.repetition != "" && s.fin.Sub(s.debut) > max {
 		return s, "Un événement qui revient ne peut pas durer plus longtemps que l'écart entre deux fois."
 	}
-	membres, err := m.a.Membres(r.Context(), c)
+	membres, err := m.a.Membres(ctx, c)
 	if err != nil {
 		return s, "Erreur interne."
 	}
@@ -733,7 +782,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (saisie, string) {
 				continue
 			}
 			vus[id] = true
-			if _, err := m.a.Q.ContactParID(r.Context(), donnees.ContactParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
+			if _, err := m.a.Q.ContactParID(ctx, donnees.ContactParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
 				s.contacts = append(s.contacts, id)
 			}
 		}
@@ -776,12 +825,17 @@ func (m *Module) enregistrerMembres(ctx context.Context, q *donnees.Queries, evt
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	ctx := r.Context()
 	s, msg := m.lire(r, c)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
+	m.ajouter(w, r, c, s, "Événement ajouté ✓")
+}
+
+// ajouter enregistre un nouvel événement, l'annonce et montre son jour.
+func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contexte, s saisie, bilan string) {
+	ctx := r.Context()
 	var e donnees.Evenement
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		n, err := q.CompterEvenements(ctx, c.Famille.ID)
@@ -819,7 +873,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	// Toucher la notification ouvre l'agenda au jour de l'événement.
 	m.a.PublierLien(c, mod, fmt.Sprintf("%s a ajouté « %s » (%s) 🗓️", c.Membre.Nom, e.Titre, quand),
 		"/agenda?date="+repetition.CleJour(premiere), s.membres)
-	m.a.Flash(w, "Événement ajouté ✓")
+	m.a.Flash(w, bilan)
 	m.a.Rediriger(w, r, "/agenda?date="+repetition.CleJour(premiere))
 }
 
@@ -853,6 +907,9 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		// sens (l'une d'elles pouvait cacher l'événement lui-même).
 		if s.repetition == "" && e.Repetition != "" {
 			if err := q.EffacerExceptions(ctx, e.ID); err != nil {
+				return err
+			}
+			if err := q.EffacerConducteursFois(ctx, e.ID); err != nil {
 				return err
 			}
 		}
@@ -986,6 +1043,10 @@ func heureLongue(t time.Time) string { return strings.Replace(t.Format("15:04"),
 // « À venir » de l'accueil et la notification du matin. Seul le premier
 // jour d'un événement de plusieurs jours est rappelé.
 func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin time.Time) ([]appli.Echeance, error) {
+	out, err := m.changements(ctx, f, debut, fin)
+	if err != nil {
+		return nil, err
+	}
 	evts, err := m.a.Q.EvenementsPeriode(ctx, donnees.EvenementsPeriodeParams{FamilleID: f.ID, FinPeriode: fin.Unix(),
 		DebutPeriode: debut.Unix(), JourMin: repetition.CleJour(debut.AddDate(-1, 0, -1))})
 	if err != nil {
@@ -1002,7 +1063,6 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 	if err != nil {
 		return nil, err
 	}
-	var out []appli.Echeance
 	for _, x := range lf {
 		if x.debut.Before(debut) {
 			continue

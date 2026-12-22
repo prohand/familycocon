@@ -20,7 +20,7 @@ import (
 	"familycocon/internal/donnees"
 )
 
-// Corbeille : une note, un événement, un contact ou un véhicule supprimé
+// Corbeille : une note, une tâche, un événement, un contact ou un véhicule supprimé
 // peut être remis pendant 30 jours.
 //
 //   - Jeter copie les lignes (l'objet et tout ce qui lui appartient : photos,
@@ -53,6 +53,12 @@ type GenreCorbeille struct {
 	Max             int                    // objets de ce genre par famille
 	Voir            func(c *Contexte) bool // module ouvert à ce membre ?
 	URL             func(id int64) string  // page de l'objet remis
+	// Douce : l'objet reste dans sa table, seulement caché (colonne active à
+	// 0) : une tâche, dont l'historique « Qui a fait quoi » a besoin. Rien
+	// n'est copié ; Parties et Citations ne servent pas.
+	Douce bool
+	// Efface : objet « doux » parti de la corbeille pour de bon.
+	Efface func(ctx context.Context, q *donnees.Queries, famille, id int64) error
 	// Remis : dernière retouche après la remise (facultatif).
 	Remis func(ctx context.Context, q *donnees.Queries, famille, id int64) error
 }
@@ -227,6 +233,9 @@ func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete
 		return fmt.Errorf("corbeille : genre inconnu %q", j.Genre)
 	}
 	bd, famille := q.Brut(), c.Famille.ID
+	if g.Douce {
+		return a.jeterDouce(ctx, q, c, g, j)
+	}
 	t := nouvellesTables(bd)
 	objet, err := lireLignes(ctx, bd, `SELECT * FROM "`+g.Table+`" WHERE id = ? AND famille_id = ?`, j.ID, famille)
 	if err != nil {
@@ -340,7 +349,32 @@ func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete
 	if _, err := bd.ExecContext(ctx, `DELETE FROM "`+g.Table+`" WHERE id = ? AND famille_id = ?`, j.ID, famille); err != nil {
 		return err
 	}
-	trop, err := q.CorbeilleEnTrop(ctx, donnees.CorbeilleEnTropParams{FamilleID: famille, Membre: moi, Garder: corbeilleMax})
+	return a.viderEnTrop(ctx, q, famille, moi)
+}
+
+// jeterDouce : l'objet reste dans sa table, caché ; la corbeille ne garde
+// que son numéro.
+func (a *App) jeterDouce(ctx context.Context, q *donnees.Queries, c *Contexte, g GenreCorbeille, j Jete) error {
+	res, err := q.Brut().ExecContext(ctx, `UPDATE "`+g.Table+`" SET active = 0 WHERE id = ? AND famille_id = ? AND active = 1`, j.ID, c.Famille.ID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return sql.ErrNoRows
+	}
+	moi := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
+	if _, err := q.AjouterCorbeille(ctx, donnees.AjouterCorbeilleParams{FamilleID: c.Famille.ID, Genre: g.Cle, Titre: raccourci(j.Titre, 100),
+		PriveDe: j.PriveDe, SupprimePar: moi, SupprimeLe: time.Now().Unix(), Contenu: "{}", ObjetID: j.ID}); err != nil {
+		return err
+	}
+	return a.viderEnTrop(ctx, q, c.Famille.ID, moi)
+}
+
+// viderEnTrop : au-delà de corbeilleMax, les plus anciens de ce membre partent.
+func (a *App) viderEnTrop(ctx context.Context, q *donnees.Queries, famille int64, membre sql.NullInt64) error {
+	trop, err := q.CorbeilleEnTrop(ctx, donnees.CorbeilleEnTropParams{FamilleID: famille, Membre: membre, Garder: corbeilleMax})
 	if err != nil {
 		return err
 	}
@@ -370,6 +404,9 @@ func (a *App) remettre(ctx context.Context, q *donnees.Queries, k donnees.Corbei
 	g, ok := a.corbeille[k.Genre]
 	if !ok {
 		return 0, fmt.Errorf("corbeille : genre inconnu %q", k.Genre)
+	}
+	if g.Douce {
+		return a.remettreDouce(ctx, q, g, k)
 	}
 	var contenu contenuCorbeille
 	dec := json.NewDecoder(bytes.NewReader([]byte(k.Contenu)))
@@ -460,6 +497,32 @@ func (a *App) remettre(ctx context.Context, q *donnees.Queries, k donnees.Corbei
 	return id, q.SupprimerCorbeille(ctx, donnees.SupprimerCorbeilleParams{ID: k.ID, FamilleID: k.FamilleID})
 }
 
+// remettreDouce : l'objet caché redevient visible.
+func (a *App) remettreDouce(ctx context.Context, q *donnees.Queries, g GenreCorbeille, k donnees.Corbeille) (int64, error) {
+	bd := q.Brut()
+	var n int
+	if err := bd.QueryRowContext(ctx, `SELECT count(*) FROM "`+g.Table+`" WHERE famille_id = ? AND active = 1`, k.FamilleID).Scan(&n); err != nil {
+		return 0, err
+	} else if n >= g.Max {
+		return 0, errCorbeillePleine
+	}
+	res, err := bd.ExecContext(ctx, `UPDATE "`+g.Table+`" SET active = 1 WHERE id = ? AND famille_id = ? AND active = 0`, k.ObjetID, k.FamilleID)
+	if err != nil {
+		return 0, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return 0, err
+	} else if n == 0 {
+		return 0, errors.New("corbeille : objet non remis")
+	}
+	if g.Remis != nil {
+		if err := g.Remis(ctx, q, k.FamilleID, k.ObjetID); err != nil {
+			return 0, err
+		}
+	}
+	return k.ObjetID, q.SupprimerCorbeille(ctx, donnees.SupprimerCorbeilleParams{ID: k.ID, FamilleID: k.FamilleID})
+}
+
 // inserer remet une ligne. ok = faux : elle cite obligatoirement quelque
 // chose qui n'existe plus (un participant…), elle est laissée de côté.
 // deja : la colonne du lien vers l'objet, déjà à jour.
@@ -520,6 +583,13 @@ func (a *App) viderUn(ctx context.Context, q *donnees.Queries, famille, id int64
 	fichiers, err := q.FichiersCorbeille(ctx, id)
 	if err != nil {
 		return err
+	}
+	if o, err := q.ObjetCorbeille(ctx, donnees.ObjetCorbeilleParams{ID: id, FamilleID: famille}); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	} else if g := a.corbeille[o.Genre]; o.ObjetID != 0 && g.Efface != nil {
+		if err := g.Efface(ctx, q, famille, o.ObjetID); err != nil {
+			return err
+		}
 	}
 	if err := q.SupprimerCorbeille(ctx, donnees.SupprimerCorbeilleParams{ID: id, FamilleID: famille}); err != nil {
 		return err

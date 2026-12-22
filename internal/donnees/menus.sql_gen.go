@@ -117,6 +117,39 @@ func (q *Queries) CreerRecette(ctx context.Context, arg CreerRecetteParams) (int
 	return result.RowsAffected()
 }
 
+const derniersRepas = `-- name: DerniersRepas :many
+SELECT nom, CAST(max(jour) AS TEXT) AS jour FROM repas WHERE famille_id = ? GROUP BY nom
+`
+
+type DerniersRepasRow struct {
+	Nom  string
+	Jour string
+}
+
+// Derniere fois ou chaque plat a ete prevu (a venir compris).
+func (q *Queries) DerniersRepas(ctx context.Context, familleID int64) ([]DerniersRepasRow, error) {
+	rows, err := q.db.QueryContext(ctx, derniersRepas, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DerniersRepasRow{}
+	for rows.Next() {
+		var i DerniersRepasRow
+		if err := rows.Scan(&i.Nom, &i.Jour); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const enregistrerRepas = `-- name: EnregistrerRepas :one
 INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_par, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -243,8 +276,26 @@ func (q *Queries) PhotoRecette(ctx context.Context, arg PhotoRecetteParams) (int
 	return result.RowsAffected()
 }
 
+const prefererRecette = `-- name: PrefererRecette :execrows
+UPDATE recettes SET favori = ? WHERE famille_id = ? AND cle = ?
+`
+
+type PrefererRecetteParams struct {
+	Favori    int64
+	FamilleID int64
+	Cle       string
+}
+
+func (q *Queries) PrefererRecette(ctx context.Context, arg PrefererRecetteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, prefererRecette, arg.Favori, arg.FamilleID, arg.Cle)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const recetteParCle = `-- name: RecetteParCle :one
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo FROM recettes WHERE famille_id = ? AND cle = ?
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo, favori FROM recettes WHERE famille_id = ? AND cle = ?
 `
 
 type RecetteParCleParams struct {
@@ -267,6 +318,7 @@ func (q *Queries) RecetteParCle(ctx context.Context, arg RecetteParCleParams) (R
 		&i.Minutes,
 		&i.Source,
 		&i.Photo,
+		&i.Favori,
 	)
 	return i, err
 }
@@ -321,6 +373,23 @@ func (q *Queries) RenommerRecette(ctx context.Context, arg RenommerRecetteParams
 		arg.FamilleID,
 		arg.Cle,
 	)
+	return err
+}
+
+const renommerRepas = `-- name: RenommerRepas :exec
+UPDATE repas SET nom = ? WHERE id = ? AND famille_id = ?
+`
+
+type RenommerRepasParams struct {
+	Nom       string
+	ID        int64
+	FamilleID int64
+}
+
+// Meme plat ecrit autrement (" crepes ", " Crepe ") : renomme d'abord, et
+// EnregistrerRepas garde ses personnes et ce qui est deja aux courses.
+func (q *Queries) RenommerRepas(ctx context.Context, arg RenommerRepasParams) error {
+	_, err := q.db.ExecContext(ctx, renommerRepas, arg.Nom, arg.ID, arg.FamilleID)
 	return err
 }
 
@@ -428,7 +497,7 @@ func (q *Queries) RetenirRecette(ctx context.Context, arg RetenirRecetteParams) 
 }
 
 const toutesRecettes = `-- name: ToutesRecettes :many
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo FROM recettes WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo, favori FROM recettes WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
 `
 
 // Page Recettes : toutes les recettes retenues.
@@ -453,6 +522,7 @@ func (q *Queries) ToutesRecettes(ctx context.Context, familleID int64) ([]Recett
 			&i.Minutes,
 			&i.Source,
 			&i.Photo,
+			&i.Favori,
 		); err != nil {
 			return nil, err
 		}

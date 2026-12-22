@@ -183,6 +183,7 @@ func (m *Module) pageAnniversaires(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	m.compterIdees(r.Context(), c, l)
 	var parMois []moisAnniv
 	for _, a := range l {
 		nom := appli.MoisFR(a.Date.Month())
@@ -196,6 +197,33 @@ func (m *Module) pageAnniversaires(w http.ResponseWriter, r *http.Request, c *ap
 		parMois[len(parMois)-1].Liste = append(parMois[len(parMois)-1].Liste, a)
 	}
 	m.a.Afficher(w, r, c, "contacts/anniversaires", "Anniversaires", modAnniv, parMois)
+}
+
+// compterIdees : pour les membres, le nombre d'idées de cadeaux notées et le
+// lien vers leur liste (CadeauxVisibles). Jamais rien sur soi-même.
+func (m *Module) compterIdees(ctx context.Context, c *appli.Contexte, l []Anniversaire) {
+	if !c.Voit("cadeaux") {
+		return
+	}
+	cadeaux, err := m.a.Q.CadeauxVisibles(ctx, donnees.CadeauxVisiblesParams{Membre: c.Membre.ID, FamilleID: c.Famille.ID})
+	if err != nil {
+		m.a.Journal.Warn("anniversaires : cadeaux illisibles", "erreur", err) // la page marche sans
+		return
+	}
+	idees := map[int64]int{}
+	for _, k := range cadeaux {
+		if k.OffertLe == "" {
+			idees[k.PourID]++
+		}
+	}
+	for i := range l {
+		if mb := l[i].Membre; mb != nil && mb.ID != c.Membre.ID {
+			l[i].URL = "/cadeaux?pour=" + strconv.FormatInt(mb.ID, 10)
+			if n := idees[mb.ID]; n > 0 {
+				l[i].Idees = appli.Pluriel(n, "idée", "idées")
+			}
+		}
+	}
 }
 
 func (m *Module) resumeAnniv(ctx context.Context, c *appli.Contexte) appli.Resume {

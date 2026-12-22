@@ -95,8 +95,9 @@ func (m *Module) brancherPapiers() {
 		Noms: func(ctx context.Context, famille int64) (map[int64]string, error) {
 			l, err := a.Q.PapiersFamille(ctx, famille)
 			noms := make(map[int64]string, len(l))
+			prenoms := m.prenoms(ctx, famille)
 			for _, x := range l {
-				noms[x.ID] = m.nomPapier(ctx, famille, x)
+				noms[x.ID] = nomPapier(prenoms, x)
 			}
 			return noms, err
 		},
@@ -118,23 +119,34 @@ func (m *Module) brancherPapiers() {
 	a.AjouterAction(appli.Ajout{Module: modPapiers, Emoji: "🛂", Texte: "Un papier", URL: "/papiers/nouveau"})
 }
 
-// titulaire : le prénom du membre, sinon le nom écrit à la main.
-func (m *Module) titulaire(ctx context.Context, famille int64, x donnees.Papier) string {
-	if x.MembreID.Valid {
-		if mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: x.MembreID.Int64, FamilleID: famille}); err == nil {
-			return mb.Nom
-		}
+// prenoms : ceux des membres, lus une fois pour toute une liste de papiers.
+func (m *Module) prenoms(ctx context.Context, famille int64) map[int64]string {
+	l, err := m.a.Q.MembresDeFamille(ctx, famille)
+	if err != nil {
+		return nil // le nom écrit à la main suffit
 	}
-	return x.Titulaire
+	out := make(map[int64]string, len(l))
+	for _, mb := range l {
+		out[mb.ID] = mb.Nom
+	}
+	return out
 }
 
-// nomPapier : « Passeport de Léa » (ou « Passeport » sans titulaire).
-func (m *Module) nomPapier(ctx context.Context, famille int64, x donnees.Papier) string {
-	nom := genrePapier(x.Genre).Nom
-	if t := m.titulaire(ctx, famille, x); t != "" {
-		nom += " de " + t
+// nomPapier : « Passeport de Léa » (ou « Passeport » sans titulaire). Le
+// prénom du membre, sinon le nom écrit à la main.
+func nomPapier(prenoms map[int64]string, x donnees.Papier) string {
+	nom, qui := genrePapier(x.Genre).Nom, x.Titulaire
+	if p := prenoms[x.MembreID.Int64]; x.MembreID.Valid && p != "" {
+		qui = p
+	}
+	if qui != "" {
+		nom += " de " + qui
 	}
 	return nom
+}
+
+func (m *Module) nomPapier(ctx context.Context, famille int64, x donnees.Papier) string {
+	return nomPapier(m.prenoms(ctx, famille), x)
 }
 
 // etatPapier : « Valable jusqu'au 12 avril 2031 », « Expiré depuis le … »
@@ -166,9 +178,10 @@ func (m *Module) listePapiers(w http.ResponseWriter, r *http.Request, c *appli.C
 	v := vueListe{Titre: "Papiers", Emoji: "🛂", Module: modPapiers, Nouveau: "/papiers/nouveau", TexteNouveau: "＋ Papier",
 		Vide: "Carte d'identité, passeport, permis… : le renouvellement sera rappelé à temps (les mairies demandent souvent plusieurs mois)."}
 	alertes := m.alertes(ctx, c, modPapiers)
+	prenoms := m.prenoms(ctx, c.Famille.ID)
 	for _, x := range l {
 		v.Elements = append(v.Elements, Element{URL: fmt.Sprintf("/papiers/%d", x.ID), Emoji: genrePapier(x.Genre).Emoji,
-			Nom: m.nomPapier(ctx, c.Famille.ID, x), Detail: etatPapier(x, c.Maintenant()), Alerte: alertes[x.ID]})
+			Nom: nomPapier(prenoms, x), Detail: etatPapier(x, c.Maintenant()), Alerte: alertes[x.ID]})
 	}
 	m.a.Afficher(w, r, c, "foyer/liste", "Papiers", modPapiers, v)
 }

@@ -1,0 +1,35 @@
+{{define "contenu"}}
+{{$d := .C.Famille.Devise}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🏷️"}} Inventaire</h1>
+    <a class="bouton" href="/inventaire/nouveau">＋ Objet</a>
+  </div>
+  <p>Vos objets de valeur, pour l'assurance. Visible des parents seulement.</p>
+</section>
+{{with .Donnees}}
+<div id="maj" hx-get="/inventaire" hx-trigger="maj-inventaire from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .Nombre}}
+  <section class="carte bloc">
+    <p><b>{{pluriel .Nombre "objet" "objets"}}{{if .Valeur}}, {{montant .Valeur $d}}{{end}}</b></p>
+    {{if or .SansPhoto .SansValeur}}<p class="aide">{{if .SansPhoto}}{{.SansPhoto}} sans photo{{end}}{{if and .SansPhoto .SansValeur}}, {{end}}{{if .SansValeur}}{{.SansValeur}} sans prix{{end}}.</p>{{end}}
+    <div class="boutons"><a class="bouton petit secondaire" href="/inventaire/imprimer">🖨️ Liste à imprimer</a></div>
+    <p class="aide">Gardez une copie hors de la maison.</p>
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🏷️</span>Télé, vélo, bijoux, outils : une photo, un prix, un numéro de série. Après un vol ou un dégât, tout est prêt.</div>
+  {{- end}}
+  {{- if .Garanties}}<p class="centre"><a class="bouton petit secondaire" href="/inventaire/reprendre">🧾 Reprendre {{pluriel .Garanties "achat noté" "achats notés"}} dans Garanties</a></p>{{end}}
+  {{- range .Pieces}}
+  <section class="carte bloc">
+    <h2>📍 {{.Nom}}{{if .Valeur}}<small class="aide"> · {{montant .Valeur $d}}</small>{{end}}</h2>
+    {{- range .Objets}}
+    <a class="ligne" href="/inventaire/{{.ID}}">{{if .Photo}}<img class="mini-photo" src="/inventaire/{{.ID}}/photo" alt="" loading="lazy" width="48" height="48">{{end}}<span class="quoi">{{.Nom}}{{with .Marque}}<small>{{.}}</small>{{end}}</span>{{if .Valeur}}<span class="montant">{{montant .Valeur $d}}</span>{{end}}</a>
+    {{- end}}
+    <p><a href="/inventaire/nouveau?piece={{urlquery .Nom}}">＋ Un objet ici</a></p>
+  </section>
+  {{- end}}
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,15 @@
+{{define "contenu"}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour non-imprime" href="/souvenirs">‹ Souvenirs</a>
+  <h1>💭 {{if .Nom}}Souvenirs de {{.Nom}}{{else}}Nos souvenirs{{end}}</h1>
+</section>
+<div class="boutons non-imprime"><button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button></div>
+{{range .L}}
+<article class="carte bloc souvenir">
+  <p class="texte-long">{{.Emoji}} {{.Texte}}</p>
+  <p class="aide">{{template "legende-souvenir" .}}</p>
+</article>
+{{end}}
+{{end}}
+{{end}}

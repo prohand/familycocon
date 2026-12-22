@@ -1,0 +1,43 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "💭"}} Souvenirs</h1>
+    <a class="bouton" href="/souvenirs/nouveau">＋ Souvenir</a>
+  </div>
+  <p>Les mots drôles et les premières fois.</p>
+</section>
+{{with .Donnees}}
+{{$v := .}}
+<div id="maj" hx-get="/souvenirs?qui={{.Qui}}" hx-trigger="maj-souvenirs from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if gt (len .Filtres) 1}}
+  <nav class="pilules" aria-label="De qui">
+    <a class="pilule{{if not .Qui}} active{{end}}" href="/souvenirs">Tous</a>
+    {{- range .Filtres}}<a class="pilule{{if eq .ID $v.Qui}} active{{end}}" href="/souvenirs?qui={{.ID}}">{{.Nom}}</a>{{end}}
+  </nav>
+  {{- end}}
+  {{- range .L}}
+  <article class="carte bloc souvenir">
+    <p class="texte-long">{{.Emoji}} {{.Texte}}</p>
+    <p class="aide">{{template "legende-souvenir" .}}{{if .Modifiable}} · <a href="/souvenirs/{{.ID}}">Modifier</a>{{end}}</p>
+  </article>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">💭</span>« Maman, la lune nous suit ! » Notez-le tout de suite : l'accueil vous le rappellera dans un an.</div>
+  {{- end}}
+  {{- if .Suite}}<p class="centre"><a class="bouton secondaire" href="/souvenirs?qui={{.Qui}}&amp;n={{.Suite}}">Plus anciens</a></p>{{end}}
+  {{- if .L}}<p class="centre"><a href="/souvenirs/imprimer?qui={{.Qui}}">🖨️ À imprimer</a></p>{{end}}
+</div>
+{{end}}
+{{end}}
+
+
+{{define "accueil-souvenirs"}}
+<details class="bloc-pliable" data-bloc="souvenirs"{{if $.C.Replie "souvenirs"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>Ce jour-là <small class="nb-replie">{{len .Donnees}}</small></h2><a href="/souvenirs">Tout voir ›</a></summary>
+<div class="carte">
+  {{- range .Donnees}}
+  <div class="ligne"><span class="p-emoji">{{.Emoji}}</span><span class="quoi texte-long">{{.Texte}}<small>{{.IlYA}}{{with .Qui}} · {{.}}{{end}}{{with .Age}}, {{.}}{{end}}</small></span></div>
+  {{- end}}
+</div>
+</details>
+{{end}}

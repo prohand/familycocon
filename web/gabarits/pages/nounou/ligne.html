@@ -1,0 +1,17 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/nounou?qui={{.N.ID}}&amp;mois={{slice .L.Jour 0 7}}">‹ {{.N.Nom}}</a>
+  <h1>🍼 {{.L.Titre}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/nounou/{{.N.ID}}/heures/{{.L.ID}}">
+  {{template "jeton" $c.CSRF}}
+  {{template "champs-heures" dict "Jour" .L.Jour "Max" .Aujourdhui "Arrivee" .L.Arrivee "Depart" .L.Depart "Note" .L.Note "NoteMax" .NoteMax "EnCours" (not .L.Depart)}}
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+<form class="bloc" method="post" action="/nounou/{{.N.ID}}/heures/{{.L.ID}}/supprimer" hx-confirm="Supprimer cette ligne ?">
+  {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
+</form>
+{{end}}
+{{end}}

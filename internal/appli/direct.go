@@ -205,6 +205,17 @@ func (a *App) PublierLien(c *Contexte, module, texte, url string, pour []int64) 
 	}
 }
 
+// SignalerParents : une nouvelle qui ne vient d'aucun membre (un invité a
+// répondu par le lien d'une fête). Les pages ouvertes de la famille se
+// mettent à jour ; le texte ne va qu'aux parents.
+func (a *App) SignalerParents(ctx context.Context, c *Contexte, module, texte, url string) {
+	pour := a.Parents(ctx, c)
+	a.Direct.PublierPour(c.Famille.ID, Message{Module: module, Texte: texte}, pour)
+	if a.Push != nil {
+		a.Push.annoncer(annonce{famille: c.Famille.ID, module: module, texte: texte, url: url, pour: pour})
+	}
+}
+
 // Appeler : un appel voulu par un membre (« Je pars faire les courses »),
 // pas une simple nouvelle. Il va à toute la famille sauf l'auteur, même aux
 // membres qui n'ont pas choisi ce module dans Moi › Notifications, et même

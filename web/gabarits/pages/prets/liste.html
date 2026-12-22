@@ -1,0 +1,39 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🤝"}} Prêts</h1>
+    <a class="bouton" href="/prets/nouveau">＋ Objet</a>
+  </div>
+  <p>Ce qu'on a prêté, ce qu'on doit rendre.</p>
+</section>
+{{$csrf := .C.CSRF}}
+{{with .Donnees}}
+<div id="maj" hx-get="/prets" hx-trigger="maj-prets from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- with .Pretes}}
+  <section class="carte bloc"><h2>📤 Prêtés</h2>{{range .}}{{template "ligne-pret" dict "P" . "J" $csrf}}{{end}}</section>
+  {{- end}}
+  {{- with .Empruntes}}
+  <section class="carte bloc"><h2>📥 Empruntés</h2>{{range .}}{{template "ligne-pret" dict "P" . "J" $csrf}}{{end}}</section>
+  {{- end}}
+  {{- if not (or .Pretes .Empruntes)}}
+  <div class="carte vide bloc"><span class="emoji">🤝</span>Rien en ce moment. La perceuse prêtée au voisin, le livre de la bibliothèque…</div>
+  {{- end}}
+  {{- with .Rendus}}
+  <details class="carte bloc partie">
+    <summary><span>✅ Rendus<small>{{len .}}</small></span></summary>
+    {{range .}}{{template "ligne-pret" dict "P" . "J" $csrf}}{{end}}
+  </details>
+  {{- end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ligne-pret"}}
+{{$p := .P}}
+<div class="ligne">
+  {{if $p.Modifiable}}<a class="quoi" href="/prets/{{$p.ID}}">{{else}}<span class="quoi">{{end}}{{$p.Objet}}<small>{{if $p.Emprunte}}emprunté à{{else}}prêté à{{end}} {{$p.Qui}}, {{or $p.Rendu $p.Depuis}}</small>
+    {{- with $p.Retour}}<small{{if $p.Retard}} class="alerte"{{end}}>{{.}}</small>{{end}}{{if $p.Modifiable}}</a>{{else}}</span>{{end}}
+  <form method="post" action="/prets/{{$p.ID}}/rendu">{{template "jeton" .J}}{{if $p.Rendu}}<input type="hidden" name="annuler" value="1"><button class="crayon" aria-label="{{$p.Objet}} : pas encore rendu">↩️</button>{{else}}<button class="bouton petit secondaire">Rendu</button>{{end}}</form>
+</div>
+{{end}}

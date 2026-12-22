@@ -1,0 +1,38 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/famille">‹ Ma famille</a>
+  <h1>🧹 Faire le tri</h1>
+  <p>Masquez les modules qui ne vous servent pas. Rien n'est effacé, et ils se rallument dans Ma famille.</p>
+</section>
+{{if or .Vides .Endormis}}
+<form method="post" action="/famille/tri">
+  {{template "jeton" $c.CSRF}}
+  {{with .Vides}}
+  <section class="carte bloc">
+    <h2>🍃 Vides</h2>
+    <p class="aide">Rien n'y est noté en ce moment. Ceux qui n'ont pas servi depuis un mois sont déjà cochés.</p>
+    {{range .}}{{template "module-a-trier" .}}{{end}}
+  </section>
+  {{end}}
+  {{with .Endormis}}
+  <section class="carte bloc">
+    <h2>😴 Plus ouverts depuis trois mois</h2>
+    <p class="aide">Ils contiennent quelque chose. Si vous les masquez, leurs rappels s'arrêtent aussi.</p>
+    {{range .}}{{template "module-a-trier" .}}{{end}}
+  </section>
+  {{end}}
+  <div class="boutons"><button class="bouton">Masquer les modules cochés</button></div>
+</form>
+{{else}}
+<div class="carte vide bloc"><span class="emoji">✨</span>Tous vos modules servent : rien à trier.</div>
+{{end}}
+{{if and .Autres (or .Vides .Endormis)}}<p class="aide">{{pluriel .Autres "autre module sert" "autres modules servent"}} : pas proposé{{if gt .Autres 1}}s{{end}} ici.</p>{{end}}
+{{end}}
+{{end}}
+
+{{define "module-a-trier"}}
+<label class="case-a-cocher entretien"><input type="checkbox" name="masquer_{{.Cle}}" value="1"{{if .Coche}} checked{{end}}>
+  <span class="quoi">{{.Nom}}{{with .Depuis}}<small>pas ouvert depuis : {{.}}</small>{{end}}</span></label>
+{{end}}

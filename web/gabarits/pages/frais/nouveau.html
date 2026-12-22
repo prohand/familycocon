@@ -1,0 +1,13 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  <a class="retour" href="/frais">‹ Frais</a>
+  <h1>🩺 Frais de santé</h1>
+</section>
+<form class="carte bloc" method="post" action="/frais">
+  {{template "jeton" $c.CSRF}}
+  {{template "champs-frais" .Donnees}}
+  {{if .Donnees.Budget}}<label class="case-a-cocher"><input type="checkbox" name="budget" value="1"> 💶 L'écrire aussi au budget commun</label>{{end}}
+  <div class="boutons"><button class="bouton">Noter</button></div>
+</form>
+{{end}}

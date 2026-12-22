@@ -54,9 +54,29 @@ var sectionsExport = []sectionExport{
 	sm("taches_faites", (*donnees.Queries).ExportTachesFaites, func(f, m int64) donnees.ExportTachesFaitesParams {
 		return donnees.ExportTachesFaitesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
 	}),
+	sm("taches_sous_taches", (*donnees.Queries).ExportTachesEtapes, func(f, m int64) donnees.ExportTachesEtapesParams {
+		return donnees.ExportTachesEtapesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	sm("taches_modeles", (*donnees.Queries).ExportTachesModeles, func(f, m int64) donnees.ExportTachesModelesParams {
+		return donnees.ExportTachesModelesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	sm("taches_commentaires", (*donnees.Queries).ExportTachesCommentaires, func(f, m int64) donnees.ExportTachesCommentairesParams {
+		return donnees.ExportTachesCommentairesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	sm("habitudes", (*donnees.Queries).ExportHabitudes, func(f, m int64) donnees.ExportHabitudesParams {
+		return donnees.ExportHabitudesParams{FamilleID: f, MembreID: m}
+	}),
+	sm("habitudes_jours", (*donnees.Queries).ExportHabitudesJours, func(f, m int64) donnees.ExportHabitudesJoursParams {
+		return donnees.ExportHabitudesJoursParams{FamilleID: f, MembreID: m}
+	}),
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
 	s("agenda_contacts", (*donnees.Queries).ExportEvenementsContacts),
+	s("agenda_fois", (*donnees.Queries).ExportEvenementsFois),
+	s("agenda_conducteurs", (*donnees.Queries).ExportConducteurs),
+	s("absences", (*donnees.Queries).ExportAbsences),
+	s("gardes", (*donnees.Queries).GardesFamille),
+	s("gardes_echanges", (*donnees.Queries).EchangesFamille),
 	s("agenda_abonnements", (*donnees.Queries).ExportAbonnementsIcs),
 	s("menus_repas", (*donnees.Queries).ExportRepas),
 	s("menus_recettes", (*donnees.Queries).ExportRecettes),
@@ -79,6 +99,52 @@ var sectionsExport = []sectionExport{
 	s("enfants_etoiles_bonus", (*donnees.Queries).ExportEtoilesBonus),
 	s("enfants_poche", (*donnees.Queries).ExportPoche),
 	s("enfants_poche_regles", (*donnees.Queries).ExportReglesPoche),
+	s("ecole_cours", (*donnees.Queries).CoursFamille),
+	s("ecole_semaines", (*donnees.Queries).SemainesEcole),
+	s("ecole_devoirs", (*donnees.Queries).ExportDevoirs),
+	s("reserves", (*donnees.Queries).ReservesFamille),
+	s("reserves_memoire", (*donnees.Queries).MemoiresReserves),
+	s("compteurs", (*donnees.Queries).CompteursFamille),
+	s("compteurs_releves", (*donnees.Queries).RelevesFamille),
+	s("prets", (*donnees.Queries).ExportPrets),
+	s("poubelles", (*donnees.Queries).PoubellesFamille),
+	// Colis : sans les cadeaux notés par les autres.
+	sm("colis", (*donnees.Queries).ColisVisibles, func(f, m int64) donnees.ColisVisiblesParams {
+		return donnees.ColisVisiblesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	s("rangements", (*donnees.Queries).ExportRangements),
+	s("fetes", (*donnees.Queries).ExportFetes), // sans le lien secret
+	s("fetes_invites", (*donnees.Queries).ExportInvites),
+	s("activites", (*donnees.Queries).ActivitesFamille),
+	s("covoiturages", (*donnees.Queries).ExportCovoiturages), // sans le lien secret
+	s("covoiturages_familles", (*donnees.Queries).FamillesCovoiturages),
+	s("covoiturages_fois", (*donnees.Queries).FoisCovoiturages),
+	s("inventaire", (*donnees.Queries).InventaireFamille),
+	s("souvenirs", (*donnees.Queries).SouvenirsFamille),
+	s("ecole_papiers", (*donnees.Queries).ExportPapiersEcole),
+	s("frais", (*donnees.Queries).ExportFrais),
+	s("frais_retours", (*donnees.Queries).ExportFraisRetours),
+	s("partages", (*donnees.Queries).PartagesFamille),
+	s("partages_lignes", (*donnees.Queries).ExportPartagesLignes),
+	s("nounous", (*donnees.Queries).NounousFamille),
+	s("nounous_heures", (*donnees.Queries).ExportNounousHeures),
+	s("allergies", (*donnees.Queries).AllergiesFamille),
+	s("tailles", (*donnees.Queries).TaillesFamille),
+	s("wifi", (*donnees.Queries).ExportWifi), // sans la clé
+	s("medicaments", (*donnees.Queries).MedicamentsFamille),
+	s("medicaments_prises", (*donnees.Queries).ExportPrises),
+	// Cadeaux : sans les surprises prévues pour ce membre, ni qui a réservé
+	// quoi dans sa liste.
+	sm("cadeaux", (*donnees.Queries).CadeauxVisibles, func(f, m int64) donnees.CadeauxVisiblesParams {
+		return donnees.CadeauxVisiblesParams{FamilleID: f, Membre: m}
+	}),
+	s("voyages", (*donnees.Queries).VoyagesFamille),
+	s("voyages_membres", (*donnees.Queries).VoyageursFamille),
+	s("voyages_reservations", (*donnees.Queries).ExportResas),
+	s("voyages_valise", (*donnees.Queries).ExportValises),
+	s("sondages", (*donnees.Queries).SondagesFamille),
+	s("sondages_choix", (*donnees.Queries).ChoixSondages),
+	s("sondages_votes", (*donnees.Queries).ExportSondagesVotes),
 	s("notes_categories", (*donnees.Queries).ExportCategoriesNotes),
 	{nom: "notes", lire: func(ctx context.Context, q *donnees.Queries, famille, membre int64) (any, error) {
 		return q.ExportNotes(ctx, donnees.ExportNotesParams{FamilleID: famille, AuteurID: sql.NullInt64{Int64: membre, Valid: true}})

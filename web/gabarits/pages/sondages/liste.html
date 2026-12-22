@@ -1,0 +1,52 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🗳️"}} Sondages</h1>
+    <a class="bouton" href="/sondages/nouveau">＋ Sondage</a>
+  </div>
+  <p>Une question, chacun vote d'un toucher.</p>
+</section>
+{{template "sondages" .}}
+{{end}}
+
+{{define "sondages"}}
+<div id="sondages" hx-get="/sondages/contenu" hx-trigger="maj-sondages from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
+  {{- range .Donnees}}{{template "carte-sondage" dict "C" $.C "Donnees" .}}
+  {{- else}}<div class="carte vide"><span class="emoji">🗳️</span>Pas encore de sondage : « On mange quoi samedi ? »</div>{{end}}
+</div>
+{{end}}
+
+{{/* Un sondage : toucher une réponse vote, la retoucher retire son vote. */}}
+{{define "carte-sondage"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="carte bloc sondage{{if .Clos}} clos{{end}}" id="sondage-{{.ID}}">
+  <h2>{{.Question}}</h2>
+  <p class="aide">{{with .Auteur}}{{.Nom}} · {{end}}{{if .Clos}}terminé{{else if eq .Plusieurs 1}}plusieurs réponses possibles{{else}}une réponse{{end}} · {{.NbVotants}} sur {{.NbMembres}} {{if gt .NbVotants 1}}ont{{else}}a{{end}} voté</p>
+  <div class="reponses">
+    {{- $s := .}}
+    {{- range .Choix}}
+    <button type="button" class="reponse{{if .Mien}} mienne{{end}}{{if .Tete}} tete{{end}}"{{if $s.Clos}} disabled{{else}} hx-post="/sondages/{{$s.ID}}/voter" hx-vals='{"choix": "{{.ID}}"}' hx-target="#sondage-{{$s.ID}}" hx-swap="outerHTML"{{end}} aria-pressed="{{.Mien}}">
+      <span class="texte">{{if .Tete}}🏆 {{end}}{{.Texte}}</span>
+      <span class="votants">{{range .Votants}}<span class="avatar mini c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end}}<b>{{len .Votants}}</b></span>
+      <progress value="{{len .Votants}}" max="{{$s.NbMembres}}" aria-hidden="true"></progress>
+    </button>
+    {{- end}}
+  </div>
+  {{if .Modifiable}}
+  <div class="actions-sondage">
+    {{if not .Clos}}<form method="post" action="/sondages/{{.ID}}/terminer" hx-confirm="Terminer ce sondage ? Plus personne ne pourra voter.">{{template "jeton" $c.CSRF}}<button class="bouton secondaire petit">Terminer</button></form>{{end}}
+    <form method="post" action="/sondages/{{.ID}}/supprimer" hx-confirm="Supprimer ce sondage et ses votes ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer le sondage {{.Question}}">🗑️</button></form>
+  </div>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{define "accueil-sondages"}}
+<details class="bloc-pliable" data-bloc="sondages"{{if $.C.Replie "sondages"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>À vous de voter <small class="nb-replie">{{len .Donnees}}</small></h2><a href="/sondages">Sondages ›</a></summary>
+{{- range .Donnees}}{{template "carte-sondage" dict "C" $.C "Donnees" .}}{{end}}
+</details>
+{{end}}

@@ -60,8 +60,8 @@ func (a *App) pageMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		noms = append(noms, rc.Nom)
 	}
 	d.BarreTexte = strings.Join(noms, ", ")
-	d.NbPushMax = len(d.Modules) + 2 // + les rappels et le résumé de la semaine
-	for _, cle := range append([]string{moduleRappels, moduleSemaine}, cleModules(d.Modules)...) {
+	d.NbPushMax = len(d.Modules) + len(notificationsAPart) // + les rappels et les deux résumés
+	for _, cle := range append(slices.Clone(notificationsAPart), cleModules(d.Modules)...) {
 		if slices.Contains(d.Push, cle) {
 			d.NbPush++
 		}
@@ -160,7 +160,7 @@ func (a *App) pageMonAccueil(w http.ResponseWriter, r *http.Request, c *Contexte
 }
 
 // BlocsRepliables : les blocs de l'accueil qu'on peut replier.
-var BlocsRepliables = []string{"a-venir", "agenda", "taches"}
+var BlocsRepliables = []string{"a-venir", "ecole", "agenda", "taches", "habitudes", "sondages", "medicaments"}
 
 // blocReplie : POST /moi/accueil/replie (« bloc », « replie » = 1 ou 0),
 // envoyé par app.js quand on replie ou déplie un bloc de l'accueil.
@@ -237,6 +237,15 @@ func (a *App) monAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 				cle = "-" + cle
 			}
 			l = append(l, cle)
+		}
+		// Modules désactivés en ce moment : leur réglage est gardé.
+		for _, x := range strings.Split(c.Membre.Accueil, ",") {
+			if cle := strings.TrimPrefix(x, "-"); x != "" && !permis[cle] && !vus[cle] {
+				if _, ok := ModuleParCle(cle); ok {
+					vus[cle] = true
+					l = append(l, x)
+				}
+			}
 		}
 		valeur = strings.Join(l, ",")
 	}

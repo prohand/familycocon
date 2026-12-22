@@ -1,0 +1,78 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$v := .}}
+<section class="titre-page">
+  <a class="retour" href="/fetes">‹ Fêtes</a>
+  <h1>🎉 {{.F.Titre}}</h1>
+  <p>{{.Quand}}</p>
+</section>
+<div id="maj" hx-get="/fetes/{{.F.ID}}" hx-trigger="maj-fetes from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
+{{if or .F.Lieu .F.Message .Avant $c.EstParent}}
+<section class="carte bloc">
+  {{with .F.Lieu}}<p>📍 {{.}}</p>{{end}}
+  {{with .F.Message}}<p class="texte-long">{{.}}</p>{{end}}
+  {{with .Avant}}<p class="aide">Réponse attendue avant le {{.}}.</p>{{end}}
+  {{if $c.EstParent}}<div class="boutons"><a class="bouton petit secondaire" href="/fetes/{{.F.ID}}/modifier">✏️ Modifier</a></div>{{end}}
+</section>
+{{end}}
+{{with .Allergies}}
+<section class="carte bloc alerte-allergie">
+  <h2>⚠️ Allergies</h2>
+  {{range .}}<p><b>{{.Nom}}</b> : {{.Allergies}}</p>{{end}}
+</section>
+{{end}}
+{{if .Total}}
+<section class="carte bloc">
+  <h2>👧 Invités<small class="aide"> · {{.N.Texte}}</small></h2>
+  {{with .Viennent}}<h3 class="jour-collecte">✅ Viennent</h3>{{range .}}{{template "ligne-invite" dict "X" . "F" $v.F.ID "P" $c.EstParent}}{{end}}{{end}}
+  {{with .Attente}}<h3 class="jour-collecte">⏳ Sans réponse</h3>{{range .}}{{template "ligne-invite" dict "X" . "F" $v.F.ID "P" $c.EstParent}}{{end}}{{end}}
+  {{with .Non}}<h3 class="jour-collecte">❌ Ne viennent pas</h3>{{range .}}{{template "ligne-invite" dict "X" . "F" $v.F.ID "P" $c.EstParent}}{{end}}{{end}}
+</section>
+{{else if not $c.EstParent}}
+<div class="carte vide bloc"><span class="emoji">👧</span>Pas encore d'invités.</div>
+{{end}}
+{{if $c.EstParent}}
+{{if .Reste}}
+<details class="carte bloc partie"{{if not .Total}} open{{end}}>
+  <summary><span>＋ Ajouter des invités</span></summary>
+  <form method="post" action="/fetes/{{.F.ID}}/invites">
+    {{template "jeton" $c.CSRF}}
+    <label class="champ"><span>Un nom par ligne</span><textarea name="noms" rows="4" maxlength="5000" placeholder="Tom&#10;Inès" required></textarea></label>
+    <div class="boutons"><button class="bouton">Ajouter</button></div>
+  </form>
+</details>
+{{end}}
+{{if not .Passee}}
+<section class="carte bloc">
+  <h2>💌 Lien pour répondre</h2>
+  {{if .Lien}}
+  <div class="lien-copie">
+    <input id="lien-fete" value="{{.Lien}}" readonly aria-label="Lien pour répondre">
+    <button class="bouton petit" type="button" data-copier="#lien-fete">Copier</button>
+  </div>
+  <div class="boutons">
+    <button class="bouton" type="button" data-partager="#lien-fete" data-titre="{{.F.Titre}}" hidden>📤 Envoyer</button>
+    <a class="bouton secondaire" href="/fetes/{{.F.ID}}/carton">🖨️ Carton à imprimer</a>
+    <form method="post" action="/fetes/{{.F.ID}}/lien" hx-confirm="Couper le lien ? Les cartons déjà donnés ne marcheront plus.">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">Couper le lien</button></form>
+  </div>
+  <p class="aide">Qui a ce lien voit la date et l'adresse, et peut répondre. Il ne voit pas la liste des invités. Le lien s'arrête après la fête.</p>
+  {{else}}
+  <p>Les parents invités disent si leur enfant vient, notent une allergie et leur numéro. Sans compte.</p>
+  <form method="post" action="/fetes/{{.F.ID}}/lien">{{template "jeton" $c.CSRF}}<input type="hidden" name="ouvrir" value="1"><div class="boutons"><button class="bouton">Créer le lien</button></div></form>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ligne-invite"}}
+{{$x := .X}}
+<div class="ligne">
+  {{if .P}}<a class="quoi" href="/fetes/{{.F}}/invites/{{$x.ID}}">{{else}}<span class="quoi">{{end}}{{$x.Nom}}{{if $x.EnDeux}} <small class="etiquette">en double ?</small>{{end}}
+    {{- with $x.Allergies}}<small>⚠️ {{.}}</small>{{end}}{{with $x.Mot}}<small>« {{.}} »</small>{{end}}{{if .P}}{{with $x.Reponse}}<small>répondu {{.}}</small>{{end}}{{end}}{{if .P}}</a>{{else}}</span>{{end}}
+  {{if $x.Appel}}<a class="appel" href="tel:{{$x.Appel}}" aria-label="Appeler pour {{$x.Nom}}">📞</a>{{end}}
+</div>
+{{end}}

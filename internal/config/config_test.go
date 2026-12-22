@@ -108,3 +108,20 @@ func TestS3(t *testing.T) {
 		}
 	}
 }
+
+func TestJetonMetriques(t *testing.T) {
+	for jeton, bon := range map[string]bool{"": true, "court": false, "avec une espace dans le jeton": false, "0123456789abcdef0123456789abcdef": true} {
+		c, err := LireDepuis(func(n string) string {
+			if n == "FC_METRICS_JETON" {
+				return jeton
+			}
+			return ""
+		})
+		if (err == nil) != bon || (bon && c.JetonMetriques != jeton) {
+			t.Errorf("%q : %v", jeton, err)
+		}
+		if err != nil && strings.Contains(err.Error(), jeton) {
+			t.Error("le jeton est écrit dans l'erreur")
+		}
+	}
+}

@@ -1,0 +1,24 @@
+{{define "contenu"}}
+{{$d := .C.Famille.Devise}}
+{{$f := .C.Famille.Nom}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour non-imprime" href="/inventaire">‹ Inventaire</a>
+  <h1>Inventaire de la maison</h1>
+  <p>{{$f}}, le {{.Jour}}. {{pluriel .Nombre "objet" "objets"}}{{if .Valeur}}, {{montant .Valeur $d}}{{end}}.</p>
+</section>
+<div class="boutons non-imprime"><button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button></div>
+<p class="aide non-imprime">« Imprimer » permet aussi d'enregistrer un PDF, à garder hors de la maison.</p>
+{{range .Pieces}}
+<section class="carte bloc">
+  <h2>{{.Nom}}{{if .Valeur}} : {{montant .Valeur $d}}{{end}}</h2>
+  <div class="defile"><table class="releve">
+    <thead><tr><th>Photo</th><th>Objet</th><th>N° de série</th><th>Acheté</th><th class="n">Prix</th></tr></thead>
+    <tbody>
+    {{range .Objets}}<tr><td>{{if .Photo}}<img class="photo-inventaire" src="/inventaire/{{.ID}}/photo" alt="">{{end}}</td><td><b>{{.Nom}}</b>{{with .Marque}}<br>{{.}}{{end}}{{with .Note}}<br><small>{{.}}</small>{{end}}</td><td>{{.Serie}}</td><td>{{.Achat}}</td><td class="n">{{if .Valeur}}{{montant .Valeur $d}}{{end}}</td></tr>
+    {{end}}
+    </tbody></table></div>
+</section>
+{{end}}
+{{end}}
+{{end}}

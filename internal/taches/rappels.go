@@ -6,7 +6,6 @@ import (
 	"context"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
@@ -22,8 +21,14 @@ import (
 //   - chaque jour, certains jours : ces jours-là ;
 //   - chaque semaine, toutes les 2 semaines, chaque mois : le premier jour
 //     de la période (lundi, 1er du mois) ;
+//   - le 15 du mois, tous les 10 jours, 3 mois après la dernière fois : le
+//     jour prévu ;
 //   - une fois : le jour choisi (date_rappel), ou sinon chaque jour jusqu'à
-//     ce qu'elle soit faite.
+//     ce qu'elle soit faite ;
+//   - une fois reportée : le jour du report (« Ce soir » : à 19 h).
+//
+// En plus, « en avance » (rappel_avant) : 15 min ou 1 h avant l'heure, ou la
+// veille à 18 h.
 //
 // Une seule fois par tâche et par jour (table taches_rappels). Un serveur
 // arrêté à l'heure du rappel l'envoie à son retour, s'il revient moins de
@@ -35,32 +40,24 @@ const (
 	fenetreRappel = 15 * time.Minute
 )
 
-// lireRappel : l'heure et la date du formulaire (vides : pas de rappel).
-// La date ne sert qu'à une tâche « une fois ».
+// lireRappel : l'heure (vide : pas de rappel) et le jour du formulaire. Le
+// jour ne sert qu'à une tâche « une fois » ; il compte aussi sans heure (la
+// tâche est à faire ce jour-là, puis en retard).
 func lireRappel(heure, date string, regle repetition.Regle) (string, string, string) {
 	heure, date = strings.TrimSpace(heure), strings.TrimSpace(date)
-	if heure == "" {
-		// Une date sans heure (tâche « une fois ») était perdue sans rien
-		// dire : la tâche restait due tout de suite.
-		if date != "" && !regle.Repete() {
-			return "", "", "Choisissez aussi l'heure du rappel (ou videz la date)."
+	if heure != "" {
+		h, err := time.Parse(formatHeure, heure)
+		if err != nil || len(heure) > 5 {
+			return "", "", "Heure du rappel illisible (ex. : 18:00)."
 		}
-		return "", "", ""
+		heure = h.Format(formatHeure)
 	}
-	if utf8.RuneCountInString(heure) > 5 {
-		return "", "", "Heure du rappel illisible."
-	}
-	h, err := time.Parse(formatHeure, heure)
-	if err != nil {
-		return "", "", "Heure du rappel illisible (ex. : 18:00)."
-	}
-	heure = h.Format(formatHeure)
 	if regle.Repete() || date == "" {
 		return heure, "", ""
 	}
 	d, err := time.Parse(formatDate, date)
-	if err != nil {
-		return "", "", "Date du rappel illisible."
+	if err != nil || d.Year() < 2000 || d.Year() > 2200 {
+		return "", "", "Date illisible."
 	}
 	return heure, d.Format(formatDate), ""
 }
@@ -77,36 +74,113 @@ func texteRappel(t donnees.Tache, maintenant time.Time) string {
 	return "⏰ " + t.Rappel
 }
 
-// rappelDu : faut-il rappeler la tâche à cet instant (heure de la famille) ?
-// Renvoie la clé de l'occurrence (pour savoir si elle est faite).
-func rappelDu(t donnees.TachesAvecRappelRow, maintenant time.Time) (string, bool) {
-	h, err := time.Parse(formatHeure, t.Rappel)
-	if err != nil {
-		return "", false
+// prevueLe : la fois p est-elle prévue précisément ce jour-là (heure de la
+// famille) ? Chaque semaine, quinzaine, mois : le premier jour de la période.
+func prevueLe(regle repetition.Regle, p passage, jour time.Time) bool {
+	switch {
+	case !p.AFaire || p.AVenir:
+		return false
+	case p.Jour != "":
+		// Un jour précis (une fois, règle datée, report) : ce jour-là.
+		return p.Jour == repetition.CleJour(jour)
+	case regle.Type == repetition.Semaine || regle.Type == repetition.DeuxSemaines || regle.Type == repetition.Mois:
+		hier, _ := regle.Occurrence(jour.AddDate(0, 0, -1))
+		return hier != p.Cle
 	}
-	cible := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), h.Hour(), h.Minute(), 0, 0, maintenant.Location())
-	// Pas avant l'heure, pas trop tard, pas pour une tâche créée après.
-	if maintenant.Before(cible) || maintenant.Sub(cible) > fenetreRappel || t.CreeLe > cible.Unix() {
-		return "", false
+	return true
+}
+
+// heureLe : l'heure de la tâche ce jour-là, et si elle en a une.
+func heureLe(t donnees.Tache, p passage, jour time.Time) (time.Time, bool) {
+	heure := t.Rappel
+	if p.Reporte && t.ReporteHeure != "" && p.Jour == repetition.CleJour(jour) {
+		heure = t.ReporteHeure // « Ce soir »
+	}
+	h, err := time.Parse(formatHeure, heure)
+	return time.Date(jour.Year(), jour.Month(), jour.Day(), h.Hour(), h.Minute(), 0, 0, jour.Location()), err == nil
+}
+
+// aLHeure : l'instant prévu vient-il de passer ? Pas avant l'heure, pas trop
+// tard, pas pour une tâche créée après.
+func aLHeure(t donnees.Tache, prevu, maintenant time.Time) bool {
+	return !maintenant.Before(prevu) && maintenant.Sub(prevu) <= fenetreRappel && t.CreeLe <= prevu.Unix()
+}
+
+// rappelDu : faut-il rappeler la tâche à cet instant (heure de la famille) ?
+// Renvoie la fois en cours (pour savoir si elle est faite, et à qui elle est).
+func rappelDu(t donnees.Tache, maintenant time.Time, d derniere) (passage, bool) {
+	regle := repetition.Lire(t.Repetition)
+	p := passageDuJour(t, regle, maintenant, d)
+	cible, ok := heureLe(t, p, maintenant)
+	return p, ok && aLHeure(t, cible, maintenant) && prevueLe(regle, p, maintenant)
+}
+
+// --- Rappel en avance (colonne rappel_avant), en plus de celui du jour ---
+
+const (
+	avant15min  = "15min"
+	avant1h     = "1h"
+	avantVeille = "veille" // la veille à 18 h (comme l'agenda)
+	heureVeille = 18
+)
+
+// lireRappelAvant : le rappel en avance du formulaire, s'il a un sens.
+func lireRappelAvant(v string, s saisieTache) (string, string) {
+	switch v {
+	case "":
+	case avant15min, avant1h:
+		if s.rappel == "" {
+			return "", "Rappel en avance : indiquez aussi l'heure."
+		}
+	case avantVeille:
+		if s.regle.Type == repetition.Unique && s.dateRappel == "" {
+			return "", "Rappel la veille : choisissez le jour de la tâche."
+		}
+		if s.regle.Type == repetition.Jour {
+			return "", "Rappel la veille : pas pour une tâche de chaque jour."
+		}
+	default:
+		return "", "Rappel en avance invalide."
+	}
+	return v, ""
+}
+
+// rappelAvance : faut-il envoyer maintenant le rappel en avance d'une fois
+// d'aujourd'hui ou de demain ? Renvoie cette fois, sa clé d'envoi (une par
+// jour et heure prévus : reportée, elle est de nouveau rappelée), le texte et
+// le jour visé (qui est absent ce jour-là ne compte pas dans le tour).
+func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage, cle, texte, leJour string, du bool) {
+	if t.RappelAvant == "" {
+		return p, "", "", "", false
 	}
 	regle := repetition.Lire(t.Repetition)
-	cle, aFaire := regle.Occurrence(maintenant)
-	if !aFaire {
-		return "", false
-	}
-	switch regle.Type {
-	case repetition.Unique:
-		if t.DateRappel != "" && t.DateRappel != repetition.CleJour(maintenant) {
-			return "", false
+	for i := range 2 {
+		jour := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day()+i, 12, 0, 0, 0, maintenant.Location())
+		p = passageDuJour(t, regle, jour, d)
+		if !prevueLe(regle, p, jour) || (!regle.Repete() && p.Jour == "" && t.RappelAvant == avantVeille) {
+			continue
 		}
-	case repetition.Jour, repetition.Jours:
-	default:
-		// Semaine, quinzaine, mois : le premier jour de la période.
-		if hier, _ := regle.Occurrence(maintenant.AddDate(0, 0, -1)); hier == cle {
-			return "", false
+		cible, aHeure := heureLe(t, p, jour)
+		var prevu time.Time
+		switch {
+		case t.RappelAvant == avantVeille:
+			prevu = time.Date(jour.Year(), jour.Month(), jour.Day()-1, heureVeille, 0, 0, 0, jour.Location())
+			texte = "Demain"
+			if aHeure {
+				texte += " à " + cible.Format(formatHeure)
+			}
+		case !aHeure || !maintenant.Before(cible):
+			continue // sans heure, ou déjà l'heure : le rappel du jour suffit
+		case t.RappelAvant == avant15min:
+			prevu, texte = cible.Add(-15*time.Minute), "À "+cible.Format(formatHeure)
+		default:
+			prevu, texte = cible.Add(-time.Hour), "À "+cible.Format(formatHeure)
+		}
+		if aLHeure(t, prevu, maintenant) {
+			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure), texte, repetition.CleJour(jour), true
 		}
 	}
-	return cle, true
+	return p, "", "", "", false
 }
 
 // envoyerRappels : chaque minute, les rappels arrivés à leur heure.
@@ -126,72 +200,24 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			lieux[t.Fuseau] = lieu
 		}
 		ici := maintenant.In(lieu)
-		cle, du := rappelDu(t, ici)
-		if !du {
-			continue
-		}
-		// Déjà faite ?
-		if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: cle}); err == nil {
-			continue
-		}
-		// Une seule fois par jour (marqué d'abord : jamais deux fois).
-		if n, err := m.a.Q.MarquerRappelTache(ctx, donnees.MarquerRappelTacheParams{TacheID: t.ID, Jour: repetition.CleJour(ici), EnvoyeLe: maintenant.Unix()}); err != nil || n == 0 {
-			if err != nil {
-				m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
-			}
-			continue
-		}
-		membres, err := m.a.Q.MembresDeFamille(ctx, t.FamilleID)
-		if err != nil {
-			m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
-			continue
-		}
-		tache := donnees.Tache{ID: t.ID, FamilleID: t.FamilleID, AssigneA: t.AssigneA, Tour: t.Tour, Repetition: t.Repetition, CreePar: t.CreePar}
-		var pour []int64 // vide : toute la famille
-		// Tour de rôle : avec les tours passés (« ⏭️ Passer au suivant »).
-		var dec decalages
-		if t.Tour != "" {
-			passes, err := m.a.Q.ToursPassesTache(ctx, t.ID)
+		tache := donnees.Tache{ID: t.ID, FamilleID: t.FamilleID, AssigneA: t.AssigneA, Tour: t.Tour, Repetition: t.Repetition,
+			Rappel: t.Rappel, DateRappel: t.DateRappel, ReporteCle: t.ReporteCle, ReporteAu: t.ReporteAu, ReporteHeure: t.ReporteHeure, RappelAvant: t.RappelAvant,
+			CreePar: t.CreePar, CreeLe: t.CreeLe}
+		var dern derniere
+		if repetition.Lire(t.Repetition).Type == repetition.Apres {
+			l, err := m.dernieresFaites(ctx, t.FamilleID, t.ID, lieu)
 			if err != nil {
 				m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
 				continue
 			}
-			dec = decalages{t.ID: passes}
+			dern = l[t.ID]
 		}
-		qui := assigneLe(tache, repetition.Lire(t.Repetition), ici, appli.MembresParID(membres), dec)
-		switch {
-		case t.Privee == 1:
-			// Privée : son créateur seul.
-			if !t.CreePar.Valid {
-				continue
-			}
-			pour = []int64{t.CreePar.Int64}
-		case qui != nil:
-			pour = []int64{qui.ID}
-		case t.PourParents == 1:
-			// « Parents » : les parents.
-			for _, mb := range membres {
-				if mb.Role == appli.RoleParent {
-					pour = append(pour, mb.ID)
-				}
-			}
-			if len(pour) == 0 {
-				continue
-			}
-		case t.Cachee == 1:
-			// Pour « tout le monde » mais cachée aux enfants : les parents (et
-			// son créateur).
-			for _, mb := range membres {
-				if mb.Role == appli.RoleParent || (t.CreePar.Valid && mb.ID == t.CreePar.Int64) {
-					pour = append(pour, mb.ID)
-				}
-			}
-			if len(pour) == 0 {
-				continue // surtout pas « toute la famille » (pour vide)
-			}
+		if p, du := rappelDu(tache, ici, dern); du {
+			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, repetition.CleJour(ici), ici)
 		}
-		m.a.Rappeler(ctx, t.FamilleID, mod, "⏰ "+t.Emoji+" "+t.Titre, "/taches", pour)
-		m.a.Journal.Info("rappel d'une tâche envoyé", "tache", t.ID)
+		if p, cle, quand, jour, du := rappelAvance(tache, ici, dern); du {
+			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, jour, ici)
+		}
 	}
 	// Une fois par jour : les traces de plus de 60 jours sont oubliées.
 	if maintenant.Hour() == 3 && maintenant.Minute() == 0 {
@@ -199,4 +225,69 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			m.a.Journal.Warn("rappels des tâches : nettoyage", "erreur", err)
 		}
 	}
+}
+
+// envoyerRappel : le rappel de la fois p, à ceux qui doivent la faire, si elle
+// n'est pas faite. ici : maintenant, à l'heure de la famille. cle : ce rappel-là, envoyé une seule fois.
+// jour : celui où elle est à faire (demain pour « la veille »).
+func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte, jour string, ici time.Time) {
+	// Déjà faite ?
+	if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
+		return
+	}
+	// Une seule fois par jour (marqué d'abord : jamais deux fois).
+	if n, err := m.a.Q.MarquerRappelTache(ctx, donnees.MarquerRappelTacheParams{TacheID: t.ID, Jour: cle, EnvoyeLe: ici.Unix()}); err != nil || n == 0 {
+		if err != nil {
+			m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
+		}
+		return
+	}
+	membres, err := m.a.Q.MembresDeFamille(ctx, t.FamilleID)
+	if err != nil {
+		m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
+		return
+	}
+	var pour []int64 // vide : toute la famille
+	// Tour de rôle : avec les tours passés (« ⏭️ Passer au suivant »).
+	var s tours
+	if t.Tour != "" {
+		if s, _, err = m.toursTache(ctx, tache, repetition.CleJour(ici)); err != nil {
+			m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
+			return
+		}
+	}
+	qui := assigneNumero(tache, p.Numero, jourFait(p, jour), appli.MembresParID(membres), s)
+	switch {
+	case t.Privee == 1:
+		// Privée : son créateur seul.
+		if !t.CreePar.Valid {
+			return
+		}
+		pour = []int64{t.CreePar.Int64}
+	case qui != nil:
+		pour = []int64{qui.ID}
+	case t.PourParents == 1:
+		// « Parents » : les parents.
+		for _, mb := range membres {
+			if mb.Role == appli.RoleParent {
+				pour = append(pour, mb.ID)
+			}
+		}
+		if len(pour) == 0 {
+			return
+		}
+	case t.Cachee == 1:
+		// Pour « tout le monde » mais cachée aux enfants : les parents (et
+		// son créateur).
+		for _, mb := range membres {
+			if mb.Role == appli.RoleParent || (t.CreePar.Valid && mb.ID == t.CreePar.Int64) {
+				pour = append(pour, mb.ID)
+			}
+		}
+		if len(pour) == 0 {
+			return // surtout pas « toute la famille » (pour vide)
+		}
+	}
+	m.a.Rappeler(ctx, t.FamilleID, mod, texte, "/taches", pour)
+	m.a.Journal.Info("rappel d'une tâche envoyé", "tache", t.ID)
 }

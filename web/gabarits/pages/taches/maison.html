@@ -1,0 +1,23 @@
+{{define "contenu"}}
+{{$c := .C}}{{$deja := .Donnees.Deja}}
+<section class="titre-page">
+  <a class="retour" href="/taches/modeles">‹ Modèles</a>
+  <h1>🔧 Entretien de la maison</h1>
+  <p>Cochez ce qui vous concerne : chaque ligne devient une tâche qui revient toute seule.</p>
+</section>
+<form method="post" action="/taches/maison">
+  {{template "jeton" $c.CSRF}}
+  {{- range .Donnees.Groupes}}
+  <section class="carte bloc">
+    <h2 class="sous-titre">{{.Nom}}</h2>
+    {{- range .Lignes}}{{$la := index $deja .Titre}}
+    <label class="case-a-cocher entretien"><input type="checkbox" name="choix" value="{{.Cle}}"{{if $la}} disabled{{end}}>
+      <span class="quoi">{{.Emoji}} {{.Titre}} <span class="etiquette">{{if $la}}✓ déjà dans vos tâches{{else}}{{.Quand}}{{end}}</span><small>{{.Conseil}}</small></span></label>
+    {{- end}}
+  </section>
+  {{- end}}
+  <p class="aide">Une nouvelle tâche commence chaque samedi, pour ne pas tout avoir le même jour. Le délai compte à partir de la dernière fois ; il se change en modifiant la tâche. La notice de l'appareil passe avant.</p>
+  <div class="boutons"><button class="bouton">Ajouter à nos tâches</button></div>
+</form>
+{{if $c.Voit "prestataires"}}<p class="aide centre-petit">🔥 Chaudière, ramonage : dans <a href="/prestataires">Prestataires</a>.</p>{{end}}
+{{end}}

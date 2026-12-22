@@ -410,7 +410,7 @@ func (a *App) connexionPasskey(w http.ResponseWriter, r *http.Request) {
 		erreurJSON(w, http.StatusInternalServerError, "Erreur interne.")
 		return
 	}
-	ecrireJSON(w, http.StatusOK, map[string]string{"suite": "/"})
+	ecrireJSON(w, http.StatusOK, map[string]string{"suite": suiteSure(r.URL.Query().Get("suite"))})
 }
 
 // --- Page « Sécurité » (Moi) --------------------------------------------------

@@ -1,0 +1,33 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/taches">‹ Tâches</a>
+  <h1>💬 {{.Tache.Titre}}</h1>
+  <p>{{if eq .Tache.Privee 1}}Tâche privée : vous seul lisez ces commentaires.{{else}}Lus par tous ceux qui voient la tâche.{{end}}</p>
+</section>
+{{template "commentaires" $}}
+{{/* Hors de la liste : ce qu'on écrit reste quand elle se met à jour. */}}
+<form class="carte bloc" method="post" action="/taches/{{.Tache.ID}}/commentaires" hx-post="/taches/{{.Tache.ID}}/commentaires" hx-target="#commentaires" hx-swap="outerHTML" data-vider>
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Votre commentaire</span><textarea name="texte" rows="2" maxlength="{{.Max}}" placeholder="Il manque du produit…" required></textarea></label>
+  <div class="boutons"><button class="bouton">Envoyer</button></div>
+</form>
+{{end}}
+{{end}}
+
+{{define "commentaires"}}
+{{with .Donnees}}
+<section id="commentaires" class="carte bloc" aria-live="polite" hx-get="/taches/{{.Tache.ID}}/commentaires" hx-trigger="maj-taches from:body delay:300ms, maj-tout from:body delay:300ms" hx-target="this" hx-swap="outerHTML">
+  {{- range .Commentaires}}
+  <div class="commentaire">
+    {{template "avatar-petit" .Auteur}}
+    <div class="quoi"><b>{{if .Auteur}}{{.Auteur.Nom}}{{else}}Ancien membre{{end}}</b><small>{{.Quand}}</small><p>{{.Texte}}</p></div>
+    {{if .Retirable}}<button class="crayon" hx-post="/taches/{{$.Donnees.Tache.ID}}/commentaires/{{.ID}}/supprimer" hx-target="#commentaires" hx-swap="outerHTML" hx-confirm="Retirer ce commentaire ?" aria-label="Retirer ce commentaire">🗑️</button>{{end}}
+  </div>
+  {{- else}}
+  <p class="vide"><span class="emoji">💬</span>Pas encore de commentaire.</p>
+  {{- end}}
+</section>
+{{end}}
+{{end}}

@@ -1,0 +1,31 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/prets">‹ Prêts</a>
+  <h1>🤝 {{if .Nouveau}}Prêter, emprunter{{else}}{{.P.Objet}}{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/prets{{if not .Nouveau}}/{{.P.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <fieldset class="repetition"><legend>Dans quel sens ?</legend>
+    <div class="pilules-choix">
+      <label><input type="radio" name="sens" value="prete"{{if eq .P.Emprunte 0}} checked{{end}}><span>📤 On l'a prêté</span></label>
+      <label><input type="radio" name="sens" value="emprunte"{{if eq .P.Emprunte 1}} checked{{end}}><span>📥 On l'a emprunté</span></label>
+    </div></fieldset>
+  <label class="champ"><span>Quoi ?</span><input name="objet" value="{{.P.Objet}}" maxlength="{{.ObjetMax}}" placeholder="Perceuse" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <label class="champ"><span>À qui ?</span><input name="qui" value="{{.P.Qui}}" maxlength="{{.QuiMax}}" placeholder="Marc, la bibliothèque…" autocomplete="off" required></label>
+  <div class="rangee">
+    <label class="champ"><span>Depuis le</span><input type="date" name="depuis" value="{{.P.Depuis}}" max="{{.Aujourdhui}}" required></label>
+    <label class="champ"><span>Retour prévu le <small class="aide">(facultatif)</small></span><input type="date" name="retour" value="{{.P.Retour}}"></label>
+  </div>
+  <p class="aide">Avec une date de retour, la famille a un rappel ce jour-là.</p>
+  <div class="boutons"><button class="bouton">{{if .Nouveau}}Noter{{else}}Enregistrer{{end}}</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/prets/{{.P.ID}}/supprimer" hx-confirm="Supprimer « {{.P.Objet}} » de la liste ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

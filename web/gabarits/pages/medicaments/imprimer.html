@@ -1,0 +1,27 @@
+{{define "contenu"}}
+{{with .Donnees}}
+{{$choisi := .Choisi}}
+<section class="titre-page">
+  <a class="retour" href="/medicaments">‹ Médicaments</a>
+  <h1>💊 Traitements en cours</h1>
+  <p>{{.Date}}</p>
+</section>
+{{if gt (len .Tous) 1}}
+<nav class="pilules" aria-label="Pour qui">
+  <a class="pilule{{if not $choisi}} active{{end}}" href="/medicaments/imprimer">Tous</a>
+  {{- range .Tous}}<a class="pilule{{if eq .Membre.ID $choisi}} active{{end}}" href="/medicaments/imprimer?membre={{.Membre.ID}}">{{.Membre.Nom}}</a>{{end}}
+</nav>
+{{end}}
+{{- range .Personnes}}
+<section class="carte bloc feuille">
+  <h2>{{.Membre.Nom}}</h2>
+  {{- range .Lignes}}
+  <div class="ligne"><span class="quoi">{{.Nom}}{{with .Dose}} · {{.}}{{end}}<small>{{.Quand}}</small>{{with .Note}}<small>{{.}}</small>{{end}}</span></div>
+  {{- end}}
+</section>
+{{- else}}
+<div class="carte vide bloc"><span class="emoji">💊</span>Aucun traitement en cours.</div>
+{{- end}}
+{{if .Personnes}}<div class="boutons non-imprime"><button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button></div>{{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,36 @@
+{{define "contenu"}}
+{{with .Donnees}}
+{{/* Page de la baby-sitter, lue sans compte : rien à cocher, aucun lien vers
+     le reste de l'appli. */}}
+<section class="titre-page">
+  <h1>🌙 Bonjour {{.S.Nom}}</h1>
+  <p>{{.Famille}} · ce lien marche jusqu'au {{.Fin}}</p>
+</section>
+<div class="boutons"><a class="bouton danger" href="#secours">🆘 Numéros d'urgence</a></div>
+{{with .S.Consignes}}
+<section class="carte bloc">
+  <h2>📝 Pour aujourd'hui</h2>
+  <p class="texte-long">{{.}}</p>
+</section>
+{{end}}
+{{range .Jours}}
+<section class="carte bloc">
+  <h2>🗓️ {{.Titre}}</h2>
+  {{- range .Lignes}}
+  <div class="ligne"><span class="p-emoji">{{if .Fait}}✅{{else}}{{.Emoji}}{{end}}</span><span class="quoi">{{with .Heure}}<b>{{.}}</b> · {{end}}{{.Texte}}{{if .Fait}}<small><b>déjà donné</b></small>{{end}}{{with .Note}}<small>{{.}}</small>{{end}}</span></div>
+  {{- end}}
+</section>
+{{else}}{{if .Programme}}<section class="carte bloc"><h2>🗓️ Programme</h2><p class="aide">Rien de noté.</p></section>{{end}}
+{{end}}
+{{with .Wifi}}
+<section class="carte bloc">
+  <h2>📶 Wi-Fi</h2>
+  <p>Réseau : <b>{{.Nom}}</b></p>
+  {{if .Cle}}<p>Mot de passe :</p><p class="cle-wifi">{{.Cle}}</p>{{else}}<p class="aide">Sans mot de passe.</p>{{end}}
+</section>
+{{end}}
+<div class="urgence" id="secours">
+{{template "fiche-urgence" dict "V" .Fiche "Parent" false}}
+</div>
+{{end}}
+{{end}}

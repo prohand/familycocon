@@ -1,0 +1,38 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/ecole{{with .Eleve}}?enfant={{.ID}}{{end}}">‹ Emploi du temps</a>
+  <h1>📝 Papiers à rendre</h1>
+</section>
+{{if not .Eleve}}
+<div class="carte vide"><span class="emoji">📝</span>Pour les papiers d'école des enfants de la famille.</div>
+{{else}}
+{{$id := .Eleve.ID}}
+{{if gt (len .Eleves) 1}}
+<nav class="pilules" aria-label="Enfant">
+  {{- range .Eleves}}<a class="pilule{{if eq .ID $id}} active{{end}}" href="/ecole/papiers?enfant={{.ID}}">{{.Nom}}</a>{{end}}
+</nav>
+{{end}}
+<div id="maj" hx-get="/ecole/papiers?enfant={{$id}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .Papiers}}
+  <section class="carte bloc">{{range .Papiers}}{{template "ligne-papier" dict "P" . "J" $c.CSRF "Prenom" false "Accueil" false}}{{end}}</section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🎉</span>Rien à rendre.</div>
+  {{- end}}
+  {{- with .Rendus}}
+  <details class="carte bloc partie"><summary><span>✅ Rendus<small>{{len .}}, montrés deux semaines</small></span></summary>
+    {{range .}}{{template "ligne-papier" dict "P" . "J" $c.CSRF "Prenom" false "Accueil" false}}{{end}}</details>
+  {{- end}}
+</div>
+<form class="carte bloc" method="post" action="/ecole/papiers">
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="enfant" value="{{$id}}">
+  <h2>＋ Noter un papier</h2>
+  <label class="champ"><span>Quoi ?</span><input name="quoi" maxlength="{{.QuoiMax}}" placeholder="Autorisation de sortie, chèque de 12 €…" autocomplete="off" required></label>
+  <label class="champ"><span>À rendre au plus tard le</span><input type="date" name="jour" min="{{.Min}}" max="{{.Max}}" required></label>
+  <p class="aide">Rappel une semaine avant, puis la veille à 18 h.</p>
+  <div class="boutons"><button class="bouton">Ajouter</button></div>
+</form>
+{{end}}
+{{end}}
+{{end}}

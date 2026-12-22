@@ -1,0 +1,17 @@
+{{define "contenu"}}
+{{with .Donnees}}
+{{/* Page publique : à lire seulement. */}}
+<section class="titre-page centre">
+  <h1>🚙 {{.Nom}}</h1>
+  <p>{{.Horaires}}</p>
+</section>
+<section class="carte bloc">
+  <h2>🗓️ Prochains trajets</h2>
+  {{range .Jours}}
+  <h3 class="jour-collecte">{{.Quand}}</h3>
+  {{range .Trajets}}<div class="ligne"><span class="heure">{{.Heure}}</span><span class="quoi">{{if .Qui}}{{.Nom}}{{else}}Pas de trajet{{end}}<small>{{.Sens}}</small></span></div>{{end}}
+  {{else}}<p class="aide">Pas de trajet dans les huit semaines.</p>{{end}}
+</section>
+<p class="aide centre">Un changement ? Voyez avec les parents qui vous ont donné ce lien.</p>
+{{end}}
+{{end}}

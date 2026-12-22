@@ -189,6 +189,10 @@ SELECT * FROM poche WHERE famille_id = ? AND enfant_id = ? ORDER BY jour DESC, i
 INSERT INTO poche (famille_id, enfant_id, jour, montant, libelle, auto, cree_par, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
+-- Double envoi : la meme ligne, ecrite par la meme personne a l'instant.
+-- name: PocheIdentiqueRecente :one
+SELECT count(*) FROM poche WHERE famille_id = ? AND enfant_id = ? AND montant = ? AND libelle = ? AND cree_par = ? AND auto = 0 AND cree_le >= ?;
+
 -- name: SupprimerPoche :exec
 DELETE FROM poche WHERE id = ? AND famille_id = ?;
 

@@ -205,8 +205,17 @@ func (m *Module) ajouterPoche(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Echec(w, r, http.StatusBadRequest, "Tirelire pleine de lignes : un parent peut supprimer les plus anciennes.")
 		return
 	}
-	if _, err := m.a.Q.AjouterPoche(ctx, donnees.AjouterPocheParams{FamilleID: c.Famille.ID, EnfantID: e.ID, Jour: c.Maintenant().Format("2006-01-02"),
-		Montant: montant, Libelle: libelle, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()}); err != nil {
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Double envoi (double clic, réseau lent) : une seule ligne.
+		deja, err := q.PocheIdentiqueRecente(ctx, donnees.PocheIdentiqueRecenteParams{FamilleID: c.Famille.ID, EnfantID: e.ID,
+			Montant: montant, Libelle: libelle, CreePar: appli.IDMembre(c), CreeLe: time.Now().Unix() - 10})
+		if err != nil || deja > 0 {
+			return err
+		}
+		_, err = q.AjouterPoche(ctx, donnees.AjouterPocheParams{FamilleID: c.Famille.ID, EnfantID: e.ID, Jour: c.Maintenant().Format("2006-01-02"),
+			Montant: montant, Libelle: libelle, CreePar: appli.IDMembre(c), CreeLe: time.Now().Unix()})
+		return err
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

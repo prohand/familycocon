@@ -1,0 +1,10 @@
+{{/* Heures saisies à la main (ajout, et correction). */}}
+{{define "champs-heures"}}
+<label class="champ"><span>Jour d'arrivée</span><input type="date" name="jour" value="{{.Jour}}" max="{{.Max}}" required></label>
+<div class="rangee">
+  <label class="champ"><span>Arrivée</span><input type="time" name="arrivee" value="{{.Arrivee}}" required></label>
+  <label class="champ"><span>Départ</span><input type="time" name="depart" value="{{.Depart}}"{{if not .EnCours}} required{{end}}></label>
+</div>
+<p class="aide">Partie après minuit ? Mettez l'heure telle quelle.</p>
+<label class="champ"><span>Note <small class="aide">(facultatif)</small></span><input name="note" value="{{.Note}}" maxlength="{{.NoteMax}}" placeholder="Repas compris, trajet…" autocomplete="off"></label>
+{{end}}

@@ -125,6 +125,7 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     }
     return false;
   }
+  window.fcChange = change; // aussi pour le temps réel, plus bas
   // Blocs envoyés ouverts par le serveur : marqués à l'arrivée.
   document.addEventListener("htmx:load", function (e) {
     var el = e.detail && e.detail.elt;
@@ -175,6 +176,22 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   document.addEventListener("DOMContentLoaded", nettoyer);
   document.addEventListener("htmx:afterSettle", nettoyer);
 
+  // Bouton « Envoyer » : data-partager="#id-du-champ" ouvre le menu de
+  // partage du téléphone (SMS, messagerie). Caché si l'appareil n'en a pas.
+  function boutonsPartage() {
+    if (!navigator.share) return;
+    document.querySelectorAll("[data-partager][hidden]").forEach(function (b) { b.hidden = false; });
+  }
+  document.addEventListener("DOMContentLoaded", boutonsPartage);
+  document.addEventListener("htmx:afterSettle", boutonsPartage);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-partager]");
+    if (!b || !navigator.share) return;
+    var champ = document.querySelector(b.getAttribute("data-partager"));
+    // Refus ou retour en arrière : rien à dire.
+    if (champ) navigator.share({ title: b.getAttribute("data-titre") || "", url: champ.value }).catch(function () {});
+  });
+
   // Bouton « Copier » : data-copier="#id-du-champ".
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-copier]");
@@ -202,7 +219,9 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   var source = null;
   function saisieEnCours() {
     var a = document.activeElement;
-    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value);
+    // L'éditeur de texte (notes, recettes…) n'est pas un champ ordinaire ; et
+    // un formulaire rempli compte même si le curseur n'y est plus.
+    return !!(a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value))) || window.fcChange(document);
   }
   function connecter() {
     var url = document.body && document.body.getAttribute("data-direct");
@@ -217,7 +236,8 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       // Modules de la famille changés par un parent : tuiles, barre du bas et
       // pages changent ; la page est rechargée (sauf pendant une saisie).
       if (m.module === "famille" && String(m.auteur) !== moi) {
-        if (!saisieEnCours()) window.location.reload();
+        if (saisieEnCours()) window.fcToast("Les réglages de la famille ont changé : visibles à la prochaine page.");
+        else window.location.reload();
         return;
       }
       if (m.module && window.htmx) {
@@ -668,6 +688,8 @@ document.addEventListener("change", function (e) {
 // QR code, PDF417, Aztec, EAN, Code 128…). Caméra refusée : une photo, lue
 // par zxing-wasm puis, en dernier recours, par le serveur (EAN, Code 128).
 // Le numéro et le type de code sont remplis tout seuls ; rien n'est gardé.
+// Réserves : le même bouton lit le code-barres d'un produit (data-produit :
+// où demander le nom que la famille lui a donné).
 (function () {
   "use strict";
   var types = { ean_13: "ean13", ean_8: "ean8", upc_a: "upca", code_128: "code128", code_39: "code39", code_93: "code93",
@@ -679,7 +701,31 @@ document.addEventListener("change", function (e) {
   function jeton() {
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
   }
+  function produit(f, adresse, numero) {
+    var champ = f.querySelector("[name=code]"), nom = f.querySelector("[name=nom]");
+    var info = f.querySelector("[data-format-lu]");
+    fetch(adresse + "?code=" + encodeURIComponent(numero), { credentials: "same-origin" }).then(function (rep) {
+      if (!rep.ok) throw new Error();
+      return rep.json();
+    }).then(function (j) {
+      if (!f.isConnected) return;
+      if (!j.code) { window.fcToast("Ce n'est pas le code-barres d'un produit", true); return; }
+      champ.value = j.code;
+      if (!j.nom) {
+        info.textContent = "Nouveau code : écrivez le nom, il sera retenu.";
+        nom.value = ""; nom.focus();
+        return;
+      }
+      nom.value = j.nom;
+      f.querySelector("[name=detail]").value = j.detail;
+      f.querySelectorAll("[name=lieu]").forEach(function (l) { l.checked = l.value === j.lieu; });
+      info.textContent = "Reconnu : " + j.nom;
+      window.fcToast(j.nom + " ✓");
+    }).catch(function () { window.fcToast("Produit non retrouvé : écrivez son nom", true); });
+  }
   function remplir(f, numero, type) {
+    var b = f.querySelector("[data-scanner]");
+    if (b && b.dataset.produit) { produit(f, b.dataset.produit, numero); return; }
     // Codabar : sans les lettres de début et de fin (A à D), comme le numéro
     // imprimé ; le dessin les remet.
     if (type === "codabar" && /^[A-D].+[A-D]$/i.test(numero)) numero = numero.slice(1, -1);
@@ -746,7 +792,7 @@ document.addEventListener("change", function (e) {
     d.then(function (code) {
       if (code) { remplir(f, code.texte, code.format); return; }
       return window.fcReduirePhoto(fichier, 1280).then(function (blob) {
-        return fetch("/fidelite/scanner", { method: "POST", credentials: "same-origin",
+        return fetch(f.querySelector("[data-scanner]").dataset.scanner || "/fidelite/scanner", { method: "POST", credentials: "same-origin",
           headers: { "X-Jeton": jeton(), "Content-Type": "image/jpeg" }, body: blob });
       }).then(function (rep) {
         return rep.json().then(function (j) { if (!rep.ok) throw new Error(j.erreur || "Code non lu"); return j; });
@@ -789,7 +835,7 @@ document.addEventListener("change", function (e) {
       b.className = "bouton secondaire";
       b.textContent = "Annuler";
       var aide = document.createElement("p");
-      aide.textContent = "Visez le code de la carte (code-barres, QR code…)";
+      aide.textContent = f.querySelector("[data-produit]") ? "Visez le code-barres du produit" : "Visez le code de la carte (code-barres, QR code…)";
       d.appendChild(aide); d.appendChild(v); d.appendChild(b);
       document.body.appendChild(d);
       d.showModal();
@@ -1061,7 +1107,9 @@ if ("serviceWorker" in navigator) {
       (o.allowCredentials || []).forEach(function (c) { c.id = enOctets(c.id); });
       return navigator.credentials.get({ publicKey: o });
     }).then(function (cred) {
-      return poster(mode === "connexion" ? "/connexion/passkey" : "/connexion/verification/passkey", {
+      // La page demandée avant la connexion (une notification touchée).
+      var suite = document.querySelector('input[name="suite"]');
+      return poster(mode === "connexion" ? "/connexion/passkey?suite=" + encodeURIComponent(suite ? suite.value : "/") : "/connexion/verification/passkey", {
         id: cred.id,
         clientDataJSON: enB64(cred.response.clientDataJSON),
         authenticatorData: enB64(cred.response.authenticatorData),
@@ -2639,5 +2687,156 @@ window.addEventListener("afterprint", function () {
     var d = document.documentElement;
     if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
     else if (d.requestFullscreen) d.requestFullscreen().catch(function () {});
+  });
+})();
+
+// Blocs repliés qui restent ouverts quand leur page se recharge toute seule
+// (sous-tâches qu'on coche une à une) : data-garder-ouvert="nom unique".
+(function () {
+  "use strict";
+  var ouverts = [];
+  document.addEventListener("htmx:beforeSwap", function () {
+    ouverts = Array.from(document.querySelectorAll("details[data-garder-ouvert][open]"))
+      .map(function (d) { return d.getAttribute("data-garder-ouvert"); });
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    if (!ouverts.length) return;
+    document.querySelectorAll("details[data-garder-ouvert]").forEach(function (d) {
+      if (ouverts.indexOf(d.getAttribute("data-garder-ouvert")) >= 0) d.open = true;
+    });
+  });
+})();
+
+// Minuteur (/taches/minuteur, data-minuteur) : tout se passe ici, le serveur
+// n'en sait rien. L'heure de fin est gardée par l'appareil (localStorage) :
+// on peut changer de page dans l'appli, il sonne quand même.
+//   état : { duree, reste } en pause ; { duree, fin } en marche (en ms).
+(function () {
+  "use strict";
+  var CLE = "fc-minuteur", son = null, titrePage = null;
+  function lire() {
+    try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch (_) { return null; }
+  }
+  function ecrire(e) {
+    try { if (e) localStorage.setItem(CLE, JSON.stringify(e)); else localStorage.removeItem(CLE); } catch (_) {}
+  }
+  function bloc() { return document.querySelector("[data-minuteur]"); }
+  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  function texte(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600);
+    return (h ? h + ":" + deux(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + deux(s % 60);
+  }
+  function choisie(b) {
+    var libre = parseInt(b.querySelector("[data-libre]").value, 10);
+    var r = b.querySelector("input[name=duree]:checked");
+    var mn = libre >= 1 ? Math.min(libre, 180) : parseInt(r ? r.value : "15", 10);
+    return mn * 60000;
+  }
+  // Le navigateur n'autorise le son qu'après un toucher : préparé à
+  // « Démarrer », joué à la fin.
+  function preparerSon() {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    try { son = son || new A(); if (son.state === "suspended") son.resume(); } catch (_) {}
+  }
+  function sonner() {
+    if (navigator.vibrate) { try { navigator.vibrate([300, 150, 300, 150, 600]); } catch (_) {} }
+    if (!son) return;
+    for (var i = 0; i < 6; i++) {
+      var o = son.createOscillator(), g = son.createGain(), t = son.currentTime + i * 0.45;
+      o.frequency.value = i % 2 ? 660 : 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      o.connect(g); g.connect(son.destination);
+      o.start(t); o.stop(t + 0.4);
+    }
+  }
+  function dessiner() {
+    var b = bloc(), e = lire();
+    if (!b) {
+      titrePage = null;
+      return;
+    }
+    if (titrePage === null) titrePage = document.title;
+    var reste = !e ? choisie(b) : e.fin ? e.fin - Date.now() : e.reste;
+    b.querySelector("[data-temps]").textContent = texte(reste);
+    b.querySelector("[data-progres]").value = e ? Math.min(100, 100 * (e.duree - reste) / e.duree) : 0;
+    b.querySelector("[data-durees]").hidden = !!e;
+    b.querySelector("[data-action=zero]").hidden = !e;
+    b.querySelector("[data-action=marche]").textContent = !e ? "▶️ Démarrer" : e.fin ? "⏸️ Pause" : "▶️ Reprendre";
+    document.title = e && e.fin ? texte(reste) + " · " + titrePage : titrePage;
+  }
+  function battre() {
+    var e = lire();
+    if (e && e.fin && Date.now() >= e.fin) {
+      ecrire(null);
+      var b = bloc();
+      // Fini depuis longtemps (appli fermée entre-temps) : dit, sans sonner.
+      if (Date.now() - e.fin < 60000) sonner();
+      window.fcToast("⏱️ C'est fini !" + (e.titre ? " " + e.titre : ""));
+      if (b) {
+        b.querySelector("[data-fin]").hidden = false;
+        var f = b.querySelector("[data-fait]");
+        if (f) f.hidden = false;
+      }
+      dessiner();
+    } else if (e && e.fin && bloc()) {
+      dessiner();
+    }
+  }
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("[data-minuteur] [data-action]");
+    if (!a) return;
+    var b = bloc(), e = lire();
+    if (a.getAttribute("data-action") === "zero") {
+      ecrire(null);
+    } else if (!e) {
+      preparerSon();
+      b.querySelector("[data-fin]").hidden = true;
+      var d = choisie(b);
+      ecrire({ duree: d, fin: Date.now() + d, titre: b.getAttribute("data-titre") });
+    } else if (e.fin) {
+      ecrire({ duree: e.duree, reste: Math.max(0, e.fin - Date.now()), titre: e.titre });
+    } else {
+      preparerSon();
+      ecrire({ duree: e.duree, fin: Date.now() + e.reste, titre: e.titre });
+    }
+    dessiner();
+  });
+  document.addEventListener("input", function (ev) {
+    var x = ev.target;
+    if (!x.closest || !x.closest("[data-minuteur]")) return;
+    if (x.name === "duree") bloc().querySelector("[data-libre]").value = "";
+    dessiner();
+  });
+  document.addEventListener("DOMContentLoaded", dessiner);
+  document.addEventListener("htmx:afterSettle", dessiner);
+  setInterval(battre, 500);
+})();
+
+/* Menus : le plat change, ses ingrédients et l'alerte allergie reviennent du
+   serveur. Ce qu'on a tapé entre-temps dans le champ est gardé, le curseur
+   aussi (sinon le clavier du téléphone se fermait). */
+(function () {
+  "use strict";
+  var garde = null;
+  var champ = function () { return document.querySelector("#champ-ingredients textarea"); };
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var t = champ();
+    garde = null;
+    if (!t || e.detail.target.id !== "champ-ingredients") return;
+    var envoye = e.detail.requestConfig.parameters.ingredients || "";
+    garde = { texte: t.value !== envoye ? t.value : null, actif: document.activeElement === t, debut: t.selectionStart, fin: t.selectionEnd };
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    var t = champ();
+    if (!garde || !t) return;
+    if (garde.texte !== null) t.value = garde.texte;
+    if (garde.actif) {
+      t.focus({ preventScroll: true });
+      if (garde.texte !== null) t.setSelectionRange(garde.debut, garde.fin);
+    }
+    garde = null;
   });
 })();

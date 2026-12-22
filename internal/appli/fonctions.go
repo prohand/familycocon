@@ -3,8 +3,8 @@
 package appli
 
 import (
+	"encoding/base64"
 	"errors"
-	"familycocon/internal/riche"
 	"fmt"
 	"html/template"
 	"net/url"
@@ -12,6 +12,10 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"rsc.io/qr"
+
+	"familycocon/internal/riche"
 )
 
 // fonctionsDeBase : petites fonctions utilisables dans tous les gabarits.
@@ -113,6 +117,32 @@ func Pluriel[T ~int | ~int64](n T, un, plusieurs string) string {
 		return fmt.Sprintf("%d %s", n, un)
 	}
 	return fmt.Sprintf("%d %s", n, plusieurs)
+}
+
+// Heure : « 08:30 » → « 8 h 30 », « 14:00 » → « 14 h ».
+func Heure(s string) string {
+	h, mn, ok := strings.Cut(s, ":")
+	if !ok {
+		return s
+	}
+	h = strings.TrimPrefix(h, "0")
+	if h == "" {
+		h = "0"
+	}
+	if mn == "00" {
+		return h + " h"
+	}
+	return h + " h " + mn
+}
+
+// CodeQR : l'image d'un QR code, à mettre dans la page.
+func CodeQR(contenu string) (template.URL, error) {
+	code, err := qr.Encode(contenu, qr.M)
+	if err != nil {
+		return "", err
+	}
+	code.Scale = 8
+	return template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())), nil // #nosec G203 -- image produite ici
 }
 
 // Initiale : première lettre, en majuscule.

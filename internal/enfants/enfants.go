@@ -154,6 +154,9 @@ func (m *Module) missionsDuJour(ctx context.Context, c *appli.Contexte) ([]Carte
 		}
 		cartes[i].Etat = f.Etat
 		cartes[i].FaiteID = f.ID
+		if f.Etat == Validee {
+			cartes[i].Mission.Etoiles = f.Etoiles // gagnées, même si la mission a changé depuis
+		}
 		cartes[i].JusteValidee = f.Etat == Validee && f.DecideLe.Valid && time.Now().Unix()-f.DecideLe.Int64 < 120
 	}
 	// Missions marquées « pas faite » par un parent pour la période en cours.

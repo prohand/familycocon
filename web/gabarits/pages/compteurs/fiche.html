@@ -1,0 +1,62 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$e := .E}}
+<section class="titre-page">
+  <a class="retour" href="/compteurs">‹ Compteurs</a>
+  <h1>{{$e.Genre.Emoji}} {{$e.Nom}}</h1>
+  {{with $e.Dernier}}<p>Dernier relevé : {{.}}</p>{{end}}
+</section>
+{{if $e.Hausse}}
+<div class="carte bloc alerte-compteur" role="status"><b class="alerte">⚠️ {{$e.Hausse}} % de plus que {{if $e.AnPasse}}l'an dernier à la même période{{else}}d'habitude{{end}}</b>
+  <p class="aide">{{if eq $e.Genre.Cle "eau"}}Une fuite ? Fermez tous les robinets : le compteur ne doit plus tourner. Regardez aussi la chasse d'eau.{{else}}Chauffage, appareil resté allumé ? Vérifiez aussi le chiffre noté.{{end}}</p></div>
+{{end}}
+<form class="carte bloc" method="post" action="/compteurs/{{$e.ID}}/releves">
+  {{template "jeton" $c.CSRF}}
+  <h2>＋ Noter un relevé</h2>
+  <div class="rangee">
+    <label class="champ"><span>Chiffre du compteur ({{$e.Unite}})</span><input name="valeur" inputmode="decimal" placeholder="1234,5" autocomplete="off" required></label>
+    <label class="champ"><span>Le</span><input type="date" name="jour" value="{{.Aujourdhui}}" max="{{.Aujourdhui}}" required></label>
+  </div>
+  {{if .Lignes}}<label class="case-a-cocher"><input type="checkbox" name="neuf" value="1"> Le compteur a été remplacé</label>{{end}}
+  <div class="boutons"><button class="bouton">Noter</button></div>
+</form>
+{{if .Courbe}}
+<section class="carte bloc">
+  <h2>Consommation pour 30 jours</h2>
+  {{.Courbe}}
+  <p class="aide">Dernière : {{$e.ParMois}}{{with $e.Cout}}, environ {{.}}{{end}}. En pointillé : la moyenne.</p>
+</section>
+{{end}}
+{{if .Lignes}}
+<section class="carte bloc">
+  <h2>Relevés</h2>
+  {{- range .Lignes}}
+  <div class="ligne">
+    <span class="quoi">{{.Texte}} {{$e.Unite}}{{if .Neuf}} <span class="etiquette">compteur neuf</span>{{end}}<small>{{.Date}}{{with .Volume}} · {{.}}{{end}}</small></span>
+    {{if $c.EstParent}}<form method="post" action="/compteurs/{{$e.ID}}/releves/{{.ID}}/supprimer" hx-confirm="Supprimer ce relevé ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer le relevé du {{.Date}}">🗑️</button></form>{{end}}
+  </div>
+  {{- end}}
+  {{if .Plus}}<p class="aide">… et {{pluriel .Plus "plus ancien" "plus anciens"}}.</p>{{end}}
+</section>
+{{end}}
+{{if $c.EstParent}}
+<details class="carte bloc partie">
+  <summary><span>✏️ Modifier le compteur</span></summary>
+  <form method="post" action="/compteurs/{{$e.ID}}">
+    {{template "jeton" $c.CSRF}}
+    <div class="rangee">
+      <label class="champ"><span>Nom</span><input name="nom" value="{{$e.Nom}}" maxlength="{{.NomMax}}" required></label>
+      <label class="champ"><span>Unité</span><input name="unite" value="{{$e.Unite}}" maxlength="{{.UniteMax}}" required></label>
+    </div>
+    <label class="champ"><span>Prix d'un {{$e.Unite}} <small class="aide">(facultatif, abonnement non compris)</small></span><input name="prix" inputmode="decimal" placeholder="0,2016" value="{{.Prix}}" maxlength="9" autocomplete="off"></label>
+    <div class="boutons"><button class="bouton">Enregistrer</button></div>
+  </form>
+  <form method="post" action="/compteurs/{{$e.ID}}/supprimer" hx-confirm="Supprimer « {{$e.Nom}} » et tous ses relevés ?">
+    {{template "jeton" $c.CSRF}}
+    <div class="boutons"><button class="bouton danger">Supprimer</button></div>
+  </form>
+</details>
+{{end}}
+{{end}}
+{{end}}

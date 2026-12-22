@@ -49,12 +49,15 @@ type App struct {
 	// Notifications Web Push (nil tant que DemarrerPush n'a pas été appelé).
 	Push *Pousseur
 
+	compteurs compteurs // pour /metrics
+
 	// Fonctions de gabarit ajoutées par les modules avant Charger.
 	fonctions  template.FuncMap
 	resumes    map[string]ResumeFunc
 	echeances  map[string]EcheancesFunc
 	calendrier map[string]CalendrierFunc
-	joints     map[string]DroitsJoints // pièces jointes : droits par module
+	programmes map[string]ProgrammeFunc // page de la baby-sitter (programme.go)
+	joints     map[string]DroitsJoints  // pièces jointes : droits par module
 	// creationsJoints : chemins de création qui reçoivent aussi des fichiers.
 	creationsJoints map[string]bool
 	blocs           []BlocAccueil
@@ -68,6 +71,9 @@ type App struct {
 	apres           sync.Map                  // transaction → ce qui suit sa réussite (voir ApresTransaction)
 	minutes         []MinuteFunc              // tâches de chaque minute (AjouterMinute)
 	semaines        []partSemaine             // phrases du résumé de la semaine (AjouterSemaine)
+	demains         []partDemain              // lignes du résumé du soir (AjouterDemain)
+	usages          usagesVus                 // modules déjà notés « ouverts » aujourd'hui (tri.go)
+	conges          CongesFunc                // jours sans école (AjouterConges)
 }
 
 // DepartFunc : ce qu'un module efface quand un membre quitte la famille
@@ -96,6 +102,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 		recherches:      map[string]RechercheFunc{},
 		echeances:       map[string]EcheancesFunc{},
 		calendrier:      map[string]CalendrierFunc{},
+		programmes:      map[string]ProgrammeFunc{},
 		joints:          map[string]DroitsJoints{},
 		creationsJoints: map[string]bool{},
 		corbeille:       map[string]GenreCorbeille{},
@@ -148,6 +155,7 @@ func (a *App) Handler() http.Handler { return a.Envelopper(a.Mux) }
 
 func (a *App) routesDeBase() {
 	a.Mux.HandleFunc("GET /health", a.sante)
+	a.Mux.HandleFunc("GET /metrics", a.metriques)
 	a.Mux.HandleFunc("GET /ocr/{fichier...}", a.servirOCR)
 	a.Mux.HandleFunc("GET /statique/{fichier...}", func(w http.ResponseWriter, r *http.Request) {
 		a.Statique.Servir(w, r, r.PathValue("fichier"), true)

@@ -1,0 +1,44 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/inventaire">‹ Inventaire</a>
+  <h1>🏷️ {{if .Nouveau}}Un objet{{else}}{{.X.Nom}}{{end}}</h1>
+</section>
+{{if not .Nouveau}}
+<section class="carte bloc">
+  {{if .X.Photo}}<p class="photo-recette entiere"><img src="/inventaire/{{.X.ID}}/photo?v={{.X.Photo}}" alt="Photo : {{.X.Nom}}"></p>{{end}}
+  <div class="boutons">
+    <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/inventaire/{{.X.ID}}/photo" hidden><span>📷 {{if .X.Photo}}Changer la photo{{else}}Ajouter une photo{{end}}</span></label>
+    {{if .X.Photo}}<form method="post" action="/inventaire/{{.X.ID}}/photo/retirer" hx-confirm="Retirer la photo ?">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire">Retirer</button></form>{{end}}
+  </div>
+</section>
+{{end}}
+<form class="carte bloc" method="post" action="/inventaire{{if not .Nouveau}}/{{.X.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <div class="rangee">
+    <label class="champ"><span>Quoi ?</span><input name="nom" value="{{.X.Nom}}" maxlength="{{.NomMax}}" placeholder="Télé, vélo, bague…" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+    <label class="champ"><span>Dans quelle pièce ?</span><input name="piece" value="{{.X.Piece}}" maxlength="{{.PieceMax}}" list="pieces-maison" autocomplete="off" required></label>
+  </div>
+  <datalist id="pieces-maison">{{range .Pieces}}<option value="{{.}}"></option>{{end}}</datalist>
+  <div class="rangee">
+    <label class="champ"><span>Prix</span><input name="valeur" value="{{.Valeur}}" inputmode="decimal" placeholder="0,00"></label>
+    <label class="champ"><span>Acheté le</span><input type="date" name="achat" value="{{.X.Achat}}"></label>
+  </div>
+  <div class="rangee">
+    <label class="champ"><span>Marque, modèle</span><input name="marque" value="{{.X.Marque}}" maxlength="{{.MarqueMax}}" autocomplete="off"></label>
+    <label class="champ"><span>N° de série</span><input name="serie" value="{{.X.Serie}}" maxlength="{{.SerieMax}}" autocomplete="off" autocapitalize="characters"></label>
+  </div>
+  <label class="champ"><span>Note</span><textarea name="note" rows="2" maxlength="{{.NotMx}}" placeholder="Cadeau, estimation, signe pour le reconnaître…">{{.X.Note}}</textarea></label>
+  {{if .Garantie}}<p><a href="/garanties/{{.X.GarantieID.Int64}}">🧾 Voir l'achat dans Garanties</a></p>{{end}}
+  <div class="boutons"><button class="bouton">Enregistrer</button>{{if .Nouveau}}<button class="bouton secondaire" name="suite" value="autre">Et un autre</button>{{end}}</div>
+</form>
+{{if not .Nouveau}}
+<section class="carte bloc documents">
+  <h2 class="sous-titre">📎 Facture, notice</h2>
+  {{template "pieces-jointes" .Joints}}
+</section>
+<form class="bloc" method="post" action="/inventaire/{{.X.ID}}/supprimer" hx-confirm="Enlever « {{.X.Nom}} » de l'inventaire ? Sa photo et ses documents sont effacés.">{{template "jeton" $c.CSRF}}<button class="bouton danger">Enlever de l'inventaire</button></form>
+{{end}}
+{{end}}
+{{end}}

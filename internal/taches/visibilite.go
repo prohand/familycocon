@@ -76,6 +76,11 @@ func vueParEnfant(t donnees.Tache, cachee bool, parID map[int64]*donnees.Membre)
 // réservée aux parents, les parents et ceux qu'elle concerne ; sinon pour
 // (vide : toute la famille).
 func (m *Module) annoncer(ctx context.Context, c *appli.Contexte, t donnees.Tache, texte string, pour []int64) {
+	m.annoncerLien(ctx, c, t, texte, "", pour)
+}
+
+// annoncerLien : comme annoncer ; toucher la notification ouvre url.
+func (m *Module) annoncerLien(ctx context.Context, c *appli.Contexte, t donnees.Tache, texte, url string, pour []int64) {
 	switch {
 	case t.Privee == 1:
 		m.a.Publier(c, mod, "")
@@ -83,5 +88,5 @@ func (m *Module) annoncer(ctx context.Context, c *appli.Contexte, t donnees.Tach
 	case len(pour) == 0 && m.cachee(ctx, t):
 		pour = append(m.a.Parents(ctx, c), concernes(t)...)
 	}
-	m.a.PublierPour(c, mod, texte, pour)
+	m.a.PublierLien(c, mod, texte, url, pour)
 }

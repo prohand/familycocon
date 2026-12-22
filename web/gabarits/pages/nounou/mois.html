@@ -1,0 +1,75 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{$d := .Donnees}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <h1>{{emoji "🍼"}} Nounou</h1>
+</section>
+{{with $d.M}}
+{{$n := .N}}
+{{if gt (len $d.Nounous) 1}}
+<nav class="pilules" aria-label="Qui">
+  {{- range $d.Nounous}}<a class="pilule{{if eq .ID $n.ID}} active{{end}}" href="/nounou?qui={{.ID}}">{{.Nom}}</a>{{end}}
+</nav>
+{{end}}
+<div id="maj" hx-get="/nounou?qui={{$n.ID}}&amp;mois={{.Cle}}" hx-trigger="maj-nounou from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+<section class="carte bloc pointage">
+  {{if $d.La}}
+  <p><b>{{$n.Nom}}</b> est là depuis <b>{{$d.La.De}}</b></p>
+  <form method="post" action="/nounou/{{$n.ID}}/depart">{{template "jeton" $c.CSRF}}<button class="bouton">👋 Départ</button></form>
+  {{else}}
+  <p><b>{{$n.Nom}}</b></p>
+  <form method="post" action="/nounou/{{$n.ID}}/arrivee">{{template "jeton" $c.CSRF}}<button class="bouton">🏠 Arrivée</button></form>
+  {{end}}
+  <p class="aide">À l'heure qu'il est. Ça se corrige après.</p>
+</section>
+{{- range $d.Oublis}}
+<a class="carte bloc ligne" href="/nounou/{{$n.ID}}/heures/{{.ID}}"><span class="quoi alerte">⚠️ Départ pas noté<small>{{.Titre}}, arrivée à {{.De}}</small></span><span class="fleche-droite">›</span></a>
+{{- end}}
+<div class="navigation-periode">
+  <a class="fleche" href="/nounou?qui={{$n.ID}}&amp;mois={{.Precedent}}" aria-label="Mois précédent">‹</a>
+  <h2>{{.Titre}}</h2>
+  {{if .Suivant}}<a class="fleche" href="/nounou?qui={{$n.ID}}&amp;mois={{.Suivant}}" aria-label="Mois suivant">›</a>{{else}}<span class="fleche invisible" aria-hidden="true">›</span>{{end}}
+</div>
+<section class="carte bloc">
+  <div class="ligne"><span class="quoi"><b>Total</b><small>{{pluriel .Jours "jour" "jours"}}{{if .EnCours}} · sans compter {{pluriel .EnCours "présence en cours" "présences en cours"}}{{end}}</small></span><b class="chiffre">{{.Total}}</b></div>
+  {{- range .Lignes}}
+  <a class="ligne" href="/nounou/{{$n.ID}}/heures/{{.ID}}"><span class="quoi">{{.Titre}}<small>{{.De}} → {{if .A}}{{.A}}{{if .Nuit}} (le lendemain){{end}}{{else}}…{{end}}{{with .Note}} · {{.}}{{end}}</small></span><span>{{or .Duree "en cours"}}</span><span class="fleche-droite">›</span></a>
+  {{- end}}
+  {{if .Lignes}}<div class="boutons"><a class="bouton petit secondaire" href="/nounou/{{$n.ID}}/releve?mois={{.Cle}}">📄 Relevé du mois</a></div>{{end}}
+</section>
+</div>
+<details class="carte bloc partie">
+  <summary><span>＋ Ajouter des heures<small>oubliées, ou d'un autre jour</small></span></summary>
+  <form method="post" action="/nounou/{{$n.ID}}/heures">
+    {{template "jeton" $c.CSRF}}
+    {{template "champs-heures" dict "Jour" $d.Aujourdhui "Max" $d.Aujourdhui "Arrivee" "" "Depart" "" "Note" "" "NoteMax" $d.NoteMax}}
+    <div class="boutons"><button class="bouton">Ajouter</button></div>
+  </form>
+</details>
+<details class="carte bloc partie">
+  <summary><span>⚙️ Réglages</span></summary>
+  <form class="rangee" method="post" action="/nounou/{{$n.ID}}">
+    {{template "jeton" $c.CSRF}}
+    <label class="champ"><span>Prénom</span><input name="nom" value="{{$n.Nom}}" maxlength="{{$d.NomMax}}" required></label>
+    <button class="bouton petit secondaire">Renommer</button>
+  </form>
+  <form class="rangee" method="post" action="/nounou">
+    {{template "jeton" $c.CSRF}}
+    <label class="champ"><span>Ajouter une autre personne</span><input name="nom" maxlength="{{$d.NomMax}}" autocomplete="off" required></label>
+    <button class="bouton petit secondaire">Ajouter</button>
+  </form>
+  <form method="post" action="/nounou/{{$n.ID}}/supprimer" hx-confirm="Supprimer {{$n.Nom}} et toutes ses heures ? Impossible de revenir en arrière.">
+    {{template "jeton" $c.CSRF}}<div class="boutons"><button class="bouton danger">Supprimer {{$n.Nom}}</button></div>
+  </form>
+</details>
+{{else}}
+<form class="carte bloc" method="post" action="/nounou">
+  {{template "jeton" $c.CSRF}}
+  <h2>🍼 Qui garde les enfants ?</h2>
+  <p class="aide">Un bouton à l'arrivée, un au départ : l'appli fait le total du mois. Elle ne calcule pas la paie.</p>
+  <label class="champ"><span>Prénom</span><input name="nom" maxlength="{{$d.NomMax}}" autocomplete="off" required></label>
+  <div class="boutons"><button class="bouton">Commencer</button></div>
+</form>
+{{end}}
+{{end}}

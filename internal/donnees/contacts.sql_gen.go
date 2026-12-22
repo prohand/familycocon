@@ -24,6 +24,43 @@ func (q *Queries) AjouterContactEvenement(ctx context.Context, arg AjouterContac
 	return err
 }
 
+const citesActivites = `-- name: CitesActivites :many
+SELECT id, nom FROM activites WHERE famille_id = ? AND contact_id = ? ORDER BY nom
+`
+
+type CitesActivitesParams struct {
+	FamilleID int64
+	ContactID sql.NullInt64
+}
+
+type CitesActivitesRow struct {
+	ID  int64
+	Nom string
+}
+
+func (q *Queries) CitesActivites(ctx context.Context, arg CitesActivitesParams) ([]CitesActivitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, citesActivites, arg.FamilleID, arg.ContactID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CitesActivitesRow{}
+	for rows.Next() {
+		var i CitesActivitesRow
+		if err := rows.Scan(&i.ID, &i.Nom); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const citesAnimaux = `-- name: CitesAnimaux :many
 
 SELECT id, nom FROM animaux WHERE famille_id = ? AND veterinaire_id = ? ORDER BY nom
@@ -542,6 +579,21 @@ type DefinirFavoriParams struct {
 
 func (q *Queries) DefinirFavori(ctx context.Context, arg DefinirFavoriParams) error {
 	_, err := q.db.ExecContext(ctx, definirFavori, arg.Favori, arg.ID, arg.FamilleID)
+	return err
+}
+
+const fusionActivites = `-- name: FusionActivites :exec
+UPDATE activites SET contact_id = ?1 WHERE famille_id = ?2 AND contact_id = ?3
+`
+
+type FusionActivitesParams struct {
+	Garde     sql.NullInt64
+	FamilleID int64
+	Ancien    sql.NullInt64
+}
+
+func (q *Queries) FusionActivites(ctx context.Context, arg FusionActivitesParams) error {
+	_, err := q.db.ExecContext(ctx, fusionActivites, arg.Garde, arg.FamilleID, arg.Ancien)
 	return err
 }
 

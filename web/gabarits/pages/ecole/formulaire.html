@@ -1,0 +1,46 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="{{.Retour}}">‹ Emploi du temps</a>
+  <h1>🎒 {{if .Nouveau}}Nouveau cours{{else}}{{.Cours.Nom}}{{end}}</h1>
+</section>
+{{if and .Nouveau (not .Eleves)}}
+<div class="carte vide"><span class="emoji">🎒</span>L'emploi du temps est fait pour les enfants de la famille.</div>
+{{else}}
+<form class="carte bloc" method="post" action="{{if .Nouveau}}/ecole{{else}}/ecole/{{.Cours.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  {{if .Nouveau}}
+  {{if gt (len .Eleves) 1}}
+  <label class="champ"><span>Pour qui ?</span>
+    <select name="enfant">{{range .Eleves}}<option value="{{.ID}}"{{if eq .ID $.Donnees.Cours.MembreID}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  {{else}}<input type="hidden" name="enfant" value="{{.Cours.MembreID}}">{{end}}
+  {{end}}
+  <label class="champ"><span>Quel cours ?</span><input name="nom" value="{{.Cours.Nom}}" placeholder="Maths, piscine, cantine…" maxlength="{{.NomMax}}" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <label class="champ"><span>Jour</span>
+    <select name="jour">{{range $i, $nom := .Jours}}{{if $i}}<option value="{{$i}}"{{if eq (print $i) (print $.Donnees.Cours.Jour)}} selected{{end}}>{{$nom}}</option>{{end}}{{end}}</select></label>
+  <div class="rangee">
+    <label class="champ"><span>De</span><input type="time" name="debut" value="{{.Cours.Debut}}" required></label>
+    <label class="champ"><span>À</span><input type="time" name="fin" value="{{.Cours.Fin}}" required></label>
+  </div>
+  <label class="champ"><span>Salle ou lieu <small class="aide">(facultatif)</small></span><input name="salle" value="{{.Cours.Salle}}" maxlength="30"></label>
+  <label class="champ"><span>🎒 À prendre dans le sac <small class="aide">(facultatif)</small></span><input name="affaires" value="{{.Cours.Affaires}}" maxlength="{{.AffairesMax}}" placeholder="Maillot, bonnet, serviette" autocomplete="off">
+    <small class="aide">Rappelé la veille à 18 h, tant que le sac n'est pas prêt.</small></label>
+  <fieldset class="repetition"><legend>Quelles semaines ?</legend>
+    <div class="pilules-choix">
+      <label><input type="radio" name="semaine" value=""{{if eq .Cours.Semaine ""}} checked{{end}}><span>Toutes</span></label>
+      <label><input type="radio" name="semaine" value="A"{{if eq .Cours.Semaine "A"}} checked{{end}}><span>Semaine A</span></label>
+      <label><input type="radio" name="semaine" value="B"{{if eq .Cours.Semaine "B"}} checked{{end}}><span>Semaine B</span></label>
+    </div></fieldset>
+  <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button>
+    {{- if .Nouveau}} <button class="bouton secondaire" name="encore" value="1">Enregistrer et ajouter le suivant</button>{{end}}</div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/ecole/{{.Cours.ID}}/supprimer" hx-confirm="Supprimer « {{.Cours.Nom}} » ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer le cours</button>
+</form>
+{{end}}
+{{end}}
+{{end}}
+{{end}}

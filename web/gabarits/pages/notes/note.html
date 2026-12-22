@@ -111,7 +111,8 @@
 {{define "cases-note"}}
 {{- with .Donnees}}
 <section class="carte bloc cases-note{{if .Ranger}} en-rangement{{end}}" id="cases-note" data-version="{{.Version}}"
-  {{- if .Ranger}} data-glisser="/notes/elements/{{.ID}}/ordre" data-glisser-cible="#cases-note"{{end}}>
+  {{- if .Ranger}} data-glisser="/notes/elements/{{.ID}}/ordre" data-glisser-cible="#cases-note"
+  {{- else}} hx-get="/notes/liste/{{.ID}}" hx-trigger="maj-notes from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML" hx-disinherit="hx-swap" data-maj-prudent{{end}}>
   {{- $id := .ID}}
   {{/* Avancement, et pour ceux qui peuvent modifier : cochés en bas, ranger la liste. */}}
   <div class="tete-liste">

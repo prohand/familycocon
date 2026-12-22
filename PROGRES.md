@@ -80,6 +80,16 @@
 | Projets : épargne (objectif, versements, barre, budget) (SPEC « Épargne d'un projet ») | **fait** (tests ; captures Chromium) |
 | Courses : prix, total estimé, envoi au budget (SPEC « Prix aux courses ») | **fait** (tests ; captures Chromium) |
 | Essai de restauration de la sauvegarde, chaque semaine, copie S3 comprise (SPEC « Essai de restauration ») | **fait** (tests avec un faux service S3) |
+| Tâches : ajout rapide compris, « En retard », importante, reporter, répétitions libres, sous-tâches, minuteur (SPEC « Tâches : ajout rapide, retard… ») | **fait** (make verif, tests -race ; essai Chromium en iPhone simulé, 320 à 1280 px, parent et enfant) |
+| Habitudes : jours de suite, calendrier, rappel (SPEC « Habitudes ») | **fait** (tests ; essai Chromium) |
+| 8 ajouts : date au choix, rappel en avance, modèles, dupliquer, commentaires, ajout rapide de l'agenda, habitudes sur l'accueil et dans la recherche (SPEC « 2e lot ») | **fait** (tests ; essai Chromium) |
+| Absences, emploi du temps, sondages, résumé du soir, conducteur d'une fois, tâches à la corbeille, recherche dans les sous-tâches et commentaires (SPEC « 3e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications : voir « Non vérifié ici ») |
+| Réserves, compteurs, prêts, devoirs, sac de demain, médicaments, cadeaux, voyages, `/metrics` (SPEC « 4e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications : voir « Non vérifié ici ») |
+| Ranger les courses, code-barres des réserves, garde alternée, cadeaux ↔ anniversaires, valise reprise, coût des compteurs, liste de médicaments, profils (SPEC « 5e lot ») | **fait** (tests ; essai Chromium de 320 à 1280 px) |
+| Revue des bugs du 22/12/2026 (SPEC « Revue des bugs (22/12/2026) ») | **fait** (tests -race ; essai Chromium) |
+| Frais de santé et partagés, nounou, allergies dans les menus, idées de repas, tailles, Wi-Fi des invités, entretien de la maison (SPEC « 6e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; QR du Wi-Fi relu par un décodeur) |
+| Lien pour la baby-sitter, poubelles, colis, où c'est rangé, papiers d'école, courbes de croissance (SPEC « 7e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
+| Tri des modules, fêtes, activités, covoiturage, inventaire, souvenirs (SPEC « 8e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
 
 ## Mesures
 
@@ -102,6 +112,14 @@
 | 20/12/2026 | revue des bugs du 20/12 | 23,2 Mo (amd64, `-s -w`), +0,04 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 59 Mio après 3 parcours (53 pages) ; base existante migrée de 68 à 69 sans erreur |
 | 21/12/2026 | revue des bugs et de la sécurité du 21/12 | 23,2 Mo (amd64, `-s -w`), +0,07 Mo | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment | 49 Mio après 100 pages de connexion, comme avant (49) ; pas de migration |
 | 21/12/2026 | visuel + 6 fonctions (vacances, essai de restauration, prix, épargne, recettes, corbeille) | 23,5 Mo (amd64, `-s -w`), +0,3 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 48 | 50 Mio après 100 pages ; base existante migrée de 69 à 74 sans erreur |
+| 22/12/2026 | tâches (8 fonctions) et habitudes | 23,8 Mo (amd64, `-s -w`), contre 23,5 (+0,23 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 50 Mio (RSS) au démarrage, base neuve, contre 49,5 pour la version d'avant mesurée au même moment | 51 Mio après 100 pages de connexion, contre 50 ; base existante migrée de 74 à 76 sans erreur |
+| 22/12/2026 | 8 ajouts (tâches, agenda, habitudes) | 23,9 Mo (amd64, `-s -w`), contre 23,8 (+0,12 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 53 Mio (RSS) au démarrage, base neuve, contre 51 pour la version d'avant mesurée au même moment | 54 Mio après 100 pages de connexion, contre 51 ; base existante migrée de 76 à 77 sans erreur |
+| 22/12/2026 | 3e lot (absences, école, sondages, résumé du soir…) | 24,2 Mo (amd64, `-s -w`), contre 23,9 (+0,3 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage, base neuve, contre 51 pour la version d'avant mesurée au même moment | 55 Mio après 100 pages de connexion, contre 52 ; base existante migrée de 77 à 78 sans erreur |
+| 22/12/2026 | 4e lot (réserves, compteurs, prêts, devoirs, médicaments, cadeaux, voyages, /metrics) | 24,9 Mo (amd64, `-s -w`), contre 24,2 (+0,7 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 42 Mio (RSS) au démarrage, base neuve, contre 54 pour la version d'avant (63 avant d'alléger les gabarits, voir SPEC) | 43 Mio après 100 pages de connexion, contre 55 ; 49 Mio après 260 pages différentes ; base existante migrée de 78 à 79 sans erreur |
+| 22/12/2026 | 5e lot et revue des bugs | 25,1 Mo (amd64, `-s -w`), contre 24,9 (+0,2 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 39 Mio (RSS) au démarrage, base d'essai migrée de 79 à 80 sans erreur | 47 Mio après 260 pages différentes, contre 49 |
+| 22/12/2026 | 6e lot (frais, nounou, allergies, tailles, Wi-Fi, entretien) | 25,5 Mo (amd64, `-s -w`), contre 25,1 (+0,4 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, contre 43 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune) | 54 Mio après un long essai Chromium et 260 pages différentes ; base d'essai migrée de 80 à 81 sans erreur |
+| 22/12/2026 | 7e lot (baby-sitter, poubelles, colis, rangement, papiers, croissance) | 25,8 Mo (amd64, `-s -w`), contre 25,5 (+0,4 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, contre 42 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune, de 43 à 48 et de 40 à 44) | 52 à 54 Mio après l'essai Chromium et 300 pages différentes ; base d'essai migrée de 81 à 82 sans erreur |
+| 22/12/2026 | 8e lot (tri, fêtes, activités, covoiturage, inventaire, souvenirs) | 26,3 Mo (amd64, `-s -w`), contre 25,8 (+0,5 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, contre 43 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune, de 43 à 47 et de 41 à 44) | 58 à 61 Mio après l'essai Chromium (avec l'envoi d'une photo) et 300 pages différentes ; base d'essai migrée de 82 à 83 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -120,6 +138,9 @@ Notes :
 
 ## Non vérifié ici
 
+- Lien de la baby-sitter (7e lot) : le bouton « Envoyer » (menu de partage du téléphone) demande
+  HTTPS et un vrai téléphone ; « Copier » marche partout. Pareil pour les liens d'une fête et du covoiturage (8e lot).
+- Réponse d'un invité et rappel du covoiturage : notifications pas reçues sur un vrai téléphone. QR code du carton : pas scanné.
 - Envoi réel d'une notification push vers Google/Apple/Mozilla : le
   chiffrement et la signature sont testés (code repris de mirador-stack, qui
   les vérifie contre une autre implémentation), l'envoi est testé avec un
@@ -129,16 +150,27 @@ Notes :
 - Recettes d'un site : la lecture est essayée avec de vraies pages de cinq sites
   de cuisine enregistrées à la main (un sixième refuse les robots) ; le
   chargement par le serveur, avec un faux site. À essayer chez vous.
+- Résumé du soir et sondages : notifications testées avec un faux service, pas sur
+  un vrai téléphone.
+- Rappels des médicaments et du sac, nouvelles des cadeaux et des voyages : pas
+  essayés sur un vrai téléphone.
+- Code-barres d'un produit : lecture d'image testée, pas scanné avec un vrai téléphone.
+- Rappels « Anniversaire dans 3 semaines » : pas reçus sur un vrai téléphone.
+- Wi-Fi des invités : le QR code est relu par un décodeur (OpenCV), pas scanné avec un vrai téléphone.
+- Allergies : l'alerte cherche des mots ; elle n'est pas une garantie.
+- Rappels des frais à rembourser : pas reçus sur un vrai téléphone.
+- `/metrics` : format vérifié par un test, pas lu par un vrai Prometheus.
 - Import CSV : formats inventés d'après les banques courantes ; à essayer
   avec un vrai relevé.
 - Sauvegarde S3 : envoi testé avec un faux service et signature vérifiée
   sur l'exemple AWS ; à essayer avec un vrai compartiment.
+- Minuteur : essayé dans Chromium ; le son et la vibration n'ont pas été entendus
+  sur un vrai téléphone (l'iPhone ne vibre pas depuis un site).
 
 Vérifié par la CI GitHub : contrôles, tests et image Docker amd64 + arm64
 réussis à chaque étape (le build multi-arch passe sans émulation).
 
 ## Idées pour la suite
 
-- Un conducteur différent pour une seule fois d'un événement.
 - Partager un fichier vers l'appli depuis le téléphone (écarté le 20/12).
 - Sauvegarde distante en SFTP (écartée : 2 dépendances, voir SPEC).

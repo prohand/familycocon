@@ -42,7 +42,7 @@ sur le téléphone de chacun.
   - le rayon choisi pour un produit est retenu ; « Souvent achetés » : un toucher pour les remettre ;
   - prix facultatif par produit, retenu d'une fois sur l'autre : total estimé, puis « Mettre au budget » (parents) ;
   - « Annuler » après une suppression ; la dernière liste reste lisible sans réseau (au magasin).
-- **Agenda** : vue semaine et vue mois, couleur par personne ; répétitions : chaque jour, certains jours,
+- **Agenda** : vue semaine et vue mois, couleur par personne ; « Dentiste mardi 14h Léa » est compris tout seul ; répétitions : chaque jour, certains jours,
   chaque semaine, toutes les 2 semaines, chaque mois (même date ou « le 2e mardi »), tous les 2 mois,
   trimestriel, semestriel, chaque année, avec date de fin ;
   les tâches ménagères du jour y apparaissent en petit (toutes, les miennes, ou masquées) ;
@@ -50,11 +50,48 @@ sur le téléphone de chacun.
   « Me le rappeler », « Annuler cette fois seulement », échéances des autres modules en petit ;
   lien secret pour voir l'agenda dans le calendrier du téléphone (iCalendar, lecture seule) ;
   vacances scolaires (zone A, B, C, Corse) et jours fériés à côté de la date ;
-  agendas externes (.ics de l'école, du club), en lecture seule.
+  agendas externes (.ics de l'école, du club), en lecture seule ;
+  « Qui emmène ? », avec un autre conducteur pour une seule fois ;
+  absences (« Paul du 12 au 15 ») : les tâches à tour de rôle passent au suivant ;
+  garde alternée : une semaine sur deux, avec des semaines échangées.
+- **Emploi du temps** des enfants : les cours de la semaine, semaines A et B, masqués pendant les vacances.
+- **Devoirs et sac de demain** : pour quel jour, à cocher ; « Piscine → maillot, bonnet » rappelé la veille à 18 h.
+- **Sondages** : « On mange quoi samedi ? », chacun vote d'un toucher.
+- **Réserves** : ce qu'il reste au congélateur et dans les placards, avec la date limite ; « Fini » l'ajoute aux courses,
+  « Ranger » y met les courses faites ; scan du code-barres.
+- **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite), le coût estimé.
+- **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
+- **Poubelles** : le jour de chaque bac, rappel la veille au soir, jours fériés compris.
+- **Activités** (judo, musique…) : club, séances, équipement, papiers à rendre, rappel de la réinscription.
+- **Covoiturage** avec d'autres familles : chacun son tour, rappel la veille du vôtre, lien à lire pour les autres.
+- **Fêtes** : la liste des invités, qui répondent par un lien ou un QR code, sans compte ; allergies et numéros sous la main.
+- **Souvenirs** : mots drôles et premières fois ; l'accueil les ressort un an après.
+- **Inventaire** (parents) : photo, prix et numéro de série des objets de valeur, à imprimer pour l'assurance.
+- **Colis** attendus : où les retirer, avant quand, avec le code.
+- **Où c'est rangé** : chercher un objet, ou voir ce que contient un carton.
+- **Frais** (parents) : ce que la Sécu et la mutuelle doivent rembourser, avec un rappel au bout d'un mois ;
+  frais partagés avec l'autre parent, solde et relevé à lui envoyer.
+- **Nounou** (parents) : arrivée et départ d'un toucher, total des heures du mois (pas de calcul de paie).
+- **Tailles et pointures** de chacun, **Wi-Fi des invités** en QR code (page Moi).
+- **Lien pour la baby-sitter** : fiche urgence, consignes et programme, sans compte ; il s'arrête tout seul.
+- **Médicaments** (parents) : prises du jour à cocher, rappel à l'heure, ce qu'il reste dans la boîte, liste à imprimer pour le médecin.
+- **Cadeaux** : chacun note ses envies, les autres réservent ; la personne concernée ne voit rien ; rappel avant son anniversaire.
+- **Voyages** : dates, réservations, valise et budget sur une seule page ; les voyageurs sont notés absents.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
-  toutes les 2 semaines, chaque mois), qui a fait quoi ; cochées depuis l'accueil.
+  toutes les 2 semaines, chaque mois, le 15 du mois, tous les 10 jours, 3 mois après la dernière fois), qui a fait quoi ;
+  cochées depuis l'accueil ;
+  - « Poubelles demain 18h Léa » est compris tout seul (jour, heure, personne, répétition, « !! » : importante) ;
+  - « En retard » en premier, puis les importantes ; « Reporter » : ce soir, demain, ce week-end ou une date au choix ;
+  - rappel à l'heure, et en avance (15 min, 1 h, la veille) ;
+  - modèles avec sous-tâches (départ en vacances, rentrée…), dupliquer, commentaires ;
+  - entretien de la maison : une liste toute prête (détecteur de fumée, hotte, joints…), à cocher ;
+  - sous-tâches à cocher ; minuteur dans le navigateur.
+- **Habitudes** (eau, lecture, sport) : un toucher par jour, jours de suite, calendrier des 5 dernières semaines, rappel ; cochées depuis l'accueil ;
+  chacun ne voit que les siennes (les parents voient aussi celles des enfants).
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
-  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière ».
+  envoie les ingrédients aux courses (sauf ceux déjà à la maison) ; « Reprendre la semaine dernière » ;
+  alerte si un plat contient ce à quoi quelqu'un est allergique (des mots cherchés : lire quand même les étiquettes) ;
+  « Pas mangé depuis longtemps » : des idées tirées de vos recettes, les ❤️ d'abord.
 - **Recettes** : photo, étapes, temps, quantités adaptées au nombre de personnes ; reprise d'une recette
   depuis l'adresse d'un site de cuisine (le serveur doit pouvoir sortir en https vers ce site).
 - **Budget** (parents) :
@@ -93,12 +130,13 @@ sur le téléphone de chacun.
 - **Garanties** : appareils achetés, fin de garantie rappelée, où est rangée la facture, réparations.
 - **Projets** (privés au choix) : étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses,
   épargne avec une barre qui avance (versements, somme à mettre de côté chaque mois).
-- **Corbeille** : une note, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
+- **Corbeille** : une note, une tâche, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
   (Moi → Corbeille).
 - **Rappels** : bloc « À venir » sur l'accueil (30 jours) et notification chaque matin à 9 h
-  (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours).
+  (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours) ;
+  résumé du soir au choix : le programme de demain en une seule notification.
 - **Personnalisation** :
-  - modules activables ou désactivables par un parent ;
+  - modules activables ou désactivables par un parent ; « Faire le tri » propose de masquer ceux qui ne servent pas ;
   - barre du bas personnalisable par chacun ; avatar (un emoji) à la place de l'initiale ;
   - fuseau horaire et monnaie réglables dans l'interface.
 - **Notifications** : petites notifications en bas de l'écran en temps réel, et notifications Web Push sur le téléphone,
@@ -170,6 +208,7 @@ Variables d'environnement, dans le fichier `.env` (modèle : [`.env.exemple`](.e
 | `FC_SESSION_MAX_JOURS` | `365` | Durée maximale d'une session, même utilisée chaque jour : il faut ensuite se reconnecter. |
 | `FC_NIVEAU_LOGS` / `FC_FORMAT_LOGS` | `info` / `json` | Journal (`debug`, `info`, `warn`, `error` ; `json` ou `texte`). En `info` : démarrage, connexions, sauvegardes, accès refusés et erreurs ; chaque requête n'apparaît qu'en `debug`. |
 | `FC_CONTACT_PUSH` | `mailto:admin@<domaine>` | Contact transmis aux services de notification. |
+| `FC_METRICS_JETON` | (vide) | Ouvre `GET /metrics` (Prometheus) à qui présente ce jeton. 24 caractères au moins (`openssl rand -hex 32`). Vide : la page n'existe pas. |
 | `TZ` | `UTC` | Fuseau du serveur (heure des sauvegardes et des logs), ex. `Europe/Paris`. |
 | `GOMEMLIMIT` | `48MiB` | Mémoire visée par le ramasse-miettes de Go. |
 
@@ -250,6 +289,23 @@ Depuis la machine ou le réseau local (Docker, Uptime Kuma, Zabbix) :
 
 Depuis Internet, seul `{"etat":"ok"}` est donné (pas de numéro de version aux inconnus).
 
+**Prometheus** : `GET /metrics`, seulement si `FC_METRICS_JETON` est réglé. Que des nombres, aucun nom. Exemple :
+
+```yaml
+scrape_configs:
+  - job_name: familycocon
+    authorization:
+      credentials_file: /etc/prometheus/familycocon.jeton
+    static_configs:
+      - targets: ["familycocon:8080"]
+```
+
+À surveiller :
+- `familycocon_sauvegarde_ok == 0` : la dernière sauvegarde a échoué ;
+- `time() - familycocon_sauvegarde_timestamp_seconds > 129600` : pas de sauvegarde depuis 36 h ;
+- `increase(familycocon_requetes_total{classe="5xx"}[1h]) > 0` : des erreurs ;
+- `familycocon_memoire_octets` : la mémoire.
+
 **Docker** : le `HEALTHCHECK` appelle `familycocon -sante` (l'image n'a ni curl ni wget).
 
 **Logs** : en JSON sur la sortie standard (`docker logs familycocon`). Les échecs de connexion sont écrits avec l'IP. Exemple de filtre fail2ban :
@@ -302,6 +358,7 @@ internal/base/        SQLite (WAL), migrations embarquées, sauvegarde, restaura
 internal/donnees/     requêtes SQL (requetes/*.sql) et code généré par sqlc
 internal/courses/     un paquet par module : courses, agenda, taches, menus, budget, enfants
 internal/repetition/  règles de répétition (tâches, missions)
+internal/phrase/      lecture du texte des ajouts rapides (« demain 18h Léa »)
 internal/webpush/     Web Push (RFC 8291/8292), repris de mirador-stack
 web/gabarits/         pages HTML (html/template)
 web/statique/         CSS, htmx, app.js, police Nunito, icônes, manifeste, service worker

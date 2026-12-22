@@ -51,10 +51,10 @@ func (a *App) AjouterEcheances(module string, f EcheancesFunc) { a.echeances[mod
 const moduleRappels = "rappels"
 
 // PushParDefaut : modules qui notifient un nouveau membre.
-const PushParDefaut = "agenda,taches,menus,enfants," + moduleRappels
+const PushParDefaut = "agenda,taches,menus,enfants,sondages,cadeaux,voyages," + moduleRappels
 
 // PushParDefautParent : ceux d'un nouveau parent (plus le résumé de la semaine).
-const PushParDefautParent = PushParDefaut + "," + moduleSemaine
+const PushParDefautParent = PushParDefaut + ",fetes," + moduleSemaine
 
 // pushParDefautRole : les notifications d'un nouveau membre selon son rôle.
 func pushParDefautRole(role string) string {
@@ -85,7 +85,7 @@ func (a *App) Echeances(ctx context.Context, f donnees.Famille, debut, fin time.
 	}
 	var out []Echeance
 	for module, fn := range a.echeances {
-		if !actifs[module] {
+		if module != "" && !actifs[module] { // « » : le socle, toujours là
 			continue
 		}
 		l, err := fn(ctx, f, debut, fin)
@@ -199,11 +199,12 @@ const finRattrapage = 20
 // aujourd'hui et dans 7 jours. Le jour envoyé est noté en base : un serveur
 // arrêté à 9 h rattrape à son retour, et rien n'est envoyé deux fois.
 //
-// Le résumé de la semaine (le dimanche à 18 h, semaine.go) suit le même
-// rythme.
+// Le résumé de la semaine (le dimanche à 18 h, semaine.go) et celui du soir
+// (19 h, soir.go) suivent le même rythme.
 func (a *App) rappelsQuotidiens(ctx context.Context) {
 	a.envoyerRappelsA(ctx, time.Now(), true)
 	a.envoyerSemaineA(ctx, time.Now(), true)
+	a.envoyerSoirA(ctx, time.Now(), true)
 	a.envoyerAlerte(ctx, time.Now())
 	for {
 		maintenant := time.Now()
@@ -215,6 +216,7 @@ func (a *App) rappelsQuotidiens(ctx context.Context) {
 		case t := <-minuteur.C:
 			a.envoyerRappelsA(ctx, t, true)
 			a.envoyerSemaineA(ctx, t, true)
+			a.envoyerSoirA(ctx, t, true)
 			a.envoyerAlerte(ctx, t)
 		}
 	}
@@ -375,6 +377,9 @@ func sansCaches(ech []Echeance, lignes []string, caches map[string]bool) ([]Eche
 	return e2, l2
 }
 
+// lignesMatin : lignes montrées au plus dans la notification du matin.
+const lignesMatin = 12
+
 // texteRappels : le texte de la notification du matin (une ligne par
 // rappel) et la page ouverte au toucher : celle de l'échéance s'il n'y en a
 // qu'une, l'accueil (« À venir ») sinon.
@@ -385,6 +390,10 @@ func texteRappels(ech []Echeance, lignes []string) (string, string) {
 			url = "/"
 		}
 		return lignes[0], url
+	}
+	// Trop de lignes : les premières, l'accueil a tout.
+	if n := len(lignes) - lignesMatin; n > 1 {
+		return strings.Join(lignes[:lignesMatin], "\n") + "\n… et " + strconv.Itoa(n) + " autres", "/"
 	}
 	return strings.Join(lignes, "\n"), "/"
 }

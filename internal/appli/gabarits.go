@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -23,6 +24,39 @@ import (
 //     et peut définir d'autres blocs renvoyés seuls à htmx (fragments).
 type Gabarits struct {
 	pages map[string]*template.Template
+	// commun : base.html et tous les partiels, pour un morceau partagé
+	// demandé seul par une page qui ne s'en sert pas elle-même.
+	commun *template.Template
+}
+
+// reTemplate : les morceaux qu'un gabarit appelle ({{template "nom" …}}).
+var reTemplate = regexp.MustCompile(`\{\{template "([^"]+)"`)
+
+// alleger : la page p (blocs : ce qu'elle définit elle-même) avec les seuls
+// morceaux dont elle se sert. Go garde une copie de chaque morceau par page :
+// tout copier dans les 80 pages prenait 20 Mio de mémoire.
+func alleger(p *template.Template, blocs []string, fonctions template.FuncMap) (*template.Template, error) {
+	out := template.New("base.html").Funcs(fonctions)
+	vus := map[string]bool{}
+	for reste := append([]string{"base.html"}, blocs...); len(reste) > 0; {
+		nom := reste[0]
+		reste = reste[1:]
+		t := p.Lookup(nom)
+		if t == nil || t.Tree == nil {
+			return nil, fmt.Errorf("morceau de gabarit inconnu : %q", nom)
+		}
+		if vus[nom] {
+			continue
+		}
+		vus[nom] = true
+		if _, err := out.AddParseTree(nom, t.Tree); err != nil {
+			return nil, err
+		}
+		for _, m := range reTemplate.FindAllStringSubmatch(t.Tree.Root.String(), -1) {
+			reste = append(reste, m[1])
+		}
+	}
+	return out, nil
 }
 
 // ChargerGabarits analyse tous les gabarits au démarrage : une erreur de
@@ -32,7 +66,7 @@ func ChargerGabarits(racine fs.FS, fonctions template.FuncMap) (*Gabarits, error
 	if _, err := commun.ParseFS(racine, "base.html", "partiels/*.html"); err != nil {
 		return nil, err
 	}
-	g := &Gabarits{pages: map[string]*template.Template{}}
+	g := &Gabarits{pages: map[string]*template.Template{}, commun: commun}
 	err := fs.WalkDir(racine, "pages", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".html" {
 			return err
@@ -41,7 +75,22 @@ func ChargerGabarits(racine fs.FS, fonctions template.FuncMap) (*Gabarits, error
 		if err != nil {
 			return err
 		}
-		if _, err := t.ParseFS(racine, p); err != nil {
+		// Les blocs de la page elle-même, à part des morceaux partagés.
+		seule, err := template.New(path.Base(p)).Funcs(fonctions).ParseFS(racine, p)
+		if err != nil {
+			return err
+		}
+		var blocs []string
+		for _, b := range seule.Templates() {
+			if b.Tree == nil {
+				continue
+			}
+			blocs = append(blocs, b.Name())
+			if _, err := t.AddParseTree(b.Name(), b.Tree); err != nil {
+				return err
+			}
+		}
+		if t, err = alleger(t, blocs, fonctions); err != nil {
 			return err
 		}
 		nom := strings.TrimSuffix(strings.TrimPrefix(p, "pages/"), ".html")
@@ -51,11 +100,20 @@ func ChargerGabarits(racine fs.FS, fonctions template.FuncMap) (*Gabarits, error
 	return g, err
 }
 
+// avec : les gabarits où trouver ce bloc de cette page (nil : page inconnue).
+func (g *Gabarits) avec(page, bloc string) *template.Template {
+	t, ok := g.pages[page]
+	if ok && t.Lookup(bloc) == nil {
+		return g.commun
+	}
+	return t
+}
+
 // Executer écrit le bloc nom de la page dans w. Le rendu se fait d'abord en
 // mémoire : une erreur donne une vraie page d'erreur, pas une page coupée.
 func (g *Gabarits) Executer(w http.ResponseWriter, statut int, page, nom string, donnees any) error {
-	t, ok := g.pages[page]
-	if !ok {
+	t := g.avec(page, nom)
+	if t == nil {
 		return fmt.Errorf("gabarit inconnu : %s", page)
 	}
 	var b bytes.Buffer

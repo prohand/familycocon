@@ -1,0 +1,24 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$t := .T}}
+<section class="titre-page">
+  <a class="retour" href="/covoiturage/{{.P.ID}}">‹ {{.P.Nom}}</a>
+  <h1>✏️ Changer un trajet</h1>
+  <p>{{.P.Nom}}, {{.T.Sens}} de {{.T.Dite}}, {{.Quand}}.</p>
+</section>
+<form class="carte bloc" method="post" action="/covoiturage/{{.P.ID}}/fois">
+  {{template "jeton" $c.CSRF}}
+  <input type="hidden" name="jour" value="{{.T.Jour}}"><input type="hidden" name="sens" value="{{.T.Sens}}">
+  <fieldset class="repetition"><legend>Qui conduit ?</legend>
+    <div class="pilules-choix">
+      {{range .Familles}}<label><input type="radio" name="qui" value="{{.ID}}"{{if eq .ID $t.Qui}} checked{{end}}><span>{{.Nom}}{{if eq .Nous 1}} (nous){{end}}</span></label>{{end}}
+      <label><input type="radio" name="qui" value="personne"{{if eq $t.Qui 0}} checked{{end}}><span>🚫 Pas de trajet</span></label>
+      {{if .T.Change}}<label><input type="radio" name="qui" value="tour"><span>↩️ Comme prévu</span></label>{{end}}
+    </div>
+  </fieldset>
+  <p class="aide">Pour cette fois seulement : la suite du tour ne bouge pas.</p>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{end}}
+{{end}}

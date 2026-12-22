@@ -26,3 +26,23 @@ sql:
           photos_note: PhotoNote
           etoiles_bonu: EtoilesBonus
           evenements_exception: EvenementsException
+          ecole_cour: Cours
+          cadeaux: Cadeau
+          compteurs_relefe: CompteurReleve
+          reserf: Reserve
+          voyages_resa: VoyageResa
+          voyages_valise: VoyageAffaire
+          voyages_membre: Voyageur
+          medicaments_prise: MedicamentPrise
+          frai: Frais
+          frais_retour: FraisRetour
+          partages_ligne: PartageLigne
+          nounous_heure: NounouHeures
+          allergy: Allergie
+          coli: Colis
+          poubelles_sorty: SortiePoubelle
+          fetes_invite: FeteInvite
+          covoiturages_famille: CovoiturageFamille
+          covoiturages_foi: CovoiturageFois
+          covoiturages_fois: CovoiturageFois
+          modules_usage: ModuleUsage

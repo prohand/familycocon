@@ -3,7 +3,7 @@
 // Package urgence : la fiche urgence / baby-sitter de la famille (page
 // /urgence). Les numéros d'urgence nationaux, l'adresse du domicile, comment
 // joindre les parents, le médecin, l'école, la santé de chaque enfant
-// (allergies, traitement…) et des consignes libres.
+// (allergies, traitement…), les allergies alimentaires de chacun et des consignes libres.
 //
 // Elle fait partie du socle (pas un module qu'on désactive) : on en a
 // besoin le jour où rien d'autre ne compte.
@@ -18,11 +18,13 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"familycocon/internal/allergies"
 	"familycocon/internal/appli"
 	"familycocon/internal/contacts"
 	"familycocon/internal/donnees"
@@ -35,6 +37,7 @@ const (
 	adresseMax   = 200  // adresse du domicile
 	joindreMax   = 300  // pour joindre les parents
 	santeMax     = 500  // santé d'un enfant
+	allergiesMax = 200  // allergies alimentaires d'un membre
 	consignesMax = 2000 // consignes libres
 )
 
@@ -47,8 +50,15 @@ func Brancher(a *appli.App) {
 	a.Route("GET /urgence", "", appli.Membre, m.page)
 	a.Route("GET /urgence/modifier", "", appli.Parent, m.formulaire)
 	a.Route("POST /urgence", "", appli.Parent, m.enregistrer)
+	m.brancherSoiree() // lien de la baby-sitter (soiree.go)
 	// Un enfant qui quitte la famille : ses données de santé partent avec lui.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		if err := q.SupprimerSoireesDe(ctx, donnees.SupprimerSoireesDeParams{FamilleID: famille, CreePar: membre}); err != nil {
+			return err
+		}
+		if err := q.SupprimerAllergies(ctx, donnees.SupprimerAllergiesParams{MembreID: membre, FamilleID: famille}); err != nil {
+			return err
+		}
 		return q.SupprimerSante(ctx, donnees.SupprimerSanteParams{MembreID: membre, FamilleID: famille})
 	})
 }
@@ -73,12 +83,20 @@ type Enfant struct {
 	Sante  string
 }
 
+// Allergique : les allergies alimentaires d'un membre (parents compris),
+// surveillées par les menus. Surveille : ce que l'appli a compris.
+type Allergique struct {
+	Membre           donnees.Membre
+	Texte, Surveille string
+}
+
 // vueUrgence : la fiche affichée (ou le formulaire).
 type vueUrgence struct {
 	Fiche      donnees.Urgence
 	Nationaux  []Numero
 	Enfants    []Enfant
-	ModifieLe  string // « lundi 7 décembre », vide : jamais remplie
+	Allergies  []Allergique // tous les membres, dans l'ordre
+	ModifieLe  string       // « lundi 7 décembre », vide : jamais remplie
 	ModifiePar string
 	Max        map[string]int // plafonds, pour les maxlength du formulaire
 }
@@ -86,11 +104,15 @@ type vueUrgence struct {
 // Tel : le numéro pour un lien tel: (chiffres et + seulement).
 func (v *vueUrgence) Tel(t string) string { return contacts.LienTel(t) }
 
+// ASurveiller : quelqu'un a une allergie alimentaire.
+func (v *vueUrgence) ASurveiller() bool {
+	return slices.ContainsFunc(v.Allergies, func(x Allergique) bool { return x.Surveille != "" })
+}
+
 // lire : la fiche de la famille (vide si jamais remplie) et la santé des enfants.
-func (m *Module) lire(r *http.Request, c *appli.Contexte) (*vueUrgence, error) {
-	ctx := r.Context()
+func (m *Module) lire(ctx context.Context, c *appli.Contexte) (*vueUrgence, error) {
 	v := &vueUrgence{Nationaux: Nationaux, Max: map[string]int{"court": courtMax, "tel": telMax,
-		"adresse": adresseMax, "joindre": joindreMax, "sante": santeMax, "consignes": consignesMax}}
+		"adresse": adresseMax, "joindre": joindreMax, "sante": santeMax, "allergies": allergiesMax, "consignes": consignesMax}}
 	f, err := m.a.Q.LireUrgence(ctx, c.Famille.ID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -117,16 +139,26 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (*vueUrgence, error) {
 	for _, s := range sante {
 		parMembre[s.MembreID] = s.Sante
 	}
+	champs, err := m.a.Q.AllergiesFamille(ctx, c.Famille.ID)
+	if err != nil {
+		return nil, err
+	}
+	textes := map[int64]string{}
+	for _, x := range champs {
+		textes[x.MembreID] = x.Texte
+	}
 	for _, mb := range membres {
 		if mb.Role != appli.RoleParent {
 			v.Enfants = append(v.Enfants, Enfant{Membre: mb, Sante: parMembre[mb.ID]})
 		}
+		v.Allergies = append(v.Allergies, Allergique{Membre: mb, Texte: textes[mb.ID],
+			Surveille: allergies.Pour(mb, textes[mb.ID], parMembre[mb.ID]).Noms()})
 	}
 	return v, nil
 }
 
 func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	v, err := m.lire(r, c)
+	v, err := m.lire(r.Context(), c)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -135,7 +167,7 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	v, err := m.lire(r, c)
+	v, err := m.lire(r.Context(), c)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -208,8 +240,16 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	sante := map[int64]string{}
+	sante, manger := map[int64]string{}, map[int64]string{}
 	for _, mb := range membres {
+		if nom := "allergies_" + strconv.FormatInt(mb.ID, 10); r.PostForm.Has(nom) {
+			s := strings.Join(strings.Fields(r.PostFormValue(nom)), " ")
+			if utf8.RuneCountInString(s) > allergiesMax {
+				m.a.Echec(w, r, http.StatusBadRequest, "Allergies de "+mb.Nom+" : "+strconv.Itoa(allergiesMax)+" caractères au plus.")
+				return
+			}
+			manger[mb.ID] = s
+		}
 		if mb.Role == appli.RoleParent {
 			continue
 		}
@@ -250,6 +290,17 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			ModifieLe: max(time.Now().Unix(), f.ModifieLe+1), ModifiePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}}); err != nil {
 			return err
 		}
+		for id, s := range manger {
+			err := error(nil)
+			if s == "" {
+				err = q.SupprimerAllergies(ctx, donnees.SupprimerAllergiesParams{MembreID: id, FamilleID: c.Famille.ID})
+			} else {
+				err = q.EnregistrerAllergies(ctx, donnees.EnregistrerAllergiesParams{MembreID: id, FamilleID: c.Famille.ID, Texte: s})
+			}
+			if err != nil {
+				return err
+			}
+		}
 		for id, s := range sante {
 			if s == "" {
 				if err := q.SupprimerSante(ctx, donnees.SupprimerSanteParams{MembreID: id, FamilleID: c.Famille.ID}); err != nil {
@@ -272,6 +323,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		return
 	}
 	m.a.Journal.Info("fiche urgence modifiée", "famille", c.Famille.ID, "par", c.Membre.ID)
+	m.a.Publier(c, "menus", "") // les alertes des menus ont pu changer
 	m.a.Flash(w, "Fiche urgence enregistrée ✓")
 	// Page rechargée en entier : le service worker garde la nouvelle copie.
 	m.a.RedirigerComplet(w, r, "/urgence")

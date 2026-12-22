@@ -42,6 +42,22 @@ func (q *Queries) AjouterParticipant(ctx context.Context, arg AjouterParticipant
 	return err
 }
 
+const choisirConducteurFois = `-- name: ChoisirConducteurFois :exec
+INSERT INTO evenements_conducteurs (evenement_id, jour, conducteur_id) VALUES (?, ?, ?)
+ON CONFLICT (evenement_id, jour) DO UPDATE SET conducteur_id = excluded.conducteur_id
+`
+
+type ChoisirConducteurFoisParams struct {
+	EvenementID  int64
+	Jour         string
+	ConducteurID sql.NullInt64
+}
+
+func (q *Queries) ChoisirConducteurFois(ctx context.Context, arg ChoisirConducteurFoisParams) error {
+	_, err := q.db.ExecContext(ctx, choisirConducteurFois, arg.EvenementID, arg.Jour, arg.ConducteurID)
+	return err
+}
+
 const compterEvenements = `-- name: CompterEvenements :one
 SELECT count(*) FROM evenements WHERE famille_id = ?
 `
@@ -51,6 +67,99 @@ func (q *Queries) CompterEvenements(ctx context.Context, familleID int64) (int64
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const conducteursDesFois = `-- name: ConducteursDesFois :many
+
+SELECT evenement_id, jour, conducteur_id FROM evenements_conducteurs WHERE evenement_id IN (/*SLICE:ids*/?)
+`
+
+// Qui emmene, une seule fois (voir migration 0078).
+func (q *Queries) ConducteursDesFois(ctx context.Context, ids []int64) ([]EvenementsConducteur, error) {
+	query := conducteursDesFois
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EvenementsConducteur{}
+	for rows.Next() {
+		var i EvenementsConducteur
+		if err := rows.Scan(&i.EvenementID, &i.Jour, &i.ConducteurID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conducteursEvenement = `-- name: ConducteursEvenement :many
+SELECT evenement_id, jour, conducteur_id FROM evenements_conducteurs WHERE evenement_id = ? ORDER BY jour
+`
+
+func (q *Queries) ConducteursEvenement(ctx context.Context, evenementID int64) ([]EvenementsConducteur, error) {
+	rows, err := q.db.QueryContext(ctx, conducteursEvenement, evenementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EvenementsConducteur{}
+	for rows.Next() {
+		var i EvenementsConducteur
+		if err := rows.Scan(&i.EvenementID, &i.Jour, &i.ConducteurID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const conducteursFamille = `-- name: ConducteursFamille :many
+SELECT x.evenement_id, x.jour, x.conducteur_id FROM evenements_conducteurs x JOIN evenements e ON e.id = x.evenement_id WHERE e.famille_id = ?
+`
+
+func (q *Queries) ConducteursFamille(ctx context.Context, familleID int64) ([]EvenementsConducteur, error) {
+	rows, err := q.db.QueryContext(ctx, conducteursFamille, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EvenementsConducteur{}
+	for rows.Next() {
+		var i EvenementsConducteur
+		if err := rows.Scan(&i.EvenementID, &i.Jour, &i.ConducteurID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const contactsChoixAgenda = `-- name: ContactsChoixAgenda :many
@@ -233,6 +342,15 @@ func (q *Queries) DeplacerFoisJournee(ctx context.Context, arg DeplacerFoisJourn
 		arg.EvenementID,
 		arg.Jour,
 	)
+	return err
+}
+
+const effacerConducteursFois = `-- name: EffacerConducteursFois :exec
+DELETE FROM evenements_conducteurs WHERE evenement_id = ?
+`
+
+func (q *Queries) EffacerConducteursFois(ctx context.Context, evenementID int64) error {
+	_, err := q.db.ExecContext(ctx, effacerConducteursFois, evenementID)
 	return err
 }
 
@@ -730,6 +848,15 @@ func (q *Queries) LibererConducteur(ctx context.Context, arg LibererConducteurPa
 	return err
 }
 
+const libererConducteurFois = `-- name: LibererConducteurFois :exec
+DELETE FROM evenements_conducteurs WHERE conducteur_id = ?
+`
+
+func (q *Queries) LibererConducteurFois(ctx context.Context, conducteurID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, libererConducteurFois, conducteurID)
+	return err
+}
+
 const marquerRappelAvant = `-- name: MarquerRappelAvant :execrows
 INSERT INTO evenements_rappels (evenement_id, debut, envoye_le) VALUES (?, ?, ?)
 ON CONFLICT (evenement_id, debut) DO NOTHING
@@ -854,6 +981,16 @@ func (q *Queries) OublierConducteurParti(ctx context.Context, arg OublierConduct
 	return err
 }
 
+const oublierConducteursPartis = `-- name: OublierConducteursPartis :exec
+DELETE FROM evenements_conducteurs WHERE evenement_id = ?
+  AND conducteur_id IN (SELECT m.id FROM membres m WHERE m.actif = 0)
+`
+
+func (q *Queries) OublierConducteursPartis(ctx context.Context, evenementID int64) error {
+	_, err := q.db.ExecContext(ctx, oublierConducteursPartis, evenementID)
+	return err
+}
+
 const oublierRappelsAvant = `-- name: OublierRappelsAvant :exec
 DELETE FROM evenements_rappels WHERE envoye_le < ?
 `
@@ -966,6 +1103,20 @@ func (q *Queries) PoserIcal(ctx context.Context, arg PoserIcalParams) error {
 		arg.Empreinte,
 		arg.CreeLe,
 	)
+	return err
+}
+
+const retirerConducteurFois = `-- name: RetirerConducteurFois :exec
+DELETE FROM evenements_conducteurs WHERE evenement_id = ? AND jour = ?
+`
+
+type RetirerConducteurFoisParams struct {
+	EvenementID int64
+	Jour        string
+}
+
+func (q *Queries) RetirerConducteurFois(ctx context.Context, arg RetirerConducteurFoisParams) error {
+	_, err := q.db.ExecContext(ctx, retirerConducteurFois, arg.EvenementID, arg.Jour)
 	return err
 }
 

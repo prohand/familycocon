@@ -373,8 +373,9 @@ Les liens d'un bloc qui se recharge lui-même (`hx-select="#maj"`) héritaient
 de ce réglage : un clic (navigation hx-boost) ne gardait de la page suivante
 que son bloc `#maj`, ou rien. Visible dès le premier clic sur une tuile de
 l'accueil (v0.5.0), et sur certaines listes depuis la v0.4.4. Ces blocs ont
-maintenant `hx-disinherit="*"` ; un test (`web/web_test.go`) refuse un
-`hx-select` sans lui.
+maintenant `hx-disinherit="hx-select hx-swap hx-target"` ; un test
+(`web/web_test.go`) refuse un `hx-select` sans lui. (Jusqu'au 22/12/2026 :
+`"*"`, qui coupait aussi `hx-boost`, donc les demandes de confirmation.)
 
 ## 15. Scan des cartes de fidélité, avatars (v0.6.0)
 - **Type de code détecté** (`FormatAuto`) : EAN-13, UPC-A ou EAN-8 si les
@@ -1797,7 +1798,8 @@ aligné sur l'onglet Chiffres, mais à afficher ou retirer plus tard.
   2 Go de la famille. Membre qui part : sa corbeille privée est effacée.
 - 300 éléments par membre au plus (les plus anciens partent).
 - Module : `AjouterCorbeille` décrit ses tables ; `Jeter` remplace la suppression.
-- Pas concernés : tâches, projets, animaux, garanties, papiers, photo retirée
+- Tâches : ajoutées le 22/12 (SPEC « Absences, école, sondages… »).
+- Pas concernés : projets, animaux, garanties, papiers, photo retirée
   seule, contact réuni avec un autre (fusion).
 
 ## Recettes complètes (21/12/2026)
@@ -2072,3 +2074,302 @@ aucune dépendance ajoutée. Choix faits :
   jamais comme un événement ni dans le flux .ics de la famille.
 - **Jours fériés** : calculés (Pâques : Meeus), sans internet
   (`familles.feries`, « france » au départ).
+
+## Tâches : ajout rapide, retard, report, répétitions, sous-tâches (22/12/2026)
+- **Quelle fois est en cours ?** Tout passe par `passageDuJour`
+  (`internal/taches/echeance.go`) : liste, accueil, coche, rappels, agenda.
+- **Date** : une tâche « une fois » peut avoir un jour sans heure
+  (`date_rappel`). Jour passé et pas faite : bloc « En retard », en premier.
+- **Importante** (`important`) : en tête de la liste, après les retards. Un seul
+  niveau. Écartés : matrice, colonnes à glisser (trop lourd pour une famille).
+- **Répétitions en plus** (tâches seulement, pas les missions) :
+  `lemois:15:DATE`, `tous:10j:DATE`, `apres:3m:DATE` (« après la dernière
+  fois » : l'échéance suit le jour où elle a été faite). Le 31 devient le
+  dernier jour des mois plus courts, sans glisser ensuite.
+- **Reporter** : « Ce soir » (rappel à 19 h, proposé jusqu'à 18 h 30),
+  « Demain », « Ce week-end » ou « Lundi ». Tâche « une fois » : sa date change.
+  Tâche qui revient : seule cette fois est décalée (`reporte_cle`,
+  `reporte_au`, `reporte_heure`). Réservé à qui peut modifier la tâche.
+- **Ajout rapide** (paquet `internal/phrase`) : jour, heure, répétition, « !! ». Prénom :
+  « @Léa » partout ; sans @, seulement à la fin après un jour ou une heure
+  (« Cadeau Léa » reste un titre). Dans le doute, le texte reste dans le titre.
+  Ce qui a été compris est redit après l'ajout.
+- **Sous-tâches** (`taches_etapes`, 30 au plus) : la coche garde la fois
+  concernée, donc tout est à refaire à la fois suivante. Cocher tout ne coche pas
+  la tâche.
+- **Minuteur** (`/taches/minuteur`) : tout dans `app.js`, rien sur le serveur.
+  Il continue si on change de page dans l'appli ; il ne peut pas sonner téléphone
+  verrouillé ou appli fermée (limite du navigateur, écrite sur la page).
+- Écartés : bouton « Fait » dans la notification et widgets du téléphone (pas
+  possibles partout, surtout sur iPhone).
+- Migration 0075.
+
+## Habitudes (22/12/2026)
+- Module `habitudes` (paquet `internal/habitudes`, migration 0076), activé pour
+  tous au départ ; peut être masqué comme les autres.
+- Chaque jour ou certains jours, 1 à 20 fois par jour, rappel facultatif (suit le
+  réglage « Rappels » des notifications ; rien si c'est déjà fait).
+- **Jours de suite** : un jour non prévu ne casse pas la série ; aujourd'hui pas
+  encore fait non plus. Un oubli se corrige sur les 5 semaines montrées.
+- **Qui voit** : chacun les siennes ; les parents aussi celles des enfants. Jamais
+  dans « Ce qui s'est passé ». Effacées quand le membre part.
+- Export JSON : ses habitudes et leurs jours, sous-tâches comprises.
+- 20 habitudes au plus par personne. Aucune dépendance ajoutée.
+
+## Tâches, agenda, habitudes : 8 ajouts (22/12/2026, 2e lot)
+- **Reporter à une date au choix** : à partir de demain. Une tâche qui revient ne
+  dépasse pas la veille de sa fois suivante (`limiteReport`), sinon deux fois
+  se mélangent.
+- **Rappel en avance** (`taches.rappel_avant`) : 15 min ou 1 h avant l'heure, ou la
+  veille à 18 h (comme l'agenda). En plus du rappel du jour, une seule fois
+  par jour et heure prévus. La veille ne sert à rien pour « chaque jour » : refusé.
+- **Modèles** (`taches_modeles`) : une table à part, pour qu'un modèle ne soit jamais
+  à faire ni rappelé. Titre, description, importante, sous-tâches ; 50 au plus
+  par famille. Cinq idées toutes prêtes, écrites dans le code.
+- **Dupliquer** et **modèle** ouvrent le formulaire déjà rempli : rien n'est
+  écrit avant « Ajouter ». Pièces jointes et commentaires non copiés.
+- **Visibilité gardée** : le modèle d'une tâche privée ou des parents l'est aussi.
+  Un enfant ne copie pas une tâche cachée aux autres enfants (il ne peut pas
+  choisir « Parents seulement », la copie serait vue de tous).
+- **Commentaires** (`taches_commentaires`) : lus et écrits par ceux qui voient la
+  tâche ; 100 par tâche, 500 caractères. Chacun retire les siens, un parent
+  tous. Prévenus : qui doit la faire, qui l'a créée, qui a commenté (tâche pour
+  tous : la famille).
+- **Ajout rapide de l'agenda** : même lecture que les tâches (`internal/phrase`,
+  option `Agenda`), plus « 14h-16h », « du 12 au 19 juillet » et un jour avec une
+  répétition. Mêmes contrôles que le formulaire. Sans jour : refusé, la
+  saisie reste. Une répétition que l'agenda n'a pas reste dans le titre.
+- **Habitudes** : cochées depuis l'accueil (les siennes, prévues aujourd'hui, 5 au
+  plus) et trouvées par la recherche.
+- Export JSON : modèles et commentaires (sans ceux du privé des autres).
+- Écartés : sons d'ambiance du minuteur (poids), statistiques poussées.
+- Migration 0077. Aucune dépendance ajoutée.
+
+## Absences, école, sondages, résumé du soir (22/12/2026, 3e lot)
+- **Tâches dans la corbeille** : la tâche reste dans sa table (`active = 0`), car
+  « Qui a fait quoi » en a besoin ; la corbeille n'en garde que le numéro
+  (`corbeille.objet_id`). Sous-tâches, commentaires et pièces jointes attendent
+  avec elle, et partent quand on l'efface (ou après 30 jours). Une tâche confiée
+  à quelqu'un qui a quitté la famille revient « pour tous ». Une tâche privée n'est
+  vue que par son auteur.
+- **Résumé du soir** (`internal/appli/soir.go`) : coupé au départ, à activer dans
+  Moi › Notifications. Entre 19 h et 21 h, une seule fois, selon les droits de
+  chacun, 9 lignes au plus ; rien si demain est vide ; muet pendant les heures
+  calmes. Un module y ajoute ses lignes avec `AjouterDemain`.
+- **Absences** (`absences`, Agenda › Absences) : « 🧳 sans Paul » à côté de la date.
+  Un parent note celles de tous, un enfant la sienne.
+  - Tour de rôle : la personne absente **le jour où la tâche est à faire** est
+    sautée. Son tour n'est pas décalé : à son retour, l'ordre est le même.
+    « Passer à » saute aussi les absents (`taches_tours_passes.crans`).
+  - Une tâche confiée à une seule personne ne change pas de mains.
+  - Effacées un an après leur fin.
+- **Emploi du temps** (module `ecole`) : pour chaque enfant, 80 cours au plus. Une
+  famille dit « cette semaine est une B », le reste se compte de lundi en lundi.
+  Masqué les jours de vacances et fériés si une zone est choisie dans
+  l'agenda. Accueil et tableau de cuisine : la journée, puis celle de demain
+  quand les cours sont finis. Chacun voit, l'enfant modifie le sien, un parent tous.
+- **Sondages** (module `sondages`) : 2 à 10 réponses, une ou plusieurs par personne ;
+  toucher vote, retoucher retire. Les votes sont visibles de tous. Terminé par
+  son auteur ou un parent, ou tout seul après 30 jours ; 100 au plus par famille.
+- **Conducteur d'une seule fois** (`evenements_conducteurs`) : une table à part des
+  fois modifiées, pour suivre l'événement si son heure change. Compris par le
+  rappel juste avant, le résumé du soir et la corbeille.
+- **Recherche** : sous-tâches (☑️) et commentaires (💬) des tâches que l'on peut voir.
+- Export JSON : absences, conducteurs, cours, semaines, sondages.
+- Écartés : messagerie de famille (les téléphones en ont déjà une), position des
+  membres (vie privée, pas possible en site web fermé), assistant IA (données
+  envoyées dehors).
+- Migration 0078. Les familles existantes reçoivent les deux modules ; ceux qui
+  recevaient les nouvelles de l'agenda reçoivent aussi les sondages. Aucune
+  dépendance ajoutée.
+
+## Maison, santé, cadeaux, voyages, /metrics (22/12/2026, 4e lot)
+- **Réserves** (module `reserves`) : nombre, endroit, date limite. « Fini » retire le
+  produit et l'ajoute aux courses (annulable : remis en réserve, il reste aussi aux
+  courses). Dates limites dans « À venir ». Menus : un ingrédient en réserve est
+  montré mais pas coché à l'envoi aux courses.
+- **Compteurs** (module `compteurs`) : valeurs en millièmes. Un relevé ne peut pas
+  reculer, sauf « compteur remplacé ». Alerte dès 1,5 fois l'habitude : la même période
+  l'an dernier si elle est connue (sinon chaque hiver donnerait une alerte), sinon la
+  moyenne des 3 périodes d'avant (2 au moins). Rappel aux parents un mois après.
+- **Prêts** (module `prets`) : prêté ou emprunté, rappel le jour du retour ; un objet
+  rendu est oublié après 2 ans.
+- **Devoirs** (module `ecole`) : sans date, c'est pour le prochain cours de la matière
+  (hors vacances). L'enfant voit les siens, un parent tous, pas les frères et
+  sœurs. Résumé du soir, accueil, agenda. Effacés après 90 jours.
+- **Sac de demain** : affaires notées sur le cours ; accueil, résumé du soir, et rappel à
+  18 h tant que le sac n'est pas prêt (rien pendant les vacances ou une absence).
+- **Médicaments** (module `medicaments`, **parents seulement**, comme Santé) : prises du
+  jour, « si besoin », rappel à l'heure aux parents (rattrapé 15 min, une seule
+  fois, pas si la prise est cochée). Le stock compte des prises ; « Racheter » 5
+  jours avant la fin. Aucun conseil de dose.
+- **Cadeaux** (module `cadeaux`) : la personne concernée ne voit ni qui a réservé, ni
+  les idées surprises, jusqu'à « Offert ». Le tri est fait dans la requête SQL
+  (`CadeauxVisibles`), utilisée aussi par la recherche et l'export. Les nouvelles
+  vont à tous sauf elle. Quand elle retire une envie, les autres sont prévenus,
+  réservée ou non : elle n'apprend rien.
+  Limite : l'administrateur du serveur peut tout lire dans la base.
+- **Voyages** (module `voyages`) : dates, voyageurs, réservations, valise, pièces jointes.
+  Un parent gère, tout le monde fait la valise ; prix et budget vus des parents
+  seulement. Une absence par voyageur (`absences.voyage_id`), refaite quand les dates
+  changent. Une réservation peut écrire sa dépense au budget (catégorie Vacances) :
+  supprimer la réservation supprime la dépense ; supprimer le voyage la garde.
+- **`/metrics`** : format Prometheus écrit à la main (pas de dépendance), seulement si
+  `FC_METRICS_JETON` est réglé (24 caractères au moins), sinon 404. Que des nombres,
+  aucun nom.
+- **Mémoire** : chaque page gardait une copie de tous les morceaux de gabarits. Elle ne garde plus
+  que ceux dont elle se sert : 42 Mio au démarrage au lieu de 63. Un morceau
+  inconnu empêche maintenant le démarrage (vu par les tests).
+- Écartés : connexion unique (OIDC), météo, album photo, lien direct avec la banque.
+- Migration 0079. Les familles existantes reçoivent les six modules (un parent peut les
+  couper) ; ceux qui recevaient les nouvelles de l'agenda reçoivent aussi celles des
+  cadeaux et des voyages. Aucune dépendance ajoutée.
+
+## Liens entre modules, garde alternée, profils (22/12/2026, 5e lot)
+- **Ranger les courses** (`/reserves/ranger`) : les produits pris passent dans les réserves,
+  avec l'endroit proposé d'après le rayon, puis d'après la dernière fois
+  (`reserves_memoire`, 1000 par famille). Le produit reste sur la liste, marqué
+  `range_le` : il peut encore passer au budget. Le décocher enlève la marque.
+- **Code-barres d'une réserve** : même scan que les cartes de fidélité. Le nom est
+  demandé la première fois, puis retenu. Rien n'est cherché sur Internet.
+- **Garde alternée** (page Absences) : un enfant, un jour de changement, une semaine sur
+  deux, semaines échangeables. Les semaines sont calculées, jamais écrites :
+  elles sont rendues comme des absences, donc l'agenda, les tâches à tour de rôle, les
+  menus (« sans Léa ») et le sac suivent. Le jour du changement compte à la maison.
+- **Cadeaux ↔ anniversaires** : rappel 3 semaines puis 1 semaine avant, à tous sauf à la
+  personne fêtée.
+- **Valise reprise** d'un autre voyage, tout décoché.
+- **Coût des compteurs** : prix d'une unité (facultatif, en dix-millièmes), coût estimé
+  sans l'abonnement.
+- **Liste de médicaments à imprimer** (parents), pour le médecin.
+- **Profils de modules** (Ma famille) : cinq choix tout prêts. Un module coupé garde
+  ses données.
+- Écartés : reconnaissance des produits par Internet, et l'assistant IA, analysé le 22/12.
+  Peu cher (moins de 1 $ par mois avec un petit modèle), mais les données de la famille
+  sortiraient de la maison (pas de choix « Europe » chez le fournisseur regardé) ; en local, il
+  demande plusieurs Go de RAM contre 50 Mio pour toute l'appli. L'ajout rapide
+  et le lecteur de tickets couvrent déjà l'essentiel. S'il revenait un jour : coupé
+  par défaut, clé de la famille, réservé aux parents, jamais Santé, Médicaments,
+  Papiers ni ce qui est privé, et toujours une validation avant d'écrire.
+- Migration 0080. Aucune dépendance ajoutée.
+
+## Revue des bugs (22/12/2026)
+Relecture de tout le code ; un test pour presque chaque correction.
+
+Corrigé, le plus gênant d'abord :
+- **Confirmations perdues** : dans les blocs qui se rechargent, « Supprimer », « Offert »… agissaient
+  sans demander (voir le correctif v0.5.1).
+- **Vie privée** : quand un membre part, le texte de ses tâches privées est effacé.
+- **Médicaments** : modifier un traitement ne remet plus l'ancien stock ; décocher une prise
+  d'une boîte vide n'ajoute plus rien ; une prise de la veille se coche jusqu'à 4 h.
+- **Doubles envois** (deux téléphones, réseau lent) : une seule ligne pour le budget, l'argent
+  de poche, le carnet, « C'est fait » et « Reporter ».
+- **Ajout rapide** : « mardi 29 décembre », « samedi soir », « tous les soirs » sont compris ;
+  dans le doute, aucune date n'est inventée.
+- **Tâches** : rappels en avance avec le bon jour, tâche faite en avance, « Ce soir » dans l'agenda.
+- **Agenda** : conducteur d'une fois déplacée ou annulée ; un agenda externe n'est réécrit que
+  s'il a changé (`empreinte`).
+- **Menus** : un repas adapté garde ses quantités et la recette n'est pas recomptée.
+- **Voyages** : modifier un voyage fini garde ses absences. **Compteurs** : supprimer le
+  relevé « neuf » ne donne plus une consommation négative. **Sondages** : la fin est dite une
+  seule fois, sans attendre un enfant à qui le module est caché. **Cadeaux** : chacun
+  peut retirer une envie de sa liste. **Étoiles** : une mission validée montre celles gagnées.
+- **Sauvegarde** : si la copie des photos échoue, elle n'est plus dite réussie et les
+  parents sont prévenus. Les fichiers provisoires de plus d'une heure sont effacés.
+- **Pages ouvertes** : une note ou un formulaire en cours n'est plus perdu quand un
+  autre membre change un réglage ; une liste à cocher suit les autres téléphones.
+- **Notifications** : une par rappel, texte coupé proprement ; les réglages d'un module
+  désactivé sont gardés.
+
+Optimisé : tâches à rappeler lues par un petit index (lecture faite chaque minute) ; tuile et bloc
+de l'accueil partagent la même lecture (`MemoRequete`) ; habitudes, dernières prises et papiers
+en une requête au lieu d'une par ligne.
+
+Laissé tel quel : quelques petites lectures en double (budget, école), sans effet
+visible à l'échelle d'une famille.
+
+## 6e lot (22/12/2026) : frais, nounou, allergies, tailles, Wi-Fi, entretien
+- **Frais** (module `frais`, parents) : un frais de santé est payé, puis la Sécu et la mutuelle
+  remboursent, chacune en une ou plusieurs fois. Rappel au bout d'un mois sans rien.
+  « On n'attend plus rien » le ferme. Chaque ligne peut s'écrire au budget commun.
+- **Frais partagés** (même module, `/partages`) : avec l'autre parent, un pourcentage chacun, qui a payé
+  quoi, un seul solde (« Papa de Léa vous doit 40 € »). La part est notée sur chaque ligne : la
+  changer ne touche pas aux anciennes. Relevé par année, à imprimer (PDF) ou en CSV.
+- **Nounou** (module `nounou`, parents) : « Arrivée », « Départ », total du mois, relevé. **Aucun calcul de
+  paie** : trop de règles, et une erreur coûterait cher.
+- **Allergies dans les menus** (`internal/allergies`) : un champ par membre dans la fiche urgence,
+  plus ce qui est écrit dans « Santé ». Alerte dans la semaine, le repas, la recette et les
+  listes. L'appli **cherche des mots** (« beurre de cacahuètes » → arachide) : elle peut rater un
+  produit ou se tromper, et le dit partout (« lisez toujours les étiquettes »).
+  Un membre absent est surveillé aussi : mieux vaut une alerte de trop.
+- **« Pas mangé depuis longtemps »** (Menus) : six plats de la famille au plus, pas prévus depuis trois
+  semaines ni à venir, les ❤️ d'abord puis les plus anciens. Aucune idée ne vient d'Internet.
+- **Tailles et pointures** (`/tailles`, socle) : lues par tous, chacun écrit les siennes, un parent toutes.
+  Montrées dans Cadeaux, lien depuis Courses. Pour un enfant, « ça a pu changer » après six mois.
+- **Wi-Fi des invités** (`/wifi`, socle) : QR code fait par `rsc.io/qr` (déjà là pour la double
+  authentification). Les parents l'écrivent, toute la famille le voit. La clé est en clair dans la
+  base (il faut pouvoir l'afficher), jamais dans les logs ni dans l'export. Conseil
+  affiché : y mettre le réseau « invités » de la box.
+- **Entretien de la maison** (`/taches/maison`) : 15 lignes à cocher, qui deviennent des tâches « N mois après la
+  dernière fois ». Première fois étalée, un samedi chacune. Délais d'usage, modifiables ; la notice de
+  l'appareil passe avant. Chaudière et ramonage restent dans Prestataires.
+- **Corrigé au passage** (Menus) : les ingrédients tapés juste après le nom du plat étaient effacés
+  par la réponse du serveur ; le texte et le curseur sont gardés.
+- Écartés : plantes à arroser, films et livres à voir, temps d'écran, paie de la nounou.
+- Migration 0081. Aucune dépendance ajoutée.
+
+## 7e lot (22/12/2026) : baby-sitter, poubelles, colis, rangement, papiers d'école, croissance
+- **Lien pour la baby-sitter** (`/urgence/soiree`, socle, parents) : une page lue **sans compte**, avec la fiche
+  urgence, les consignes du soir et, au choix, le programme des enfants, leurs médicaments et le Wi-Fi.
+  - Sécurité : jeton de 256 bits, montré une seule fois, seule son empreinte est en base. Durée de 12 heures à
+    7 jours, bouton « Couper », et arrêt si le parent qui l'a fait n'est plus parent ou quitte la famille. Page en lecture seule,
+    `no-store`, `noindex`, `no-referrer` ; jeton absent du journal et de l'export ; rien gardé sans réseau.
+  - Le programme ne montre que ce qui concerne un enfant ou toute la famille : jamais les rendez-vous d'un parent
+    seul, ni les agendas externes. Chaque module donne ses lignes (`AjouterProgramme`).
+  - Médicaments : une prise cochée est « déjà donné » ; une prise pas cochée depuis plus de deux heures dit de demander
+    aux parents (pas de double dose). « Ouvert à 19:12 » peut venir de l'aperçu d'une messagerie.
+- **Poubelles** (module `poubelles`) : un bac, son jour, son rythme (chaque semaine, paires, impaires, une sur deux
+  depuis une date, le 1er… ou dernier du mois) et ce qui change un jour férié. Une année à 53 semaines (2026) casse
+  « paires / impaires » : « une sur deux depuis une date » continue sans trou. Rappel la veille à l'heure choisie, à
+  une personne ou aux parents, sauf si le bac est coché « sorti » ; une personne absente est remplacée par les parents.
+  Rien n'est lu sur le site de la commune.
+- **Colis** (module `colis`) : quoi, d'où, où le retirer, avant quand, code de retrait, lien de suivi (seulement gardé). Une
+  « surprise » n'est vue que par qui l'a notée, partout (liste, recherche, rappels, export).
+- **Où c'est rangé** (module `rangements`) : un objet, un endroit ; ajout de plusieurs objets d'un coup, tout un endroit
+  déplacé d'un geste (cartons). Un parent peut cacher une ligne aux enfants.
+- **Papiers à rendre** (École) : rappel une semaine avant et le jour même aux parents, et la veille à 18 h aux parents et à l'enfant.
+- **Croissance** (Santé) : la taille et le poids étaient déjà notés ; deux courbes en plus, **sans courbe médicale de
+  référence**. Rappel aux parents six mois après la dernière note des tailles de vêtements, et message sur la fiche au-delà
+  de 4 cm de plus (seuil choisi sans source).
+- Écartés : suivi automatique des colis, courbes médicales, mots de passe de la famille, arbre généalogique.
+- sqlc ne remplace pas non plus `sqlc.arg()` dans un `ORDER BY` : la requête échoue à l'exécution.
+- Migration 0082. Aucune dépendance ajoutée.
+
+## 8e lot (22/12/2026) : tri des modules, fêtes, activités, covoiturage, inventaire, souvenirs
+- **Faire le tri** (`/famille/tri`, socle, parents) : l'appli a beaucoup de modules. On note le dernier jour où quelqu'un
+  a ouvert chacun (`modules_usage`, une écriture par jour et par module au plus ; ni qui, ni combien de fois). Les modules vides et pas
+  ouverts depuis 30 jours sont cochés ; ceux qui contiennent quelque chose sont montrés après 90 jours, jamais cochés,
+  car leurs rappels s'arrêteraient. Rien n'est masqué tout seul, rien n'est effacé. L'accueil en parle à partir de
+  trois modules, et plus pendant 90 jours après un tri ou un « Plus tard ».
+- **Fêtes** (module `fetes`) : un goûter, ses invités, qui vient. Un lien (et un carton avec QR code) permet de répondre
+  **sans compte**, avec une allergie, un numéro et un mot.
+  - Sécurité : jeton de 256 bits, arrêt le lendemain de la fête, bouton « Couper ». La page ne montre jamais la liste des
+    invités. `no-store`, `noindex`, `Referrer-Policy: same-origin` (avec `no-referrer`, un téléphone sans `Sec-Fetch-Site`
+    verrait sa réponse refusée) ; jeton absent du journal et de l'export. Contrairement au lien de la
+    baby-sitter, le jeton est en clair dans la base : il faut pouvoir le remontrer et réimprimer le carton.
+  - Une réponse complète un invité du même nom qui n'a pas répondu ; sinon elle s'ajoute, jamais elle n'écrase
+    (« en double ? »). 20 envois par quart d'heure et par adresse, 80 invités par fête.
+  - Allergies, numéros et mots : lus par les parents seulement, effacés un mois après la fête (et l'invité le lit sur la page).
+- **Activités** (module `activites`, dans `internal/foyer`) : club, séances, équipement, prix (parents). Réinscription, certificat
+  médical, cotisation et assurance sont des échéances comme les autres ; les papiers se joignent à la fiche. Aucune règle
+  sur le certificat médical n'est affirmée : elle change selon l'âge et le sport. Une activité arrêtée n'a plus de rappel.
+- **Covoiturage** (module `covoiturage`) : deux à six familles, une semaine ou un jour chacune, retour par la suivante en option.
+  Vacances et jours fériés ne comptent pas dans le tour. Un seul trajet se change sans décaler la suite ; « Le tour est
+  décalé ? » le fait repartir. Rappel aux parents la veille à 19 h quand c'est à nous. Lien de lecture pour les autres
+  familles (un an, à couper) : ni numéro, ni note. À ne pas confondre avec « qui emmène » de l'agenda, qui reste dans la famille.
+- **Inventaire** (module `inventaire`, parents seulement) : par pièce, une photo réduite à 900 pixels, prix, numéro de série, facture jointe,
+  page à imprimer. Reprend les achats de Garanties, une seule fois chacun.
+- **Souvenirs** (module `souvenirs`) : mots drôles, premières fois, bons moments, avec l'âge de l'enfant. L'accueil les ressort le même
+  jour, les années d'après. Du texte seulement : les photos restent hors de l'appli.
+- Écartés : aide aux impôts, suivi d'un bébé, commande vocale.
+- Migration 0083. Aucune dépendance ajoutée.

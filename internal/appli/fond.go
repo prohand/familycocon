@@ -76,6 +76,11 @@ func (a *App) Menage(ctx context.Context) {
 		a.Journal.Debug("ménage", "sessions", s, "invitations", i, "appareils", ap, "nouvelles", nv)
 	}
 	a.ViderCorbeillePerimee(ctx, t)
+	a.commencerUsages(ctx, t)
+	// Absences finies depuis plus d'un an.
+	if err := a.Q.SupprimerAbsencesFinies(ctx, t.AddDate(-1, 0, 0).Format("2006-01-02")); err != nil {
+		a.Journal.Warn("ménage des absences", "erreur", err)
+	}
 	a.EffacerFichiersOrphelins(ctx, t)
 }
 
@@ -252,14 +257,16 @@ func (a *App) sauvegarder(ctx context.Context, dossier string) {
 	if a.Config.S3 != nil {
 		etat.Distant, nomDistant = a.envoyerDistant(ctx, chemin, dossier)
 	}
-	a.noterSauvegarde(ctx, etat)
 	// Les photos jointes (tickets) sont des fichiers à côté de la base :
 	// les nouvelles sont copiées dans sauvegardes/pieces.
 	if n, err := CopierNouveaux(a.DossierPieces(), filepath.Join(dossier, "pieces")); err != nil {
 		a.Journal.Error("sauvegarde des photos ratée", "erreur", err)
+		etat.OK, etat.Erreur = false, "la base est sauvegardée, mais pas les photos et documents : voir le journal du serveur"
+		a.prevenirParents(ctx, "⚠️ La sauvegarde des photos et documents a échoué cette nuit")
 	} else if n > 0 {
 		a.Journal.Info("photos sauvegardées", "nouvelles", n)
 	}
+	a.noterSauvegarde(ctx, etat)
 	// Celles effacées de l'appli quittent la sauvegarde, gardées encore
 	// autant de jours que les copies de la base qui peuvent les citer.
 	if n, err := RangerEffaces(a.DossierPieces(), filepath.Join(dossier, "pieces"), filepath.Join(dossier, "pieces-effacees"),
@@ -353,9 +360,20 @@ func (a *App) EffacerProvisoires() {
 		filepath.Join(a.DossierPieces(), "*", "*.tmp"),
 		// Copie hors de la maison coupée pendant l'envoi (voir internal/distant).
 		filepath.Join(a.Config.Donnees, "sauvegardes", "envoi", "envoi-*.tmp"),
+		// Copies entières de la base, coupées avant la fin.
+		filepath.Join(a.Config.Donnees, "sauvegardes", "auto-*.db.partiel"),
+		filepath.Join(a.Config.Donnees, base.NomFichier+".restauration"),
 	} {
 		m, _ := filepath.Glob(motif)
 		l = append(l, m...)
+	}
+	// « -sauvegarde - » peut tourner en ce moment (docker exec) : seulement
+	// les vieilles.
+	m, _ := filepath.Glob(filepath.Join(a.Config.Donnees, "sauvegardes", ".flux-*.db"))
+	for _, f := range m {
+		if fi, err := os.Stat(f); err == nil && time.Since(fi.ModTime()) > time.Hour {
+			l = append(l, f)
+		}
 	}
 	// Essai de restauration coupé : une copie de la base, à ne pas laisser.
 	if err := os.RemoveAll(filepath.Join(a.Config.Donnees, "sauvegardes", "essai")); err != nil {

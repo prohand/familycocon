@@ -1,0 +1,24 @@
+{{define "contenu"}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/nounou?qui={{.N.ID}}&amp;mois={{.Cle}}">‹ {{.N.Nom}}</a>
+  <h1>🍼 Heures de {{.N.Nom}}</h1>
+  <p>{{.Titre}} · {{.Famille}}</p>
+</section>
+<section class="carte bloc feuille">
+  <h2>Total : {{.Total}} <small class="aide">{{pluriel .Jours "jour" "jours"}}</small></h2>
+  <div class="defile"><table class="releve">
+    <thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th>Durée</th><th>Note</th></tr></thead>
+    <tbody>
+    {{- range .Lignes}}
+    <tr><td>{{.Titre}}</td><td class="n">{{.De}}</td><td class="n">{{or .A "…"}}{{if .Nuit}} (lendemain){{end}}</td><td class="n">{{.Duree}}</td><td>{{.Note}}</td></tr>
+    {{- else}}<tr><td colspan="5">Aucune heure ce mois-ci.</td></tr>
+    {{- end}}
+    </tbody></table></div>
+</section>
+<div class="boutons non-imprime">
+  <button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button>
+  <a class="bouton secondaire" href="/nounou/{{.N.ID}}/csv?mois={{.Cle}}" download hx-boost="false">⬇️ Fichier pour tableur</a>
+</div>
+{{end}}
+{{end}}

@@ -114,3 +114,36 @@ SELECT * FROM urgence WHERE famille_id = ?;
 
 -- name: ExportUrgenceSante :many
 SELECT * FROM urgence_sante WHERE famille_id = ?;
+
+-- Sous-taches : sans celles des taches privees des autres membres.
+-- name: ExportTachesEtapes :many
+SELECT taches_etapes.* FROM taches_etapes JOIN taches ON taches.id = taches_etapes.tache_id
+WHERE taches.famille_id = sqlc.arg(famille_id) AND (taches.privee = 0 OR taches.cree_par = sqlc.arg(membre));
+
+-- Habitudes : celles du membre et celles des enfants (comme a l'ecran).
+-- name: ExportHabitudes :many
+SELECT h.* FROM habitudes h JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id) OR m.role = 'enfant');
+
+-- name: ExportHabitudesJours :many
+SELECT j.* FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id) OR m.role = 'enfant');
+
+-- Modeles de taches : sans ceux, prives, des autres membres.
+-- name: ExportTachesModeles :many
+SELECT * FROM taches_modeles
+WHERE famille_id = sqlc.arg(famille_id) AND (privee = 0 OR cree_par = sqlc.arg(membre));
+
+-- name: ExportTachesCommentaires :many
+SELECT k.* FROM taches_commentaires k JOIN taches t ON t.id = k.tache_id
+WHERE t.famille_id = sqlc.arg(famille_id) AND (t.privee = 0 OR t.cree_par = sqlc.arg(membre));
+
+-- name: ExportEvenementsFois :many
+SELECT x.* FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id WHERE e.famille_id = ?;
+
+-- name: ExportConducteurs :many
+SELECT x.* FROM evenements_conducteurs x JOIN evenements e ON e.id = x.evenement_id WHERE e.famille_id = ?;
+
+-- name: ExportSondagesVotes :many
+SELECT v.* FROM sondages_votes v JOIN sondages_choix c ON c.id = v.choix_id JOIN sondages s ON s.id = c.sondage_id
+WHERE s.famille_id = ?;

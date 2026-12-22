@@ -36,7 +36,7 @@ func (q *Queries) CompterParents(ctx context.Context, familleID int64) (int64, e
 
 const creerFamille = `-- name: CreerFamille :one
 INSERT INTO familles (nom, fuseau, devise, modules, cree_le) VALUES (?, ?, ?, ?, ?)
-RETURNING id, nom, fuseau, devise, modules, cree_le, feries
+RETURNING id, nom, fuseau, devise, modules, cree_le, feries, tri_le
 `
 
 type CreerFamilleParams struct {
@@ -64,6 +64,7 @@ func (q *Queries) CreerFamille(ctx context.Context, arg CreerFamilleParams) (Fam
 		&i.Modules,
 		&i.CreeLe,
 		&i.Feries,
+		&i.TriLe,
 	)
 	return i, err
 }
@@ -180,7 +181,7 @@ func (q *Queries) EnfantsAvecPin(ctx context.Context, familleID int64) ([]Membre
 }
 
 const familleParID = `-- name: FamilleParID :one
-SELECT id, nom, fuseau, devise, modules, cree_le, feries FROM familles WHERE id = ?
+SELECT id, nom, fuseau, devise, modules, cree_le, feries, tri_le FROM familles WHERE id = ?
 `
 
 func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
@@ -194,6 +195,7 @@ func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
 		&i.Modules,
 		&i.CreeLe,
 		&i.Feries,
+		&i.TriLe,
 	)
 	return i, err
 }
@@ -605,7 +607,7 @@ func (q *Queries) SupprimerInvitationsDe(ctx context.Context, arg SupprimerInvit
 }
 
 const toutesFamilles = `-- name: ToutesFamilles :many
-SELECT id, nom, fuseau, devise, modules, cree_le, feries FROM familles ORDER BY id
+SELECT id, nom, fuseau, devise, modules, cree_le, feries, tri_le FROM familles ORDER BY id
 `
 
 func (q *Queries) ToutesFamilles(ctx context.Context) ([]Famille, error) {
@@ -625,6 +627,7 @@ func (q *Queries) ToutesFamilles(ctx context.Context) ([]Famille, error) {
 			&i.Modules,
 			&i.CreeLe,
 			&i.Feries,
+			&i.TriLe,
 		); err != nil {
 			return nil, err
 		}

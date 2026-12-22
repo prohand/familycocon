@@ -8,6 +8,7 @@
     {{- if .Site}} · <a href="{{.R.Source}}" target="_blank" rel="noopener noreferrer">{{.Site}}</a>{{end}}</p>
 </section>
 
+{{template "alertes-allergie" .Alertes}}
 {{if .R.Photo}}
 <figure class="photo-recette"><img src="/menus/recettes/photo?cle={{.R.Cle}}&amp;f={{.R.Photo}}" alt="{{.R.Nom}}"></figure>
 {{end}}
@@ -49,6 +50,8 @@
 </section>
 
 <div class="boutons">
+  <form method="post" action="/menus/recettes/favori">{{template "jeton" $c.CSRF}}<input type="hidden" name="cle" value="{{.R.Cle}}"><input type="hidden" name="favori" value="{{if .R.Favori}}0{{else}}1{{end}}">
+    <button class="bouton secondaire" aria-pressed="{{if .R.Favori}}true{{else}}false{{end}}">{{if .R.Favori}}❤️ Préférée{{else}}🤍 On adore{{end}}</button></form>
   <a class="bouton secondaire" href="/menus/recettes/modifier?cle={{.R.Cle}}">✏️ Modifier</a>
   <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/menus/recettes/photo?cle={{urlquery .R.Cle}}" hidden><span>📷 {{if .R.Photo}}Changer la photo{{else}}Ajouter une photo{{end}}</span></label>
   {{if .R.Photo}}
