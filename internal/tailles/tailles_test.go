@@ -12,6 +12,26 @@ import (
 	"familycocon/internal/essai"
 )
 
+// Six mois après, un seul rappel, aux parents, et seulement pour un enfant.
+func TestRappelTailles(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa")
+	marie.Get("/tailles")
+	marie.Post("/tailles/1", map[string]string{"haut": "M"})
+	marie.Post("/tailles/2", map[string]string{"haut": "8 ans"})
+	f, _ := a.Q.FamilleParID(t.Context(), 1)
+	auj := essai.Maintenant()
+	debut := time.Date(auj.Year(), auj.Month(), auj.Day(), 0, 0, 0, 0, auj.Location())
+	if l := a.Echeances(t.Context(), f, debut, debut.AddDate(0, 0, 170)); len(l) != 0 {
+		t.Errorf("trop tôt : %v", l)
+	}
+	l := a.Echeances(t.Context(), f, debut, debut.AddDate(1, 0, 0))
+	if len(l) != 1 || l[0].Titre != "Revoir les tailles de Léa" || !l[0].Parents {
+		t.Errorf("rappel : %v", l)
+	}
+}
+
 func TestTailles(t *testing.T) {
 	a, srv := essai.NouvelleApp(t, Brancher)
 	marie := essai.Famille(t, srv)

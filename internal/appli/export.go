@@ -107,6 +107,13 @@ var sectionsExport = []sectionExport{
 	s("compteurs", (*donnees.Queries).CompteursFamille),
 	s("compteurs_releves", (*donnees.Queries).RelevesFamille),
 	s("prets", (*donnees.Queries).ExportPrets),
+	s("poubelles", (*donnees.Queries).PoubellesFamille),
+	// Colis : sans les cadeaux notés par les autres.
+	sm("colis", (*donnees.Queries).ColisVisibles, func(f, m int64) donnees.ColisVisiblesParams {
+		return donnees.ColisVisiblesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	s("rangements", (*donnees.Queries).ExportRangements),
+	s("ecole_papiers", (*donnees.Queries).ExportPapiersEcole),
 	s("frais", (*donnees.Queries).ExportFrais),
 	s("frais_retours", (*donnees.Queries).ExportFraisRetours),
 	s("partages", (*donnees.Queries).PartagesFamille),

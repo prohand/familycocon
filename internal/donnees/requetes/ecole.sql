@@ -98,3 +98,37 @@ SELECT d.id, d.matiere, d.texte, d.jour, d.membre_id, m.nom AS prenom FROM ecole
 WHERE d.famille_id = sqlc.arg(famille_id) AND (d.membre_id = sqlc.arg(eleve) OR sqlc.arg(eleve) = 0)
   AND (instr(plier(d.texte), plier(sqlc.arg(motif))) > 0 OR instr(plier(d.matiere), plier(sqlc.arg(motif))) > 0)
 ORDER BY d.jour DESC LIMIT 8;
+
+-- Papiers a rendre.
+
+-- name: PapiersEcole :many
+SELECT * FROM ecole_papiers WHERE famille_id = sqlc.arg(famille_id) AND (rendu_le = 0 OR jour >= sqlc.arg(depuis))
+ORDER BY rendu_le > 0, jour, id;
+
+-- name: PapierEcoleParID :one
+SELECT * FROM ecole_papiers WHERE id = ? AND famille_id = ?;
+
+-- name: CompterPapiersEcole :one
+SELECT count(*) FROM ecole_papiers WHERE famille_id = ? AND membre_id = ?;
+
+-- name: CreerPapierEcole :exec
+INSERT INTO ecole_papiers (famille_id, membre_id, quoi, jour, cree_le) VALUES (?, ?, ?, ?, ?);
+
+-- name: RendrePapierEcole :exec
+UPDATE ecole_papiers SET rendu_le = ? WHERE id = ? AND famille_id = ?;
+
+-- name: SupprimerPapierEcole :exec
+DELETE FROM ecole_papiers WHERE id = ? AND famille_id = ?;
+
+-- name: SupprimerPapiersEcoleMembre :exec
+DELETE FROM ecole_papiers WHERE famille_id = ? AND membre_id = ?;
+
+-- name: OublierPapiersEcole :exec
+DELETE FROM ecole_papiers WHERE jour < ?;
+
+-- name: ExportPapiersEcole :many
+SELECT * FROM ecole_papiers WHERE famille_id = ? ORDER BY id;
+
+-- Familles qui ont un papier a rendre dans ces jours-la (rappel du soir).
+-- name: FamillesPapiersEcole :many
+SELECT DISTINCT famille_id FROM ecole_papiers WHERE rendu_le = 0 AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au);

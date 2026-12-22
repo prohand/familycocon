@@ -5,14 +5,17 @@ package foyer
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
+	"familycocon/internal/graphique"
 	"familycocon/internal/suivi"
 )
 
@@ -98,6 +101,58 @@ type VueMesures struct {
 	MembreID   int64
 	Aujourdhui string
 	Lignes     []LigneMesure
+	// Courbes de croissance (vides : moins de deux mesures).
+	GTaille, GPoids template.HTML
+	Revoir          string // « 5 cm de plus depuis que ses tailles de vêtements sont notées »
+}
+
+// grandiMm : au-delà, la fiche propose de revoir les tailles de vêtements.
+const grandiMm = 40
+
+// courbes : la taille et le poids dans le temps. l : la plus récente d'abord.
+func (v *VueMesures) courbes(l []donnees.SanteMesure) {
+	var taille, poids []graphique.Point
+	for _, x := range slices.Backward(l) {
+		j, err := time.Parse("2006-01-02", x.Jour)
+		if err != nil {
+			continue
+		}
+		if x.TailleMm > 0 {
+			taille = append(taille, graphique.Point{Date: j, Valeur: float64(x.TailleMm)})
+		}
+		if x.PoidsG > 0 {
+			poids = append(poids, graphique.Point{Date: j, Valeur: float64(x.PoidsG)})
+		}
+	}
+	date := func(t time.Time) string { return t.Format("01/2006") }
+	if len(taille) > 1 {
+		v.GTaille = graphique.Evolution("Taille", taille, func(f float64) string { return metres(int64(f)) }, date)
+	}
+	if len(poids) > 1 {
+		v.GPoids = graphique.Evolution("Poids", poids, func(f float64) string { return kilos(int64(f)) }, date)
+	}
+}
+
+// grandi : ce que l'enfant a pris depuis que ses tailles de vêtements ont été
+// notées (vide : pas assez, ou pas de tailles notées).
+func grandi(l []donnees.SanteMesure, notees string) string {
+	var avant, dernier int64
+	for _, x := range l { // la plus récente d'abord
+		if x.TailleMm == 0 {
+			continue
+		}
+		if dernier == 0 {
+			dernier = x.TailleMm
+		}
+		if x.Jour <= notees {
+			avant = x.TailleMm
+			break
+		}
+	}
+	if avant == 0 || dernier-avant < grandiMm {
+		return ""
+	}
+	return strconv.FormatInt((dernier-avant)/10, 10) + " cm de plus depuis que ses tailles de vêtements sont notées."
 }
 
 // metres : 1120 mm → « 1,12 m » ; 850 → « 85 cm ».
@@ -179,6 +234,17 @@ func (m *Module) ficheSante(w http.ResponseWriter, r *http.Request, c *appli.Con
 			}
 		}
 		vm.Lignes = append(vm.Lignes, lm)
+	}
+	vm.courbes(l)
+	if x.Role != appli.RoleParent {
+		tailles, err := m.a.Q.TaillesFamille(ctx, c.Famille.ID)
+		if err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
+		if i := slices.IndexFunc(tailles, func(t donnees.Taille) bool { return t.MembreID == x.ID }); i >= 0 {
+			vm.Revoir = grandi(l, c.Heure(tailles[i].ModifieLe).Format("2006-01-02"))
+		}
 	}
 	v.Mesures = vm
 	m.afficherFiche(w, r, c, modSante, x.ID, v)

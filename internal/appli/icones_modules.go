@@ -90,6 +90,15 @@ var iconesModules = map[string]template.HTML{
 	"🍼": dessin(`<g transform="rotate(28 32 32)"><path d="M27 12c0-4 2-9 5-9s5 5 5 9z" fill="#F29A86"/><rect x="21" y="11" width="22" height="8" rx="3" fill="#E86A92"/>` +
 		`<rect x="19" y="19" width="26" height="42" rx="9" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M20 34h24v18a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8z" fill="#CFE6FA"/>` +
 		`<path d="M38 27h6M38 35h6M38 43h6M38 51h6" stroke="#8A94A6" stroke-width="2.5" stroke-linecap="round"/></g>`),
+	// Poubelles : un bac à roulettes.
+	"🗑️": dessin(`<path d="M14 22h36l-4 34a4 4 0 0 1-4 3H22a4 4 0 0 1-4-3z" fill="#5DAE48"/><rect x="9" y="13" width="46" height="10" rx="4" fill="#3F8A31"/><rect x="25" y="6" width="14" height="8" rx="3" fill="#3F8A31"/>` +
+		`<path d="M26 31v19M38 31v19" stroke="#CFEAC3" stroke-width="4" stroke-linecap="round"/>`),
+	// Colis : un carton et son ruban.
+	"📦": dessin(`<rect x="7" y="18" width="50" height="39" rx="5" fill="#C99463"/><path d="M12 7h40l5 13H7z" fill="#E0B283"/>` +
+		`<path d="M26 7h12v24l-6-4-6 4z" fill="#FFC94A"/><path d="M15 48h13" stroke="#8F6238" stroke-width="4" stroke-linecap="round"/>`),
+	// Rangement : un meuble à trois tiroirs.
+	"🗄️": dessin(`<rect x="10" y="5" width="44" height="54" rx="6" fill="#4A6FB5"/><rect x="15" y="10" width="34" height="13" rx="3" fill="#CFE0FA"/><rect x="15" y="26" width="34" height="13" rx="3" fill="#CFE0FA"/>` +
+		`<rect x="15" y="42" width="34" height="13" rx="3" fill="#CFE0FA"/><path d="M27 16.5h10M27 32.5h10M27 48.5h10" stroke="#4A6FB5" stroke-width="4" stroke-linecap="round"/>`),
 	// Médicaments : une gélule et un comprimé.
 	"💊": dessin(`<g transform="rotate(-40 27 30)"><rect x="4" y="19" width="46" height="22" rx="11" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M27 19H15a11 11 0 0 0 0 22h12z" fill="#E8735A"/></g>` +
 		`<circle cx="47" cy="46" r="12" fill="#FFC94A"/><path d="M40 50l14-8" stroke="#E0A526" stroke-width="3.5" stroke-linecap="round"/>`),

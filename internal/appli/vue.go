@@ -61,6 +61,9 @@ var Catalogue = []ModuleDef{
 	{Cle: "garanties", Nom: "Garanties", Emoji: "🧾", URL: "/garanties"},
 	{Cle: "compteurs", Nom: "Compteurs", Emoji: "🔢", URL: "/compteurs"},
 	{Cle: "prets", Nom: "Prêts", Emoji: "🤝", URL: "/prets"},
+	{Cle: "poubelles", Nom: "Poubelles", Emoji: "🗑️", URL: "/poubelles"},
+	{Cle: "colis", Nom: "Colis", Emoji: "📦", URL: "/colis"},
+	{Cle: "rangements", Nom: "Où c'est rangé", Court: "Rangé où ?", Emoji: "🗄️", URL: "/rangements"},
 	{Cle: "papiers", Nom: "Papiers", Emoji: "🛂", URL: "/papiers", Parents: true},
 	{Cle: "sante", Nom: "Santé", Emoji: "🩺", URL: "/sante", Parents: true},
 	{Cle: "medicaments", Nom: "Médicaments", Emoji: "💊", URL: "/medicaments", Parents: true},
@@ -86,8 +89,8 @@ type Profil struct {
 // Profils proposés dans Ma famille. Rien n'est effacé : un module coupé
 // garde ses données.
 var Profils = []Profil{
-	{"essentiel", "🌿 L'essentiel", "courses, agenda, tâches, menus, notes, contacts", []string{"reserves", "budget", "abonnements", "frais", "enfants", "habitudes", "nounou", "ecole",
-		"sondages", "cadeaux", "adresses", "fidelite", "vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "papiers", "sante", "medicaments", "voyages", "projets"}},
+	{"essentiel", "🌿 L'essentiel", "courses, agenda, tâches, menus, notes, contacts, poubelles", []string{"reserves", "budget", "abonnements", "frais", "enfants", "habitudes", "nounou", "ecole",
+		"sondages", "cadeaux", "adresses", "fidelite", "vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "colis", "rangements", "papiers", "sante", "medicaments", "voyages", "projets"}},
 	{"couple", "💑 Couple", "tout, sauf ce qui concerne les enfants", []string{"enfants", "nounou", "ecole"}},
 	{"petits", "🧸 Jeunes enfants", "étoiles, école, santé ; sans habitudes ni sondages", []string{"habitudes", "sondages"}},
 	{"ados", "🎧 Ados", "devoirs, habitudes, sondages ; sans les étoiles ni la nounou", []string{"enfants", "nounou"}},

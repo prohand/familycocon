@@ -99,10 +99,13 @@ func (m *Module) rappelerSacs(ctx context.Context, maintenant time.Time) {
 	}
 }
 
-func (m *Module) rappelerSac(ctx context.Context, famille int64, maintenant time.Time) error {
+// soirDe : le contexte d'un parent de cette famille s'il est entre 18 h et
+// 21 h chez elle et que ce rappel (cle) n'est pas encore parti ce soir ; nil
+// sinon. Le soir est noté d'abord : jamais deux fois.
+func (m *Module) soirDe(ctx context.Context, famille int64, cle string, maintenant time.Time) (*appli.Contexte, error) {
 	f, err := m.a.Q.FamilleParID(ctx, famille)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	lieu, err := time.LoadLocation(f.Fuseau)
 	if err != nil {
@@ -110,28 +113,38 @@ func (m *Module) rappelerSac(ctx context.Context, famille int64, maintenant time
 	}
 	ici := maintenant.In(lieu)
 	if ici.Hour() < heureSac || ici.Hour() >= finSac {
-		return nil // presque toujours : une seule petite lecture par minute
+		return nil, nil // presque toujours : une seule petite lecture par minute
 	}
 	membres, err := m.a.Q.MembresDeFamille(ctx, famille)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	i := slices.IndexFunc(membres, func(mb donnees.Membre) bool { return mb.Role == appli.RoleParent })
 	if i < 0 {
-		return nil
+		return nil, nil
 	}
 	c := m.a.NouveauContexte(membres[i], f, "", nil) // avec les droits d'un parent
 	if !c.Actif(mod) {
-		return nil
+		return nil, nil
 	}
-	// Une seule fois par soir ; noté d'abord : jamais deux fois.
-	cle, auj := "sac:"+strconv.FormatInt(famille, 10), repetition.CleJour(ici)
+	cle += strconv.FormatInt(famille, 10)
+	auj := repetition.CleJour(ici)
 	if deja, err := m.a.Q.LireServeur(ctx, cle); err == nil && string(deja) == auj {
-		return nil
+		return nil, nil
 	}
 	if err := m.a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cle, Valeur: []byte(auj)}); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (m *Module) rappelerSac(ctx context.Context, famille int64, maintenant time.Time) error {
+	c, err := m.soirDe(ctx, famille, "sac:", maintenant)
+	if err != nil || c == nil {
 		return err
 	}
+	ici := maintenant.In(c.Lieu)
+	auj := repetition.CleJour(ici)
 	demain := time.Date(ici.Year(), ici.Month(), ici.Day()+1, 12, 0, 0, 0, c.Lieu)
 	jour := repetition.CleJour(demain)
 	conges, err := m.conges(ctx, c, demain, 1)

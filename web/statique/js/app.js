@@ -176,6 +176,22 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   document.addEventListener("DOMContentLoaded", nettoyer);
   document.addEventListener("htmx:afterSettle", nettoyer);
 
+  // Bouton « Envoyer » : data-partager="#id-du-champ" ouvre le menu de
+  // partage du téléphone (SMS, messagerie). Caché si l'appareil n'en a pas.
+  function boutonsPartage() {
+    if (!navigator.share) return;
+    document.querySelectorAll("[data-partager][hidden]").forEach(function (b) { b.hidden = false; });
+  }
+  document.addEventListener("DOMContentLoaded", boutonsPartage);
+  document.addEventListener("htmx:afterSettle", boutonsPartage);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-partager]");
+    if (!b || !navigator.share) return;
+    var champ = document.querySelector(b.getAttribute("data-partager"));
+    // Refus ou retour en arrière : rien à dire.
+    if (champ) navigator.share({ title: b.getAttribute("data-titre") || "", url: champ.value }).catch(function () {});
+  });
+
   // Bouton « Copier » : data-copier="#id-du-champ".
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-copier]");

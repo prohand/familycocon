@@ -53,6 +53,7 @@ func Brancher(a *appli.App) {
 
 	a.AjouterResume(mod, m.resume)
 	a.AjouterSemaine(mod, 2, m.semaine)
+	a.AjouterProgramme(mod, m.programme)
 	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 2, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🍽️", Texte: "Un repas", URL: "/menus"})
 }

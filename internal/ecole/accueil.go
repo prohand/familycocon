@@ -31,6 +31,7 @@ type journee struct {
 	Jour    string // 2026-12-24
 	Lignes  []ligneEleve
 	Devoirs []ligneDevoir // à rendre bientôt (accueil)
+	Papiers []lignePapier // à rendre bientôt (accueil)
 	Prenoms bool          // devoirs de plusieurs enfants : dire de qui
 }
 
@@ -112,13 +113,21 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 	if err != nil {
 		return "", err
 	}
+	papiers, err := m.papiersBientot(ctx, c, p)
+	if err != nil {
+		return "", err
+	}
 	if j == nil {
-		if len(devoirs) == 0 {
+		switch {
+		case len(devoirs) > 0:
+			j = &journee{Titre: "Devoirs"}
+		case len(papiers) > 0:
+			j = &journee{Titre: "Papiers à rendre"}
+		default:
 			return "", nil
 		}
-		j = &journee{Titre: "Devoirs"}
 	}
-	j.Devoirs, j.Prenoms = devoirs, len(p.elevesVus(c)) > 1
+	j.Devoirs, j.Papiers, j.Prenoms = devoirs, papiers, len(p.elevesVus(c)) > 1
 	return m.a.RendreBloc("ecole/semaine", "accueil-ecole", c, j)
 }
 
@@ -165,7 +174,7 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 
 // demain : résumé du soir (« 🎒 Léa : 8 h 30 – 16 h 30 » pour un parent ;
 // l'enfant a aussi le nom de ses cours, pour faire son sac), puis les
-// devoirs à rendre ce jour-là et pas encore faits.
+// devoirs et les papiers à rendre ce jour-là, pas encore faits.
 func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Time) ([]string, error) {
 	p, err := m.charger(ctx, c)
 	if err != nil {
@@ -189,6 +198,20 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Ti
 			t += d.Membre.Nom + " · "
 		}
 		out = append(out, t+d.Titre())
+	}
+	papiers, err := m.papiers(ctx, c, p)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range papiers {
+		if x.Jour != jour || x.RenduLe > 0 {
+			continue
+		}
+		t := "📝 À rendre : " + x.Quoi
+		if x.MembreID != c.Membre.ID {
+			t += " (" + x.Membre.Nom + ")"
+		}
+		out = append(out, t)
 	}
 	return out, nil
 }

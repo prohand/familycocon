@@ -39,3 +39,5 @@ sql:
           partages_ligne: PartageLigne
           nounous_heure: NounouHeures
           allergy: Allergie
+          coli: Colis
+          poubelles_sorty: SortiePoubelle

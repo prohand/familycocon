@@ -53,8 +53,8 @@ func paques(an int) time.Time {
 	return time.Date(an, time.Month(n/31), n%31+1, 0, 0, 0, 0, time.UTC)
 }
 
-// ferie : le nom du jour férié, « » si ce jour n'en est pas un.
-func ferie(j time.Time, choix string) string {
+// Ferie : le nom du jour férié, « » si ce jour n'en est pas un.
+func Ferie(j time.Time, choix string) string {
 	if choix != "france" && choix != "alsace" {
 		return ""
 	}
@@ -126,7 +126,7 @@ func (m *Module) conges(ctx context.Context, c *appli.Contexte, debut, fin time.
 		return nil, err
 	}
 	for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
-		if f := ferie(j, c.Famille.Feries); f != "" {
+		if f := Ferie(j, c.Famille.Feries); f != "" {
 			noms[repetition.CleJour(j)] = f
 		}
 	}
@@ -138,7 +138,7 @@ func (m *Module) conges(ctx context.Context, c *appli.Contexte, debut, fin time.
 func (m *Module) mentions(ctx context.Context, c *appli.Contexte) []string {
 	j := minuit(c.Maintenant())
 	var out []string
-	if f := ferie(j, c.Famille.Feries); f != "" {
+	if f := Ferie(j, c.Famille.Feries); f != "" {
 		out = append(out, "🎉 "+f)
 	}
 	v, err := m.vacances(ctx, c, j, j.AddDate(0, 0, 1))

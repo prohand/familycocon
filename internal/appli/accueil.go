@@ -183,7 +183,7 @@ var groupesAjout = []struct {
 	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "reserves", "notes", "habitudes", "sondages"}},
 	{"💶 Argent", []string{"budget", "abonnements", "frais", "fidelite"}},
 	{"👨‍👩‍👧 Famille", []string{"enfants", "nounou", "ecole", "contacts", "anniversaires", "adresses", "papiers", "sante", "medicaments", "cadeaux", "voyages"}},
-	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "projets"}},
+	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "compteurs", "poubelles", "colis", "rangements", "prets", "projets"}},
 }
 
 // GroupeAjout : un groupe de la page « Ajouter ».

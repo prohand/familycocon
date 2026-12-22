@@ -19,14 +19,14 @@ func TestFeries(t *testing.T) {
 		"2024-04-01": "Lundi de Pâques", "2025-04-21": "Lundi de Pâques", "2026-04-06": "Lundi de Pâques", "2038-04-26": "Lundi de Pâques",
 		"2026-12-25": "Noël", "2026-07-14": "Fête nationale", "2026-12-26": "", "2027-03-26": "", "2027-03-28": "",
 	} {
-		if f := ferie(jour(s), "france"); f != nom {
+		if f := Ferie(jour(s), "france"); f != nom {
 			t.Errorf("%s : %q, attendu %q", s, f, nom)
 		}
 	}
-	if ferie(jour("2027-03-26"), "alsace") != "Vendredi saint" || ferie(jour("2026-12-26"), "alsace") != "Saint-Étienne" {
+	if Ferie(jour("2027-03-26"), "alsace") != "Vendredi saint" || Ferie(jour("2026-12-26"), "alsace") != "Saint-Étienne" {
 		t.Error("jours d'Alsace-Moselle")
 	}
-	if ferie(jour("2026-12-25"), "") != "" {
+	if Ferie(jour("2026-12-25"), "") != "" {
 		t.Error("férié montré alors qu'il est masqué")
 	}
 }

@@ -53,6 +53,13 @@ func Brancher(a *appli.App) {
 	a.Route("POST /ecole/devoirs/{id}/modifier", mod, appli.Membre, m.modifierDevoir)
 	a.Route("POST /ecole/devoirs/{id}/cocher", mod, appli.Membre, m.cocherDevoir)
 	a.Route("POST /ecole/devoirs/{id}/supprimer", mod, appli.Membre, m.supprimerDevoir)
+	// Papiers à rendre (papiers.go).
+	a.Route("GET /ecole/papiers", mod, appli.Membre, m.pagePapiers)
+	a.Route("POST /ecole/papiers", mod, appli.Membre, m.creerPapier)
+	a.Route("POST /ecole/papiers/{id}/rendre", mod, appli.Membre, m.rendrePapier)
+	a.Route("POST /ecole/papiers/{id}/supprimer", mod, appli.Membre, m.supprimerPapier)
+	a.AjouterEcheances(mod, m.echeances)
+	a.AjouterMinute(m.rappelerPapiers)
 	a.Route("GET /ecole/{id}", mod, appli.Membre, m.formulaire)
 	a.Route("POST /ecole/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /ecole/{id}/supprimer", mod, appli.Membre, m.supprimer)
@@ -66,11 +73,15 @@ func Brancher(a *appli.App) {
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🎒", Texte: "Un cours", URL: "/ecole/nouveau"})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📚", Texte: "Un devoir", URL: "/ecole/devoirs"})
+	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📝", Texte: "Un papier à rendre", URL: "/ecole/papiers"})
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
 		if err := q.SupprimerCoursMembre(ctx, donnees.SupprimerCoursMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
 			return err
 		}
 		if err := q.SupprimerDevoirsMembre(ctx, donnees.SupprimerDevoirsMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
+			return err
+		}
+		if err := q.SupprimerPapiersEcoleMembre(ctx, donnees.SupprimerPapiersEcoleMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
 			return err
 		}
 		if err := q.SupprimerSacsMembre(ctx, donnees.SupprimerSacsMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
@@ -217,6 +228,7 @@ type vueEcole struct {
 	// SansVacances : aucune zone choisie dans l'agenda (parents seulement).
 	SansVacances bool
 	Devoirs      int // à faire (si ce membre les voit)
+	Papiers      int // à rendre
 }
 
 func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*vueEcole, error) {
@@ -258,6 +270,15 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*
 		return nil, err
 	}
 	v.Conge = conges[repetition.CleJour(auj)]
+	papiers, err := m.papiers(ctx, c, p)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range papiers {
+		if v.Eleve != nil && x.MembreID == v.Eleve.ID && x.RenduLe == 0 {
+			v.Papiers++
+		}
+	}
 	if v.Peut {
 		l, err := m.devoirs(ctx, c, p, repetition.CleJour(auj))
 		if err != nil {

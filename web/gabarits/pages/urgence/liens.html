@@ -1,0 +1,46 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/urgence">‹ Fiche urgence</a>
+  <h1>🌙 Lien pour la baby-sitter</h1>
+  <p>Une page à lire sur son téléphone, sans compte. Le lien s'arrête tout seul.</p>
+</section>
+{{if .Lien}}
+<section class="carte bloc">
+  <h2>✅ Lien pour {{.Pour}}</h2>
+  <div class="lien-copie">
+    <input id="lien-soiree" value="{{.Lien}}" readonly aria-label="Lien pour la baby-sitter">
+    <button class="bouton petit" type="button" data-copier="#lien-soiree">Copier</button>
+  </div>
+  <div class="boutons"><button class="bouton" type="button" data-partager="#lien-soiree" data-titre="Garde des enfants" hidden>📤 Envoyer</button></div>
+  <p class="aide">Envoyez-le maintenant : il ne sera plus montré. Qui a ce lien peut lire la page, alors ne le mettez pas dans un groupe.</p>
+</section>
+{{end}}
+{{with .Liens}}
+<section class="carte bloc">
+  <h2>🔗 Liens en cours</h2>
+  {{- range .}}
+  <div class="ligne">
+    <span class="quoi">{{.Nom}}<small>jusqu'au {{.Fin}}</small><small>{{if .Ouvert}}ouvert {{.Ouvert}}{{else}}pas encore ouvert{{end}}</small></span>
+    <form method="post" action="/urgence/soiree/{{.ID}}/couper" hx-confirm="Couper le lien de {{.Nom}} ?">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire">Couper</button></form>
+  </div>
+  {{- end}}
+</section>
+{{end}}
+<form class="carte bloc" method="post" action="/urgence/soiree">
+  {{template "jeton" $c.CSRF}}
+  <h2>＋ Nouveau lien</h2>
+  <label class="champ"><span>Pour qui ?</span><input name="nom" maxlength="{{.PrenomMax}}" placeholder="Prénom" autocomplete="off" required></label>
+  <label class="champ"><span>Le lien marche pendant</span><select name="duree">{{range .Durees}}<option value="{{.Heures}}">{{.Nom}}</option>{{end}}</select></label>
+  <label class="champ"><span>Consignes de la soirée <small class="aide">(facultatif)</small></span><textarea name="consignes" rows="4" maxlength="{{.ConsignesMax}}" placeholder="Retour vers minuit. Au lit à 20 h 30, une histoire."></textarea></label>
+  <fieldset class="sans-bord"><legend>Montrer aussi</legend>
+    {{if .Programme}}<label class="case-a-cocher"><input type="checkbox" name="programme" value="1" checked><span>🗓️ Les activités des enfants et les repas</span></label>{{end}}
+    {{if .Medicaments}}<label class="case-a-cocher"><input type="checkbox" name="medicaments" value="1"><span>💊 Les médicaments des enfants</span></label>{{end}}
+    {{if .Wifi}}<label class="case-a-cocher"><input type="checkbox" name="wifi" value="1" checked><span>📶 Le Wi-Fi des invités, avec son mot de passe</span></label>{{else}}<p class="aide">Pas de Wi-Fi noté : <a href="/wifi">l'ajouter</a>.</p>{{end}}
+  </fieldset>
+  <p class="aide">La <a href="/urgence">fiche urgence</a> (adresse, téléphones, santé des enfants) y est toujours.</p>
+  <div class="boutons"><button class="bouton">Créer le lien</button></div>
+</form>
+{{end}}
+{{end}}

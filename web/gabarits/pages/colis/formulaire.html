@@ -1,0 +1,46 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$x := .X}}
+<section class="titre-page">
+  <a class="retour" href="/colis">‹ Colis</a>
+  <h1>📦 {{if .Nouveau}}Un colis attendu{{else}}{{$x.Quoi}}{{end}}</h1>
+</section>
+{{if not .Nouveau}}
+<section class="carte bloc">
+  {{with $x.Code}}<p>Code de retrait : <b class="code-colis">{{.}}</b></p>{{end}}
+  {{with $x.Lieu}}<p>📍 {{.}}</p>{{end}}
+  {{if $x.RecuLe}}<p>✅ Reçu {{$x.RecuLe}}</p>{{end}}
+  <div class="boutons">
+    <form method="post" action="/colis/{{$x.ID}}/recu">{{template "jeton" $c.CSRF}}<input type="hidden" name="recu" value="{{if $x.RecuLe}}0{{else}}1{{end}}"><button class="bouton{{if $x.RecuLe}} secondaire{{end}}">{{if $x.RecuLe}}Pas encore reçu{{else}}✓ Reçu{{end}}</button></form>
+    {{with $x.Lien}}<a class="bouton secondaire" href="{{.}}" target="_blank" rel="noopener noreferrer">🚚 Voir le suivi</a>{{end}}
+  </div>
+</section>
+{{end}}
+{{if $x.Modifier}}
+<form class="carte bloc" method="post" action="/colis{{if not .Nouveau}}/{{$x.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Quoi ?</span><input name="quoi" value="{{$x.Quoi}}" maxlength="{{.QuoiMax}}" placeholder="Chaussures de sport" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <label class="champ"><span>D'où vient-il ? <small class="aide">(facultatif)</small></span><input name="de" value="{{$x.De}}" maxlength="{{.DeMax}}" placeholder="Le magasin" autocomplete="off"></label>
+  <label class="champ"><span>Où le retirer ? <small class="aide">(vide : livré à la maison)</small></span><input name="lieu" value="{{$x.Lieu}}" maxlength="{{.LieuMax}}" placeholder="Point relais, casier, bureau de poste" autocomplete="off"></label>
+  <div class="rangee">
+    <label class="champ"><span>Prévu le</span><input type="date" name="prevu" value="{{$x.Colis.Prevu}}"></label>
+    <label class="champ"><span>À retirer avant le</span><input type="date" name="limite" value="{{$x.Colis.Limite}}"></label>
+  </div>
+  <label class="case-a-cocher"><input type="checkbox" name="arrive" value="1"{{if $x.Arrive}} checked{{end}}><span>Il est arrivé, il faut aller le chercher</span></label>
+  <label class="champ"><span>Code de retrait <small class="aide">(facultatif)</small></span><input name="code" value="{{$x.Code}}" maxlength="{{.CodeMax}}" autocomplete="off"></label>
+  <label class="champ"><span>Lien de suivi <small class="aide">(facultatif)</small></span><input type="url" name="lien" value="{{$x.Lien}}" maxlength="{{.LienMax}}" placeholder="https://" autocomplete="off"></label>
+  {{if or .Nouveau (and $x.CreePar.Valid (eq $x.CreePar.Int64 $c.Membre.ID))}}
+  <label class="case-a-cocher"><input type="checkbox" name="prive" value="1"{{if $x.Prive}} checked{{end}}><span>🤫 C'est une surprise : personne d'autre ne verra ce colis</span></label>
+  {{end}}
+  <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/colis/{{$x.ID}}/supprimer" hx-confirm="Supprimer « {{$x.Quoi}} » ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer</button>
+</form>
+{{end}}
+{{end}}
+{{end}}
+{{end}}

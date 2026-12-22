@@ -61,10 +61,14 @@ sur le téléphone de chacun.
   « Ranger » y met les courses faites ; scan du code-barres.
 - **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite), le coût estimé.
 - **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
+- **Poubelles** : le jour de chaque bac, rappel la veille au soir, jours fériés compris.
+- **Colis** attendus : où les retirer, avant quand, avec le code.
+- **Où c'est rangé** : chercher un objet, ou voir ce que contient un carton.
 - **Frais** (parents) : ce que la Sécu et la mutuelle doivent rembourser, avec un rappel au bout d'un mois ;
   frais partagés avec l'autre parent, solde et relevé à lui envoyer.
 - **Nounou** (parents) : arrivée et départ d'un toucher, total des heures du mois (pas de calcul de paie).
 - **Tailles et pointures** de chacun, **Wi-Fi des invités** en QR code (page Moi).
+- **Lien pour la baby-sitter** : fiche urgence, consignes et programme, sans compte ; il s'arrête tout seul.
 - **Médicaments** (parents) : prises du jour à cocher, rappel à l'heure, ce qu'il reste dans la boîte, liste à imprimer pour le médecin.
 - **Cadeaux** : chacun note ses envies, les autres réservent ; la personne concernée ne voit rien ; rappel avant son anniversaire.
 - **Voyages** : dates, réservations, valise et budget sur une seule page ; les voyageurs sont notés absents.

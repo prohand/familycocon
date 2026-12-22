@@ -1,0 +1,42 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$v := .}}
+<section class="titre-page">
+  {{if .Lieu}}<a class="retour" href="/rangements">‹ Où c'est rangé</a>{{else if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{if .Lieu}}📍 {{.Lieu}}{{else}}{{emoji "🗄️"}} Où c'est rangé{{end}}</h1>
+    <a class="bouton" href="/rangements/nouveau{{with .Lieu}}?lieu={{.}}{{end}}">＋ Objet</a>
+  </div>
+</section>
+{{if and .Total (not .Lieu)}}
+<form class="ajout recherche bloc" method="get" action="/rangements" role="search">
+  <input type="search" name="q" value="{{.Q}}" placeholder="🔍 Perceuse, guirlandes…" aria-label="Chercher un objet ou un endroit" autocomplete="off">
+</form>
+{{end}}
+<div id="maj" hx-get="/rangements?q={{.Q}}&amp;lieu={{.Lieu}}" hx-trigger="maj-rangements from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .Q}}<p class="aide">{{if .Trouves}}{{pluriel .Trouves "objet trouvé" "objets trouvés"}}{{else}}Rien trouvé pour « {{.Q}} ».{{end}} <a href="/rangements">Tout voir</a></p>
+  {{- else if .Lieu}}{{if not .Trouves}}<div class="carte vide bloc"><span class="emoji">🗄️</span>Plus rien ici.</div>{{end}}
+  {{- else if not .Total}}<div class="carte vide bloc"><span class="emoji">🗄️</span>« Perceuse → garage, étagère 2 ». Pratique aussi pour les cartons d'un déménagement : un endroit par carton.</div>{{end}}
+  {{- range .Endroits}}
+  <section class="carte bloc">
+    <h2>{{if $v.Lieu}}{{pluriel (len .Objets) "objet" "objets"}}{{else}}<a href="/rangements?lieu={{.Lieu}}">📍 {{.Lieu}} ›</a>{{end}}</h2>
+    {{- range .Objets}}
+    <a class="ligne" href="/rangements/{{.ID}}"><span class="quoi">{{.Quoi}}{{if .Parents}} 🔒{{end}}{{with .Note}}<small>{{.}}</small>{{end}}</span><span class="fleche-droite">›</span></a>
+    {{- end}}
+  </section>
+  {{- end}}
+</div>
+{{if and .Lieu .Trouves}}
+<details class="carte bloc partie">
+  <summary><span>📦 Déplacer ou renommer cet endroit</span></summary>
+  <form method="post" action="/rangements/deplacer">
+    {{template "jeton" $c.CSRF}}<input type="hidden" name="ancien" value="{{.Lieu}}">
+    <label class="champ"><span>Nouvel endroit</span><input name="lieu" value="{{.Lieu}}" maxlength="{{.LieuMax}}" autocomplete="off" required></label>
+    <p class="aide">Tout ce qui est ici change d'endroit d'un coup.</p>
+    <div class="boutons"><button class="bouton">Déplacer tout</button></div>
+  </form>
+</details>
+{{end}}
+{{end}}
+{{end}}

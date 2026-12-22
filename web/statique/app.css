@@ -70,6 +70,9 @@
   --reserves: #DCF1FB;    --reserves-t: #1B6E93;
   --compteurs: #E8ECDD;   --compteurs-t: #566528;
   --prets: #E0F2E9;       --prets-t: #2B7250;
+  --poubelles: #E6EEDC;   --poubelles-t: #4F6A2A;
+  --colis: #F6E7D2;       --colis-t: #855416;
+  --rangements: #E3E9F7;  --rangements-t: #405A97;
   --frais: #E4F0D6;       --frais-t: #4B6E1C;
   --nounou: #FBE3EE;      --nounou-t: #A63A6E;
   --medicaments: #FFE3DC; --medicaments-t: #B3402A;
@@ -150,6 +153,9 @@
     --reserves: #16323F;    --reserves-t: #93D2F0;
     --compteurs: #2C311E;   --compteurs-t: #C6D398;
     --prets: #19342A;       --prets-t: #97D9BA;
+    --poubelles: #28321A;   --poubelles-t: #BBD492;
+    --colis: #3A2A16;       --colis-t: #EBC083;
+    --rangements: #212A43;  --rangements-t: #B0C3F2;
     --frais: #26331A;       --frais-t: #BEDB95;
     --nounou: #40202F;      --nounou-t: #F2A9CB;
     --medicaments: #40241D; --medicaments-t: #F5AD9C;
@@ -205,6 +211,9 @@
     --reserves: #16323F;    --reserves-t: #93D2F0;
     --compteurs: #2C311E;   --compteurs-t: #C6D398;
     --prets: #19342A;       --prets-t: #97D9BA;
+    --poubelles: #28321A;   --poubelles-t: #BBD492;
+    --colis: #3A2A16;       --colis-t: #EBC083;
+    --rangements: #212A43;  --rangements-t: #B0C3F2;
     --frais: #26331A;       --frais-t: #BEDB95;
     --nounou: #40202F;      --nounou-t: #F2A9CB;
     --medicaments: #40241D; --medicaments-t: #F5AD9C;
@@ -442,6 +451,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.reserves { --bg: var(--reserves); --t: var(--reserves-t); }
 .tuile.compteurs { --bg: var(--compteurs); --t: var(--compteurs-t); }
 .tuile.prets { --bg: var(--prets); --t: var(--prets-t); }
+.tuile.poubelles { --bg: var(--poubelles); --t: var(--poubelles-t); }
+.tuile.colis { --bg: var(--colis); --t: var(--colis-t); }
+.tuile.rangements { --bg: var(--rangements); --t: var(--rangements-t); }
 .tuile.frais { --bg: var(--frais); --t: var(--frais-t); }
 .tuile.nounou { --bg: var(--nounou); --t: var(--nounou-t); }
 .tuile.medicaments { --bg: var(--medicaments); --t: var(--medicaments-t); }
@@ -2577,3 +2589,6 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .sans-bord > legend small { font-weight: 600; color: var(--texte-doux); }
 .entretien .etiquette { white-space: nowrap; }
 .creneau small.alerte { color: var(--rouge); font-weight: 700; }
+/* Poubelles, colis, page de la baby-sitter (7e lot, 22/12/2026) */
+.jour-collecte { margin: 12px 0 0; font-size: var(--t-petit); color: var(--texte-doux); }
+.code-colis { font-family: ui-monospace, monospace; user-select: all; overflow-wrap: anywhere; }

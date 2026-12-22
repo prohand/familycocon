@@ -1,0 +1,43 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "📦"}} Colis</h1>
+    <a class="bouton" href="/colis/nouveau">＋ Colis</a>
+  </div>
+  <p>Ce qui est en route, et ce qu'il faut aller chercher.</p>
+</section>
+{{with .Donnees}}
+<div id="maj" hx-get="/colis" hx-trigger="maj-colis from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if and (not .ARetirer) (not .Attendus)}}
+  <div class="carte vide bloc"><span class="emoji">📦</span>Aucun colis en route.</div>
+  {{- end}}
+  {{- with .ARetirer}}
+  <section class="carte bloc"><h2>🏪 À aller chercher</h2>{{range .}}{{template "ligne-colis" dict "X" . "J" $c.CSRF}}{{end}}</section>
+  {{- end}}
+  {{- with .Attendus}}
+  <section class="carte bloc"><h2>🚚 En route</h2>{{range .}}{{template "ligne-colis" dict "X" . "J" $c.CSRF}}{{end}}</section>
+  {{- end}}
+  {{- with .Recus}}
+  <details class="carte bloc partie" id="recus"><summary><span>✅ Reçus<small>{{len .}}, gardés 60 jours</small></span></summary>
+    {{range .}}{{template "ligne-colis" dict "X" . "J" $c.CSRF}}{{end}}</details>
+  {{- end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ligne-colis"}}
+{{$x := .X}}
+<div class="ligne{{if $x.RecuLe}} faite{{end}}">
+  <form method="post" action="/colis/{{$x.ID}}/recu">{{template "jeton" .J}}<input type="hidden" name="recu" value="{{if $x.RecuLe}}0{{else}}1{{end}}">
+    <button class="coche{{if $x.RecuLe}} cochee{{end}}" aria-label="{{if $x.RecuLe}}Pas reçu : {{else}}Reçu : {{end}}{{$x.Quoi}}"></button></form>
+  <a class="quoi" href="/colis/{{$x.ID}}">{{if $x.Prive}}🤫 {{end}}{{$x.Quoi}}
+    {{- if $x.RecuLe}}<small>reçu {{$x.RecuLe}}</small>{{else}}
+    {{- if or $x.De $x.Lieu}}<small>{{$x.De}}{{if and $x.De $x.Lieu}} · {{end}}{{with $x.Lieu}}📍 {{.}}{{end}}</small>{{end}}
+    {{- if $x.Limite}}<small{{if $x.Presse}} class="alerte"{{end}}>{{if $x.Depasse}}⚠️ à retirer avant : {{$x.Limite}}{{else}}dernier jour : {{$x.Limite}}{{end}}</small>{{end}}
+    {{- if and $x.Prevu (not $x.Arrive)}}<small>prévu : {{$x.Prevu}}</small>{{end}}
+    {{- if and $x.Code $x.Arrive}}<small>code : <b class="code-colis">{{$x.Code}}</b></small>{{end}}{{end}}</a>
+  <span class="fleche-droite">›</span>
+</div>
+{{end}}

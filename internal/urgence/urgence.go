@@ -50,8 +50,12 @@ func Brancher(a *appli.App) {
 	a.Route("GET /urgence", "", appli.Membre, m.page)
 	a.Route("GET /urgence/modifier", "", appli.Parent, m.formulaire)
 	a.Route("POST /urgence", "", appli.Parent, m.enregistrer)
+	m.brancherSoiree() // lien de la baby-sitter (soiree.go)
 	// Un enfant qui quitte la famille : ses données de santé partent avec lui.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		if err := q.SupprimerSoireesDe(ctx, donnees.SupprimerSoireesDeParams{FamilleID: famille, CreePar: membre}); err != nil {
+			return err
+		}
 		if err := q.SupprimerAllergies(ctx, donnees.SupprimerAllergiesParams{MembreID: membre, FamilleID: famille}); err != nil {
 			return err
 		}
@@ -106,8 +110,7 @@ func (v *vueUrgence) ASurveiller() bool {
 }
 
 // lire : la fiche de la famille (vide si jamais remplie) et la santé des enfants.
-func (m *Module) lire(r *http.Request, c *appli.Contexte) (*vueUrgence, error) {
-	ctx := r.Context()
+func (m *Module) lire(ctx context.Context, c *appli.Contexte) (*vueUrgence, error) {
 	v := &vueUrgence{Nationaux: Nationaux, Max: map[string]int{"court": courtMax, "tel": telMax,
 		"adresse": adresseMax, "joindre": joindreMax, "sante": santeMax, "allergies": allergiesMax, "consignes": consignesMax}}
 	f, err := m.a.Q.LireUrgence(ctx, c.Famille.ID)
@@ -155,7 +158,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (*vueUrgence, error) {
 }
 
 func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	v, err := m.lire(r, c)
+	v, err := m.lire(r.Context(), c)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -164,7 +167,7 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	v, err := m.lire(r, c)
+	v, err := m.lire(r.Context(), c)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

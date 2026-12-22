@@ -56,7 +56,8 @@ type App struct {
 	resumes    map[string]ResumeFunc
 	echeances  map[string]EcheancesFunc
 	calendrier map[string]CalendrierFunc
-	joints     map[string]DroitsJoints // pièces jointes : droits par module
+	programmes map[string]ProgrammeFunc // page de la baby-sitter (programme.go)
+	joints     map[string]DroitsJoints  // pièces jointes : droits par module
 	// creationsJoints : chemins de création qui reçoivent aussi des fichiers.
 	creationsJoints map[string]bool
 	blocs           []BlocAccueil
@@ -100,6 +101,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 		recherches:      map[string]RechercheFunc{},
 		echeances:       map[string]EcheancesFunc{},
 		calendrier:      map[string]CalendrierFunc{},
+		programmes:      map[string]ProgrammeFunc{},
 		joints:          map[string]DroitsJoints{},
 		creationsJoints: map[string]bool{},
 		corbeille:       map[string]GenreCorbeille{},

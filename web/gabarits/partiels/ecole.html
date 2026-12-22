@@ -21,3 +21,16 @@
 <datalist id="matieres">{{range .Matieres}}<option value="{{.}}"></option>{{end}}</datalist>
 <label class="champ"><span>À faire</span><textarea name="texte" rows="2" maxlength="{{.TexteMax}}" required placeholder="Exercice 12 page 40">{{.Devoir.Texte}}</textarea></label>
 {{end}}
+
+{{/* Un papier à rendre : P (lignePapier), J (jeton), Prenom, Accueil. */}}
+{{define "ligne-papier"}}
+{{$p := .P}}
+<div class="ligne{{if $p.RenduLe}} faite{{end}}">
+  <form method="post" action="/ecole/papiers/{{$p.ID}}/rendre">
+    {{template "jeton" .J}}<input type="hidden" name="rendu" value="{{if $p.RenduLe}}0{{else}}1{{end}}">{{if .Accueil}}<input type="hidden" name="retour" value="accueil">{{end}}
+    <button class="coche{{if $p.RenduLe}} cochee{{end}}" aria-label="{{if $p.RenduLe}}Pas rendu : {{else}}Rendu : {{end}}{{$p.Quoi}}"></button>
+  </form>
+  <span class="quoi">{{$p.Quoi}}<small{{if $p.Retard}} class="alerte"{{end}}>📝 {{if .Prenom}}{{$p.Membre.Nom}} · {{end}}{{if $p.RenduLe}}rendu{{else if $p.Retard}}en retard ({{minuscule $p.Quand}}){{else}}à rendre : {{minuscule $p.Quand}}{{end}}</small></span>
+  {{if not .Accueil}}<form method="post" action="/ecole/papiers/{{$p.ID}}/supprimer" hx-confirm="Supprimer « {{$p.Quoi}} » ?">{{template "jeton" .J}}<button class="crayon" aria-label="Supprimer {{$p.Quoi}}">🗑️</button></form>{{end}}
+</div>
+{{end}}

@@ -85,7 +85,7 @@ func (a *App) Echeances(ctx context.Context, f donnees.Famille, debut, fin time.
 	}
 	var out []Echeance
 	for module, fn := range a.echeances {
-		if !actifs[module] {
+		if module != "" && !actifs[module] { // « » : le socle, toujours là
 			continue
 		}
 		l, err := fn(ctx, f, debut, fin)

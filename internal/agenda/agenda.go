@@ -74,6 +74,7 @@ func Brancher(a *appli.App) {
 	a.AjouterMention(mod, m.mentions)
 	a.AjouterConges(m.conges)
 	a.AjouterDemain(mod, 2, m.demain)
+	a.AjouterProgramme(mod, m.programme)
 	// « Paul en déplacement du 12 au 15 » (absences.go).
 	a.Route("GET /agenda/absences", mod, appli.Membre, m.pageAbsences)
 	a.Route("POST /agenda/absences", mod, appli.Membre, m.creerAbsence)
@@ -431,7 +432,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 		cle := repetition.CleJour(j)
 		jour := Jour{Date: j, Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: j.Equal(aujourdhui),
 			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle],
-			Ferie: ferie(j, c.Famille.Feries), Vacances: vacances[cle], Absents: absents(absences.Du(cle), parID)}
+			Ferie: Ferie(j, c.Famille.Feries), Vacances: vacances[cle], Absents: absents(absences.Du(cle), parID)}
 		v.Jours = append(v.Jours, jour)
 	}
 	if v.Vue == "mois" {

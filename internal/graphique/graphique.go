@@ -83,6 +83,16 @@ func cadre(b *strings.Builder, titre string, ymin, ymax, pas float64, format fun
 // Courbe : les valeurs dans le temps, et leur moyenne en pointillé.
 // Rien (« ») s'il n'y a aucun point.
 func Courbe(titre string, points []Point, format func(float64) string, dateCourte func(time.Time) string) template.HTML {
+	return courbe(titre, points, format, dateCourte, true)
+}
+
+// Evolution : comme Courbe, sans la moyenne (la taille d'un enfant : une
+// moyenne n'aurait pas de sens).
+func Evolution(titre string, points []Point, format func(float64) string, dateCourte func(time.Time) string) template.HTML {
+	return courbe(titre, points, format, dateCourte, false)
+}
+
+func courbe(titre string, points []Point, format func(float64) string, dateCourte func(time.Time) string, avecMoyenne bool) template.HTML {
 	if len(points) == 0 {
 		return ""
 	}
@@ -106,9 +116,11 @@ func Courbe(titre string, points []Point, format func(float64) string, dateCourt
 		}
 		return float64(gauche) + zone*t.Sub(debut).Seconds()/duree
 	}
-	moyenne := somme / float64(len(points))
-	fmt.Fprintf(&b, `<line class="g-moyenne" x1="%d" x2="%d" y1="%.1f" y2="%.1f"><title>Moyenne : %s</title></line>`,
-		gauche, largeur-droite, y(moyenne), y(moyenne), esc(format(moyenne)))
+	if avecMoyenne {
+		moyenne := somme / float64(len(points))
+		fmt.Fprintf(&b, `<line class="g-moyenne" x1="%d" x2="%d" y1="%.1f" y2="%.1f"><title>Moyenne : %s</title></line>`,
+			gauche, largeur-droite, y(moyenne), y(moyenne), esc(format(moyenne)))
+	}
 	var trace []string
 	for _, p := range points {
 		trace = append(trace, fmt.Sprintf("%.1f,%.1f", x(p.Date), y(p.Valeur)))

@@ -88,6 +88,7 @@
 | Ranger les courses, code-barres des réserves, garde alternée, cadeaux ↔ anniversaires, valise reprise, coût des compteurs, liste de médicaments, profils (SPEC « 5e lot ») | **fait** (tests ; essai Chromium de 320 à 1280 px) |
 | Revue des bugs du 22/12/2026 (SPEC « Revue des bugs (22/12/2026) ») | **fait** (tests -race ; essai Chromium) |
 | Frais de santé et partagés, nounou, allergies dans les menus, idées de repas, tailles, Wi-Fi des invités, entretien de la maison (SPEC « 6e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; QR du Wi-Fi relu par un décodeur) |
+| Lien pour la baby-sitter, poubelles, colis, où c'est rangé, papiers d'école, courbes de croissance (SPEC « 7e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
 
 ## Mesures
 
@@ -116,6 +117,7 @@
 | 22/12/2026 | 4e lot (réserves, compteurs, prêts, devoirs, médicaments, cadeaux, voyages, /metrics) | 24,9 Mo (amd64, `-s -w`), contre 24,2 (+0,7 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 42 Mio (RSS) au démarrage, base neuve, contre 54 pour la version d'avant (63 avant d'alléger les gabarits, voir SPEC) | 43 Mio après 100 pages de connexion, contre 55 ; 49 Mio après 260 pages différentes ; base existante migrée de 78 à 79 sans erreur |
 | 22/12/2026 | 5e lot et revue des bugs | 25,1 Mo (amd64, `-s -w`), contre 24,9 (+0,2 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 39 Mio (RSS) au démarrage, base d'essai migrée de 79 à 80 sans erreur | 47 Mio après 260 pages différentes, contre 49 |
 | 22/12/2026 | 6e lot (frais, nounou, allergies, tailles, Wi-Fi, entretien) | 25,5 Mo (amd64, `-s -w`), contre 25,1 (+0,4 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, contre 43 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune) | 54 Mio après un long essai Chromium et 260 pages différentes ; base d'essai migrée de 80 à 81 sans erreur |
+| 22/12/2026 | 7e lot (baby-sitter, poubelles, colis, rangement, papiers, croissance) | 25,8 Mo (amd64, `-s -w`), contre 25,5 (+0,4 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, contre 42 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune, de 43 à 48 et de 40 à 44) | 52 à 54 Mio après l'essai Chromium et 300 pages différentes ; base d'essai migrée de 81 à 82 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -134,6 +136,8 @@ Notes :
 
 ## Non vérifié ici
 
+- Lien de la baby-sitter (7e lot) : le bouton « Envoyer » (menu de partage du téléphone) demande
+  HTTPS et un vrai téléphone ; « Copier » marche partout.
 - Envoi réel d'une notification push vers Google/Apple/Mozilla : le
   chiffrement et la signature sont testés (code repris de mirador-stack, qui
   les vérifie contre une autre implémentation), l'envoi est testé avec un

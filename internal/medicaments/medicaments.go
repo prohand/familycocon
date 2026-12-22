@@ -62,6 +62,7 @@ func Brancher(a *appli.App) {
 	a.AjouterMinute(m.envoyerRappels)
 	a.AjouterMinute(m.menage)
 	a.AjouterResume(mod, m.resume)
+	a.AjouterProgramme(mod, m.programme)
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocAccueil})
 	a.AjouterEcheances(mod, m.echeances)
 	a.AjouterRecherche(mod, m.chercher)

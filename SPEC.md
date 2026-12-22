@@ -2317,3 +2317,30 @@ visible à l'échelle d'une famille.
   par la réponse du serveur ; le texte et le curseur sont gardés.
 - Écartés : plantes à arroser, films et livres à voir, temps d'écran, paie de la nounou.
 - Migration 0081. Aucune dépendance ajoutée.
+
+## 7e lot (22/12/2026) : baby-sitter, poubelles, colis, rangement, papiers d'école, croissance
+- **Lien pour la baby-sitter** (`/urgence/soiree`, socle, parents) : une page lue **sans compte**, avec la fiche
+  urgence, les consignes du soir et, au choix, le programme des enfants, leurs médicaments et le Wi-Fi.
+  - Sécurité : jeton de 256 bits, montré une seule fois, seule son empreinte est en base. Durée de 12 heures à
+    7 jours, bouton « Couper », et arrêt si le parent qui l'a fait n'est plus parent ou quitte la famille. Page en lecture seule,
+    `no-store`, `noindex`, `no-referrer` ; jeton absent du journal et de l'export ; rien gardé sans réseau.
+  - Le programme ne montre que ce qui concerne un enfant ou toute la famille : jamais les rendez-vous d'un parent
+    seul, ni les agendas externes. Chaque module donne ses lignes (`AjouterProgramme`).
+  - Médicaments : une prise cochée est « déjà donné » ; une prise pas cochée depuis plus de deux heures dit de demander
+    aux parents (pas de double dose). « Ouvert à 19:12 » peut venir de l'aperçu d'une messagerie.
+- **Poubelles** (module `poubelles`) : un bac, son jour, son rythme (chaque semaine, paires, impaires, une sur deux
+  depuis une date, le 1er… ou dernier du mois) et ce qui change un jour férié. Une année à 53 semaines (2026) casse
+  « paires / impaires » : « une sur deux depuis une date » continue sans trou. Rappel la veille à l'heure choisie, à
+  une personne ou aux parents, sauf si le bac est coché « sorti » ; une personne absente est remplacée par les parents.
+  Rien n'est lu sur le site de la commune.
+- **Colis** (module `colis`) : quoi, d'où, où le retirer, avant quand, code de retrait, lien de suivi (seulement gardé). Une
+  « surprise » n'est vue que par qui l'a notée, partout (liste, recherche, rappels, export).
+- **Où c'est rangé** (module `rangements`) : un objet, un endroit ; ajout de plusieurs objets d'un coup, tout un endroit
+  déplacé d'un geste (cartons). Un parent peut cacher une ligne aux enfants.
+- **Papiers à rendre** (École) : rappel une semaine avant et le jour même aux parents, et la veille à 18 h aux parents et à l'enfant.
+- **Croissance** (Santé) : la taille et le poids étaient déjà notés ; deux courbes en plus, **sans courbe médicale de
+  référence**. Rappel aux parents six mois après la dernière note des tailles de vêtements, et message sur la fiche au-delà
+  de 4 cm de plus (seuil choisi sans source).
+- Écartés : suivi automatique des colis, courbes médicales, mots de passe de la famille, arbre généalogique.
+- sqlc ne remplace pas non plus `sqlc.arg()` dans un `ORDER BY` : la requête échoue à l'exécution.
+- Migration 0082. Aucune dépendance ajoutée.

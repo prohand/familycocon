@@ -78,6 +78,11 @@
 {{$m := .M}}{{$j := .J}}
 <section class="carte bloc">
   <h2>📏 Taille et poids</h2>
+  {{with $m.Revoir}}<p>👕 {{.}} <a href="/tailles">Revoir ses tailles</a></p>{{end}}
+  <div class="graphes">
+  {{- with $m.GTaille}}<div class="graphe"><h3>Taille</h3>{{.}}</div>{{end}}
+  {{with $m.GPoids}}<div class="graphe"><h3>Poids</h3>{{.}}</div>{{end -}}
+  </div>
   {{- range $m.Lignes}}
   <div class="ligne">
     <span class="heure">{{.Jour}}<small>{{.An}}</small></span>

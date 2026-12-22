@@ -433,6 +433,9 @@ func (m *Module) menage(ctx context.Context, maintenant time.Time) {
 	if err := m.a.Q.OublierDevoirs(ctx, repetition.CleJour(maintenant.AddDate(0, 0, -joursGardes))); err != nil {
 		m.a.Journal.Warn("devoirs : ménage", "erreur", err)
 	}
+	if err := m.a.Q.OublierPapiersEcole(ctx, repetition.CleJour(maintenant.AddDate(0, 0, -joursPapier))); err != nil {
+		m.a.Journal.Warn("papiers : ménage", "erreur", err)
+	}
 	if err := m.a.Q.OublierSacs(ctx, repetition.CleJour(maintenant.AddDate(0, 0, -7))); err != nil {
 		m.a.Journal.Warn("sacs : ménage", "erreur", err)
 	}

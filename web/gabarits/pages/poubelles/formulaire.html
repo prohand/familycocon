@@ -1,0 +1,38 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$p := .P}}
+<section class="titre-page">
+  <a class="retour" href="/poubelles">‹ Poubelles</a>
+  <h1>{{if .Nouveau}}🗑️ Un bac à sortir{{else}}{{.P.Emoji}} {{.P.Nom}}{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/poubelles{{if not .Nouveau}}/{{.P.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Quel bac ?</span><input name="nom" value="{{.P.Nom}}" maxlength="{{.NomMax}}" placeholder="Bac jaune, verre, ordures…" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <fieldset class="repetition"><legend>Couleur</legend>
+    <div class="pilules-choix">
+      {{- range .Couleurs}}<label><input type="radio" name="emoji" value="{{.Emoji}}"{{if eq .Emoji $p.Emoji}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>{{end}}
+    </div></fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Jour du camion</span><select name="jour">{{range $i, $j := .Jours}}{{$n := ajouter $i 1}}<option value="{{$n}}"{{if eq (printf "%d" $n) (printf "%d" $p.Jour)}} selected{{end}}>{{$j}}</option>{{end}}</select></label>
+    <label class="champ"><span>Quand ?</span><select name="rythme">{{range .Rythmes}}<option value="{{.Cle}}"{{if eq .Cle $p.Rythme}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  </div>
+  <p class="aide">Cette semaine est la {{.Semaine}} : {{if .Paire}}paire{{else}}impaire{{end}}.</p>
+  <label class="champ"><span>Une date de collecte <small class="aide">(pour « une semaine sur deux »)</small></span><input type="date" name="depuis" value="{{.P.Depuis}}"></label>
+  <label class="champ"><span>Un jour férié ?</span><select name="ferie">{{range .Feries}}<option value="{{.Cle}}"{{if eq .Cle $p.Ferie}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  {{if .SansFeries}}<p class="aide">Les jours fériés sont coupés dans l'agenda : ce choix n'aura pas d'effet.</p>{{end}}
+  <div class="rangee">
+    <label class="champ"><span>Rappel, la veille</span><select name="rappel"><option value="0"{{if eq $p.Rappel 0}} selected{{end}}>pas de rappel</option>{{range .Heures}}<option value="{{.}}"{{if eq . $p.Rappel}} selected{{end}}>à {{.}} h</option>{{end}}</select></label>
+    <label class="champ"><span>Qui prévenir ?</span><select name="membre"><option value="0">Les parents</option>{{range .Membres}}<option value="{{.ID}}"{{if and $p.MembreID.Valid (eq .ID $p.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  </div>
+  <p class="aide">Pas de rappel si le bac est déjà coché « sorti ».</p>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/poubelles/{{.P.ID}}/supprimer" hx-confirm="Supprimer « {{.P.Nom}} » ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

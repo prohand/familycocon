@@ -35,6 +35,7 @@ func Brancher(a *appli.App) {
 	m := &Module{a: a}
 	a.Route("GET /tailles", "", appli.Membre, m.page)
 	a.Route("POST /tailles/{id}", "", appli.Membre, m.enregistrer)
+	a.AjouterEcheances("", m.echeances)
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
 		return q.SupprimerTailles(ctx, donnees.SupprimerTaillesParams{MembreID: membre, FamilleID: famille})
 	})
@@ -68,6 +69,32 @@ func De(ctx context.Context, a *appli.App, c *appli.Contexte, membre int64) stri
 		}
 	}
 	return ""
+}
+
+// echeances : six mois après, une seule fois, « Revoir les tailles de Léa ».
+func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin time.Time) ([]appli.Echeance, error) {
+	l, err := m.a.Q.TaillesFamille(ctx, f.ID)
+	if err != nil || len(l) == 0 {
+		return nil, err
+	}
+	membres, err := m.a.Q.MembresDeFamille(ctx, f.ID)
+	if err != nil {
+		return nil, err
+	}
+	par := appli.MembresParID(membres)
+	var out []appli.Echeance
+	for _, t := range l {
+		mb := par[t.MembreID]
+		if mb == nil || mb.Role == appli.RoleParent || Texte(t) == "" {
+			continue
+		}
+		q := time.Unix(t.ModifieLe, 0).Add(aRevoir).In(debut.Location())
+		j := time.Date(q.Year(), q.Month(), q.Day(), 0, 0, 0, 0, debut.Location())
+		if !j.Before(debut) && j.Before(fin) {
+			out = append(out, appli.Echeance{Jour: j, Emoji: "👕", Titre: "Revoir les tailles de " + mb.Nom, URL: "/tailles", Parents: true})
+		}
+	}
+	return out, nil
 }
 
 type fiche struct {

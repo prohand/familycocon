@@ -1,0 +1,53 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🗑️"}} Poubelles</h1>
+    {{if $c.EstParent}}<a class="bouton" href="/poubelles/nouveau">＋ Bac</a>{{end}}
+  </div>
+  <p>Quel bac sortir, et quel soir.</p>
+</section>
+{{with .Donnees}}
+<div id="maj" hx-get="/poubelles" hx-trigger="maj-poubelles from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if not .Bacs}}
+  <div class="carte vide bloc"><span class="emoji">🗑️</span>Aucun bac.{{if $c.EstParent}} Le bac jaune, le verre, les encombrants : l'appli prévient la veille.{{else}} Un parent peut les ajouter.{{end}}</div>
+  {{- end}}
+  {{- with .Jours}}
+  <section class="carte bloc"><h2>🚛 Prochains passages</h2>
+  {{- range .}}
+    <h3 class="jour-collecte">{{.Quand}}</h3>
+    {{$ok := .Cochable}}
+    {{- range .Passages}}{{template "ligne-bac" dict "P" . "J" $c.CSRF "Cochable" $ok "Accueil" false}}{{end}}
+  {{- end}}
+  </section>
+  {{- end}}
+  {{- with .Bacs}}
+  <section class="carte bloc"><h2>⚙️ Nos bacs</h2>
+    {{- range .}}
+    {{if $c.EstParent}}<a class="ligne" href="/poubelles/{{.ID}}">{{else}}<div class="ligne">{{end}}<span class="p-emoji">{{.Emoji}}</span><span class="quoi">{{.Nom}}<small>{{.Rythme}}{{with .Rappel}} · {{.}}{{end}}</small></span>{{if $c.EstParent}}<span class="fleche-droite">›</span></a>{{else}}</div>{{end}}
+    {{- end}}
+  </section>
+  {{- end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ligne-bac"}}
+{{$p := .P}}
+<div class="ligne{{if $p.Sorti}} faite{{end}}">
+  {{if .Cochable}}<form method="post" action="/poubelles/{{$p.ID}}/sorti">{{template "jeton" .J}}<input type="hidden" name="jour" value="{{$p.Collecte}}"><input type="hidden" name="sorti" value="{{if $p.Sorti}}0{{else}}1{{end}}">{{if .Accueil}}<input type="hidden" name="retour" value="accueil">{{end}}
+    <button class="coche{{if $p.Sorti}} cochee{{end}}" aria-label="{{if $p.Sorti}}Pas sorti : {{else}}Sorti : {{end}}{{$p.Nom}}"></button></form>{{end}}
+  <span class="quoi">{{$p.Emoji}} {{$p.Nom}}{{if $p.Sorti}}<small>sorti{{with $p.Par}} par {{.}}{{end}}</small>{{end}}</span>
+</div>
+{{end}}
+
+{{define "accueil-poubelles"}}
+<details class="bloc-pliable" data-bloc="poubelles"{{if $.C.Replie "poubelles"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
+<summary class="section-titre"><h2>{{if eq .Donnees.Quand "Demain"}}À sortir ce soir{{else}}Poubelles du jour{{end}} <small class="nb-replie">{{len .Donnees.Passages}}</small></h2><a href="/poubelles">Tout voir ›</a></summary>
+<div class="carte">
+  {{- $csrf := .C.CSRF}}
+  {{- range .Donnees.Passages}}{{template "ligne-bac" dict "P" . "J" $csrf "Cochable" true "Accueil" true}}{{end}}
+</div>
+</details>
+{{end}}

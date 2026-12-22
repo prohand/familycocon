@@ -1,0 +1,29 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/rangements">‹ Où c'est rangé</a>
+  <h1>{{if .Nouveau}}🗄️ Ranger quelque chose{{else}}🗄️ {{.X.Quoi}}{{end}}</h1>
+  {{if not .Nouveau}}<p><a href="/rangements?lieu={{.X.Lieu}}">📍 {{.X.Lieu}}</a></p>{{end}}
+</section>
+<form class="carte bloc" method="post" action="/rangements{{if not .Nouveau}}/{{.X.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  {{if .Nouveau}}
+  <label class="champ"><span>Quoi ? <small class="aide">(un objet par ligne)</small></span><textarea name="quoi" rows="4" maxlength="{{.TexteMax}}" placeholder="Perceuse&#10;Niveau à bulle" required autofocus></textarea></label>
+  {{else}}
+  <label class="champ"><span>Quoi ?</span><input name="quoi" value="{{.X.Quoi}}" maxlength="{{.QuoiMax}}" autocomplete="off" required></label>
+  {{end}}
+  <label class="champ"><span>Où ?</span><input name="lieu" value="{{.X.Lieu}}" list="lieux" maxlength="{{.LieuMax}}" placeholder="Garage, étagère 2" autocomplete="off" required></label>
+  <datalist id="lieux">{{range .Lieux}}<option value="{{.}}">{{end}}</datalist>
+  <label class="champ"><span>Note <small class="aide">(facultatif)</small></span><input name="note" value="{{.X.Note}}" maxlength="{{.NoteMax}}" placeholder="Dans la boîte bleue" autocomplete="off"></label>
+  {{if $c.EstParent}}<label class="case-a-cocher"><input type="checkbox" name="parents" value="1"{{if .X.Parents}} checked{{end}}><span>🔒 Caché aux enfants</span></label>{{end}}
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/rangements/{{.X.ID}}/supprimer" hx-confirm="Enlever « {{.X.Quoi}} » de la liste ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Enlever de la liste</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

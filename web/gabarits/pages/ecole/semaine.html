@@ -23,6 +23,7 @@
     {{if .Peut}}<a class="bouton" href="/ecole/nouveau?enfant={{$id}}{{with .Semaine}}&amp;semaine={{.}}{{end}}">＋ Cours</a>{{end}}
   </div>
   {{if .Peut}}<a class="carte partie-lien bloc" href="/ecole/devoirs?enfant={{$id}}"><span>📚 Devoirs<small>{{if .Devoirs}}{{pluriel .Devoirs "devoir à faire" "devoirs à faire"}}{{else}}Rien à faire{{end}}</small></span><span class="fleche-droite">›</span></a>{{end}}
+  {{if .Peut}}<a class="carte partie-lien bloc" href="/ecole/papiers?enfant={{$id}}"><span>📝 Papiers à rendre<small>{{if .Papiers}}{{pluriel .Papiers "papier à rendre" "papiers à rendre"}}{{else}}Autorisation, chèque, photo à signer{{end}}</small></span><span class="fleche-droite">›</span></a>{{end}}
   {{with .Conge}}<p class="aide centre-petit">🏖️ {{.}} : pas d'école aujourd'hui.</p>{{end}}
   {{if .AB}}
   <nav class="pilules petites" aria-label="Semaine A ou B">
@@ -31,7 +32,7 @@
   </nav>
   {{end}}
   {{if .Vide}}
-  <div class="carte vide"><span class="emoji">🎒</span>Pas encore de cours.{{if .Peut}} Ajoutez-les un par un : « Enregistrer et ajouter le suivant » garde le jour et l'heure.{{end}}</div>
+  <div class="carte vide bloc"><span class="emoji">🎒</span>Pas encore de cours.{{if .Peut}} Ajoutez-les un par un : « Enregistrer et ajouter le suivant » garde le jour et l'heure.{{end}}</div>
   {{else}}
   <div class="semaine">
     {{- $peut := .Peut}}{{$ab := .AB}}{{$semaine := .Semaine}}
@@ -78,7 +79,7 @@
 {{/* Accueil : la journée de chaque enfant (la sienne pour un enfant). */}}
 {{define "accueil-ecole"}}
 <details class="bloc-pliable" data-bloc="ecole"{{if $.C.Replie "ecole"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
-<summary class="section-titre"><h2>{{.Donnees.Titre}} <small class="nb-replie">{{if .Donnees.Lignes}}{{len .Donnees.Lignes}}{{else}}{{len .Donnees.Devoirs}}{{end}}</small></h2><a href="{{if .Donnees.Lignes}}/ecole{{else}}/ecole/devoirs{{end}}">Tout voir ›</a></summary>
+<summary class="section-titre"><h2>{{.Donnees.Titre}} <small class="nb-replie">{{if .Donnees.Lignes}}{{len .Donnees.Lignes}}{{else}}{{ajouter (len .Donnees.Devoirs) (len .Donnees.Papiers)}}{{end}}</small></h2><a href="{{if .Donnees.Lignes}}/ecole{{else if .Donnees.Devoirs}}/ecole/devoirs{{else}}/ecole/papiers{{end}}">Tout voir ›</a></summary>
 <div class="carte">
   {{- $csrf := .C.CSRF}}{{$jour := .Donnees.Jour}}{{$prenoms := .Donnees.Prenoms}}
   {{- range .Donnees.Lignes}}
@@ -98,6 +99,7 @@
   {{- end}}
   {{- end}}
   {{- range .Donnees.Devoirs}}{{template "ligne-devoir" dict "D" . "J" $csrf "Prenom" $prenoms "Accueil" true}}{{end}}
+  {{- range .Donnees.Papiers}}{{template "ligne-papier" dict "P" . "J" $csrf "Prenom" $prenoms "Accueil" true}}{{end}}
 </div>
 </details>
 {{end}}

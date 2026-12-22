@@ -167,6 +167,23 @@ type CodesSecour struct {
 	UtiliseLe int64
 }
 
+type Colis struct {
+	ID        int64
+	FamilleID int64
+	Quoi      string
+	De        string
+	Lieu      string
+	Prevu     string
+	Limite    string
+	Code      string
+	Lien      string
+	Arrive    int64
+	Prive     int64
+	RecuLe    string
+	CreePar   sql.NullInt64
+	CreeLe    int64
+}
+
 type Compteur struct {
 	ID        int64
 	FamilleID int64
@@ -271,6 +288,16 @@ type EcoleDevoir struct {
 	Texte     string
 	Jour      string
 	FaitLe    int64
+	CreeLe    int64
+}
+
+type EcolePapier struct {
+	ID        int64
+	FamilleID int64
+	MembreID  int64
+	Quoi      string
+	Jour      string
+	RenduLe   int64
 	CreeLe    int64
 }
 
@@ -691,6 +718,21 @@ type PocheRegle struct {
 	Dernier   string
 }
 
+type Poubelle struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Emoji     string
+	Jour      int64
+	Rythme    string
+	Depuis    string
+	Ferie     string
+	Rappel    int64
+	MembreID  sql.NullInt64
+	Rappele   string
+	CreeLe    int64
+}
+
 type Pret struct {
 	ID        int64
 	FamilleID int64
@@ -768,6 +810,17 @@ type ProjetVersement struct {
 	MembreID    sql.NullInt64
 	OperationID sql.NullInt64
 	CreeLe      int64
+}
+
+type Rangement struct {
+	ID        int64
+	FamilleID int64
+	Quoi      string
+	Lieu      string
+	Note      string
+	Parents   int64
+	CreePar   sql.NullInt64
+	ModifieLe int64
 }
 
 type Recette struct {
@@ -875,6 +928,21 @@ type Session struct {
 	ExpireLe  int64
 }
 
+type Soiree struct {
+	ID          int64
+	FamilleID   int64
+	Empreinte   []byte
+	Nom         string
+	Consignes   string
+	Wifi        int64
+	Programme   int64
+	Medicaments int64
+	ExpireLe    int64
+	OuvertLe    int64
+	CreePar     int64
+	CreeLe      int64
+}
+
 type Sondage struct {
 	ID        int64
 	FamilleID int64
@@ -895,6 +963,12 @@ type SondagesChoix struct {
 type SondagesVote struct {
 	ChoixID  int64
 	MembreID int64
+}
+
+type SortiePoubelle struct {
+	PoubelleID int64
+	Jour       string
+	MembreID   sql.NullInt64
 }
 
 type Tache struct {
