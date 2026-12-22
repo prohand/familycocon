@@ -24,6 +24,8 @@
     <label class="champ"><span>À</span><input type="time" name="fin" value="{{.Cours.Fin}}" required></label>
   </div>
   <label class="champ"><span>Salle ou lieu <small class="aide">(facultatif)</small></span><input name="salle" value="{{.Cours.Salle}}" maxlength="30"></label>
+  <label class="champ"><span>🎒 À prendre dans le sac <small class="aide">(facultatif)</small></span><input name="affaires" value="{{.Cours.Affaires}}" maxlength="{{.AffairesMax}}" placeholder="Maillot, bonnet, serviette" autocomplete="off">
+    <small class="aide">Rappelé la veille à 18 h, tant que le sac n'est pas prêt.</small></label>
   <fieldset class="repetition"><legend>Quelles semaines ?</legend>
     <div class="pilules-choix">
       <label><input type="radio" name="semaine" value=""{{if eq .Cours.Semaine ""}} checked{{end}}><span>Toutes</span></label>

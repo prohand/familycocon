@@ -1,0 +1,85 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$v := .}}{{$k := .K}}
+<div id="maj" hx-get="/voyages/{{$k.ID}}" hx-trigger="maj-voyages from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*" data-maj-prudent>
+<section class="titre-page">
+  <a class="retour" href="/voyages">‹ Voyages</a>
+  <div class="titre-ligne">
+    <h1>{{$k.Emoji}} {{$k.Nom}}</h1>
+    {{if $c.EstParent}}<a class="bouton secondaire" href="/voyages/{{$k.ID}}/modifier">Modifier</a>{{end}}
+  </div>
+  <p>{{$k.Dates}}{{with $k.Quand}} · <b>{{.}}</b>{{end}}</p>
+</section>
+<section class="carte bloc">
+  <div class="voyageurs grands">{{range $k.Voyageurs}}{{template "avatar-petit" .}}<span>{{.Nom}}</span>{{end}}</div>
+  {{with $k.Adresse}}<p>📍 <a href="{{$v.Carte}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}
+  {{with $k.Notes}}<div class="contenu-note">{{riche .}}</div>{{end}}
+</section>
+
+<section class="carte bloc">
+  <h2>🎫 Réservations</h2>
+  {{- range .Resas}}
+  <div class="ligne">
+    <span class="p-emoji">{{.Emoji}}</span>
+    <span class="quoi">{{.Titre}}{{if .Prix}} <span class="etiquette">{{montant .Prix $c.Famille.Devise}}</span>{{end}}
+      {{- with .Quand}}<small>{{.}}</small>{{end}}{{with .Reference}}<small>Réf. {{.}}</small>{{end}}{{if and $c.EstParent .OperationID.Valid}}<small>Noté au budget</small>{{end}}</span>
+    {{if $c.EstParent}}<form method="post" action="/voyages/resas/{{.ID}}/supprimer" hx-confirm="Supprimer « {{.Titre}} » ?{{if .OperationID.Valid}} La dépense notée au budget est supprimée aussi.{{end}}">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer {{.Titre}}">🗑️</button></form>{{end}}
+  </div>
+  {{- else}}
+  <p class="aide">Billets, logement, visites…</p>
+  {{- end}}
+  {{if $c.EstParent}}
+  {{if or $k.Budget .Depense}}<p class="aide">Total : <b>{{montant .Depense $c.Famille.Devise}}</b>{{if $k.Budget}} sur {{montant $k.Budget $c.Famille.Devise}} · {{if .Depasse}}<span class="alerte">dépassé de {{montant .Restant $c.Famille.Devise}}</span>{{else}}reste {{montant .Restant $c.Famille.Devise}}{{end}}{{end}}</p>{{end}}
+  <details class="partie">
+    <summary><span>＋ Réservation</span></summary>
+    <form method="post" action="/voyages/{{$k.ID}}/resas">
+      {{template "jeton" $c.CSRF}}
+      <fieldset class="repetition"><legend>Quoi ?</legend>
+        <div class="pilules-choix">{{range $i, $g := .Genres}}<label><input type="radio" name="genre" value="{{.Cle}}"{{if eq $i 0}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>{{end}}</div></fieldset>
+      <label class="champ"><span>Nom</span><input name="titre" maxlength="{{.TitreMax}}" placeholder="Train aller" autocomplete="off" required></label>
+      <div class="rangee">
+        <label class="champ"><span>Le</span><input type="date" name="jour"></label>
+        <label class="champ"><span>À</span><input type="time" name="heure"></label>
+      </div>
+      <div class="rangee">
+        <label class="champ"><span>Référence</span><input name="reference" maxlength="{{.RefMax}}" autocomplete="off"></label>
+        <label class="champ"><span>Prix</span><input name="prix" inputmode="decimal" placeholder="0,00"></label>
+      </div>
+      {{if .Budget}}<label class="case-a-cocher"><input type="checkbox" name="budget" value="1"> Noter aussi la dépense dans le budget</label>{{end}}
+      <div class="boutons"><button class="bouton">Ajouter</button></div>
+    </form>
+  </details>
+  {{end}}
+</section>
+
+<section class="carte bloc" id="valise">
+  <h2>🧳 Valise{{if .Affaires}} <small class="aide">{{.Prets}} / {{.Affaires}}</small>{{end}}</h2>
+  {{- range .Valise}}
+  {{- if .Affaires}}
+  <h3 class="valise-qui">{{template "avatar-petit" .Membre}} {{if .Membre}}{{.Membre.Nom}}{{else}}Pour tous{{end}}{{if .Reste}} <small class="aide">reste {{.Reste}}</small>{{else}} ✓{{end}}</h3>
+  {{- range .Affaires}}
+  <div class="ligne affaire{{if .Pret}} faite{{end}}">
+    <button type="button" class="coche{{if .Pret}} cochee{{end}}" hx-post="/voyages/affaires/{{.ID}}/cocher" hx-vals='{"pret": "{{if .Pret}}0{{else}}1{{end}}"}' hx-target="#valise" hx-select="#valise" hx-swap="outerHTML" aria-label="{{if .Pret}}Pas dans la valise : {{else}}Dans la valise : {{end}}{{.Texte}}"></button>
+    <span class="quoi">{{.Texte}}</span>
+    <button type="button" class="crayon" hx-post="/voyages/affaires/{{.ID}}/supprimer" hx-target="#valise" hx-select="#valise" hx-swap="outerHTML" aria-label="Retirer {{.Texte}}">✕</button>
+  </div>
+  {{- end}}
+  {{- end}}
+  {{- end}}
+  <details class="partie">
+    <summary><span>＋ Affaires</span></summary>
+    <form method="post" action="/voyages/{{$k.ID}}/valise">
+      {{template "jeton" $c.CSRF}}
+      <label class="champ"><span>Pour qui ?</span><select name="membre"><option value="">Tout le monde</option>{{range $k.Voyageurs}}<option value="{{.ID}}">{{.Nom}}</option>{{end}}</select></label>
+      <label class="champ"><span>Quoi ? <small class="aide">(une affaire par ligne)</small></span><textarea name="texte" rows="3" maxlength="2500" placeholder="Doudou"></textarea></label>
+      <div class="boutons"><button class="bouton">Ajouter</button></div>
+      <p class="aide">Ou une liste toute prête :</p>
+      <div class="modeles-valise">{{range .Modeles}}<button class="bouton petit secondaire" name="modele" value="{{.Cle}}">{{.Nom}}</button>{{end}}</div>
+    </form>
+  </details>
+</section>
+{{template "pieces-jointes" .Joints}}
+</div>
+{{end}}
+{{end}}

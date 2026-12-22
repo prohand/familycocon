@@ -49,6 +49,8 @@ type App struct {
 	// Notifications Web Push (nil tant que DemarrerPush n'a pas été appelé).
 	Push *Pousseur
 
+	compteurs compteurs // pour /metrics
+
 	// Fonctions de gabarit ajoutées par les modules avant Charger.
 	fonctions  template.FuncMap
 	resumes    map[string]ResumeFunc
@@ -150,6 +152,7 @@ func (a *App) Handler() http.Handler { return a.Envelopper(a.Mux) }
 
 func (a *App) routesDeBase() {
 	a.Mux.HandleFunc("GET /health", a.sante)
+	a.Mux.HandleFunc("GET /metrics", a.metriques)
 	a.Mux.HandleFunc("GET /ocr/{fichier...}", a.servirOCR)
 	a.Mux.HandleFunc("GET /statique/{fichier...}", func(w http.ResponseWriter, r *http.Request) {
 		a.Statique.Servir(w, r, r.PathValue("fichier"), true)

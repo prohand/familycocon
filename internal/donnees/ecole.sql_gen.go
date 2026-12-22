@@ -59,6 +59,74 @@ func (q *Queries) ChercherCours(ctx context.Context, arg ChercherCoursParams) ([
 	return items, nil
 }
 
+const chercherDevoirs = `-- name: ChercherDevoirs :many
+SELECT d.id, d.matiere, d.texte, d.jour, d.membre_id, m.nom AS prenom FROM ecole_devoirs d JOIN membres m ON m.id = d.membre_id
+WHERE d.famille_id = ?1 AND (d.membre_id = ?2 OR ?2 = 0)
+  AND (instr(plier(d.texte), plier(?3)) > 0 OR instr(plier(d.matiere), plier(?3)) > 0)
+ORDER BY d.jour DESC LIMIT 8
+`
+
+type ChercherDevoirsParams struct {
+	FamilleID int64
+	Eleve     int64
+	Motif     interface{}
+}
+
+type ChercherDevoirsRow struct {
+	ID       int64
+	Matiere  string
+	Texte    string
+	Jour     string
+	MembreID int64
+	Prenom   string
+}
+
+// eleve : 0, tous (parents) ; sinon celui-la.
+func (q *Queries) ChercherDevoirs(ctx context.Context, arg ChercherDevoirsParams) ([]ChercherDevoirsRow, error) {
+	rows, err := q.db.QueryContext(ctx, chercherDevoirs, arg.FamilleID, arg.Eleve, arg.Motif)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChercherDevoirsRow{}
+	for rows.Next() {
+		var i ChercherDevoirsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Matiere,
+			&i.Texte,
+			&i.Jour,
+			&i.MembreID,
+			&i.Prenom,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cocherDevoir = `-- name: CocherDevoir :exec
+UPDATE ecole_devoirs SET fait_le = ? WHERE id = ? AND famille_id = ?
+`
+
+type CocherDevoirParams struct {
+	FaitLe    int64
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) CocherDevoir(ctx context.Context, arg CocherDevoirParams) error {
+	_, err := q.db.ExecContext(ctx, cocherDevoir, arg.FaitLe, arg.ID, arg.FamilleID)
+	return err
+}
+
 const compterCours = `-- name: CompterCours :one
 SELECT count(*) FROM ecole_cours WHERE famille_id = ? AND membre_id = ?
 `
@@ -75,9 +143,25 @@ func (q *Queries) CompterCours(ctx context.Context, arg CompterCoursParams) (int
 	return count, err
 }
 
+const compterDevoirs = `-- name: CompterDevoirs :one
+SELECT count(*) FROM ecole_devoirs WHERE famille_id = ? AND membre_id = ?
+`
+
+type CompterDevoirsParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+func (q *Queries) CompterDevoirs(ctx context.Context, arg CompterDevoirsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, compterDevoirs, arg.FamilleID, arg.MembreID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const coursFamille = `-- name: CoursFamille :many
 
-SELECT id, famille_id, membre_id, jour, debut, fin, nom, salle, semaine, cree_le FROM ecole_cours WHERE famille_id = ? ORDER BY membre_id, jour, debut, fin, semaine, id
+SELECT id, famille_id, membre_id, jour, debut, fin, nom, salle, semaine, cree_le, affaires FROM ecole_cours WHERE famille_id = ? ORDER BY membre_id, jour, debut, fin, semaine, id
 `
 
 // Emploi du temps des enfants.
@@ -101,6 +185,7 @@ func (q *Queries) CoursFamille(ctx context.Context, familleID int64) ([]Cours, e
 			&i.Salle,
 			&i.Semaine,
 			&i.CreeLe,
+			&i.Affaires,
 		); err != nil {
 			return nil, err
 		}
@@ -116,7 +201,7 @@ func (q *Queries) CoursFamille(ctx context.Context, familleID int64) ([]Cours, e
 }
 
 const coursParID = `-- name: CoursParID :one
-SELECT id, famille_id, membre_id, jour, debut, fin, nom, salle, semaine, cree_le FROM ecole_cours WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, membre_id, jour, debut, fin, nom, salle, semaine, cree_le, affaires FROM ecole_cours WHERE id = ? AND famille_id = ?
 `
 
 type CoursParIDParams struct {
@@ -138,12 +223,13 @@ func (q *Queries) CoursParID(ctx context.Context, arg CoursParIDParams) (Cours, 
 		&i.Salle,
 		&i.Semaine,
 		&i.CreeLe,
+		&i.Affaires,
 	)
 	return i, err
 }
 
 const creerCours = `-- name: CreerCours :exec
-INSERT INTO ecole_cours (famille_id, membre_id, jour, debut, fin, nom, salle, semaine, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO ecole_cours (famille_id, membre_id, jour, debut, fin, nom, salle, semaine, affaires, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreerCoursParams struct {
@@ -155,6 +241,7 @@ type CreerCoursParams struct {
 	Nom       string
 	Salle     string
 	Semaine   string
+	Affaires  string
 	CreeLe    int64
 }
 
@@ -168,13 +255,173 @@ func (q *Queries) CreerCours(ctx context.Context, arg CreerCoursParams) error {
 		arg.Nom,
 		arg.Salle,
 		arg.Semaine,
+		arg.Affaires,
 		arg.CreeLe,
 	)
 	return err
 }
 
+const creerDevoir = `-- name: CreerDevoir :exec
+INSERT INTO ecole_devoirs (famille_id, membre_id, matiere, texte, jour, cree_le) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type CreerDevoirParams struct {
+	FamilleID int64
+	MembreID  int64
+	Matiere   string
+	Texte     string
+	Jour      string
+	CreeLe    int64
+}
+
+func (q *Queries) CreerDevoir(ctx context.Context, arg CreerDevoirParams) error {
+	_, err := q.db.ExecContext(ctx, creerDevoir,
+		arg.FamilleID,
+		arg.MembreID,
+		arg.Matiere,
+		arg.Texte,
+		arg.Jour,
+		arg.CreeLe,
+	)
+	return err
+}
+
+const devoirParID = `-- name: DevoirParID :one
+SELECT id, famille_id, membre_id, matiere, texte, jour, fait_le, cree_le FROM ecole_devoirs WHERE id = ? AND famille_id = ?
+`
+
+type DevoirParIDParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) DevoirParID(ctx context.Context, arg DevoirParIDParams) (EcoleDevoir, error) {
+	row := q.db.QueryRowContext(ctx, devoirParID, arg.ID, arg.FamilleID)
+	var i EcoleDevoir
+	err := row.Scan(
+		&i.ID,
+		&i.FamilleID,
+		&i.MembreID,
+		&i.Matiere,
+		&i.Texte,
+		&i.Jour,
+		&i.FaitLe,
+		&i.CreeLe,
+	)
+	return i, err
+}
+
+const devoirsFamille = `-- name: DevoirsFamille :many
+
+SELECT id, famille_id, membre_id, matiere, texte, jour, fait_le, cree_le FROM ecole_devoirs WHERE famille_id = ?1 AND (fait_le = 0 OR jour >= ?2)
+ORDER BY jour, membre_id, id
+`
+
+type DevoirsFamilleParams struct {
+	FamilleID int64
+	Depuis    string
+}
+
+// Devoirs.
+// A faire (meme en retard), et faits a partir du jour depuis.
+func (q *Queries) DevoirsFamille(ctx context.Context, arg DevoirsFamilleParams) ([]EcoleDevoir, error) {
+	rows, err := q.db.QueryContext(ctx, devoirsFamille, arg.FamilleID, arg.Depuis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EcoleDevoir{}
+	for rows.Next() {
+		var i EcoleDevoir
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.MembreID,
+			&i.Matiere,
+			&i.Texte,
+			&i.Jour,
+			&i.FaitLe,
+			&i.CreeLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportDevoirs = `-- name: ExportDevoirs :many
+SELECT id, famille_id, membre_id, matiere, texte, jour, fait_le, cree_le FROM ecole_devoirs WHERE famille_id = ? ORDER BY id
+`
+
+func (q *Queries) ExportDevoirs(ctx context.Context, familleID int64) ([]EcoleDevoir, error) {
+	rows, err := q.db.QueryContext(ctx, exportDevoirs, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EcoleDevoir{}
+	for rows.Next() {
+		var i EcoleDevoir
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.MembreID,
+			&i.Matiere,
+			&i.Texte,
+			&i.Jour,
+			&i.FaitLe,
+			&i.CreeLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const famillesAffaires = `-- name: FamillesAffaires :many
+SELECT DISTINCT famille_id FROM ecole_cours WHERE affaires <> ''
+`
+
+// Familles qui ont des affaires a prendre (rappel de la veille).
+func (q *Queries) FamillesAffaires(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, famillesAffaires)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var famille_id int64
+		if err := rows.Scan(&famille_id); err != nil {
+			return nil, err
+		}
+		items = append(items, famille_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const modifierCours = `-- name: ModifierCours :exec
-UPDATE ecole_cours SET jour = ?, debut = ?, fin = ?, nom = ?, salle = ?, semaine = ? WHERE id = ? AND famille_id = ?
+UPDATE ecole_cours SET jour = ?, debut = ?, fin = ?, nom = ?, salle = ?, semaine = ?, affaires = ? WHERE id = ? AND famille_id = ?
 `
 
 type ModifierCoursParams struct {
@@ -184,6 +431,7 @@ type ModifierCoursParams struct {
 	Nom       string
 	Salle     string
 	Semaine   string
+	Affaires  string
 	ID        int64
 	FamilleID int64
 }
@@ -196,9 +444,52 @@ func (q *Queries) ModifierCours(ctx context.Context, arg ModifierCoursParams) er
 		arg.Nom,
 		arg.Salle,
 		arg.Semaine,
+		arg.Affaires,
 		arg.ID,
 		arg.FamilleID,
 	)
+	return err
+}
+
+const modifierDevoir = `-- name: ModifierDevoir :exec
+UPDATE ecole_devoirs SET matiere = ?, texte = ?, jour = ? WHERE id = ? AND famille_id = ?
+`
+
+type ModifierDevoirParams struct {
+	Matiere   string
+	Texte     string
+	Jour      string
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) ModifierDevoir(ctx context.Context, arg ModifierDevoirParams) error {
+	_, err := q.db.ExecContext(ctx, modifierDevoir,
+		arg.Matiere,
+		arg.Texte,
+		arg.Jour,
+		arg.ID,
+		arg.FamilleID,
+	)
+	return err
+}
+
+const oublierDevoirs = `-- name: OublierDevoirs :exec
+DELETE FROM ecole_devoirs WHERE jour < ?
+`
+
+// Menage : les devoirs d'il y a longtemps, faits ou non.
+func (q *Queries) OublierDevoirs(ctx context.Context, jour string) error {
+	_, err := q.db.ExecContext(ctx, oublierDevoirs, jour)
+	return err
+}
+
+const oublierSacs = `-- name: OublierSacs :exec
+DELETE FROM ecole_sacs WHERE jour < ?
+`
+
+func (q *Queries) OublierSacs(ctx context.Context, jour string) error {
+	_, err := q.db.ExecContext(ctx, oublierSacs, jour)
 	return err
 }
 
@@ -230,6 +521,70 @@ type RetirerSemaineEcoleParams struct {
 func (q *Queries) RetirerSemaineEcole(ctx context.Context, arg RetirerSemaineEcoleParams) error {
 	_, err := q.db.ExecContext(ctx, retirerSemaineEcole, arg.FamilleID, arg.MembreID)
 	return err
+}
+
+const sacPasPret = `-- name: SacPasPret :exec
+DELETE FROM ecole_sacs WHERE membre_id = ? AND jour = ? AND famille_id = ?
+`
+
+type SacPasPretParams struct {
+	MembreID  int64
+	Jour      string
+	FamilleID int64
+}
+
+func (q *Queries) SacPasPret(ctx context.Context, arg SacPasPretParams) error {
+	_, err := q.db.ExecContext(ctx, sacPasPret, arg.MembreID, arg.Jour, arg.FamilleID)
+	return err
+}
+
+const sacPret = `-- name: SacPret :exec
+INSERT INTO ecole_sacs (membre_id, jour, famille_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING
+`
+
+type SacPretParams struct {
+	MembreID  int64
+	Jour      string
+	FamilleID int64
+}
+
+func (q *Queries) SacPret(ctx context.Context, arg SacPretParams) error {
+	_, err := q.db.ExecContext(ctx, sacPret, arg.MembreID, arg.Jour, arg.FamilleID)
+	return err
+}
+
+const sacsPrets = `-- name: SacsPrets :many
+
+SELECT membre_id FROM ecole_sacs WHERE famille_id = ? AND jour = ?
+`
+
+type SacsPretsParams struct {
+	FamilleID int64
+	Jour      string
+}
+
+// Sac de demain.
+func (q *Queries) SacsPrets(ctx context.Context, arg SacsPretsParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, sacsPrets, arg.FamilleID, arg.Jour)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var membre_id int64
+		if err := rows.Scan(&membre_id); err != nil {
+			return nil, err
+		}
+		items = append(items, membre_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const semainesEcole = `-- name: SemainesEcole :many
@@ -284,5 +639,47 @@ type SupprimerCoursMembreParams struct {
 
 func (q *Queries) SupprimerCoursMembre(ctx context.Context, arg SupprimerCoursMembreParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerCoursMembre, arg.FamilleID, arg.MembreID)
+	return err
+}
+
+const supprimerDevoir = `-- name: SupprimerDevoir :exec
+DELETE FROM ecole_devoirs WHERE id = ? AND famille_id = ?
+`
+
+type SupprimerDevoirParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) SupprimerDevoir(ctx context.Context, arg SupprimerDevoirParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerDevoir, arg.ID, arg.FamilleID)
+	return err
+}
+
+const supprimerDevoirsMembre = `-- name: SupprimerDevoirsMembre :exec
+DELETE FROM ecole_devoirs WHERE famille_id = ? AND membre_id = ?
+`
+
+type SupprimerDevoirsMembreParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+func (q *Queries) SupprimerDevoirsMembre(ctx context.Context, arg SupprimerDevoirsMembreParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerDevoirsMembre, arg.FamilleID, arg.MembreID)
+	return err
+}
+
+const supprimerSacsMembre = `-- name: SupprimerSacsMembre :exec
+DELETE FROM ecole_sacs WHERE famille_id = ? AND membre_id = ?
+`
+
+type SupprimerSacsMembreParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+func (q *Queries) SupprimerSacsMembre(ctx context.Context, arg SupprimerSacsMembreParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerSacsMembre, arg.FamilleID, arg.MembreID)
 	return err
 }

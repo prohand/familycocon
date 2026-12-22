@@ -2181,3 +2181,45 @@ aucune dépendance ajoutée. Choix faits :
 - Migration 0078. Les familles existantes reçoivent les deux modules ; ceux qui
   recevaient les nouvelles de l'agenda reçoivent aussi les sondages. Aucune
   dépendance ajoutée.
+
+## Maison, santé, cadeaux, voyages, /metrics (22/12/2026, 4e lot)
+- **Réserves** (module `reserves`) : nombre, endroit, date limite. « Fini » retire le
+  produit et l'ajoute aux courses (annulable : remis en réserve, il reste aussi aux
+  courses). Dates limites dans « À venir ». Menus : un ingrédient en réserve est
+  montré mais pas coché à l'envoi aux courses.
+- **Compteurs** (module `compteurs`) : valeurs en millièmes. Un relevé ne peut pas
+  reculer, sauf « compteur remplacé ». Alerte dès 1,5 fois l'habitude : la même période
+  l'an dernier si elle est connue (sinon chaque hiver donnerait une alerte), sinon la
+  moyenne des 3 périodes d'avant (2 au moins). Rappel aux parents un mois après.
+- **Prêts** (module `prets`) : prêté ou emprunté, rappel le jour du retour ; un objet
+  rendu est oublié après 2 ans.
+- **Devoirs** (module `ecole`) : sans date, c'est pour le prochain cours de la matière
+  (hors vacances). L'enfant voit les siens, un parent tous, pas les frères et
+  sœurs. Résumé du soir, accueil, agenda. Effacés après 90 jours.
+- **Sac de demain** : affaires notées sur le cours ; accueil, résumé du soir, et rappel à
+  18 h tant que le sac n'est pas prêt (rien pendant les vacances ou une absence).
+- **Médicaments** (module `medicaments`, **parents seulement**, comme Santé) : prises du
+  jour, « si besoin », rappel à l'heure aux parents (rattrapé 15 min, une seule
+  fois, pas si la prise est cochée). Le stock compte des prises ; « Racheter » 5
+  jours avant la fin. Aucun conseil de dose.
+- **Cadeaux** (module `cadeaux`) : la personne concernée ne voit ni qui a réservé, ni
+  les idées surprises, jusqu'à « Offert ». Le tri est fait dans la requête SQL
+  (`CadeauxVisibles`), utilisée aussi par la recherche et l'export. Les nouvelles
+  vont à tous sauf elle. Quand elle retire une envie, les autres sont prévenus,
+  réservée ou non : elle n'apprend rien.
+  Limite : l'administrateur du serveur peut tout lire dans la base.
+- **Voyages** (module `voyages`) : dates, voyageurs, réservations, valise, pièces jointes.
+  Un parent gère, tout le monde fait la valise ; prix et budget vus des parents
+  seulement. Une absence par voyageur (`absences.voyage_id`), refaite quand les dates
+  changent. Une réservation peut écrire sa dépense au budget (catégorie Vacances) :
+  supprimer la réservation supprime la dépense ; supprimer le voyage la garde.
+- **`/metrics`** : format Prometheus écrit à la main (pas de dépendance), seulement si
+  `FC_METRICS_JETON` est réglé (24 caractères au moins), sinon 404. Que des nombres,
+  aucun nom.
+- **Mémoire** : chaque page gardait une copie de tous les morceaux de gabarits. Elle ne garde plus
+  que ceux dont elle se sert : 42 Mio au démarrage au lieu de 63. Un morceau
+  inconnu empêche maintenant le démarrage (vu par les tests).
+- Écartés : connexion unique (OIDC), météo, album photo, lien direct avec la banque.
+- Migration 0079. Les familles existantes reçoivent les six modules (un parent peut les
+  couper) ; ceux qui recevaient les nouvelles de l'agenda reçoivent aussi celles des
+  cadeaux et des voyages. Aucune dépendance ajoutée.

@@ -161,7 +161,12 @@ func (m *Module) mentions(ctx context.Context, c *appli.Contexte) []string {
 	if err != nil {
 		return out
 	}
-	for _, x := range absents(abs.Du(repetition.CleJour(j)), appli.MembresParID(membres)) {
+	l := absents(abs.Du(repetition.CleJour(j)), appli.MembresParID(membres))
+	// Toute la famille en voyage : le nom du voyage, une seule fois.
+	if len(l) > 1 && len(l) == len(membres) && !slices.ContainsFunc(l, func(x absent) bool { return !x.VoyageID.Valid || x.VoyageID != l[0].VoyageID }) {
+		return append(out, "🧳 "+l[0].Motif)
+	}
+	for _, x := range l {
 		out = append(out, "🧳 sans "+x.Membre.Nom)
 	}
 	return out

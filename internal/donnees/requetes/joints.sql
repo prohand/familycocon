@@ -44,6 +44,7 @@ WHERE (j.module = 'notes' AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = j.o
    OR (j.module = 'animaux' AND NOT EXISTS (SELECT 1 FROM animaux a WHERE a.id = j.objet_id AND a.famille_id = j.famille_id))
    OR (j.module = 'garanties' AND NOT EXISTS (SELECT 1 FROM garanties g WHERE g.id = j.objet_id AND g.famille_id = j.famille_id))
    OR (j.module = 'papiers' AND NOT EXISTS (SELECT 1 FROM papiers p WHERE p.id = j.objet_id AND p.famille_id = j.famille_id))
+   OR (j.module = 'voyages' AND NOT EXISTS (SELECT 1 FROM voyages v WHERE v.id = j.objet_id AND v.famille_id = j.famille_id))
    OR (j.module = 'sante' AND NOT EXISTS (SELECT 1 FROM membres m WHERE m.id = j.objet_id AND m.famille_id = j.famille_id AND m.actif = 1))
 LIMIT 500;
 

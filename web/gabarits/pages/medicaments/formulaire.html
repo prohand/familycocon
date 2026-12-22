@@ -1,0 +1,37 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$x := .M}}
+<section class="titre-page">
+  <a class="retour" href="/medicaments">‹ Médicaments</a>
+  <h1>💊 {{if .Nouveau}}Nouveau médicament{{else}}{{$x.Nom}}{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/medicaments{{if not .Nouveau}}/{{$x.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Pour qui ?</span>
+    <select name="membre">{{range .Membres}}<option value="{{.ID}}"{{if eq .ID $x.MembreID}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+  <div class="rangee">
+    <label class="champ"><span>Médicament</span><input name="nom" value="{{$x.Nom}}" maxlength="{{.NomMax}}" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+    <label class="champ"><span>Dose <small class="aide">(facultatif)</small></span><input name="dose" value="{{$x.Dose}}" maxlength="{{.DoseMax}}" placeholder="1 comprimé" autocomplete="off"></label>
+  </div>
+  <fieldset class="repetition"><legend>À quelles heures ?</legend>
+    <div class="heures-prises">{{range $i, $h := .Heures}}<span class="champ"><input type="time" name="heure" value="{{$h}}" aria-label="Prise {{ajouter $i 1}}"></span>{{end}}</div>
+    <p class="aide">Aucune heure : « si besoin », sans rappel.</p></fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Du</span><input type="date" name="du" value="{{$x.Du}}" required></label>
+    <label class="champ"><span>Au <small class="aide">(vide : sans fin)</small></span><input type="date" name="au" value="{{$x.Au}}"></label>
+    <label class="champ"><span>Tous les… jours</span><input type="number" name="tous_les" value="{{$x.TousLes}}" min="1" max="{{.TousLesMax}}" inputmode="numeric" required></label>
+  </div>
+  <label class="champ"><span>Prises restantes dans la boîte <small class="aide">(facultatif)</small></span><input type="number" name="stock" value="{{.Stock}}" min="0" max="{{.StockMax}}" inputmode="numeric">
+    <small class="aide">Baisse à chaque prise cochée ; un rappel arrive 5 jours avant la fin.</small></label>
+  <label class="champ"><span>Note <small class="aide">(facultatif)</small></span><textarea name="note" rows="2" maxlength="{{.NoteMax}}" placeholder="Pendant le repas">{{$x.Note}}</textarea></label>
+  <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/medicaments/{{$x.ID}}/supprimer" hx-confirm="Supprimer « {{$x.Nom}} » et ses prises ?">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

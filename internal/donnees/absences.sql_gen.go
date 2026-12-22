@@ -11,7 +11,7 @@ import (
 )
 
 const absenceParID = `-- name: AbsenceParID :one
-SELECT id, famille_id, membre_id, du, au, motif, cree_par, cree_le FROM absences WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, membre_id, du, au, motif, cree_par, cree_le, voyage_id FROM absences WHERE id = ? AND famille_id = ?
 `
 
 type AbsenceParIDParams struct {
@@ -31,13 +31,14 @@ func (q *Queries) AbsenceParID(ctx context.Context, arg AbsenceParIDParams) (Abs
 		&i.Motif,
 		&i.CreePar,
 		&i.CreeLe,
+		&i.VoyageID,
 	)
 	return i, err
 }
 
 const absencesDepuis = `-- name: AbsencesDepuis :many
 
-SELECT a.id, a.famille_id, a.membre_id, a.du, a.au, a.motif, a.cree_par, a.cree_le FROM absences a JOIN membres m ON m.id = a.membre_id
+SELECT a.id, a.famille_id, a.membre_id, a.du, a.au, a.motif, a.cree_par, a.cree_le, a.voyage_id FROM absences a JOIN membres m ON m.id = a.membre_id
 WHERE a.famille_id = ?1 AND a.au >= ?2 AND m.actif = 1 ORDER BY a.du, a.id
 `
 
@@ -66,6 +67,7 @@ func (q *Queries) AbsencesDepuis(ctx context.Context, arg AbsencesDepuisParams) 
 			&i.Motif,
 			&i.CreePar,
 			&i.CreeLe,
+			&i.VoyageID,
 		); err != nil {
 			return nil, err
 		}
@@ -96,8 +98,24 @@ func (q *Queries) CompterAbsences(ctx context.Context, arg CompterAbsencesParams
 	return count, err
 }
 
+const compterAbsencesVoyage = `-- name: CompterAbsencesVoyage :one
+SELECT count(*) FROM absences WHERE famille_id = ? AND voyage_id = ?
+`
+
+type CompterAbsencesVoyageParams struct {
+	FamilleID int64
+	VoyageID  sql.NullInt64
+}
+
+func (q *Queries) CompterAbsencesVoyage(ctx context.Context, arg CompterAbsencesVoyageParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, compterAbsencesVoyage, arg.FamilleID, arg.VoyageID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const creerAbsence = `-- name: CreerAbsence :exec
-INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_par, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_par, cree_le, voyage_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreerAbsenceParams struct {
@@ -108,6 +126,7 @@ type CreerAbsenceParams struct {
 	Motif     string
 	CreePar   sql.NullInt64
 	CreeLe    int64
+	VoyageID  sql.NullInt64
 }
 
 func (q *Queries) CreerAbsence(ctx context.Context, arg CreerAbsenceParams) error {
@@ -119,12 +138,13 @@ func (q *Queries) CreerAbsence(ctx context.Context, arg CreerAbsenceParams) erro
 		arg.Motif,
 		arg.CreePar,
 		arg.CreeLe,
+		arg.VoyageID,
 	)
 	return err
 }
 
 const exportAbsences = `-- name: ExportAbsences :many
-SELECT id, famille_id, membre_id, du, au, motif, cree_par, cree_le FROM absences WHERE famille_id = ? ORDER BY du, id
+SELECT id, famille_id, membre_id, du, au, motif, cree_par, cree_le, voyage_id FROM absences WHERE famille_id = ? ORDER BY du, id
 `
 
 func (q *Queries) ExportAbsences(ctx context.Context, familleID int64) ([]Absence, error) {
@@ -145,6 +165,7 @@ func (q *Queries) ExportAbsences(ctx context.Context, familleID int64) ([]Absenc
 			&i.Motif,
 			&i.CreePar,
 			&i.CreeLe,
+			&i.VoyageID,
 		); err != nil {
 			return nil, err
 		}
@@ -195,5 +216,19 @@ type SupprimerAbsencesMembreParams struct {
 // Membre qui quitte la famille.
 func (q *Queries) SupprimerAbsencesMembre(ctx context.Context, arg SupprimerAbsencesMembreParams) error {
 	_, err := q.db.ExecContext(ctx, supprimerAbsencesMembre, arg.FamilleID, arg.MembreID)
+	return err
+}
+
+const supprimerAbsencesVoyage = `-- name: SupprimerAbsencesVoyage :exec
+DELETE FROM absences WHERE famille_id = ? AND voyage_id = ?
+`
+
+type SupprimerAbsencesVoyageParams struct {
+	FamilleID int64
+	VoyageID  sql.NullInt64
+}
+
+func (q *Queries) SupprimerAbsencesVoyage(ctx context.Context, arg SupprimerAbsencesVoyageParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerAbsencesVoyage, arg.FamilleID, arg.VoyageID)
 	return err
 }

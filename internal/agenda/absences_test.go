@@ -20,7 +20,7 @@ func TestPeriode(t *testing.T) {
 		{"2026-12-12", "2026-12-15", "Du 12 au 15 décembre"},
 		{"2026-12-30", "2027-01-02", "Du 30 décembre au 2 janvier 2027"},
 	} {
-		if p := periode(x[0], x[1], m); p != x[2] {
+		if p := appli.Periode(x[0], x[1], m); p != x[2] {
 			t.Errorf("%s %s : %q", x[0], x[1], p)
 		}
 	}

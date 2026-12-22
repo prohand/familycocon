@@ -1,0 +1,34 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/voyages{{if not .Nouveau}}/{{.V.ID}}{{end}}">‹ Retour</a>
+  <h1>{{if .Nouveau}}🧳 Nouveau voyage{{else}}✏️ {{.V.Nom}}{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/voyages{{if not .Nouveau}}/{{.V.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Où, quoi ?</span><input name="nom" value="{{.V.Nom}}" maxlength="{{.NomMax}}" placeholder="Bretagne" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <div class="ligne-emoji" data-lieu-emojis><span class="aide">Image</span>{{template "champ-emoji" dict "Emoji" .V.Emoji}}<span class="aide">touchez pour changer</span></div>
+  {{template "grille-emojis" dict "Emojis" .Emojis}}
+  <div class="rangee">
+    <label class="champ"><span>Départ</span><input type="date" name="du" value="{{.V.Du}}" required></label>
+    <label class="champ"><span>Retour <small class="aide">(vide : le jour même)</small></span><input type="date" name="au" value="{{.V.Au}}"></label>
+  </div>
+  <fieldset class="repetition"><legend>Qui part ?</legend>
+    <div class="pilules-choix">
+      {{- range .Membres}}<label><input type="checkbox" name="voyageur" value="{{.ID}}"{{if .Part}} checked{{end}}><span>{{.Nom}}</span></label>{{end}}
+    </div>
+    <p class="aide">Les voyageurs sont notés absents dans l'agenda ; leurs tâches à tour de rôle passent au suivant.</p></fieldset>
+  <label class="champ"><span>Adresse <small class="aide">(facultatif)</small></span><input name="adresse" value="{{.V.Adresse}}" maxlength="{{.AdresseMax}}" autocomplete="off"></label>
+  <label class="champ"><span>Budget prévu <small class="aide">(facultatif, vu des parents seulement)</small></span><input name="budget" value="{{.Budget}}" inputmode="decimal" placeholder="800"></label>
+  <label class="champ"><span>Notes <small class="aide">(facultatif)</small></span><textarea name="notes" rows="3" maxlength="{{.NotesMax}}" data-riche>{{.V.Notes}}</textarea><template data-editeur-contenu>{{richeEdition .V.Notes}}</template></label>
+  <div class="boutons"><button class="bouton">Enregistrer</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/voyages/{{.V.ID}}/supprimer" hx-confirm="Supprimer « {{.V.Nom}} », ses réservations et sa valise ? Les absences notées partent aussi.">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer le voyage</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

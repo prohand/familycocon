@@ -29,7 +29,7 @@
   <h2>🛒 Aux courses</h2>
   <p class="aide">Décochez ce qui est déjà à la maison.</p>
   {{- range .Lignes}}
-  <label class="case-a-cocher"><input type="checkbox" name="ingr" value="{{.}}" checked> {{.}}</label>
+  <label class="case-a-cocher"><input type="checkbox" name="ingr" value="{{.Texte}}"{{if not .EnReserve}} checked{{end}}> {{.Texte}}{{if .EnReserve}} <span class="etiquette">🧊 en réserve</span>{{end}}</label>
   {{- end}}
   {{if .Listes}}{{$choisie := .Liste}}
   <label class="champ"><span>Dans la liste</span>

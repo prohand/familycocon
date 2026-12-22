@@ -27,3 +27,10 @@ sql:
           etoiles_bonu: EtoilesBonus
           evenements_exception: EvenementsException
           ecole_cour: Cours
+          cadeaux: Cadeau
+          compteurs_relefe: CompteurReleve
+          reserf: Reserve
+          voyages_resa: VoyageResa
+          voyages_valise: VoyageAffaire
+          voyages_membre: Voyageur
+          medicaments_prise: MedicamentPrise

@@ -67,6 +67,12 @@
   --habitudes: #DDF3D3;     --habitudes-t: #3B7429;
   --ecole: #DCEBFB;         --ecole-t: #2A5F9E;
   --sondages: #EFE3FA;      --sondages-t: #7440A8;
+  --reserves: #DCF1FB;    --reserves-t: #1B6E93;
+  --compteurs: #E8ECDD;   --compteurs-t: #566528;
+  --prets: #E0F2E9;       --prets-t: #2B7250;
+  --medicaments: #FFE3DC; --medicaments-t: #B3402A;
+  --cadeaux: #FFE6EF;     --cadeaux-t: #B0366B;
+  --voyages: #F4E5D3;     --voyages-t: #8A5722;
   --papiers: #EAE6F7;       --papiers-t: #5A4A9C;
   --sante: #FDE4E4;         --sante-t: #B03A48;
   --prestataires: #EDE3D6;  --prestataires-t: #7A5A3A;
@@ -139,6 +145,12 @@
     --habitudes: #20331A;     --habitudes-t: #A4D98F;
     --ecole: #1B2D42;         --ecole-t: #96C3F2;
     --sondages: #32253F;      --sondages-t: #D0ADF0;
+    --reserves: #16323F;    --reserves-t: #93D2F0;
+    --compteurs: #2C311E;   --compteurs-t: #C6D398;
+    --prets: #19342A;       --prets-t: #97D9BA;
+    --medicaments: #40241D; --medicaments-t: #F5AD9C;
+    --cadeaux: #40202E;     --cadeaux-t: #F5A6C8;
+    --voyages: #38291A;     --voyages-t: #E8BC8C;
     --papiers: #2A2540;       --papiers-t: #BFB2F0;
     --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
@@ -186,6 +198,12 @@
     --habitudes: #20331A;     --habitudes-t: #A4D98F;
     --ecole: #1B2D42;         --ecole-t: #96C3F2;
     --sondages: #32253F;      --sondages-t: #D0ADF0;
+    --reserves: #16323F;    --reserves-t: #93D2F0;
+    --compteurs: #2C311E;   --compteurs-t: #C6D398;
+    --prets: #19342A;       --prets-t: #97D9BA;
+    --medicaments: #40241D; --medicaments-t: #F5AD9C;
+    --cadeaux: #40202E;     --cadeaux-t: #F5A6C8;
+    --voyages: #38291A;     --voyages-t: #E8BC8C;
     --papiers: #2A2540;       --papiers-t: #BFB2F0;
     --sante: #3A1F24;         --sante-t: #F2A6AF;
     --prestataires: #33291F;  --prestataires-t: #D8BB98;
@@ -415,6 +433,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.habitudes { --bg: var(--habitudes); --t: var(--habitudes-t); }
 .tuile.ecole { --bg: var(--ecole); --t: var(--ecole-t); }
 .tuile.sondages { --bg: var(--sondages); --t: var(--sondages-t); }
+.tuile.reserves { --bg: var(--reserves); --t: var(--reserves-t); }
+.tuile.compteurs { --bg: var(--compteurs); --t: var(--compteurs-t); }
+.tuile.prets { --bg: var(--prets); --t: var(--prets-t); }
+.tuile.medicaments { --bg: var(--medicaments); --t: var(--medicaments-t); }
+.tuile.cadeaux { --bg: var(--cadeaux); --t: var(--cadeaux-t); }
+.tuile.voyages { --bg: var(--voyages); --t: var(--voyages-t); }
 .tuile.papiers { --bg: var(--papiers); --t: var(--papiers-t); }
 .tuile.sante { --bg: var(--sante); --t: var(--sante-t); }
 .tuile.prestataires { --bg: var(--prestataires); --t: var(--prestataires-t); }
@@ -2484,3 +2508,29 @@ body:has(.tableau) main.conteneur { max-width: none; }
 /* Emploi du temps : un peu d'air sous les boutons et au-dessus de l'aide. */
 #ecole > .barre-actions, #ecole > .pilules { margin-bottom: 12px; }
 #ecole > .aide { margin-top: 14px; }
+
+/* ---------- Sac, devoirs, réserves, cadeaux, voyages… ---------- */
+.ligne.sac .quoi { font-weight: 600; font-size: var(--t-petit); }
+.ligne.devoir a.quoi { text-decoration: none; }
+.ligne > .heure { min-width: 3em; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Des gestes à droite ; sur un petit écran, ils passent sous le texte. */
+.ligne.reserve, .ligne.cadeau, .ligne.si-besoin { flex-wrap: wrap; }
+.ligne.reserve .quoi, .ligne.cadeau .quoi, .ligne.si-besoin .quoi { flex: 1 1 9.5em; overflow-wrap: anywhere; }
+.ligne > .gestes { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.ligne > .gestes b { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.rond { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--reserves-t); background: transparent; color: var(--reserves-t);
+  font: inherit; font-size: var(--t-grand); font-weight: 900; line-height: 1; cursor: pointer; }
+.rond:disabled { opacity: .35; cursor: default; }
+.ligne .quoi small.cadeau-pris { color: var(--cadeaux-t); font-weight: 800; }
+.heures-prises { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: 8px; }
+.heures-prises .champ { margin: 0; }
+.voyageurs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.voyageurs.grands { gap: 8px; font-weight: 700; }
+.voyageurs.grands span + .avatar { margin-left: 8px; }
+.valise-qui { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: var(--t-normal); }
+.valise-qui small { margin: 0; }
+/* Titre long : le bouton passe dessous plutôt que sur le titre. */
+.titre-ligne.large { flex-wrap: wrap; }
+.titre-ligne.large h1 { flex: none; }
+.modeles-valise { display: flex; flex-wrap: wrap; gap: 8px; }

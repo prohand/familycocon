@@ -21,11 +21,17 @@ type ligneEleve struct {
 	Membre   donnees.Membre
 	Horaires string // « 8 h 30 – 16 h 30 »
 	Cours    []ligneCours
+	Affaires []string // « maillot, bonnet (Piscine) »
+	SacPret  bool
+	Peut     bool // peut dire que le sac est prêt
 }
 
 type journee struct {
-	Titre  string // « École », « École demain »
-	Lignes []ligneEleve
+	Titre   string // « École », « École demain »
+	Jour    string // 2026-12-24
+	Lignes  []ligneEleve
+	Devoirs []ligneDevoir // à rendre bientôt (accueil)
+	Prenoms bool          // devoirs de plusieurs enfants : dire de qui
 }
 
 // jourDe : les enfants qui ont cours le jour j. seul : cet enfant-là (0 : tous).
@@ -36,7 +42,8 @@ func (p *planning) jourDe(j time.Time, seul int64) []ligneEleve {
 			continue
 		}
 		if l := p.du(mb.ID, j); len(l) > 0 {
-			out = append(out, ligneEleve{Membre: mb, Horaires: horaires(l), Cours: enLignes(l)})
+			lg := enLignes(l)
+			out = append(out, ligneEleve{Membre: mb, Horaires: horaires(l), Cours: lg, Affaires: affaires(lg)})
 		}
 	}
 	return out
@@ -56,10 +63,9 @@ func fini(l []ligneEleve, heure string) bool {
 
 // journee : les cours d'aujourd'hui ; quand ils sont finis (ou qu'il n'y en
 // a pas), ceux de demain. Un enfant a les siens, un parent ceux de chacun.
-func (m *Module) journee(ctx context.Context, c *appli.Contexte, tous bool) (*journee, error) {
-	p, err := m.charger(ctx, c)
-	if err != nil || len(p.cours) == 0 {
-		return nil, err
+func (m *Module) journee(ctx context.Context, c *appli.Contexte, p *planning, tous bool) (*journee, error) {
+	if len(p.cours) == 0 {
+		return nil, nil
 	}
 	seul := c.Membre.ID
 	if tous || c.EstParent() {
@@ -72,29 +78,56 @@ func (m *Module) journee(ctx context.Context, c *appli.Contexte, tous bool) (*jo
 	}
 	if conges[repetition.CleJour(maintenant)] == "" {
 		if l := p.jourDe(maintenant, seul); !fini(l, maintenant.Format("15:04")) {
-			return &journee{Titre: "École", Lignes: l}, nil
+			return m.avecSacs(ctx, c, &journee{Titre: "École", Jour: repetition.CleJour(maintenant), Lignes: l})
 		}
 	}
 	// Midi : l'heure ne change pas le jour, même la nuit du changement d'heure.
 	demain := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day()+1, 12, 0, 0, 0, c.Lieu)
 	if conges[repetition.CleJour(demain)] == "" {
 		if l := p.jourDe(demain, seul); len(l) > 0 {
-			return &journee{Titre: "École demain", Lignes: l}, nil
+			return m.avecSacs(ctx, c, &journee{Titre: "École demain", Jour: repetition.CleJour(demain), Lignes: l})
 		}
 	}
 	return nil, nil
 }
 
+// avecSacs : ajoute les sacs déjà prêts, et qui peut le dire.
+func (m *Module) avecSacs(ctx context.Context, c *appli.Contexte, j *journee) (*journee, error) {
+	for i := range j.Lignes {
+		j.Lignes[i].Peut = modifiable(c, j.Lignes[i].Membre.ID)
+	}
+	return j, m.marquerSacs(ctx, c.Famille.ID, j.Jour, j.Lignes)
+}
+
 func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
-	j, err := m.journee(ctx, c, false)
-	if err != nil || j == nil {
+	p, err := m.charger(ctx, c)
+	if err != nil {
 		return "", err
 	}
+	j, err := m.journee(ctx, c, p, false)
+	if err != nil {
+		return "", err
+	}
+	devoirs, err := m.aRendre(ctx, c, p)
+	if err != nil {
+		return "", err
+	}
+	if j == nil {
+		if len(devoirs) == 0 {
+			return "", nil
+		}
+		j = &journee{Titre: "Devoirs"}
+	}
+	j.Devoirs, j.Prenoms = devoirs, len(p.elevesVus(c)) > 1
 	return m.a.RendreBloc("ecole/semaine", "accueil-ecole", c, j)
 }
 
 func (m *Module) blocTableau(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
-	j, err := m.journee(ctx, c, true)
+	p, err := m.charger(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	j, err := m.journee(ctx, c, p, true)
 	if err != nil || j == nil {
 		return "", err
 	}
@@ -131,11 +164,39 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 }
 
 // demain : résumé du soir (« 🎒 Léa : 8 h 30 – 16 h 30 » pour un parent ;
-// l'enfant a aussi le nom de ses cours, pour faire son sac).
+// l'enfant a aussi le nom de ses cours, pour faire son sac), puis les
+// devoirs à rendre ce jour-là et pas encore faits.
 func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Time) ([]string, error) {
 	p, err := m.charger(ctx, c)
-	if err != nil || len(p.cours) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	out, err := m.coursDemain(ctx, c, p, debut)
+	if err != nil {
+		return nil, err
+	}
+	jour := repetition.CleJour(debut)
+	l, err := m.devoirs(ctx, c, p, jour)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range l {
+		if d.Jour != jour || d.FaitLe > 0 {
+			continue
+		}
+		t := "📚 "
+		if d.MembreID != c.Membre.ID {
+			t += d.Membre.Nom + " · "
+		}
+		out = append(out, t+d.Titre())
+	}
+	return out, nil
+}
+
+// coursDemain : les cours du lendemain, et ce qui manque dans le sac.
+func (m *Module) coursDemain(ctx context.Context, c *appli.Contexte, p *planning, debut time.Time) ([]string, error) {
+	if len(p.cours) == 0 {
+		return nil, nil
 	}
 	conges, err := m.conges(ctx, c, debut, 1)
 	if err != nil || conges[repetition.CleJour(debut)] != "" {
@@ -145,10 +206,18 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Ti
 	if c.EstParent() {
 		seul = 0
 	}
+	l := p.jourDe(debut, seul)
+	if err := m.marquerSacs(ctx, c.Famille.ID, repetition.CleJour(debut), l); err != nil {
+		return nil, err
+	}
 	var out []string
-	for _, e := range p.jourDe(debut, seul) {
+	for _, e := range l {
+		sac := ""
+		if len(e.Affaires) > 0 && !e.SacPret {
+			sac = " · à prendre : " + strings.Join(e.Affaires, ", ")
+		}
 		if e.Membre.ID != c.Membre.ID {
-			out = append(out, "🎒 "+e.Membre.Nom+" : "+e.Horaires)
+			out = append(out, "🎒 "+e.Membre.Nom+" : "+e.Horaires+sac)
 			continue
 		}
 		var noms []string
@@ -159,7 +228,7 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Ti
 				noms = append(noms, x.Nom)
 			}
 		}
-		out = append(out, "🎒 "+e.Horaires+" : "+strings.Join(noms, ", "))
+		out = append(out, "🎒 "+e.Horaires+" : "+strings.Join(noms, ", ")+sac)
 	}
 	return out, nil
 }

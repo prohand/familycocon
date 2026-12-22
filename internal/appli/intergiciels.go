@@ -85,6 +85,7 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 					http.Error(e, "Erreur interne", http.StatusInternalServerError)
 				}
 			}
+			a.compteurs.compterRequete(e.statut)
 			a.Journal.Log(r.Context(), niveauRequete(r.URL.Path, e.statut), "requête", "methode", r.Method, "chemin", cheminJournal(r.URL.Path),
 				"statut", e.statut, "duree_ms", time.Since(debut).Milliseconds(), "ip", a.IPClient(r).String())
 		}()

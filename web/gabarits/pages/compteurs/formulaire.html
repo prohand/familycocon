@@ -1,0 +1,21 @@
+{{define "contenu"}}
+{{$c := .C}}
+<section class="titre-page">
+  <a class="retour" href="/compteurs">‹ Compteurs</a>
+  <h1>🔢 Nouveau compteur</h1>
+</section>
+<form class="carte bloc" method="post" action="/compteurs">
+  {{template "jeton" $c.CSRF}}
+  <fieldset class="repetition"><legend>Lequel ?</legend>
+    <div class="pilules-choix">
+      {{- range $i, $g := .Donnees.Genres}}
+      <label><input type="radio" name="genre" value="{{.Cle}}"{{if eq $i 0}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>
+      {{- end}}
+    </div></fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Nom <small class="aide">(facultatif)</small></span><input name="nom" maxlength="{{.Donnees.NomMax}}" placeholder="Eau du jardin" autocomplete="off"></label>
+    <label class="champ"><span>Unité <small class="aide">(vide : m³ ou kWh)</small></span><input name="unite" maxlength="{{.Donnees.UniteMax}}" autocomplete="off"></label>
+  </div>
+  <div class="boutons"><button class="bouton">Ajouter</button></div>
+</form>
+{{end}}

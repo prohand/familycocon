@@ -2,7 +2,8 @@
 
 // Package ecole : l'emploi du temps des enfants. Des cours par jour de la
 // semaine, toutes les semaines ou une sur deux (semaines A et B), masqués
-// pendant les vacances et les jours fériés (donnés par l'agenda).
+// pendant les vacances et les jours fériés (donnés par l'agenda). Avec les
+// devoirs (devoirs.go) et les affaires à prendre (sac.go).
 //
 // Droits : toute la famille voit l'emploi du temps ; un parent modifie celui
 // de chaque enfant, un enfant le sien.
@@ -12,7 +13,6 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,6 +46,13 @@ func Brancher(a *appli.App) {
 	a.Route("GET /ecole/nouveau", mod, appli.Membre, m.formulaire)
 	a.Route("POST /ecole", mod, appli.Membre, m.creer)
 	a.Route("POST /ecole/semaines", mod, appli.Membre, m.reglerSemaines)
+	a.Route("POST /ecole/sac", mod, appli.Membre, m.sac)
+	a.Route("GET /ecole/devoirs", mod, appli.Membre, m.pageDevoirs)
+	a.Route("POST /ecole/devoirs", mod, appli.Membre, m.creerDevoir)
+	a.Route("GET /ecole/devoirs/{id}", mod, appli.Membre, m.formulaireDevoir)
+	a.Route("POST /ecole/devoirs/{id}/modifier", mod, appli.Membre, m.modifierDevoir)
+	a.Route("POST /ecole/devoirs/{id}/cocher", mod, appli.Membre, m.cocherDevoir)
+	a.Route("POST /ecole/devoirs/{id}/supprimer", mod, appli.Membre, m.supprimerDevoir)
 	a.Route("GET /ecole/{id}", mod, appli.Membre, m.formulaire)
 	a.Route("POST /ecole/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /ecole/{id}/supprimer", mod, appli.Membre, m.supprimer)
@@ -53,10 +60,20 @@ func Brancher(a *appli.App) {
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocAccueil})
 	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 2, Rendre: m.blocTableau})
 	a.AjouterDemain(mod, 1, m.demain)
+	a.AjouterCalendrier(mod, m.calendrier)
+	a.AjouterMinute(m.rappelerSacs)
+	a.AjouterMinute(m.menage)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🎒", Texte: "Un cours", URL: "/ecole/nouveau"})
+	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📚", Texte: "Un devoir", URL: "/ecole/devoirs"})
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
 		if err := q.SupprimerCoursMembre(ctx, donnees.SupprimerCoursMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
+			return err
+		}
+		if err := q.SupprimerDevoirsMembre(ctx, donnees.SupprimerDevoirsMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
+			return err
+		}
+		if err := q.SupprimerSacsMembre(ctx, donnees.SupprimerSacsMembreParams{FamilleID: famille, MembreID: membre}); err != nil {
 			return err
 		}
 		return q.RetirerSemaineEcole(ctx, donnees.RetirerSemaineEcoleParams{FamilleID: famille, MembreID: membre})
@@ -199,6 +216,7 @@ type vueEcole struct {
 	Conge   string // « Vacances de Noël », « Noël » : pas d'école aujourd'hui
 	// SansVacances : aucune zone choisie dans l'agenda (parents seulement).
 	SansVacances bool
+	Devoirs      int // à faire (si ce membre les voit)
 }
 
 func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*vueEcole, error) {
@@ -240,6 +258,17 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*
 		return nil, err
 	}
 	v.Conge = conges[repetition.CleJour(auj)]
+	if v.Peut {
+		l, err := m.devoirs(ctx, c, p, repetition.CleJour(auj))
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range l {
+			if d.MembreID == id && d.FaitLe == 0 {
+				v.Devoirs++
+			}
+		}
+	}
 	if c.EstParent() && c.Voit("agenda") {
 		l, err := m.a.Q.AbonnementsIcs(ctx, c.Famille.ID)
 		if err != nil {
@@ -305,10 +334,12 @@ type formCours struct {
 	Jours   []string
 	NomMax  int
 	Retour  string
+	// AffairesMax : longueur des affaires à prendre.
+	AffairesMax int
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	f := formCours{Nouveau: r.PathValue("id") == "", Jours: joursLongs, NomMax: nomMax, Retour: "/ecole"}
+	f := formCours{Nouveau: r.PathValue("id") == "", Jours: joursLongs, NomMax: nomMax, AffairesMax: affairesMax, Retour: "/ecole"}
 	titre := "Nouveau cours"
 	if f.Nouveau {
 		p, err := m.charger(r.Context(), c)
@@ -361,6 +392,7 @@ func heureValide(s string) bool {
 func lire(r *http.Request) (x donnees.Cours, msg string) {
 	x.Nom = strings.Join(strings.Fields(r.PostFormValue("nom")), " ")
 	x.Salle = strings.Join(strings.Fields(r.PostFormValue("salle")), " ")
+	x.Affaires = strings.Join(strings.Fields(r.PostFormValue("affaires")), " ")
 	x.Debut, x.Fin, x.Semaine = r.PostFormValue("debut"), r.PostFormValue("fin"), r.PostFormValue("semaine")
 	x.Jour, _ = strconv.ParseInt(r.PostFormValue("jour"), 10, 64)
 	switch n := utf8.RuneCountInString(x.Nom); {
@@ -368,6 +400,8 @@ func lire(r *http.Request) (x donnees.Cours, msg string) {
 		return x, "Le nom du cours doit faire entre 1 et 40 caractères."
 	case utf8.RuneCountInString(x.Salle) > salleMax:
 		return x, "Salle trop longue (30 caractères)."
+	case utf8.RuneCountInString(x.Affaires) > affairesMax:
+		return x, "Affaires à prendre : 120 caractères au plus."
 	case x.Jour < 1 || x.Jour > 7:
 		return x, "Jour invalide."
 	case !heureValide(x.Debut) || !heureValide(x.Fin):
@@ -405,7 +439,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	if err := m.a.Q.CreerCours(ctx, donnees.CreerCoursParams{FamilleID: c.Famille.ID, MembreID: eleve, Jour: x.Jour, Debut: x.Debut, Fin: x.Fin,
-		Nom: x.Nom, Salle: x.Salle, Semaine: x.Semaine, CreeLe: time.Now().Unix()}); err != nil {
+		Nom: x.Nom, Salle: x.Salle, Semaine: x.Semaine, Affaires: x.Affaires, CreeLe: time.Now().Unix()}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -413,8 +447,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	m.a.Flash(w, x.Nom+" ajouté ("+appli.Minuscule(joursLongs[x.Jour])+" à "+Heure(x.Debut)+") ✓")
 	if r.PostFormValue("encore") == "1" {
 		// Le cours suivant : même jour, à la suite.
-		v := url.Values{"enfant": {strconv.FormatInt(eleve, 10)}, "jour": {strconv.FormatInt(x.Jour, 10)}, "debut": {x.Fin}, "semaine": {x.Semaine}}
-		m.a.Rediriger(w, r, "/ecole/nouveau?"+v.Encode())
+		m.a.Rediriger(w, r, adresseNouveau(eleve, x))
 		return
 	}
 	m.a.Rediriger(w, r, adresse(eleve))
@@ -431,7 +464,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	if err := m.a.Q.ModifierCours(r.Context(), donnees.ModifierCoursParams{Jour: x.Jour, Debut: x.Debut, Fin: x.Fin, Nom: x.Nom, Salle: x.Salle,
-		Semaine: x.Semaine, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
+		Semaine: x.Semaine, Affaires: x.Affaires, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -503,5 +536,6 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 		out = append(out, appli.Resultat{Emoji: "🎒", Titre: x.Nom, URL: adresse(x.MembreID),
 			Detail: x.Prenom + ", " + appli.Minuscule(joursLongs[x.Jour]) + " à " + Heure(x.Debut)})
 	}
-	return out, nil
+	devoirs, err := m.chercherDevoirs(ctx, c, q)
+	return append(out, devoirs...), err
 }

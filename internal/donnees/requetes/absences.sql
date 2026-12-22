@@ -12,7 +12,7 @@ SELECT * FROM absences WHERE id = ? AND famille_id = ?;
 SELECT count(*) FROM absences WHERE famille_id = ? AND au >= ?;
 
 -- name: CreerAbsence :exec
-INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_par, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_par, cree_le, voyage_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: SupprimerAbsence :exec
 DELETE FROM absences WHERE id = ? AND famille_id = ?;
@@ -27,3 +27,9 @@ DELETE FROM absences WHERE au < ?;
 
 -- name: ExportAbsences :many
 SELECT * FROM absences WHERE famille_id = ? ORDER BY du, id;
+
+-- name: SupprimerAbsencesVoyage :exec
+DELETE FROM absences WHERE famille_id = ? AND voyage_id = ?;
+
+-- name: CompterAbsencesVoyage :one
+SELECT count(*) FROM absences WHERE famille_id = ? AND voyage_id = ?;

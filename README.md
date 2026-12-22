@@ -54,7 +54,14 @@ sur le téléphone de chacun.
   « Qui emmène ? », avec un autre conducteur pour une seule fois ;
   absences (« Paul du 12 au 15 ») : les tâches à tour de rôle passent au suivant.
 - **Emploi du temps** des enfants : les cours de la semaine, semaines A et B, masqués pendant les vacances.
+- **Devoirs et sac de demain** : pour quel jour, à cocher ; « Piscine → maillot, bonnet » rappelé la veille à 18 h.
 - **Sondages** : « On mange quoi samedi ? », chacun vote d'un toucher.
+- **Réserves** : ce qu'il reste au congélateur et dans les placards, avec la date limite ; « Fini » l'ajoute aux courses.
+- **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite).
+- **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
+- **Médicaments** (parents) : prises du jour à cocher, rappel à l'heure, ce qu'il reste dans la boîte.
+- **Cadeaux** : chacun note ses envies, les autres réservent ; la personne concernée ne voit rien.
+- **Voyages** : dates, réservations, valise et budget sur une seule page ; les voyageurs sont notés absents.
 - **Tâches ménagères** : à qui (ou à tour de rôle), quand (une fois, chaque jour, certains jours, chaque semaine,
   toutes les 2 semaines, chaque mois, le 15 du mois, tous les 10 jours, 3 mois après la dernière fois), qui a fait quoi ;
   cochées depuis l'accueil ;
@@ -183,6 +190,7 @@ Variables d'environnement, dans le fichier `.env` (modèle : [`.env.exemple`](.e
 | `FC_SESSION_MAX_JOURS` | `365` | Durée maximale d'une session, même utilisée chaque jour : il faut ensuite se reconnecter. |
 | `FC_NIVEAU_LOGS` / `FC_FORMAT_LOGS` | `info` / `json` | Journal (`debug`, `info`, `warn`, `error` ; `json` ou `texte`). En `info` : démarrage, connexions, sauvegardes, accès refusés et erreurs ; chaque requête n'apparaît qu'en `debug`. |
 | `FC_CONTACT_PUSH` | `mailto:admin@<domaine>` | Contact transmis aux services de notification. |
+| `FC_METRICS_JETON` | (vide) | Ouvre `GET /metrics` (Prometheus) à qui présente ce jeton. 24 caractères au moins (`openssl rand -hex 32`). Vide : la page n'existe pas. |
 | `TZ` | `UTC` | Fuseau du serveur (heure des sauvegardes et des logs), ex. `Europe/Paris`. |
 | `GOMEMLIMIT` | `48MiB` | Mémoire visée par le ramasse-miettes de Go. |
 
@@ -262,6 +270,23 @@ Depuis la machine ou le réseau local (Docker, Uptime Kuma, Zabbix) :
 ```
 
 Depuis Internet, seul `{"etat":"ok"}` est donné (pas de numéro de version aux inconnus).
+
+**Prometheus** : `GET /metrics`, seulement si `FC_METRICS_JETON` est réglé. Que des nombres, aucun nom. Exemple :
+
+```yaml
+scrape_configs:
+  - job_name: familycocon
+    authorization:
+      credentials_file: /etc/prometheus/familycocon.jeton
+    static_configs:
+      - targets: ["familycocon:8080"]
+```
+
+À surveiller :
+- `familycocon_sauvegarde_ok == 0` : la dernière sauvegarde a échoué ;
+- `time() - familycocon_sauvegarde_timestamp_seconds > 129600` : pas de sauvegarde depuis 36 h ;
+- `increase(familycocon_requetes_total{classe="5xx"}[1h]) > 0` : des erreurs ;
+- `familycocon_memoire_octets` : la mémoire.
 
 **Docker** : le `HEALTHCHECK` appelle `familycocon -sante` (l'image n'a ni curl ni wget).
 

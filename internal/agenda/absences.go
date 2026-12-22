@@ -73,27 +73,6 @@ type vueAbsences struct {
 	MotifMax        int
 }
 
-// periode : « Mardi 12 décembre », « Du 12 au 15 décembre », « Du 30
-// décembre au 2 janvier ».
-func periode(du, au string, maintenant time.Time) string {
-	d, err1 := time.Parse("2006-01-02", du)
-	f, err2 := time.Parse("2006-01-02", au)
-	if err1 != nil || err2 != nil {
-		return ""
-	}
-	fin := strconv.Itoa(f.Day()) + " " + appli.MoisFR(f.Month())
-	if f.Year() != maintenant.Year() {
-		fin += " " + strconv.Itoa(f.Year())
-	}
-	switch {
-	case du == au:
-		return appli.DateLongueAn(d, maintenant)
-	case d.Month() == f.Month() && d.Year() == f.Year():
-		return "Du " + strconv.Itoa(d.Day()) + " au " + fin
-	}
-	return "Du " + strconv.Itoa(d.Day()) + " " + appli.MoisFR(d.Month()) + " au " + fin
-}
-
 // peutAbsence : un parent, ou la personne elle-même.
 func peutAbsence(c *appli.Contexte, membre int64) bool {
 	return c.EstParent() || membre == c.Membre.ID
@@ -120,7 +99,7 @@ func (m *Module) pageAbsences(w http.ResponseWriter, r *http.Request, c *appli.C
 		}
 	}
 	for _, x := range absents(l, appli.MembresParID(membres)) {
-		v.Lignes = append(v.Lignes, ligneAbsence{absent: x, Quand: periode(x.Du, x.Au, maintenant), EnCours: x.Du <= auj, Retirable: peutAbsence(c, x.MembreID)})
+		v.Lignes = append(v.Lignes, ligneAbsence{absent: x, Quand: appli.Periode(x.Du, x.Au, maintenant), EnCours: x.Du <= auj, Retirable: peutAbsence(c, x.MembreID)})
 	}
 	m.a.Afficher(w, r, c, "agenda/absences", "Absences", mod, v)
 }
@@ -182,7 +161,7 @@ func (m *Module) creerAbsence(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	quand := appli.Minuscule(periode(p.Du, p.Au, maintenant))
+	quand := appli.Minuscule(appli.Periode(p.Du, p.Au, maintenant))
 	texte := membres[i].Nom + " n'est pas là " + quand
 	if motif != "" {
 		texte += " (" + motif + ")"

@@ -88,8 +88,8 @@ func (a *App) AjouterAction(aj Ajout) { a.ajouts = append(a.ajouts, aj) }
 
 // RendreBloc : HTML d'un bloc de gabarit (pour les blocs de l'accueil).
 func (a *App) RendreBloc(page, bloc string, c *Contexte, donnees any) (template.HTML, error) {
-	t, ok := a.Gabarits.pages[page]
-	if !ok {
+	t := a.Gabarits.avec(page, bloc)
+	if t == nil {
 		return "", nil
 	}
 	var b bytes.Buffer
@@ -180,10 +180,10 @@ var groupesAjout = []struct {
 	Nom     string
 	Modules []string
 }{
-	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "notes", "habitudes", "sondages"}},
+	{"🏠 Au quotidien", []string{"courses", "taches", "agenda", "menus", "reserves", "notes", "habitudes", "sondages"}},
 	{"💶 Argent", []string{"budget", "abonnements", "fidelite"}},
-	{"👨‍👩‍👧 Famille", []string{"enfants", "ecole", "contacts", "anniversaires", "adresses", "papiers", "sante"}},
-	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "projets"}},
+	{"👨‍👩‍👧 Famille", []string{"enfants", "ecole", "contacts", "anniversaires", "adresses", "papiers", "sante", "medicaments", "cadeaux", "voyages"}},
+	{"🔧 Maison et véhicules", []string{"vehicules", "animaux", "prestataires", "garanties", "compteurs", "prets", "projets"}},
 }
 
 // GroupeAjout : un groupe de la page « Ajouter ».

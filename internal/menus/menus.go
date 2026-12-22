@@ -25,6 +25,7 @@ import (
 	"familycocon/internal/dehors"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
+	"familycocon/internal/reserves"
 )
 
 // Module : le module Menus.
@@ -218,12 +219,18 @@ func creneau(r *http.Request, c *appli.Contexte) (time.Time, string, bool) {
 	return j, moment, err == nil && anneeValide(j) && (moment == "midi" || moment == "soir")
 }
 
+// aCocher : un ingrédient du repas, à cocher avant l'envoi aux courses.
+type aCocher struct {
+	Texte     string
+	EnReserve bool // il en reste à la maison (module Réserves)
+}
+
 type formRepas struct {
 	Creneau     Creneau
 	Titre       string
 	Recettes    []string
 	Courses     bool
-	Lignes      []string // ingrédients, à cocher avant l'envoi aux courses
+	Lignes      []aCocher // à cocher avant l'envoi aux courses
 	Ingredients string
 	Listes      []donnees.Liste // listes de courses (choix s'il y en a plusieurs)
 	Liste       int64           // la dernière choisie sur cet appareil
@@ -242,7 +249,13 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 	if rp, err := m.a.Q.RepasDuCreneau(ctx, donnees.RepasDuCreneauParams{FamilleID: c.Famille.ID, Jour: f.Creneau.Jour, Moment: moment}); err == nil {
 		f.Creneau.Repas = &rp
 		// À cocher : seulement les ingrédients pas encore envoyés aux courses.
-		f.Lignes, f.Ingredients = nouvelles(lignes(rp.Ingredients), rp.Envoyes), rp.Ingredients
+		f.Ingredients = rp.Ingredients
+		// Déjà en réserve : montré, mais pas coché.
+		maison := reserves.Noms(ctx, m.a, c)
+		for _, l := range nouvelles(lignes(rp.Ingredients), rp.Envoyes) {
+			nom, _ := courses.Analyser(l)
+			f.Lignes = append(f.Lignes, aCocher{Texte: l, EnReserve: maison[courses.Cle(nom)]})
+		}
 		f.Listes, f.Liste = m.listes(r, c)
 		// La préparation de la recette, sous la main pour cuisiner.
 		if rec, err := m.a.Q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: courses.Cle(rp.Nom)}); err == nil {

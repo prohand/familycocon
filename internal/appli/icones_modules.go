@@ -72,6 +72,27 @@ var iconesModules = map[string]template.HTML{
 	// Sondages : une urne et son bulletin.
 	"🗳️": dessin(`<path d="M22 6h20v26H22z" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M27 17l4 4 7-9" fill="none" stroke="#5DAE48" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` +
 		`<path d="M12 26h40l5 10H7z" fill="#B58AE3"/><rect x="7" y="35" width="50" height="23" rx="5" fill="#9B6BD6"/><rect class="ip" x="17" y="29" width="30" height="4" rx="2"/>`),
+	// Réserves : un flocon sur un congélateur.
+	"🧊": dessin(`<rect x="12" y="4" width="40" height="54" rx="8" fill="#4A90E2"/><path d="M12 24h40v-12a8 8 0 0 0-8-8H20a8 8 0 0 0-8 8z" fill="#9CCBF7"/>` +
+		`<rect class="ip" x="17" y="12" width="4" height="8" rx="2"/><rect class="ip" x="17" y="29" width="4" height="11" rx="2"/>` +
+		`<path d="M36 31v20M27.3 36l17.4 10M44.7 36L27.3 46" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`),
+	// Compteurs : un cadran et ses chiffres.
+	"🔢": dessin(`<circle cx="32" cy="32" r="27" fill="#8A94A6"/><circle cx="32" cy="32" r="21" fill="#fff"/>` +
+		`<path d="M18 28a14.5 14.5 0 0 1 28 0" fill="none" stroke="#5DAE48" stroke-width="5" stroke-linecap="round"/><path d="M32 30l8-9" stroke="#E8735A" stroke-width="4" stroke-linecap="round"/>` +
+		`<rect x="17" y="35" width="30" height="11" rx="3" fill="#3B3F4A"/><path d="M27 35v11M37 35v11" stroke="#fff" stroke-width="1.5"/><path d="M22 38v5M32 38v5M42 38v5" stroke="#FFC94A" stroke-width="2.5" stroke-linecap="round"/>`),
+	// Prêts : un marteau et deux flèches, aller et retour.
+	"🤝": dessin(`<path d="M8 20h38M38 11l10 9-10 9" fill="none" stroke="#5DAE48" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<path d="M56 45H18M26 36l-10 9 10 9" fill="none" stroke="#E8735A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
+	// Médicaments : une gélule et un comprimé.
+	"💊": dessin(`<g transform="rotate(-40 27 30)"><rect x="4" y="19" width="46" height="22" rx="11" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><path d="M27 19H15a11 11 0 0 0 0 22h12z" fill="#E8735A"/></g>` +
+		`<circle cx="47" cy="46" r="12" fill="#FFC94A"/><path d="M40 50l14-8" stroke="#E0A526" stroke-width="3.5" stroke-linecap="round"/>`),
+	// Cadeaux : un paquet et son nœud.
+	"🎁": dessin(`<path d="M32 18c-4-12-18-13-18-5 0 5 8 6 18 5zm0 0c4-12 18-13 18-5 0 5-8 6-18 5z" fill="none" stroke="#FFC94A" stroke-width="5" stroke-linejoin="round"/>` +
+		`<rect x="9" y="28" width="46" height="30" rx="5" fill="#E8735A"/><rect x="5" y="18" width="54" height="13" rx="4" fill="#F29A86"/><path d="M27 18h10v40H27z" fill="#FFC94A"/>`),
+	// Voyages : une valise et son étiquette.
+	"🧳": dessin(`<path class="it" d="M23 17v-6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6" fill="none" stroke-width="4.5" stroke-linecap="round"/>` +
+		`<rect x="6" y="17" width="52" height="37" rx="8" fill="#B07A4F"/><path d="M17 17h7v37h-7zM40 17h7v37h-7z" fill="#8C5D38"/>` +
+		`<rect x="26" y="27" width="12" height="16" rx="3" fill="#FFC94A"/><circle class="ip" cx="17" cy="57" r="3.5"/><circle class="ip" cx="47" cy="57" r="3.5"/>`),
 	// Notes : une feuille lignée et un crayon.
 	"📝": dessin(`<rect x="8" y="6" width="38" height="52" rx="5" fill="#FFF3B0" stroke="#E6CF6A" stroke-width="2"/>` +
 		`<path d="M15 18h24M15 27h24M15 36h14" stroke="#C9A93A" stroke-width="3" stroke-linecap="round"/>` +

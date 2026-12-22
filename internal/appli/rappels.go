@@ -51,7 +51,7 @@ func (a *App) AjouterEcheances(module string, f EcheancesFunc) { a.echeances[mod
 const moduleRappels = "rappels"
 
 // PushParDefaut : modules qui notifient un nouveau membre.
-const PushParDefaut = "agenda,taches,menus,enfants,sondages," + moduleRappels
+const PushParDefaut = "agenda,taches,menus,enfants,sondages,cadeaux,voyages," + moduleRappels
 
 // PushParDefautParent : ceux d'un nouveau parent (plus le résumé de la semaine).
 const PushParDefautParent = PushParDefaut + "," + moduleSemaine

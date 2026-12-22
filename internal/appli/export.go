@@ -99,6 +99,22 @@ var sectionsExport = []sectionExport{
 	s("enfants_poche_regles", (*donnees.Queries).ExportReglesPoche),
 	s("ecole_cours", (*donnees.Queries).CoursFamille),
 	s("ecole_semaines", (*donnees.Queries).SemainesEcole),
+	s("ecole_devoirs", (*donnees.Queries).ExportDevoirs),
+	s("reserves", (*donnees.Queries).ReservesFamille),
+	s("compteurs", (*donnees.Queries).CompteursFamille),
+	s("compteurs_releves", (*donnees.Queries).RelevesFamille),
+	s("prets", (*donnees.Queries).ExportPrets),
+	s("medicaments", (*donnees.Queries).MedicamentsFamille),
+	s("medicaments_prises", (*donnees.Queries).ExportPrises),
+	// Cadeaux : sans les surprises prévues pour ce membre, ni qui a réservé
+	// quoi dans sa liste.
+	sm("cadeaux", (*donnees.Queries).CadeauxVisibles, func(f, m int64) donnees.CadeauxVisiblesParams {
+		return donnees.CadeauxVisiblesParams{FamilleID: f, Membre: m}
+	}),
+	s("voyages", (*donnees.Queries).VoyagesFamille),
+	s("voyages_membres", (*donnees.Queries).VoyageursFamille),
+	s("voyages_reservations", (*donnees.Queries).ExportResas),
+	s("voyages_valise", (*donnees.Queries).ExportValises),
 	s("sondages", (*donnees.Queries).SondagesFamille),
 	s("sondages_choix", (*donnees.Queries).ChoixSondages),
 	s("sondages_votes", (*donnees.Queries).ExportSondagesVotes),

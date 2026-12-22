@@ -1,0 +1,34 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$k := .K}}
+<section class="titre-page">
+  <a class="retour" href="/cadeaux?pour={{$k.PourID}}">‹ Cadeaux</a>
+  <h1>🎁 {{if .Nouveau}}Une envie, une idée{{else}}{{$k.Titre}}{{end}}</h1>
+</section>
+<form class="carte bloc cadeau-form" method="post" action="/cadeaux{{if not .Nouveau}}/{{$k.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  {{if .Nouveau}}
+  <label class="champ"><span>Pour qui ?</span>
+    <select name="pour">{{range .Membres}}<option value="{{.ID}}"{{if eq .ID $k.PourID}} selected{{end}}>{{if eq .ID $c.Membre.ID}}Moi{{else}}{{.Nom}}{{end}}</option>{{end}}</select></label>
+  {{end}}
+  <label class="champ"><span>Quoi ?</span><input name="titre" value="{{$k.Titre}}" maxlength="{{.TitreMax}}" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <label class="champ"><span>Détail <small class="aide">(taille, couleur…)</small></span><textarea name="detail" rows="2" maxlength="{{.DetailMax}}">{{$k.Detail}}</textarea></label>
+  <div class="rangee">
+    <label class="champ"><span>Lien <small class="aide">(facultatif)</small></span><input type="url" name="lien" value="{{$k.Lien}}" maxlength="{{.LienMax}}" placeholder="https://…"></label>
+    <label class="champ"><span>Prix <small class="aide">(facultatif)</small></span><input name="prix" value="{{.Prix}}" inputmode="decimal" placeholder="25"></label>
+  </div>
+  {{if .Nouveau}}
+  <label class="case-a-cocher"><input type="checkbox" name="envie" value="1"> C'est son envie : la montrer aussi dans sa liste</label>
+  <p class="aide">Pour quelqu'un d'autre, sans cette case : c'est une surprise, la personne ne voit rien.</p>
+  {{end}}
+  <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button></div>
+</form>
+{{if not .Nouveau}}
+<form class="bloc" method="post" action="/cadeaux/{{$k.ID}}/supprimer" hx-confirm="Supprimer « {{$k.Titre}} » ? Les autres seront prévenus.">
+  {{template "jeton" $c.CSRF}}
+  <button class="bouton danger">Supprimer</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

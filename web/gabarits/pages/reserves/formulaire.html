@@ -1,0 +1,33 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+{{$x := .R}}
+<section class="titre-page">
+  <a class="retour" href="/reserves">‹ Réserves</a>
+  <h1>🧊 {{if .Nouveau}}Nouveau produit{{else}}{{$x.Nom}}{{end}}</h1>
+</section>
+<form class="carte bloc" method="post" action="/reserves{{if not .Nouveau}}/{{$x.ID}}{{end}}">
+  {{template "jeton" $c.CSRF}}
+  <label class="champ"><span>Quoi ?</span><input name="nom" value="{{$x.Nom}}" maxlength="{{.NomMax}}" placeholder="Steaks hachés" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
+  <fieldset class="repetition"><legend>Où ?</legend>
+    <div class="pilules-choix">
+      {{- range .Lieux}}
+      <label><input type="radio" name="lieu" value="{{.Cle}}"{{if eq .Cle $x.Lieu}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>
+      {{- end}}
+    </div></fieldset>
+  <div class="rangee">
+    <label class="champ"><span>Combien ?</span><input type="number" name="nombre" value="{{$x.Nombre}}" min="1" max="{{.NombreMax}}" inputmode="numeric" required></label>
+    <label class="champ"><span>Détail <small class="aide">(facultatif)</small></span><input name="detail" value="{{$x.Detail}}" maxlength="{{.DetailMax}}" placeholder="500 g, pour 4…" autocomplete="off"></label>
+  </div>
+  <label class="champ"><span>Date limite <small class="aide">(facultatif)</small></span><input type="date" name="limite" value="{{$x.Limite}}"></label>
+  <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button>
+    {{- if .Nouveau}} <button class="bouton secondaire" name="encore" value="1">Enregistrer et ajouter le suivant</button>{{end}}</div>
+</form>
+{{if not .Nouveau}}
+<div class="boutons bloc">
+  <form method="post" action="/reserves/{{$x.ID}}/fini">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">{{if .Courses}}🛒 Fini, à racheter{{else}}Fini{{end}}</button></form>
+  <form method="post" action="/reserves/{{$x.ID}}/supprimer" hx-confirm="Retirer « {{$x.Nom}} » des réserves, sans l'ajouter aux courses ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Retirer</button></form>
+</div>
+{{end}}
+{{end}}
+{{end}}

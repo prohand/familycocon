@@ -1,0 +1,32 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🧳"}} Voyages</h1>
+    {{if .C.EstParent}}<a class="bouton" href="/voyages/nouveau">＋ Voyage</a>{{end}}
+  </div>
+</section>
+<div id="maj" hx-get="/voyages" hx-trigger="maj-voyages from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="*">
+  {{- with .Donnees}}
+  {{- if .AVenir}}
+  <section class="carte bloc">{{range .AVenir}}{{template "ligne-voyage" .}}{{end}}</section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🧳</span>Pas de voyage prévu.{{if $.C.EstParent}} Dates, réservations et valise tiennent sur une seule page.{{end}}</div>
+  {{- end}}
+  {{- with .Passes}}
+  <details class="carte bloc partie">
+    <summary><span>📷 Passés<small>{{len .}}</small></span></summary>
+    {{range .}}{{template "ligne-voyage" .}}{{end}}
+  </details>
+  {{- end}}
+  {{- end}}
+</div>
+{{end}}
+
+{{define "ligne-voyage"}}
+<a class="ligne" href="/voyages/{{.ID}}">
+  <span class="p-emoji">{{.Emoji}}</span>
+  <span class="quoi">{{.Nom}}<small>{{.Dates}}{{with .Quand}} · {{.}}{{end}}</small></span>
+  <span class="voyageurs">{{range .Voyageurs}}{{template "avatar-petit" .}}{{end}}</span>
+</a>
+{{end}}

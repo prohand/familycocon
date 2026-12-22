@@ -206,7 +206,10 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 				_ = p.a.Q.SupprimerAbonnement(ctx, ab.ID)
 				p.a.Journal.Info("abonnement push expiré, supprimé", "membre", ab.MembreID)
 			case err != nil:
+				p.a.compteurs.pushRate.Add(1)
 				p.a.Journal.Warn("notification non envoyée", "membre", ab.MembreID, "erreur", err)
+			default:
+				p.a.compteurs.pushOK.Add(1)
 			}
 		}()
 	}

@@ -1,0 +1,43 @@
+{{define "contenu"}}
+<section class="titre-page">
+  {{if not .DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "🧊"}} Réserves</h1>
+    <a class="bouton" href="/reserves/nouveau{{with .Donnees.Lieu}}?lieu={{.}}{{end}}">＋ Produit</a>
+  </div>
+  <p>Ce qu'il reste à la maison.</p>
+</section>
+{{template "reserves" .}}
+{{end}}
+
+{{define "reserves"}}
+{{with .Donnees}}
+{{$v := .}}
+<div id="reserves" hx-get="/reserves/contenu?lieu={{.Lieu}}" hx-trigger="maj-reserves from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
+  {{if .Total}}
+  <nav class="pilules" aria-label="Endroit">
+    <a class="pilule{{if not .Lieu}} active{{end}}" href="/reserves">Tout</a>
+    {{- range .Lieux}}<a class="pilule{{if eq .Cle $v.Lieu}} active{{end}}" href="/reserves?lieu={{.Cle}}">{{.Emoji}} {{.Nom}}</a>{{end}}
+  </nav>
+  {{end}}
+  {{- range .Groupes}}
+  <section class="carte bloc">
+    <h2>{{.Emoji}} {{.Nom}}</h2>
+    {{- range .Lignes}}
+    <div class="ligne reserve">
+      <a class="quoi" href="/reserves/{{.ID}}">{{.Nom}}{{if or .Detail .Quand}}<small>{{.Detail}}{{if and .Detail .Quand}} · {{end}}{{if .Quand}}<span{{if .Presse}} class="alerte"{{end}}>{{.Quand}}</span>{{end}}</small>{{end}}</a>
+      <span class="gestes">
+        <button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "moins", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de moins"{{if eq .Nombre 1}} disabled{{end}}>−</button>
+        <b>{{.Nombre}}</b>
+        <button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "plus", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de plus">＋</button>
+        <button type="button" class="bouton petit secondaire" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" title="{{if $v.Courses}}Il n'y en a plus : l'ajouter aux courses{{else}}Il n'y en a plus{{end}}">{{if $v.Courses}}🛒 {{end}}Fini</button>
+      </span>
+    </div>
+    {{- end}}
+  </section>
+  {{- else}}
+  <div class="carte vide bloc"><span class="emoji">🧊</span>{{if .Total}}Rien à cet endroit.{{else}}Notez ce qu'il y a au congélateur ou dans les placards, avec sa date limite.{{end}}</div>
+  {{- end}}
+</div>
+{{end}}
+{{end}}
