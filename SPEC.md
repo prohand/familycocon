@@ -2379,3 +2379,16 @@ visible à l'échelle d'une famille.
 - `github.com/boombuler/barcode` 1.1.1 → 1.2.0 : corrige des codes PDF417 illisibles quand le texte de la carte contient de la ponctuation.
   Vérifié en relisant les images des sept formats dessinés par cette bibliothèque avec un autre décodeur (zxing).
 - `golang.org/x/crypto` 0.59 → 0.62 : surtout du SSH, que l'appli n'utilise pas (elle ne prend qu'Argon2id et ce dont il a besoin).
+
+## Notes : classement de la liste (23/12/2026)
+- Avant : tout était mélangé sous « Les autres », et l'ordre se lisait de haut en bas puis colonne par colonne
+  (les dates semblaient dans le désordre).
+- Les épinglées restent en haut. Dessous, **un groupe par catégorie** (ordre alphabétique, comme les filtres), puis
+  « Sans catégorie ». Toucher le titre montre cette catégorie seule. L'étiquette, qui répéterait le titre, est retirée
+  des cartes dans ces groupes.
+- « 🗂️ Affichage » (replié, comme « Filtrer » des tâches) : « Classer par » catégorie ou date (7 derniers jours,
+  30 derniers jours, plus anciennes), et le filtre « Voir » qui prenait deux lignes en haut de la page. Le classement est gardé
+  par l'appareil (cookie `fc_pref_notes_tri`).
+- Famille sans catégorie : par date. Une catégorie choisie ou une recherche : pas de groupes, de la plus récente à la plus ancienne.
+- Cartes en lignes (grille CSS) : de gauche à droite, même hauteur sur une ligne, 7 lignes de texte au plus (9 avant).
+- Code : `internal/notes/classement.go`. Ni migration, ni requête ajoutée, ni dépendance.

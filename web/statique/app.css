@@ -1665,10 +1665,12 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 }
 .recherche input { padding: 10px 14px; }
 .sous-titre { font-size: var(--t-normal); color: var(--texte-doux); margin: 18px 0 10px; }
-.mur-notes { columns: 2 160px; column-gap: 12px; }
-@media (min-width: 900px) { .mur-notes { columns: 4 200px; } }
+/* Notes en lignes : l'ordre se lit de gauche à droite, cartes d'une ligne à la même hauteur. */
+.mur-notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; }
+@media (min-width: 900px) { .mur-notes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sous-titre a { color: var(--texte); display: inline-block; padding: 8px 0; margin: -8px 0; }
 .note {
-  break-inside: avoid; margin: 0 0 12px;
+  min-width: 0;
   background: var(--fond-n); border-radius: var(--rayon); box-shadow: var(--ombre);
   padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 6px;
   transition: transform .15s;
@@ -1676,8 +1678,8 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 .note:hover { transform: translateY(-2px) rotate(-.4deg); }
 .note h3 { font-size: var(--t-normal); }
 .note-texte { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; font-size: var(--t-moyen);
-  display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
-.note footer { display: flex; align-items: center; gap: 6px; }
+  display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+.note footer { margin-top: auto; display: flex; align-items: center; gap: 6px; }
 .note-date { flex: 1; font-size: var(--t-mini); font-weight: 700; color: var(--texte-doux); }
 .epingle { border: 0; background: none; cursor: pointer; font-size: var(--t-normal); opacity: .3; filter: grayscale(1); }
 .epingle.actif { opacity: 1; filter: none; }
@@ -2228,6 +2230,7 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .nb-filtres { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; border-radius: 999px; background: var(--bouton); color: var(--sur-bouton); font-size: var(--t-mini); }
 .filtres-taches .pilules.petites.voir { margin: 0 0 6px; }
 .filtres-taches .pilules .aide { margin: 0; }
+.filtres-notes > summary { margin-top: 12px; }
 .ajout-tache { margin: 6px 0 14px; }
 .passer-tour { display: inline-block; margin-top: 4px; padding: 3px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: none; color: var(--texte-doux); font: inherit; font-size: var(--t-tres-petit); font-weight: 700; cursor: pointer; min-height: 30px; }
 .passer-tour:hover { color: var(--texte); border-color: var(--texte-doux); }
