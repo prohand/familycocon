@@ -86,9 +86,20 @@
   {{if .PlusTard}}
   <section class="bloc">
     <div class="section-titre"><h2>Les autres jours</h2></div>
+    {{- range .PlusTard}}
+    {{- if .Loin}}
+    <details class="termines" data-garder-ouvert="taches-plus-tard">
+      <summary class="sous-titre">{{.Titre}} ({{len .L}})</summary>
+    {{- else if .Titre}}
+    <h3 class="sous-titre">{{.Titre}}</h3>
+    {{- end}}
     <div class="carte liste-taches discret">
-      {{- range .PlusTard}}{{template "ligne-tache" dict "L" . "Pour" $.Donnees.Pour "Cat" $.Donnees.Cat "Voir" $.Donnees.Voir}}{{end}}
+      {{- range .L}}{{template "ligne-tache" dict "L" . "Pour" $.Donnees.Pour "Cat" $.Donnees.Cat "Voir" $.Donnees.Voir}}{{end}}
     </div>
+    {{- if .Loin}}
+    </details>
+    {{- end}}
+    {{- end}}
   </section>
   {{end}}
 

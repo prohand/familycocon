@@ -29,8 +29,12 @@
 </details>
 {{end}}
 {{if .Actifs}}
+{{range .Groupes}}
 <div class="carte bloc">
-  {{- range .Actifs}}
+  {{- if .Titre}}
+  <h2 class="titre-groupe">{{.Titre}}<small>{{montant .ParMois $.Donnees.Devise}}/mois</small></h2>
+  {{- end}}
+  {{- range .L}}
   <a class="ligne abo" href="/abonnements/{{.ID}}">
     <span class="p-emoji">{{.Emoji}}</span>
     <span class="quoi">{{if .PersoDe}}🔒 {{end}}{{.Libelle}}
@@ -41,6 +45,7 @@
   </a>
   {{- end}}
 </div>
+{{end}}
 {{else if .NbTous}}
 <div class="carte vide bloc"><span class="emoji">🔎</span>Aucun abonnement en cours pour ce filtre. <a href="/abonnements">Tout voir</a></div>
 {{else}}

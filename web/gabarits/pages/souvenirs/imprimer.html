@@ -6,6 +6,7 @@
 </section>
 <div class="boutons non-imprime"><button class="bouton" type="button" data-imprimer>🖨️ Imprimer</button></div>
 {{range .L}}
+{{- with .Annee}}<h2 class="sous-titre">{{.}}</h2>{{end}}
 <article class="carte bloc souvenir">
   <p class="texte-long">{{.Emoji}} {{.Texte}}</p>
   <p class="aide">{{template "legende-souvenir" .}}</p>

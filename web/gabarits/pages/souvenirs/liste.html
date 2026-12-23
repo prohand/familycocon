@@ -17,6 +17,7 @@
   </nav>
   {{- end}}
   {{- range .L}}
+  {{- with .Annee}}<h2 class="sous-titre">{{.}}</h2>{{end}}
   <article class="carte bloc souvenir">
     <p class="texte-long">{{.Emoji}} {{.Texte}}</p>
     <p class="aide">{{template "legende-souvenir" .}}{{if .Modifiable}} · <a href="/souvenirs/{{.ID}}">Modifier</a>{{end}}</p>

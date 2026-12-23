@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -112,6 +113,24 @@ func etatGarantie(x donnees.Garantie, maintenant time.Time) string {
 	return "Garanti jusqu'au " + strings.ToLower(appli.DateLongue(fin)[:1]) + appli.DateLongue(fin)[1:] + " " + strconv.Itoa(fin.Year())
 }
 
+// trierGaranties : celle qui finit le plus tôt d'abord ; celles sans date de
+// fin après, dans l'ordre alphabétique (celui de la requête).
+func trierGaranties(l []donnees.Garantie) {
+	slices.SortStableFunc(l, func(a, b donnees.Garantie) int {
+		fa, oka := finGarantie(a)
+		fb, okb := finGarantie(b)
+		switch {
+		case oka && okb:
+			return fa.Compare(fb)
+		case oka:
+			return -1
+		case okb:
+			return 1
+		}
+		return 0
+	})
+}
+
 func (m *Module) listeGaranties(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	l, err := m.a.Q.GarantiesFamille(r.Context(), c.Famille.ID)
 	if err != nil {
@@ -119,15 +138,26 @@ func (m *Module) listeGaranties(w http.ResponseWriter, r *http.Request, c *appli
 		return
 	}
 	v := vueListe{Titre: "Garanties", Emoji: "🧾", Module: modGaranties, Nouveau: "/garanties/nouvelle", TexteNouveau: "＋ Achat",
-		Vide: "Notez vos achats (lave-linge, téléphone…) : la fin de garantie sera rappelée, et vous saurez où est la facture."}
+		Vide: "Notez vos achats (lave-linge, téléphone…) : la fin de garantie sera rappelée, et vous saurez où est la facture.", TitreAnciens: "🏁 Garanties finies", Replier: true}
 	alertes := m.alertes(r.Context(), c, modGaranties)
+	trierGaranties(l)
 	for _, x := range l {
 		detail := etatGarantie(x, c.Maintenant())
 		if x.Marque != "" {
 			detail = strings.TrimSuffix(x.Marque+" · "+detail, " · ")
 		}
-		v.Elements = append(v.Elements, Element{URL: fmt.Sprintf("/garanties/%d", x.ID), Emoji: "🧾", Nom: x.Nom, Detail: detail, Alerte: alertes[x.ID]})
+		e := Element{URL: fmt.Sprintf("/garanties/%d", x.ID), Emoji: "🧾", Nom: x.Nom, Detail: detail, Alerte: alertes[x.ID]}
+		// Une garantie finie est repliée en bas, sauf si une autre échéance
+		// (entretien, détartrage…) attend : elle doit rester visible.
+		fin, ok := finGarantie(x)
+		if ok && finie(fin, c.Maintenant()) && (e.Alerte == "" || strings.HasPrefix(e.Alerte, "⏰ "+libelleFinGarantie+" ")) {
+			v.Anciens = append(v.Anciens, e)
+			continue
+		}
+		v.Elements = append(v.Elements, e)
 	}
+	// Les finies : la plus récente d'abord.
+	slices.Reverse(v.Anciens)
 	m.a.Afficher(w, r, c, "foyer/liste", "Garanties", modGaranties, v)
 }
 

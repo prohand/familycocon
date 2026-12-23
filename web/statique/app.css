@@ -1665,6 +1665,12 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 }
 .recherche input { padding: 10px 14px; }
 .sous-titre { font-size: var(--t-normal); color: var(--texte-doux); margin: 18px 0 10px; }
+/* Titre d'un groupe à l'intérieur d'une carte (recettes par lettre,
+   abonnements par catégorie), avec son total à droite. */
+.titre-groupe { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 12px 0 4px;
+  font-size: var(--t-normal); color: var(--texte-doux); }
+.titre-groupe small { font-size: var(--t-petit); font-weight: 800; white-space: nowrap; }
+.titre-groupe:not(:first-child) { border-top: 1px solid var(--bordure); }
 /* Notes en lignes : l'ordre se lit de gauche à droite, cartes d'une ligne à la même hauteur. */
 .mur-notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; }
 @media (min-width: 900px) { .mur-notes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -2392,3 +2392,18 @@ visible à l'échelle d'une famille.
 - Famille sans catégorie : par date. Une catégorie choisie ou une recherche : pas de groupes, de la plus récente à la plus ancienne.
 - Cartes en lignes (grille CSS) : de gauche à droite, même hauteur sur une ligne, 7 lignes de texte au plus (9 avant).
 - Code : `internal/notes/classement.go`. Ni migration, ni requête ajoutée, ni dépendance.
+
+## Listes mieux classées : garanties, recettes, tâches, souvenirs, abonnements (23/12/2026)
+- **Garanties** : celle qui finit le plus tôt d'abord, puis celles sans date. Les finies sont repliées en bas
+  (« 🏁 Garanties finies »), la plus récente d'abord. Exception : une garantie finie dont une autre échéance (entretien, détartrage)
+  est proche ou en retard reste en haut.
+- **Recettes** : recherche dans les noms et les ingrédients (`?q=`, sans accents ni majuscules, gardée avec « Préférées »).
+  Les préférées d'abord (une seule fois chacune), puis un titre par lettre à partir de 12 recettes. Le tri est fait en Go : SQLite
+  rangeait « Épinards » après Z.
+- **Tâches, « Les autres jours »** : « Certains jours » (sans date), 7 prochains jours, 30 prochains jours, et « Plus tard »,
+  replié. S'il n'y a qu'un groupe, rien n'est replié. Un groupe ouvert le reste quand la liste se recharge (`data-garder-ouvert`).
+- **Souvenirs** : l'année en titre, dans la liste et sur la page à imprimer (rien si tous sont de la même année).
+- **Abonnements** : par catégorie, la plus chère d'abord, avec son total par mois ; une simple liste s'il n'y a qu'une
+  catégorie, ou un seul abonnement dans chacune.
+- Laissés tels quels, déjà bien rangés : courses, réserves, inventaire, contacts, prêts, frais, projets, budget, fidélité.
+- Ni migration, ni requête ajoutée, ni dépendance.

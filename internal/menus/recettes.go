@@ -3,6 +3,7 @@
 package menus
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"familycocon/internal/allergies"
@@ -19,6 +21,7 @@ import (
 	"familycocon/internal/courses"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
+	"familycocon/internal/texte"
 )
 
 // Recettes et petits outils des menus :
@@ -133,12 +136,17 @@ type ligneRecette struct {
 	NbIngr int
 	Duree  string
 	Alerte string // « Léa : arachide »
+	Titre  string // titre de groupe au-dessus de la ligne (« ❤️ Préférées », « B »)
 }
 
-// vueRecettes : la liste, ou seulement les préférées.
+// lettresDes : en dessous de ce nombre de recettes, pas de titre par lettre.
+const lettresDes = 12
+
+// vueRecettes : la liste, ou seulement les préférées, ou une recherche.
 type vueRecettes struct {
 	Lignes     []ligneRecette
 	Preferees  bool // filtre en cours
+	Recherche  string
 	NbPreferes int
 	Total      int
 }
@@ -150,16 +158,53 @@ func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.C
 		return
 	}
 	v := vueRecettes{Preferees: r.URL.Query().Get("preferees") == "1", Total: len(l)}
+	if v.Recherche = strings.TrimSpace(r.URL.Query().Get("q")); utf8.RuneCountInString(v.Recherche) > 60 {
+		v.Recherche = string([]rune(v.Recherche)[:60])
+	}
+	q := texte.Plier(v.Recherche)
 	personnes := m.allergiques(r.Context(), c)
 	for _, x := range l {
 		v.NbPreferes += int(x.Favori)
-		if v.Preferees && x.Favori == 0 {
+		if v.Preferees && x.Favori == 0 || q != "" && !strings.Contains(texte.Plier(x.Nom+"\n"+x.Ingredients), q) {
 			continue
 		}
 		v.Lignes = append(v.Lignes, ligneRecette{Recette: x, NbIngr: len(lignes(x.Ingredients)), Duree: duree(x.Minutes),
 			Alerte: allergies.Texte(allergies.Chercher(personnes, x.Nom, x.Ingredients))})
 	}
+	ranger(v.Lignes, !v.Preferees && q == "")
 	m.a.Afficher(w, r, c, "menus/recettes", "Recettes", mod, v)
+}
+
+// ranger : l'ordre alphabétique (« Épinards » à E). Avec groupes, les
+// préférées d'abord, puis les autres par lettre si la liste est longue.
+func ranger(l []ligneRecette, groupes bool) {
+	slices.SortStableFunc(l, func(a, b ligneRecette) int {
+		if groupes && a.Favori != b.Favori {
+			return int(b.Favori - a.Favori)
+		}
+		return cmp.Compare(texte.Plier(a.Nom), texte.Plier(b.Nom))
+	})
+	if !groupes {
+		return
+	}
+	avant := ""
+	for i, x := range l {
+		titre := ""
+		switch {
+		case x.Favori == 1:
+			titre = "❤️ Préférées"
+		case len(l) >= lettresDes:
+			titre = "#"
+			if p, _ := utf8.DecodeRuneInString(texte.Plier(x.Nom)); unicode.IsLetter(p) {
+				titre = string(unicode.ToUpper(p))
+			}
+		case avant != "":
+			titre = "Les autres"
+		}
+		if titre != avant {
+			l[i].Titre, avant = titre, titre
+		}
+	}
 }
 
 // premierLibre : le premier repas sans plat à partir de maintenant (le midi

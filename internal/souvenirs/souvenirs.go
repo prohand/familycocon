@@ -73,7 +73,21 @@ type ligne struct {
 	Emoji, Date string
 	Qui, Age    string // « Léa », « 3 ans »
 	IlYA        string // « Il y a 2 ans » (accueil)
+	Annee       string // titre au-dessus du souvenir : le premier de son année
 	Modifiable  bool
+}
+
+// titrerAnnees : l'année au-dessus du premier souvenir de chacune (rien si
+// tous sont de la même année).
+func titrerAnnees(l []ligne) {
+	if len(l) == 0 || l[0].Jour[:4] == l[len(l)-1].Jour[:4] {
+		return
+	}
+	for i := range l {
+		if i == 0 || l[i].Jour[:4] != l[i-1].Jour[:4] {
+			l[i].Annee = l[i].Jour[:4]
+		}
+	}
 }
 
 func lignes(l []donnees.Souvenir, membres []donnees.Membre, c *appli.Contexte) []ligne {
@@ -136,6 +150,7 @@ func (m *Module) liste(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	titrerAnnees(v.L)
 	m.a.Afficher(w, r, c, "souvenirs/liste", "Souvenirs", mod, v)
 }
 
@@ -146,6 +161,7 @@ func (m *Module) imprimer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	slices.Reverse(v.L) // comme un livre : du plus ancien au plus récent
+	titrerAnnees(v.L)
 	m.a.Afficher(w, r, c, "souvenirs/imprimer", "Nos souvenirs", mod, v)
 }
 
