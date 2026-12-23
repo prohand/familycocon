@@ -18,7 +18,7 @@
   </a>
   {{- end}}
 </div>
-{{else}}
+{{else if not (and .Replier .Anciens)}}
 <div class="carte vide bloc"><span class="emoji">{{.Emoji}}</span>{{.Vide}}</div>
 {{end}}
 {{if .Fuelio}}
@@ -35,13 +35,25 @@
 </details>
 {{end}}
 {{if .Anciens}}
+{{if .Replier}}
+{{/* Repliés, sauf s'il n'y a rien d'autre à montrer. */}}
+<details class="bloc termines" data-garder-ouvert="anciens-{{.Module}}"{{if not .Elements}} open{{end}}>
+  <summary class="sous-titre">{{.TitreAnciens}} ({{len .Anciens}})</summary>
+  {{template "objets-anciens" .Anciens}}
+</details>
+{{else}}
 <h2 class="sous-titre">{{.TitreAnciens}}</h2>
+{{template "objets-anciens" .Anciens}}
+{{end}}
+{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "objets-anciens"}}
 <div class="liste-objets bloc anciens">
-  {{- range .Anciens}}
+  {{- range .}}
   <a class="objet" href="{{.URL}}"><span class="grand-emoji">{{.Emoji}}</span><b>{{.Nom}}</b>{{if .Detail}}<small>{{.Detail}}</small>{{end}}</a>
   {{- end}}
 </div>
-{{end}}
-</div>
-{{end}}
 {{end}}

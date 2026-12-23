@@ -112,8 +112,10 @@ type vueNotes struct {
 	Nombres    donnees.CompterNotesVoirRow // notes de chaque filtre « Voir »
 	Params     string                      // filtre et recherche, encodés pour une adresse (« voir=…&q=… »)
 	Epinglees  []carteNote
-	Autres     []carteNote
-	Tronquee   bool // la liste est coupée (notesListe)
+	Groupes    []groupe // les autres notes (classement.go)
+	Tri        string   // parCategorie ou parDate
+	Ouvert     bool     // réglages d'affichage dépliés (un choix vient d'être fait)
+	Tronquee   bool     // la liste est coupée (notesListe)
 	// Modeles : listes à réutiliser (valise, rentrée…), montrées en haut
 	// de la page sans filtre ni recherche : un toucher crée une nouvelle
 	// note depuis le modèle.
@@ -215,7 +217,7 @@ func paramsListe(filtre string, categorie int64, recherche string) string {
 	return v.Encode()
 }
 
-func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, categorie int64, recherche string) (*vueNotes, error) {
+func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, categorie int64, recherche, tri string) (*vueNotes, error) {
 	if filtre == enfants && !c.EstParent() {
 		filtre = toutes
 	}
@@ -245,7 +247,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, cate
 	if err != nil {
 		return nil, err
 	}
-	v := &vueNotes{Filtre: filtre, Categorie: categorie, Categories: cats, Recherche: recherche, Params: paramsListe(filtre, categorie, recherche)}
+	v := &vueNotes{Filtre: filtre, Categorie: categorie, Categories: cats, Recherche: recherche, Tri: tri, Params: paramsListe(filtre, categorie, recherche)}
 	if v.Nombres, err = m.a.Q.CompterNotesVoir(ctx, donnees.CompterNotesVoirParams{FamilleID: c.Famille.ID,
 		MembreID: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Parent: estParent(c), Categorie: categorie, Motif: recherche}); err != nil {
 		return nil, err
@@ -265,9 +267,10 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, cate
 			return nil, err
 		}
 	}
+	var autres []carteNote
 	for _, l := range lignes {
 		n := donnees.Note{ID: l.ID, FamilleID: c.Famille.ID, AuteurID: l.AuteurID, Titre: l.Titre, Texte: l.Debut,
-			Couleur: l.Couleur, Epinglee: l.Epinglee, Privee: l.Privee, ModifieLe: l.ModifieLe, Modele: l.Modele}
+			Couleur: l.Couleur, Epinglee: l.Epinglee, Privee: l.Privee, ModifieLe: l.ModifieLe, Modele: l.Modele, CategorieID: l.CategorieID}
 		if utf8.RuneCountInString(n.Texte) >= debutMax {
 			n.Texte += "…"
 		}
@@ -284,9 +287,10 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, cate
 		if n.Epinglee == 1 {
 			v.Epinglees = append(v.Epinglees, cn)
 		} else {
-			v.Autres = append(v.Autres, cn)
+			autres = append(autres, cn)
 		}
 	}
+	v.grouper(autres, c.Maintenant())
 	return v, nil
 }
 
@@ -300,17 +304,19 @@ func dateCourte(t, maintenant time.Time) string {
 
 func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	filtre, categorie, recherche := lireFiltre(r)
-	v, err := m.vue(r.Context(), c, filtre, categorie, recherche)
+	v, err := m.vue(r.Context(), c, filtre, categorie, recherche, m.lireTri(r))
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	m.garderTri(w, r)
+	v.Ouvert = r.URL.Query().Has("tri") || r.URL.Query().Has("voir")
 	m.a.Afficher(w, r, c, "notes/liste", "Notes", mod, v)
 }
 
 func (m *Module) contenu(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	filtre, categorie, recherche := lireFiltre(r)
-	v, err := m.vue(r.Context(), c, filtre, categorie, recherche)
+	v, err := m.vue(r.Context(), c, filtre, categorie, recherche, m.lireTri(r))
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -613,7 +619,7 @@ func (m *Module) epingler(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	filtre, categorie, recherche := lireFiltre(r)
-	v, err := m.vue(r.Context(), c, filtre, categorie, recherche)
+	v, err := m.vue(r.Context(), c, filtre, categorie, recherche, m.lireTri(r))
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

@@ -3,19 +3,18 @@
 package appli
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"familycocon/internal/base"
 	"familycocon/internal/config"
+	"familycocon/internal/essai/bases"
 )
 
 // nouvelleAppTest : application complète sur une base temporaire.
@@ -26,14 +25,7 @@ func nouvelleAppTest(t *testing.T, env map[string]string) *App {
 		t.Fatal(err)
 	}
 	cfg.Donnees = t.TempDir()
-	db, err := base.Ouvrir(filepath.Join(cfg.Donnees, base.NomFichier))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	if _, err := base.Migrer(context.Background(), db, cfg.Donnees); err != nil {
-		t.Fatal(err)
-	}
+	db := bases.Nouvelle(t, cfg.Donnees)
 	a, err := Nouvelle(cfg, db, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

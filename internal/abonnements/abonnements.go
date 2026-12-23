@@ -90,7 +90,49 @@ type Ligne struct {
 	NouveauDes string       // date du nouveau montant prévu (« 01/01/2027 »), ou « »
 }
 
+// groupe : les abonnements d'une catégorie et ce qu'ils coûtent par mois.
+type groupe struct {
+	Titre   string // vide : une seule liste, sans titre
+	ParMois int64
+	L       []Ligne
+}
+
+// grouper : par catégorie du budget, la plus chère d'abord (l'ordre des
+// abonnements est gardé dans chacune). Une seule catégorie, ou un seul
+// abonnement dans chacune : une simple liste.
+func grouper(l []Ligne) []groupe {
+	if len(l) == 0 {
+		return nil
+	}
+	var gs []groupe
+	rang, parAn := map[string]int{}, map[string]int64{}
+	for _, x := range l {
+		cat, _ := budget.CategorieParCle(x.Categorie)
+		titre := strings.TrimSpace(cat.Emoji + " " + cat.Nom)
+		if titre == "" {
+			titre = x.Categorie
+		}
+		i, ok := rang[titre]
+		if !ok {
+			i = len(gs)
+			rang[titre] = i
+			gs = append(gs, groupe{Titre: titre})
+		}
+		gs[i].L = append(gs[i].L, x)
+		parAn[titre] += x.ParAn
+	}
+	if len(gs) == 1 || len(gs) == len(l) {
+		return []groupe{{L: l}}
+	}
+	for i := range gs { // comme le total : tiré de l'année, sans centimes perdus
+		gs[i].ParMois = parAn[gs[i].Titre] / 12
+	}
+	sort.SliceStable(gs, func(i, j int) bool { return gs[i].ParMois > gs[j].ParMois })
+	return gs
+}
+
 type vueListe struct {
+	Groupes          []groupe // Actifs, par catégorie
 	Actifs, Resilies []Ligne
 	ParMois, ParAn   int64
 	Devise           string
@@ -169,6 +211,7 @@ func (m *Module) liste(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	v.ParMois = v.ParAn / 12
 	// Les plus chers en haut.
 	sort.SliceStable(v.Actifs, func(i, j int) bool { return v.Actifs[i].ParMois > v.Actifs[j].ParMois })
+	v.Groupes = grouper(v.Actifs)
 	m.a.Afficher(w, r, c, "abonnements/liste", "Abonnements", mod, v)
 }
 

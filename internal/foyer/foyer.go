@@ -62,6 +62,7 @@ type vueListe struct {
 	Elements                                          []Element
 	Anciens                                           []Element // véhicules vendus, activités arrêtées
 	TitreAnciens                                      string
+	Replier                                           bool   // Anciens repliés (garanties finies)
 	Fuelio                                            string // import Fuelio de tous les véhicules (adresse)
 	FuelioBudget                                      []OptionBudget
 }

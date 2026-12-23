@@ -69,3 +69,24 @@ func TestSouvenirs(t *testing.T) {
 		t.Errorf("recherche : %v %v", r, err)
 	}
 }
+
+// L'année est écrite au-dessus du premier souvenir de chacune.
+func TestTitrerAnnees(t *testing.T) {
+	l := func(jours ...string) (out []ligne) {
+		for _, j := range jours {
+			out = append(out, ligne{Souvenir: donnees.Souvenir{Jour: j}})
+		}
+		return out
+	}
+	x := l("2026-12-01", "2026-01-01", "2024-05-05")
+	titrerAnnees(x)
+	if x[0].Annee != "2026" || x[1].Annee != "" || x[2].Annee != "2024" {
+		t.Errorf("années : %+v", x)
+	}
+	x = l("2026-12-01", "2026-01-01")
+	titrerAnnees(x)
+	titrerAnnees(nil)
+	if x[0].Annee != "" {
+		t.Error("titre pour une seule année")
+	}
+}

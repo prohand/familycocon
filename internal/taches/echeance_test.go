@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -404,5 +405,36 @@ func TestAjoutRapideCompris(t *testing.T) {
 	x, _ := a.Q.TacheParID(t.Context(), donnees.TacheParIDParams{ID: idTache(t, a, "Poubelles"), FamilleID: 1})
 	if x.DateRappel != jourEssai(1) || x.Rappel != "18:00" || x.AssigneA.Int64 != 2 || x.Important != 1 || x.Emoji != "🗑️" {
 		t.Fatalf("tâche : %+v", x)
+	}
+}
+
+// « Les autres jours » : par proximité ; ce qui est dans plus de 30 jours
+// est replié. Un seul groupe : rien n'est replié.
+func TestGrouperJours(t *testing.T) {
+	maintenant := time.Date(2026, 12, 23, 22, 0, 0, 0, time.UTC)
+	l := func(jours ...string) (out []ligneTache) {
+		for _, j := range jours {
+			out = append(out, ligneTache{Jour: j})
+		}
+		return out
+	}
+	g := grouperJours(l("2027-05-01", "2026-12-30", "", "2026-12-31", "2027-01-22", "2027-01-23", "2026-12-24"), maintenant)
+	var recu []string
+	for _, x := range g {
+		s := x.Titre + ":"
+		for _, y := range x.L {
+			s += " " + y.Jour
+		}
+		recu = append(recu, s)
+	}
+	attendu := []string{"Certains jours: ", "7 prochains jours: 2026-12-24 2026-12-30", "30 prochains jours: 2026-12-31 2027-01-22", "Plus tard: 2027-01-23 2027-05-01"}
+	if !slices.Equal(recu, attendu) || !g[3].Loin || g[2].Loin {
+		t.Fatalf("reçu %q", recu)
+	}
+	if g = grouperJours(l("2027-05-01"), maintenant); len(g) != 1 || g[0].Loin {
+		t.Fatalf("un seul groupe replié : %+v", g)
+	}
+	if g = grouperJours(nil, maintenant); len(g) != 0 {
+		t.Fatalf("groupes vides : %+v", g)
 	}
 }

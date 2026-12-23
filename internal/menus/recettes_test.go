@@ -134,3 +134,58 @@ func TestRenommerVersNomPris(t *testing.T) {
 		t.Fatalf("soupe supprimée : %d %v", n, err)
 	}
 }
+
+// Page Recettes : préférées d'abord, puis par lettre (accents compris) si la
+// liste est longue ; recherche dans les noms et les ingrédients.
+func TestRecettesClassees(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	ajouter := func(nom, ingredients string, favori int) {
+		t.Helper()
+		if _, err := a.DB.Exec(`INSERT INTO recettes (famille_id, cle, nom, ingredients, vu_le, favori) VALUES (1, ?, ?, ?, 1, ?)`,
+			strings.ToLower(nom), nom, ingredients, favori); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ordre := func(p string, textes ...string) {
+		t.Helper()
+		for _, x := range textes {
+			i := strings.Index(p, x)
+			if i < 0 {
+				t.Fatalf("« %s » absent ou mal placé (attendu : %q)", x, textes)
+			}
+			p = p[i+len(x):]
+		}
+	}
+	const titre = `<h2 class="titre-groupe">`
+	ajouter("Zarzuela", "poisson", 0)
+	ajouter("Épinards", "crème", 0)
+	_, p := marie.Get("/menus/recettes")
+	ordre(p, "Épinards", "Zarzuela")
+	if strings.Contains(p, titre) {
+		t.Fatal("titres sur une liste courte sans préférée")
+	}
+	ajouter("Tarte", "pommes", 1)
+	_, p = marie.Get("/menus/recettes")
+	ordre(p, titre+"❤️ Préférées", "Tarte", titre+"Les autres", "Épinards", "Zarzuela")
+
+	for _, nom := range []string{"Dahl", "Endives", "Far", "Gratin", "Hachis", "Lasagnes", "Moules", "Nouilles", "3 fromages"} {
+		ajouter(nom, "", 0)
+	}
+	_, p = marie.Get("/menus/recettes")
+	ordre(p, "Préférées", "Tarte", titre+"#", "3 fromages", titre+"D", "Dahl", titre+"E", "Endives", "Épinards", titre+"F", titre+"Z", "Zarzuela")
+	if n := strings.Count(p, titre+"E<"); n != 1 {
+		t.Fatalf("%d titres « E »", n)
+	}
+	// Recherche sans accent, dans les ingrédients aussi ; pas de titres.
+	_, p = marie.Get("/menus/recettes?q=CREME")
+	if !strings.Contains(p, "Épinards") || strings.Contains(p, "Zarzuela") || strings.Contains(p, titre) || !strings.Contains(p, `value="CREME"`) {
+		t.Fatalf("recherche :\n%s", p)
+	}
+	if _, p = marie.Get("/menus/recettes?q=pommes&preferees=1"); !strings.Contains(p, "Tarte") || !strings.Contains(p, `name="preferees" value="1"`) {
+		t.Fatal("recherche dans les préférées")
+	}
+	if _, p = marie.Get("/menus/recettes?q=%3Cb%3Ezzz"); !strings.Contains(p, "Aucune recette avec « &lt;b&gt;zzz »") {
+		t.Fatal("recherche sans résultat")
+	}
+}

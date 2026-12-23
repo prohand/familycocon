@@ -18,19 +18,31 @@
     <a class="pilule" href="/notes/categories" aria-label="Gérer les catégories" title="Gérer les catégories">⚙️ Catégories</a>
   </nav>
 </div>
-{{/* Qui la voit : toutes, partagées (la famille), privées (moi seul). */}}
-<nav class="pilules petites voir" aria-label="Partagées ou privées">
-  <span class="aide">Voir :</span>
-  <a class="pilule{{if eq .Filtre ""}} active{{end}}" href="/notes{{with .Cat}}?cat={{.}}{{end}}">👀 Toutes{{with .Nombres.Toutes}} <small>{{.}}</small>{{end}}</a>
-  <a class="pilule{{if eq .Filtre "partagees"}} active{{end}}" href="/notes?voir=partagees{{with .Cat}}&amp;cat={{.}}{{end}}">👪 Partagées{{with .Nombres.Partagees}} <small>{{.}}</small>{{end}}</a>
-  <a class="pilule{{if eq .Filtre "privees"}} active{{end}}" href="/notes?voir=privees{{with .Cat}}&amp;cat={{.}}{{end}}">🔒 Privées{{with .Nombres.Privees}} <small>{{.}}</small>{{end}}</a>
-  {{if $.C.EstParent}}<a class="pilule{{if eq .Filtre "enfants"}} active{{end}}" href="/notes?voir=enfants{{with .Cat}}&amp;cat={{.}}{{end}}" title="Ce que les enfants voient">🧒 Vues des enfants{{with .Nombres.Enfants}} <small>{{.}}</small>{{end}}</a>{{end}}
-</nav>
 <form class="ajout recherche" method="get" action="/notes">
   {{if .Filtre}}<input type="hidden" name="voir" value="{{.Filtre}}">{{end}}
   {{if gt .Categorie 0}}<input type="hidden" name="cat" value="{{.Categorie}}">{{else if eq .Categorie -1}}<input type="hidden" name="cat" value="sans">{{end}}
   <input type="search" name="q" value="{{.Recherche}}" placeholder="🔍 Chercher dans les notes" aria-label="Chercher">
 </form>
+{{/* Affichage, replié : le classement et qui voit les notes ; ouvert quand
+     un choix vient d'être fait. Le résumé dit ce qui est choisi. */}}
+<details class="filtres-taches filtres-notes"{{if .Ouvert}} open{{end}}>
+  <summary><span class="bouton secondaire petit">🗂️ Affichage</span>{{with .ResumeAffichage}} <small>{{.}}</small>{{end}}</summary>
+  {{if .Classable}}
+  <nav class="pilules petites voir" aria-label="Classement">
+    <span class="aide">Classer par :</span>
+    <a class="pilule{{if eq .Tri "categorie"}} active{{end}}" href="{{.AdresseTri "categorie"}}">🗂️ Catégorie</a>
+    <a class="pilule{{if eq .Tri "date"}} active{{end}}" href="{{.AdresseTri "date"}}">🕒 Date</a>
+  </nav>
+  {{end}}
+  {{/* Qui la voit : toutes, partagées (la famille), privées (moi seul). */}}
+  <nav class="pilules petites voir" aria-label="Partagées ou privées">
+    <span class="aide">Voir :</span>
+    <a class="pilule{{if eq .Filtre ""}} active{{end}}" href="/notes{{with .Cat}}?cat={{.}}{{end}}">👀 Toutes{{with .Nombres.Toutes}} <small>{{.}}</small>{{end}}</a>
+    <a class="pilule{{if eq .Filtre "partagees"}} active{{end}}" href="/notes?voir=partagees{{with .Cat}}&amp;cat={{.}}{{end}}">👪 Partagées{{with .Nombres.Partagees}} <small>{{.}}</small>{{end}}</a>
+    <a class="pilule{{if eq .Filtre "privees"}} active{{end}}" href="/notes?voir=privees{{with .Cat}}&amp;cat={{.}}{{end}}">🔒 Privées{{with .Nombres.Privees}} <small>{{.}}</small>{{end}}</a>
+    {{if $.C.EstParent}}<a class="pilule{{if eq .Filtre "enfants"}} active{{end}}" href="/notes?voir=enfants{{with .Cat}}&amp;cat={{.}}{{end}}" title="Ce que les enfants voient">🧒 Vues des enfants{{with .Nombres.Enfants}} <small>{{.}}</small>{{end}}</a>{{end}}
+  </nav>
+</details>
 {{with .Modeles}}
 {{/* Modèles : un toucher crée une nouvelle note (cases décochées). */}}
 <section class="modeles-notes" aria-label="Nouvelle note depuis un modèle">
@@ -51,12 +63,12 @@
   <h2 class="sous-titre">📌 Épinglées</h2>
   <div class="mur-notes">{{range .Epinglees}}{{template "carte-note" dict "N" . "V" $.Donnees}}{{end}}</div>
   {{end}}
-  {{if .Autres}}
-  {{if .Epinglees}}<h2 class="sous-titre">Les autres</h2>{{end}}
-  <div class="mur-notes">{{range .Autres}}{{template "carte-note" dict "N" . "V" $.Donnees}}{{end}}</div>
+  {{range .Groupes}}
+  {{if .Titre}}<h2 class="sous-titre">{{if .URL}}<a href="{{.URL}}">{{.Titre}} ›</a>{{else}}{{.Titre}}{{end}}</h2>{{end}}
+  <div class="mur-notes">{{range .Notes}}{{template "carte-note" dict "N" . "V" $.Donnees}}{{end}}</div>
   {{end}}
   {{if .Tronquee}}<p class="aide">Seules les notes les plus récentes sont montrées : utilisez la recherche pour retrouver les autres.</p>{{end}}
-  {{if not (or .Epinglees .Autres)}}
+  {{if not (or .Epinglees .Groupes)}}
   <div class="carte vide"><span class="emoji">📝</span>{{if .Recherche}}Aucune note ne contient « {{.Recherche}} ».{{else if ne .Categorie 0}}Aucune note dans cette catégorie.{{else}}Pas encore de note. Courses de Noël, codes du wifi, idées de vacances…{{end}}</div>
   {{end}}
 </div>

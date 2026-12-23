@@ -365,3 +365,25 @@ func TestAbonnementDoubleEnvoi(t *testing.T) {
 		t.Fatalf("%d abonnements, %d récurrences, %d opérations (%v)", ab, rec, op, err)
 	}
 }
+
+// Liste par catégorie, la plus chère d'abord, avec son total par mois ; une
+// simple liste si chaque catégorie n'a qu'un abonnement.
+func TestGrouperAbonnements(t *testing.T) {
+	li := func(nom, cat string, parAn int64) Ligne {
+		x := Ligne{ParAn: parAn, ParMois: parAn / 12}
+		x.Libelle, x.Categorie = nom, cat
+		return x
+	}
+	g := grouper([]Ligne{li("Loyer box", "logement", 30000), li("Musique", "loisirs", 20005), li("Films", "loisirs", 20005)})
+	if len(g) != 2 || len(g[0].L) != 2 || g[0].L[0].Libelle != "Musique" || g[0].ParMois != 40010/12 || !strings.Contains(g[0].Titre, "Loisirs") || g[1].ParMois != 2500 {
+		t.Fatalf("groupes : %+v", g)
+	}
+	for _, l := range [][]Ligne{{li("A", "loisirs", 1), li("B", "loisirs", 2)}, {li("A", "loisirs", 1), li("B", "logement", 2)}} {
+		if g := grouper(l); len(g) != 1 || g[0].Titre != "" || len(g[0].L) != 2 {
+			t.Fatalf("simple liste attendue : %+v", g)
+		}
+	}
+	if grouper(nil) != nil {
+		t.Fatal("liste vide")
+	}
+}

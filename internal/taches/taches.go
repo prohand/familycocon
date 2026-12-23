@@ -18,6 +18,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -373,7 +374,7 @@ type vueTaches struct {
 	Retard     []ligneTache // prévues un jour passé, pas faites
 	AFaire     []ligneTache
 	Faites     []ligneTache
-	PlusTard   []ligneTache // pas aujourd'hui (certains jours)
+	PlusTard   []groupeJours // pas aujourd'hui, par proximité
 	Scores     []score
 	Histo      []jourHisto
 	Formulaire *formTache
@@ -661,6 +662,43 @@ func trierAFaire(l []ligneTache) {
 	})
 }
 
+// groupeJours : des tâches de « Les autres jours » sous un même titre.
+type groupeJours struct {
+	Titre string // vide : un seul groupe, pas de titre
+	Loin  bool   // replié (dans plus de 30 jours)
+	L     []ligneTache
+}
+
+// grouperJours : les tâches sans date (certains jours de la semaine)
+// d'abord, puis les datées, de la plus proche à la plus lointaine, en trois
+// groupes.
+func grouperJours(l []ligneTache, maintenant time.Time) []groupeJours {
+	sort.SliceStable(l, func(i, j int) bool { return l[i].Jour < l[j].Jour })
+	semaine := repetition.CleJour(maintenant.AddDate(0, 0, 7))
+	mois := repetition.CleJour(maintenant.AddDate(0, 0, 30))
+	gs := []groupeJours{{Titre: "Certains jours"}, {Titre: "7 prochains jours"}, {Titre: "30 prochains jours"}, {Titre: "Plus tard", Loin: true}}
+	for _, x := range l {
+		i := 3
+		switch {
+		case x.Jour == "":
+			i = 0
+		case x.Jour <= semaine:
+			i = 1
+		case x.Jour <= mois:
+			i = 2
+		}
+		gs[i].L = append(gs[i].L, x)
+	}
+	gs = slices.DeleteFunc(gs, func(g groupeJours) bool { return len(g.L) == 0 })
+	if len(gs) == 1 { // rien à séparer, rien à replier
+		gs[0].Loin = false
+		if gs[0].Titre == "Certains jours" {
+			gs[0].Titre = ""
+		}
+	}
+	return gs
+}
+
 func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, voir string) (*vueTaches, error) {
 	lignes, parID, membres, err := m.etat(ctx, c)
 	if err != nil {
@@ -688,6 +726,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, vo
 	}
 	v := &vueTaches{Pour: pour, Categorie: cat, Cat: paramCategorie(cat), Voir: voir, Categories: cats, Membres: membres, Nombres: map[string]int{}}
 	aujourdhui := repetition.CleJour(c.Maintenant())
+	var plusTard []ligneTache
 	for _, l := range lignes {
 		if !pourMembre(l, pour, parID) || !dansCategorie(l.Tache, cat) {
 			continue
@@ -717,14 +756,12 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, vo
 		case l.AFaire && !l.AVenir:
 			v.AFaire = append(v.AFaire, l)
 		default:
-			v.PlusTard = append(v.PlusTard, l)
+			plusTard = append(plusTard, l)
 		}
 	}
 	trierAFaire(v.Retard)
 	trierAFaire(v.AFaire)
-	// Les autres jours : les tâches datées, de la plus proche à la plus
-	// lointaine (les autres d'abord).
-	sort.SliceStable(v.PlusTard, func(i, j int) bool { return v.PlusTard[i].Jour < v.PlusTard[j].Jour })
+	v.PlusTard = grouperJours(plusTard, c.Maintenant())
 	// Historique : 7 jours ; scores : depuis lundi.
 	maintenant := c.Maintenant()
 	debut := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, c.Lieu).AddDate(0, 0, -6)

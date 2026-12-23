@@ -17,12 +17,21 @@
   <p class="aide">Collez l'adresse de la page : nom, ingrédients, étapes et photo sont repris (quelques secondes). Depuis le téléphone, « Partager » vers FamilyCocon marche aussi.</p>
 </details>
 {{- with .Donnees}}
+{{- if .Total}}
+<form class="ajout recherche" method="get" action="/menus/recettes">
+  {{if .Preferees}}<input type="hidden" name="preferees" value="1">{{end}}
+  <input type="search" name="q" value="{{.Recherche}}" maxlength="60" placeholder="🔍 Une recette, un ingrédient…" aria-label="Chercher">
+</form>
+{{- end}}
 {{- if .NbPreferes}}
 <nav class="pilules bloc" aria-label="Quelles recettes"><a class="pilule{{if not .Preferees}} active{{end}}" href="/menus/recettes">Toutes ({{.Total}})</a><a class="pilule{{if .Preferees}} active{{end}}" href="/menus/recettes?preferees=1">❤️ Préférées ({{.NbPreferes}})</a></nav>
 {{- end}}
 {{- if .Lignes}}
 <div class="carte bloc">
   {{- range .Lignes}}
+  {{- with .Titre}}
+  <h2 class="titre-groupe">{{.}}</h2>
+  {{- end}}
   <a class="ligne" href="/menus/recettes/voir?cle={{.Cle}}">
     {{if .Photo}}<img class="vignette-recette" src="/menus/recettes/photo?cle={{.Cle}}&amp;f={{.Photo}}" alt="" loading="lazy">{{else}}<span class="vignette-recette" aria-hidden="true">🍽️</span>{{end}}
     <span class="quoi">{{.Nom}}{{if .Favori}} ❤️{{end}}
@@ -31,6 +40,8 @@
   </a>
   {{- end}}
 </div>
+{{- else if .Recherche}}
+<div class="carte vide bloc"><span class="emoji">🔍</span>Aucune recette avec « {{.Recherche}} ». <a href="/menus/recettes">Tout voir</a></div>
 {{- else}}
 <div class="carte vide bloc"><span class="emoji">📖</span>Les plats prévus dans les menus seront retenus ici, avec leurs ingrédients. Ou ajoutez une recette avec « ＋ Recette ».</div>
 {{- end}}
