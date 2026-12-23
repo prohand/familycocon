@@ -90,8 +90,8 @@
 | Frais de santé et partagés, nounou, allergies dans les menus, idées de repas, tailles, Wi-Fi des invités, entretien de la maison (SPEC « 6e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; QR du Wi-Fi relu par un décodeur) |
 | Lien pour la baby-sitter, poubelles, colis, où c'est rangé, papiers d'école, courbes de croissance (SPEC « 7e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
 | Tri des modules, fêtes, activités, covoiturage, inventaire, souvenirs (SPEC « 8e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
-| Notes : liste classée par catégorie ou par date (SPEC « Notes : classement de la liste ») | **fait** (tests ; essai Chromium de 320 à 1200 px, clair et sombre) |
-| Garanties, recettes, tâches, souvenirs, abonnements : listes mieux classées (SPEC « Listes mieux classées ») | **fait** (tests ; essai Chromium) |
+| Notes : liste classée par catégorie ou par date (v0.14.0, SPEC « Notes : classement de la liste ») | **fait** (tests ; essai Chromium de 320 à 1200 px, clair et sombre) |
+| Garanties, recettes, tâches, souvenirs, abonnements : listes mieux classées (v0.14.0, SPEC « Listes mieux classées ») | **fait** (tests ; essai Chromium) |
 
 ## Mesures
 

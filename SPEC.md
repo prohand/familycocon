@@ -2407,3 +2407,7 @@ visible à l'échelle d'une famille.
   catégorie, ou un seul abonnement dans chacune.
 - Laissés tels quels, déjà bien rangés : courses, réserves, inventaire, contacts, prêts, frais, projets, budget, fidélité.
 - Ni migration, ni requête ajoutée, ni dépendance.
+
+## Tests plus rapides (23/12/2026)
+- Chaque test rejouait les 83 migrations : la CI dépassait sa limite de 15 minutes. Elles sont jouées une fois par paquet de
+  tests, puis chaque test part d'une copie de cette base (`internal/essai/bases`). Les migrations gardent leurs propres tests (`internal/base`).
