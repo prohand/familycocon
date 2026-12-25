@@ -12,7 +12,7 @@ import (
 
 const ajouterCarnet = `-- name: AjouterCarnet :one
 INSERT INTO carnet (famille_id, module, objet_id, jour, libelle, montant, km, litres, carburant, note, operation_id, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie
 `
 
 type AjouterCarnetParams struct {
@@ -63,6 +63,7 @@ func (q *Queries) AjouterCarnet(ctx context.Context, arg AjouterCarnetParams) (C
 		&i.OperationID,
 		&i.Litres,
 		&i.Carburant,
+		&i.Oublie,
 	)
 	return i, err
 }
@@ -221,7 +222,7 @@ func (q *Queries) CarnetIdentiqueRecent(ctx context.Context, arg CarnetIdentique
 }
 
 const carnetObjet = `-- name: CarnetObjet :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? ORDER BY jour DESC, id DESC LIMIT 100
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? ORDER BY jour DESC, id DESC LIMIT 100
 `
 
 type CarnetObjetParams struct {
@@ -254,6 +255,7 @@ func (q *Queries) CarnetObjet(ctx context.Context, arg CarnetObjetParams) ([]Car
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -269,7 +271,7 @@ func (q *Queries) CarnetObjet(ctx context.Context, arg CarnetObjetParams) ([]Car
 }
 
 const carnetSansBudget = `-- name: CarnetSansBudget :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet
 WHERE famille_id = ? AND module = ? AND objet_id = ? AND montant > 0 AND operation_id IS NULL
 ORDER BY jour, id
 `
@@ -305,6 +307,7 @@ func (q *Queries) CarnetSansBudget(ctx context.Context, arg CarnetSansBudgetPara
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -622,7 +625,7 @@ func (q *Queries) EcheancesPeriode(ctx context.Context, arg EcheancesPeriodePara
 
 const entretienObjet = `-- name: EntretienObjet :many
 
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
   AND litres = 0 ORDER BY jour DESC, id DESC LIMIT 100
 `
 
@@ -657,6 +660,7 @@ func (q *Queries) EntretienObjet(ctx context.Context, arg EntretienObjetParams) 
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -752,7 +756,7 @@ func (q *Queries) LierCarnetOperation(ctx context.Context, arg LierCarnetOperati
 }
 
 const ligneCarnetParID = `-- name: LigneCarnetParID :one
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE id = ? AND famille_id = ?
 `
 
 type LigneCarnetParIDParams struct {
@@ -778,6 +782,7 @@ func (q *Queries) LigneCarnetParID(ctx context.Context, arg LigneCarnetParIDPara
 		&i.OperationID,
 		&i.Litres,
 		&i.Carburant,
+		&i.Oublie,
 	)
 	return i, err
 }
@@ -978,7 +983,7 @@ func (q *Queries) PiecesObjet(ctx context.Context, arg PiecesObjetParams) ([]Pie
 }
 
 const pleinsListeObjet = `-- name: PleinsListeObjet :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
   AND litres > 0 ORDER BY jour DESC, km DESC, id DESC LIMIT ?5 OFFSET ?4
 `
 
@@ -1021,6 +1026,7 @@ func (q *Queries) PleinsListeObjet(ctx context.Context, arg PleinsListeObjetPara
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}

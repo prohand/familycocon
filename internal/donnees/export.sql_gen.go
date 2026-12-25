@@ -129,7 +129,7 @@ func (q *Queries) ExportBudgetPlafonds(ctx context.Context, arg ExportBudgetPlaf
 }
 
 const exportCarnet = `-- name: ExportCarnet :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet c WHERE c.famille_id = ?1 AND NOT (c.module = 'projets' AND c.objet_id IN
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet c WHERE c.famille_id = ?1 AND NOT (c.module = 'projets' AND c.objet_id IN
   (SELECT p.id FROM projets p WHERE p.famille_id = ?1 AND p.perso_de NOT IN (0, ?2)))
 `
 
@@ -162,6 +162,7 @@ func (q *Queries) ExportCarnet(ctx context.Context, arg ExportCarnetParams) ([]C
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
