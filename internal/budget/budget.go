@@ -675,15 +675,27 @@ func Ecrire(ctx context.Context, q *donnees.Queries, c *appli.Contexte, e Ecritu
 	if !ok {
 		return o, false, errors.New("budget : catégorie inconnue " + e.Categorie)
 	}
-	qui, maintenant := sql.NullInt64{Int64: c.Membre.ID, Valid: true}, time.Now().Unix()
 	deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens,
-		Montant: e.Montant, Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, CreePar: qui, CreeLe: maintenant - 10})
+		Montant: e.Montant, Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour,
+		CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix() - 10})
 	if err != nil || deja > 0 {
 		return o, false, err
 	}
-	o, err = q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens, Montant: e.Montant,
-		Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, MembreID: qui, CreePar: qui, CreeLe: maintenant})
+	o, err = Ajouter(ctx, q, c, e)
 	return o, err == nil, err
+}
+
+// Ajouter : comme Ecrire, sans chercher de double envoi. Pour un module qui
+// l'a déjà cherché sur sa propre fiche : la même séance pour deux enfants
+// fait bien deux dépenses.
+func Ajouter(ctx context.Context, q *donnees.Queries, c *appli.Contexte, e Ecriture) (donnees.Operation, error) {
+	cat, ok := CategorieFormulaire(e.Categorie)
+	if !ok {
+		return donnees.Operation{}, errors.New("budget : catégorie inconnue " + e.Categorie)
+	}
+	qui := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
+	return q.CreerOperation(ctx, donnees.CreerOperationParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens, Montant: e.Montant,
+		Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour, MembreID: qui, CreePar: qui, CreeLe: time.Now().Unix()})
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

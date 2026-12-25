@@ -311,8 +311,8 @@ func twoDigits(n int) string {
 	return strconv.Itoa(n)
 }
 
-// chercherGlobal : recherche globale (libellés des 12 derniers mois), dans
-// le compte commun puis dans le budget perso du membre.
+// chercherGlobal : recherche globale (libellés des 12 derniers mois) : les 8
+// plus récentes, compte commun et budget perso du membre mélangés.
 func (m *Module) chercherGlobal(ctx context.Context, c *appli.Contexte, q string) ([]appli.Resultat, error) {
 	var ops []donnees.Operation
 	for _, compte := range []int64{0, c.Membre.ID} {
@@ -323,6 +323,7 @@ func (m *Module) chercherGlobal(ctx context.Context, c *appli.Contexte, q string
 		}
 		ops = append(ops, l...)
 	}
+	sort.SliceStable(ops, func(i, j int) bool { return ops[i].Jour > ops[j].Jour })
 	var out []appli.Resultat
 	for i, o := range ops {
 		if i == 8 {

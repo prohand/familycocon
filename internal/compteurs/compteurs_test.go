@@ -140,3 +140,19 @@ func TestCompteurs(t *testing.T) {
 		t.Errorf("supprimé : %d", code)
 	}
 }
+
+// Double envoi : un seul compteur, et sa page dans les deux cas.
+func TestCompteurDoubleEnvoi(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/compteurs/nouveau")
+	for i := range 2 {
+		if code, p := marie.Post("/compteurs", map[string]string{"genre": "eau"}); code != 200 || !strings.Contains(p, "/compteurs/1/releves") {
+			t.Errorf("envoi %d : %d", i+1, code)
+		}
+	}
+	var n int
+	if err := a.DB.QueryRow("SELECT count(*) FROM compteurs").Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d compteurs (%v)", n, err)
+	}
+}

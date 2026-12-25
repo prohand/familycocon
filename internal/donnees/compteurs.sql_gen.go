@@ -20,6 +20,35 @@ func (q *Queries) CompterCompteurs(ctx context.Context, familleID int64) (int64,
 	return count, err
 }
 
+const compteurIdentiqueRecent = `-- name: CompteurIdentiqueRecent :one
+SELECT CAST(coalesce(max(id), 0) AS INTEGER) FROM compteurs
+WHERE famille_id = ? AND nom = ? AND genre = ? AND unite = ? AND prix = ? AND cree_le >= ?
+`
+
+type CompteurIdentiqueRecentParams struct {
+	FamilleID int64
+	Nom       string
+	Genre     string
+	Unite     string
+	Prix      int64
+	CreeLe    int64
+}
+
+// Le meme compteur ajoute a l'instant (double envoi) : son id, 0 sinon.
+func (q *Queries) CompteurIdentiqueRecent(ctx context.Context, arg CompteurIdentiqueRecentParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, compteurIdentiqueRecent,
+		arg.FamilleID,
+		arg.Nom,
+		arg.Genre,
+		arg.Unite,
+		arg.Prix,
+		arg.CreeLe,
+	)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const compteurParID = `-- name: CompteurParID :one
 SELECT id, famille_id, nom, genre, unite, cree_le, prix FROM compteurs WHERE id = ? AND famille_id = ?
 `

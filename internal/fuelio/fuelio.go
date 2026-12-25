@@ -70,6 +70,26 @@ type Ligne struct {
 	Litres  int64  // centilitres (pleins)
 	Cle     string // UniqueId de Fuelio
 	Guid    string // guid de Fuelio (versions récentes)
+	Oublie  bool   // plein : celui d'avant n'a pas été noté (« Missed »)
+}
+
+// Identifiants : ce qui désigne cette ligne d'une sauvegarde à l'autre (rien :
+// Fuelio n'en donne pas). Pleins et dépenses ont chacun leurs UniqueId (1, 2,
+// 3…), d'où la première lettre ; un UniqueId effacé peut resservir, le jour y
+// est donc joint. Les deux sont gardés : le guid manque aux vieilles versions.
+func (l Ligne) Identifiants() []string {
+	sorte := "d:"
+	if l.Plein {
+		sorte = "p:"
+	}
+	var ids []string
+	if l.Guid != "" {
+		ids = append(ids, sorte+strings.ToLower(l.Guid))
+	}
+	if l.Cle != "" {
+		ids = append(ids, sorte+l.Cle+":"+l.Jour)
+	}
+	return ids
 }
 
 // Photo : une ligne de la partie « ## Pictures » du CSV : le fichier
@@ -499,6 +519,7 @@ func LireCSV(r io.Reader) (Vehicule, error) {
 		if f, ok := nombre(log.col(l, "Price")); ok {
 			x.Montant = centimes(f)
 		}
+		x.Oublie = vrai(log.col(l, "Missed"))
 		x.Note = joindre(log.col(l, "City"), log.col(l, "Notes"))
 		v.Lignes = append(v.Lignes, x)
 		if len(v.Lignes) >= LignesMax {

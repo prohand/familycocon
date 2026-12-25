@@ -220,7 +220,7 @@
 <details class="ligne-plein">
   <summary class="ligne">
     <span class="heure">{{slice .Jour 8 10}}/{{slice .Jour 5 7}}<small>{{slice .Jour 0 4}}</small></span>
-    <span class="quoi">{{litres .Litres}} L{{with .Carburant}} · {{.}}{{end}}{{if ne .Libelle "Plein"}} · {{.Libelle}}{{end}}{{$conso := index $s.Pleins.Conso .ID}}<small>{{if .Km}}{{milliers .Km}} km{{end}}{{with $conso}} · {{.}} L/100{{end}}{{with .Note}}{{if $l.Km}} · {{end}}{{.}}{{end}}{{if $photos}}{{if or $l.Km $l.Note}} · {{end}}📎{{end}}</small></span>
+    <span class="quoi">{{litres .Litres}} L{{with .Carburant}} · {{.}}{{end}}{{if ne .Libelle "Plein"}} · {{.Libelle}}{{end}}{{$conso := index $s.Pleins.Conso .ID}}<small>{{if .Km}}{{milliers .Km}} km{{end}}{{with $conso}} · {{.}} L/100{{end}}{{if .Oublie}} · plein oublié avant{{end}}{{with .Note}}{{if $l.Km}} · {{end}}{{.}}{{end}}{{if $photos}}{{if or $l.Km $l.Note}} · {{end}}📎{{end}}</small></span>
     {{if and $p .Montant}}<b>{{montant .Montant $s.Devise}}{{if .OperationID.Valid}} <span title="Aussi dans le budget">💶</span>{{end}}</b>{{end}}
   </summary>
   <div class="detail-plein">
@@ -249,6 +249,7 @@
           <option value="">Non précisé</option>
           {{- range $s.Pleins.Carburants}}<option{{if eq . $cb}} selected{{end}}>{{.}}</option>{{end}}
         </select></label>
+      <label class="case-a-cocher"><input type="checkbox" name="oublie" value="1"{{if .Oublie}} checked{{end}}> J'ai oublié de noter le plein d'avant</label><input type="hidden" name="avec_oublie" value="1">
       <label class="champ"><span>Note (station…)</span><input name="note" value="{{.Note}}" maxlength="500"></label>
       <div class="boutons">
         <button class="bouton petit">Enregistrer</button>
@@ -347,6 +348,7 @@
         <label><input type="radio" name="libelle" value="Plein partiel"><span>Partiel</span></label>
       </div>
     </div>
+    <label class="case-a-cocher"><input type="checkbox" name="oublie" value="1"> J'ai oublié de noter le plein d'avant</label><input type="hidden" name="avec_oublie" value="1">
     <label class="champ"><span>📅 Le</span><input type="date" name="jour" value="{{$s.Aujourdhui}}" required></label>
     {{if $s.PeutBudget}}{{template "choix-budget" $s}}{{end}}
     <button class="bouton gros">Enregistrer le plein</button>

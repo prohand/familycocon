@@ -801,6 +801,42 @@ func (q *Queries) MarquerPasFaite(ctx context.Context, arg MarquerPasFaiteParams
 	return result.RowsAffected()
 }
 
+const missionIdentiqueRecente = `-- name: MissionIdentiqueRecente :one
+SELECT count(*) FROM missions
+WHERE famille_id = ? AND enfant_id = ? AND titre = ? AND etoiles = ? AND categorie = ? AND repetition = ? AND sans_verification = ?
+  AND active = 1 AND cree_par = ? AND cree_le >= ?
+`
+
+type MissionIdentiqueRecenteParams struct {
+	FamilleID        int64
+	EnfantID         int64
+	Titre            string
+	Etoiles          int64
+	Categorie        string
+	Repetition       string
+	SansVerification int64
+	CreePar          sql.NullInt64
+	CreeLe           int64
+}
+
+// La meme mission donnee a l'instant au meme enfant (double envoi).
+func (q *Queries) MissionIdentiqueRecente(ctx context.Context, arg MissionIdentiqueRecenteParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, missionIdentiqueRecente,
+		arg.FamilleID,
+		arg.EnfantID,
+		arg.Titre,
+		arg.Etoiles,
+		arg.Categorie,
+		arg.Repetition,
+		arg.SansVerification,
+		arg.CreePar,
+		arg.CreeLe,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const missionParID = `-- name: MissionParID :one
 SELECT id, famille_id, enfant_id, titre, emoji, etoiles, categorie, repetition, active, cree_par, cree_le, sans_verification FROM missions WHERE id = ? AND famille_id = ? AND active = 1
 `
@@ -1210,6 +1246,32 @@ func (q *Queries) PocheIdentiqueRecente(ctx context.Context, arg PocheIdentiqueR
 		arg.Montant,
 		arg.Libelle,
 		arg.CreePar,
+		arg.CreeLe,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const recompenseIdentiqueRecente = `-- name: RecompenseIdentiqueRecente :one
+SELECT count(*) FROM recompenses WHERE famille_id = ? AND titre = ? AND emoji = ? AND prix = ? AND active = 1 AND cree_le >= ?
+`
+
+type RecompenseIdentiqueRecenteParams struct {
+	FamilleID int64
+	Titre     string
+	Emoji     string
+	Prix      int64
+	CreeLe    int64
+}
+
+// La meme recompense ajoutee a l'instant (double envoi).
+func (q *Queries) RecompenseIdentiqueRecente(ctx context.Context, arg RecompenseIdentiqueRecenteParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, recompenseIdentiqueRecente,
+		arg.FamilleID,
+		arg.Titre,
+		arg.Emoji,
+		arg.Prix,
 		arg.CreeLe,
 	)
 	var count int64

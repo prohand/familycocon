@@ -4,6 +4,7 @@ package budget
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -135,5 +136,29 @@ func TestBudgetPerso(t *testing.T) {
 	marie.Get("/budget?compte=perso")
 	if _, f := marie.Get("/budget/nouvelle"); !strings.Contains(f, `name="compte" value="perso"`) {
 		t.Fatal("budget retenu par le cookie")
+	}
+}
+
+// Recherche de l'accueil : l'opération perso la plus récente passe devant
+// de vieilles opérations du compte commun, et reste privée.
+func TestRecherchePlusRecentesDAbord(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	paul := essai.Parent(t, srv, marie, "Paul")
+	marie.Get("/budget")
+	auj := essai.Maintenant()
+	for i := range 8 {
+		marie.Post("/budget", map[string]string{"sens": "depense", "montant": strconv.Itoa(10 + i), "categorie": "autre",
+			"libelle": "Amazon commun", "jour": auj.AddDate(0, -6, 0).Format("2006-01-02")})
+	}
+	marie.Post("/budget", map[string]string{"compte": "perso", "sens": "depense", "montant": "99", "categorie": "autre",
+		"libelle": "Amazon perso", "jour": auj.Format("2006-01-02")})
+	_, p := marie.Get("/chercher?q=amazon")
+	perso, commun := strings.Index(p, "Amazon perso"), strings.Index(p, "Amazon commun")
+	if perso < 0 || commun < 0 || perso > commun || strings.Count(p, "Amazon commun") != 7 {
+		t.Errorf("perso en %d, premier commun en %d, %d communs", perso, commun, strings.Count(p, "Amazon commun"))
+	}
+	if _, p := paul.Get("/chercher?q=amazon"); strings.Contains(p, "Amazon perso") {
+		t.Error("Paul voit l'opération perso de Marie")
 	}
 }
