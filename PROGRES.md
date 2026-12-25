@@ -92,6 +92,7 @@
 | Tri des modules, fêtes, activités, covoiturage, inventaire, souvenirs (SPEC « 8e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
 | Notes : liste classée par catégorie ou par date (v0.14.0, SPEC « Notes : classement de la liste ») | **fait** (tests ; essai Chromium de 320 à 1200 px, clair et sombre) |
 | Garanties, recettes, tâches, souvenirs, abonnements : listes mieux classées (v0.14.0, SPEC « Listes mieux classées ») | **fait** (tests ; essai Chromium) |
+| Revue des bugs du 25/12/2026 : 52 bugs corrigés (v0.14.1, SPEC « Revue des bugs (25/12/2026) ») | **fait** (make verif, tests -race ; essai Chromium : 44 contrôles sur les courses sans réseau et l'appareil partagé, 130 pages sans erreur) |
 
 ## Mesures
 
@@ -122,6 +123,7 @@
 | 22/12/2026 | 6e lot (frais, nounou, allergies, tailles, Wi-Fi, entretien) | 25,5 Mo (amd64, `-s -w`), contre 25,1 (+0,4 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, contre 43 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune) | 54 Mio après un long essai Chromium et 260 pages différentes ; base d'essai migrée de 80 à 81 sans erreur |
 | 22/12/2026 | 7e lot (baby-sitter, poubelles, colis, rangement, papiers, croissance) | 25,8 Mo (amd64, `-s -w`), contre 25,5 (+0,4 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 46 Mio (RSS) au démarrage, contre 42 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune, de 43 à 48 et de 40 à 44) | 52 à 54 Mio après l'essai Chromium et 300 pages différentes ; base d'essai migrée de 81 à 82 sans erreur |
 | 22/12/2026 | 8e lot (tri, fêtes, activités, covoiturage, inventaire, souvenirs) | 26,3 Mo (amd64, `-s -w`), contre 25,8 (+0,5 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, contre 43 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune, de 43 à 47 et de 41 à 44) | 58 à 61 Mio après l'essai Chromium (avec l'envoi d'une photo) et 300 pages différentes ; base d'essai migrée de 82 à 83 sans erreur |
+| 25/12/2026 | revue des bugs (v0.14.1) | 26,6 Mo (amd64, `-s -w`), contre 26,4 mesurés au même moment pour la version d'avant (+0,2 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment (5 démarrages chacune, de 48 à 50) | 51 Mio après 100 pages de connexion ; base neuve migrée de 83 à 84 sans erreur |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -140,6 +142,7 @@ Notes :
 
 ## Non vérifié ici
 
+- Courses sans réseau (v0.14.1) : essayé dans Chromium seulement, pas sur un vrai iPhone ni avec Firefox.
 - Lien de la baby-sitter (7e lot) : le bouton « Envoyer » (menu de partage du téléphone) demande
   HTTPS et un vrai téléphone ; « Copier » marche partout. Pareil pour les liens d'une fête et du covoiturage (8e lot).
 - Réponse d'un invité et rappel du covoiturage : notifications pas reçues sur un vrai téléphone. QR code du carton : pas scanné.

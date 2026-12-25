@@ -2413,7 +2413,7 @@ visible à l'échelle d'une famille.
   tests, puis chaque test part d'une copie de cette base (`internal/essai/bases`). Les migrations gardent leurs propres tests (`internal/base`).
 
 ## Revue des bugs (25/12/2026, v0.14.1)
-Relecture de tout le code : 51 bugs trouvés et corrigés, avec un test pour presque chacun.
+Relecture de tout le code : 52 bugs trouvés et corrigés, avec un test pour presque chacun.
 
 Le plus gênant d'abord :
 - **Documents recyclés** : un voyage, une activité ou un objet supprimé laissait ses documents ; SQLite redonnant
