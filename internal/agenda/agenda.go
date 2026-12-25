@@ -111,6 +111,7 @@ func Brancher(a *appli.App) {
 		return q.LibererConducteur(ctx, donnees.LibererConducteurParams{FamilleID: famille, ConducteurID: lui})
 	})
 
+	a.AjouterFuseau(changerFuseau)
 	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "🗓️", Nom: "Événement", Module: mod, Table: "evenements", Max: evenementsMax,
 		Parties: []appli.PartieCorbeille{
 			{Table: "evenements_membres", Colonne: "evenement_id", De: "evenements"},
@@ -120,8 +121,9 @@ func Brancher(a *appli.App) {
 			// Rappels déjà partis : ils ne repartent pas après la remise.
 			{Table: "evenements_rappels", Colonne: "evenement_id", De: "evenements"},
 		},
-		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
-		URL:  func(id int64) string { return "/agenda/" + strconv.FormatInt(id, 10) },
+		Voir:    func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:     func(id int64) string { return "/agenda/" + strconv.FormatInt(id, 10) },
+		Recaler: recalerUn,
 		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
 			if err := q.OublierConducteursPartis(ctx, id); err != nil {
 				return err

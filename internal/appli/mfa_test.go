@@ -255,3 +255,25 @@ func TestReinitialisationParUnParent(t *testing.T) {
 		t.Fatal("réinitialisation sans effet")
 	}
 }
+
+// Passkey créée à une autre adresse (FC_URL_PUBLIQUE changée) : le second
+// facteur reste demandé, et la page dit comment débloquer le compte.
+func TestPasskeyAutreAdresse(t *testing.T) {
+	a, srv, marie := familleTest(t)
+	ajouterPasskeyTest(t, marie, "un grand nid douillet")
+	n := nouveauNavigateur(t, srv)
+	if page := connexionMotDePasse(t, n, "marie", "un grand nid douillet"); !strings.Contains(page, "data-passkey") || strings.Contains(page, "-reinitialiser-mfa") {
+		t.Fatal("passkey de cette adresse : bouton absent, ou message en trop")
+	}
+	if _, err := a.DB.Exec(`UPDATE passkeys SET domaine = 'ancienne.exemple'`); err != nil {
+		t.Fatal(err)
+	}
+	n = nouveauNavigateur(t, srv)
+	page := connexionMotDePasse(t, n, "marie", "un grand nid douillet")
+	if strings.Contains(page, "data-passkey") || !strings.Contains(page, "ne marche pas à cette adresse") || !strings.Contains(page, "-reinitialiser-mfa marie") {
+		t.Fatalf("page de vérification sans explication :\n%s", page)
+	}
+	if _, page := n.get("/"); strings.Contains(page, "Bonjour Marie") {
+		t.Fatal("second facteur contourné")
+	}
+}

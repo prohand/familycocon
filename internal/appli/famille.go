@@ -182,7 +182,7 @@ func (a *App) reglagesFamille(w http.ResponseWriter, r *http.Request, c *Context
 		if fuseau == c.Famille.Fuseau {
 			return nil
 		}
-		return changerFuseau(ctx, q, c.Famille.ID, c.Lieu, fuseau)
+		return a.changerFuseau(ctx, q, c.Famille.ID, c.Lieu, fuseau)
 	})
 	if err != nil {
 		a.ErreurInterne(w, r, err)
@@ -193,34 +193,14 @@ func (a *App) reglagesFamille(w http.ResponseWriter, r *http.Request, c *Context
 	a.Rediriger(w, r, "/famille")
 }
 
-// changerFuseau : les événements sur toute la journée gardent leur date (de
-// minuit à minuit dans le nouveau fuseau). Ceux à une heure précise gardent
-// leur instant.
-func changerFuseau(ctx context.Context, q *donnees.Queries, famille int64, avant *time.Location, fuseau string) error {
+// changerFuseau : chaque module recale ce qui dépend du fuseau.
+func (a *App) changerFuseau(ctx context.Context, q *donnees.Queries, famille int64, avant *time.Location, fuseau string) error {
 	apres, err := time.LoadLocation(fuseau)
 	if err != nil {
 		return err
 	}
-	memeHeure := func(unix int64) int64 {
-		t := time.Unix(unix, 0).In(avant)
-		return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, apres).Unix()
-	}
-	evts, err := q.EvenementsJournee(ctx, famille)
-	if err != nil {
-		return err
-	}
-	for _, e := range evts {
-		if err := q.DeplacerEvenementJournee(ctx, donnees.DeplacerEvenementJourneeParams{Debut: memeHeure(e.Debut), Fin: memeHeure(e.Fin), ID: e.ID}); err != nil {
-			return err
-		}
-	}
-	lf, err := q.FoisJournee(ctx, famille)
-	if err != nil {
-		return err
-	}
-	for _, x := range lf {
-		if err := q.DeplacerFoisJournee(ctx, donnees.DeplacerFoisJourneeParams{NouveauDebut: memeHeure(x.NouveauDebut),
-			NouveauFin: memeHeure(x.NouveauFin), EvenementID: x.EvenementID, Jour: x.Jour}); err != nil {
+	for _, f := range a.fuseaux {
+		if err := f(ctx, q, famille, avant, apres); err != nil {
 			return err
 		}
 	}

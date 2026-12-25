@@ -10,6 +10,9 @@
 //	familycocon -restaurer FICHIER    remet une sauvegarde en place (serveur ARRÊTÉ)
 //	familycocon -dechiffrer FICHIER   rend lisible une copie envoyée hors de la maison
 //	                                  (FC_SAUVEGARDE_CLE) : donne un .db pour -restaurer
+//	familycocon -reinitialiser-mfa IDENTIFIANT
+//	                                  retire la double authentification et les passkeys
+//	                                  d'un compte bloqué (serveur lancé ou non)
 //	familycocon -version              affiche la version
 //
 // La configuration est lue dans les variables d'environnement (voir .env.exemple).
@@ -38,6 +41,7 @@ import (
 	"familycocon/internal/base"
 	"familycocon/internal/config"
 	"familycocon/internal/distant"
+	"familycocon/internal/donnees"
 	"familycocon/internal/version"
 )
 
@@ -47,6 +51,7 @@ func main() {
 	restaurer := flag.String("restaurer", "", "remet cette sauvegarde en place (le serveur doit être arrêté)")
 	afficherVersion := flag.Bool("version", false, "affiche la version")
 	dechiffrer := flag.String("dechiffrer", "", "déchiffre une copie distante (.db.gz.fcsav) avec FC_SAUVEGARDE_CLE")
+	reinitialiser := flag.String("reinitialiser-mfa", "", "retire la double authentification et les passkeys de ce compte (identifiant de connexion)")
 	flag.Parse()
 	if *dechiffrer != "" {
 		// Sans le reste de la configuration : on peut être sur une machine neuve.
@@ -78,6 +83,12 @@ func main() {
 		// Les fichiers (photos, pièces jointes) ne sont pas dans la base :
 		// ceux qui manquent sont remis depuis la sauvegarde au démarrage.
 		fmt.Println("fichiers des pièces : remis depuis sauvegardes/ au prochain démarrage")
+		return
+	case *reinitialiser != "":
+		if err := reinitialiserMFA(cfg, *reinitialiser); err != nil {
+			fmt.Fprintln(os.Stderr, "réinitialisation :", err)
+			os.Exit(1)
+		}
 		return
 	case *sauvegarde != "":
 		if err := sauvegarder(cfg, *sauvegarde); err != nil {
@@ -249,6 +260,50 @@ func sauvegarder(cfg *config.Config, cible string) error {
 		return err
 	}
 	fmt.Println("sauvegarde faite :", cible)
+	return nil
+}
+
+// reinitialiserMFA : un compte bloqué (téléphone perdu, passkeys d'une
+// ancienne adresse) et pas d'autre parent pour le débloquer. Comme le bouton
+// de la page Ma famille. Peut tourner serveur lancé : SQLite attend son tour
+// (WAL), et le serveur relit les sessions en base à chaque page.
+func reinitialiserMFA(cfg *config.Config, identifiant string) error {
+	// Ouvrir créerait une base vide au mauvais endroit.
+	if _, err := os.Stat(filepath.Join(cfg.Donnees, base.NomFichier)); err != nil {
+		return err
+	}
+	db, err := ouvrirBase(cfg)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx, annuler := context.WithTimeout(context.Background(), time.Minute)
+	defer annuler()
+	if v, err := base.Version(ctx, db); err != nil {
+		return err
+	} else if v != base.VersionAttendue() {
+		return fmt.Errorf("base en version %d, %d attendue : lancez d'abord le serveur une fois", v, base.VersionAttendue())
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := donnees.New(tx)
+	m, err := q.MembreParIdentifiant(ctx, sql.NullString{String: strings.TrimSpace(identifiant), Valid: true})
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("aucun compte « %s »", identifiant)
+	} else if err != nil {
+		return err
+	}
+	if err := appli.ReinitialiserSecurite(ctx, q, m.ID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	fmt.Printf("double authentification et passkeys de « %s » retirées, sessions fermées.\n", m.Identifiant.String)
+	fmt.Println("la connexion se fait avec le mot de passe : remettez ensuite un second facteur (page Moi), les notifications et le lien de l'agenda.")
 	return nil
 }
 

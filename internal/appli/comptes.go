@@ -88,7 +88,9 @@ type formConnexion struct {
 	Prenom      string
 	TOTP        bool // second facteur : code de l'application
 	Passkeys    bool // second facteur : passkey
-	PasskeyOK   bool // connexion par passkey proposée (pas sur une adresse IP)
+	// PasskeyAilleurs : ses passkeys sont toutes liées à une autre adresse.
+	PasskeyAilleurs bool
+	PasskeyOK       bool // connexion par passkey proposée (pas sur une adresse IP)
 }
 
 // inscriptionPermise : peut-on créer une nouvelle famille ?

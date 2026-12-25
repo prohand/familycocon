@@ -63,11 +63,17 @@ var sectionsExport = []sectionExport{
 	sm("taches_commentaires", (*donnees.Queries).ExportTachesCommentaires, func(f, m int64) donnees.ExportTachesCommentairesParams {
 		return donnees.ExportTachesCommentairesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
 	}),
+	sm("taches_tours_passes", (*donnees.Queries).ExportToursPasses, func(f, m int64) donnees.ExportToursPassesParams {
+		return donnees.ExportToursPassesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
 	sm("habitudes", (*donnees.Queries).ExportHabitudes, func(f, m int64) donnees.ExportHabitudesParams {
 		return donnees.ExportHabitudesParams{FamilleID: f, MembreID: m}
 	}),
 	sm("habitudes_jours", (*donnees.Queries).ExportHabitudesJours, func(f, m int64) donnees.ExportHabitudesJoursParams {
 		return donnees.ExportHabitudesJoursParams{FamilleID: f, MembreID: m}
+	}),
+	sm("habitudes_anciennes_regles", (*donnees.Queries).ExportHabitudesAvant, func(f, m int64) donnees.ExportHabitudesAvantParams {
+		return donnees.ExportHabitudesAvantParams{FamilleID: f, MembreID: m}
 	}),
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
@@ -155,6 +161,7 @@ var sectionsExport = []sectionExport{
 	s("cartes_fidelite", (*donnees.Queries).ExportCartes),
 	s("vehicules", (*donnees.Queries).ExportVehicules),
 	s("animaux", (*donnees.Queries).ExportAnimaux),
+	s("garanties", (*donnees.Queries).GarantiesFamille),
 	s("papiers", (*donnees.Queries).ExportPapiers),
 	s("sante_mesures", (*donnees.Queries).ExportMesures),
 	s("echeances", (*donnees.Queries).ExportEcheances),
@@ -166,6 +173,12 @@ var sectionsExport = []sectionExport{
 	}),
 	sm("pieces_jointes", (*donnees.Queries).ExportJoints, func(f, m int64) donnees.ExportJointsParams {
 		return donnees.ExportJointsParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	sm("photos_notes", (*donnees.Queries).ExportPhotosNotes, func(f, m int64) donnees.ExportPhotosNotesParams {
+		return donnees.ExportPhotosNotesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
+	}),
+	sm("photos_carnet", (*donnees.Queries).ExportPhotosCarnet, func(f, m int64) donnees.ExportPhotosCarnetParams {
+		return donnees.ExportPhotosCarnetParams{FamilleID: f, Membre: m}
 	}),
 	sm("projets_etapes", (*donnees.Queries).ExportProjetEtapes, func(f, m int64) donnees.ExportProjetEtapesParams {
 		return donnees.ExportProjetEtapesParams{FamilleID: f, Membre: m}

@@ -11,6 +11,16 @@
   <button class="bouton large" type="button" data-passkey="verification">🔑 Utiliser ma passkey</button>
 </section>
 {{end}}
+{{if .PasskeyAilleurs}}
+<section class="carte bloc">
+  <p><strong>Votre passkey ne marche pas à cette adresse.</strong> Elle a été créée quand l'appli avait une autre adresse.</p>
+  <ul>
+    {{if .TOTP}}<li>Utilisez votre code ci-dessous.</li>{{end}}
+    <li>{{if .TOTP}}Sinon, un{{else}}Un{{end}} autre membre parent peut retirer votre double authentification (page <strong>Ma famille</strong>) : votre mot de passe suffira.</li>
+    <li>Ou, sur le serveur : <code>docker exec familycocon /familycocon -reinitialiser-mfa {{.Identifiant}}</code></li>
+  </ul>
+</section>
+{{end}}
 {{if .TOTP}}
 {{if .Passkeys}}<p class="separateur">ou</p>{{end}}
 <form class="carte" method="post" action="/connexion/verification">

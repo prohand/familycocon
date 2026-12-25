@@ -191,7 +191,20 @@ Le conteneur tourne sans privilège : utilisateur 65532, système de fichiers en
    - Android (Chrome) : menu ⋮ › *Installer l'application* ;
    - iPhone (Safari) : *Partager* › *Sur l'écran d'accueil*.
 5. **Notifications** : page **Moi** › *Activer sur cet appareil*. HTTPS obligatoire. Sur iPhone, il faut d'abord avoir installé l'appli (étape 4).
-6. **Sécurité** : page **Moi** › *Double authentification et passkeys*. Les passkeys demandent un nom de domaine en HTTPS (pas une adresse IP).
+6. **Sécurité** : page **Moi** › *Double authentification et passkeys*. Les passkeys demandent un nom de domaine en HTTPS (pas une adresse IP). Elles sont liées à ce domaine : si vous changez `FC_URL_PUBLIQUE`, il faudra en créer de nouvelles.
+
+### Compte bloqué
+
+Téléphone perdu, ou passkeys créées à une ancienne adresse :
+
+- un autre parent retire la double authentification du membre dans **Ma famille** ;
+- s'il n'y a pas d'autre parent, sur le serveur (il peut rester lancé) :
+
+```bash
+docker exec familycocon /familycocon -reinitialiser-mfa IDENTIFIANT
+```
+
+Le second facteur (application, codes de secours, passkeys) est retiré et le membre est déconnecté partout. Le mot de passe ne change pas : reconnectez-vous avec, puis remettez un second facteur. Les notifications et le lien de l'agenda sont aussi à réactiver.
 
 ## Configuration
 
@@ -352,7 +365,7 @@ Prérequis : Go 1.27.
 | `make image` | image Docker locale |
 
 ```
-cmd/familycocon/      point d'entrée (serveur, -sante, -sauvegarde, -restaurer)
+cmd/familycocon/      point d'entrée (serveur, -sante, -sauvegarde, -restaurer, -reinitialiser-mfa)
 internal/appli/       cœur : sessions, CSRF, gabarits, temps réel, push, comptes, réglages
 internal/base/        SQLite (WAL), migrations embarquées, sauvegarde, restauration
 internal/donnees/     requêtes SQL (requetes/*.sql) et code généré par sqlc
