@@ -479,8 +479,9 @@ func (m *Module) aRappeler(ctx context.Context, bacs []donnees.Poubelle, mainten
 	}
 	envois := map[int64][]passage{}
 	for qui, l := range pour {
-		// Pas là ce soir : les parents s'en occupent.
-		if qui != 0 && (abs.Absent(qui, cle(ici)) || !slices.ContainsFunc(membres, func(mb donnees.Membre) bool { return mb.ID == qui })) {
+		// Pas là ce soir, parti, ou module caché à cet enfant (il ne recevrait
+		// rien) : les parents s'en occupent.
+		if qui != 0 && (abs.Absent(qui, cle(ici)) || !slices.ContainsFunc(membres, func(mb donnees.Membre) bool { return mb.ID == qui && !appli.ModulesCaches(mb)[mod] })) {
 			qui = 0
 		}
 		for _, x := range l {

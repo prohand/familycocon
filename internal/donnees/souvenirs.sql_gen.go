@@ -99,19 +99,26 @@ func (q *Queries) SouvenirParID(ctx context.Context, arg SouvenirParIDParams) (S
 }
 
 const souvenirsDuJour = `-- name: SouvenirsDuJour :many
-SELECT id, famille_id, membre_id, genre, texte, jour, cree_par, cree_le FROM souvenirs WHERE famille_id = ?1 AND substr(jour, 5) = ?2 AND jour < ?3
+SELECT id, famille_id, membre_id, genre, texte, jour, cree_par, cree_le FROM souvenirs WHERE famille_id = ?1 AND (substr(jour, 5) = ?2 OR substr(jour, 5) = ?3) AND jour < ?4
 ORDER BY jour DESC, id DESC LIMIT 5
 `
 
 type SouvenirsDuJourParams struct {
 	FamilleID int64
 	MoisJour  string
+	Aussi     string
 	Jour      string
 }
 
-// Ceux du meme jour, les annees d'avant. mois_jour : " -12-22 ".
+// Ceux du meme jour, les annees d'avant. mois_jour : " -12-22 " ; aussi : le
+// 28 fevrier d'une annee sans 29, " -02-29 " (sinon le meme mois_jour).
 func (q *Queries) SouvenirsDuJour(ctx context.Context, arg SouvenirsDuJourParams) ([]Souvenir, error) {
-	rows, err := q.db.QueryContext(ctx, souvenirsDuJour, arg.FamilleID, arg.MoisJour, arg.Jour)
+	rows, err := q.db.QueryContext(ctx, souvenirsDuJour,
+		arg.FamilleID,
+		arg.MoisJour,
+		arg.Aussi,
+		arg.Jour,
+	)
 	if err != nil {
 		return nil, err
 	}
