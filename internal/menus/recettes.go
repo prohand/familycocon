@@ -78,14 +78,10 @@ type champIngredients struct {
 }
 
 // lignesChoisies : les ingrédients cochés (« pas déjà à la maison »),
-// seulement parmi ceux du repas. coches nil : tous.
+// seulement parmi ceux du repas.
 func lignesChoisies(ingredients string, coches []string) []string {
-	tous := lignes(ingredients)
-	if coches == nil {
-		return tous
-	}
 	var out []string
-	for _, l := range tous {
+	for _, l := range lignes(ingredients) {
 		if slices.Contains(coches, l) {
 			out = append(out, l)
 		}

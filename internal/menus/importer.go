@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"math"
 	"net/http"
 	"net/url"
 	"path"
@@ -18,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"familycocon/internal/allergies"
 	"familycocon/internal/appli"
 	"familycocon/internal/courses"
 	"familycocon/internal/dehors"
@@ -40,8 +42,9 @@ const (
 	imageMax     = 8 << 20 // 8 Mo : photo
 	importDelai  = 15 * time.Second
 	importAgent  = "FamilyCocon (recettes)"
-	photoCote    = 900 // pixels : affichée au plus en largeur de page
-	profondeurLD = 12  // imbrication lue dans le JSON
+	photoCote    = 900  // pixels : affichée au plus en largeur de page
+	profondeurLD = 12   // imbrication lue dans le JSON
+	notesMax     = 2500 // caractères de noteEntiers
 )
 
 // importPermettreLocal : les tests lisent un serveur sur 127.0.0.1.
@@ -52,6 +55,8 @@ type recetteLue struct {
 	Nom, Ingredients, Preparation string
 	Personnes, Minutes            int64
 	Image                         string
+	Entiers                       []string // ingrédients raccourcis ou pas repris, en entier
+	Suite                         bool     // la fin de la préparation n'a pas été reprise
 }
 
 var reScript = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
@@ -174,33 +179,75 @@ func convertir(o map[string]any, adresse string) *recetteLue {
 	var l []string
 	taille := 0
 	for _, x := range liste(ingr) {
-		s := ingredient(propre(x, 300))
-		if s == "" || len(l) == ingredientsMax || taille+utf8.RuneCountInString(s)+1 > 2000 {
+		entier := propre(x, 300)
+		s, coupe := ingredient(entier)
+		if entier == "" || s == "" && !coupe {
 			continue
+		}
+		if s == "" || len(l) == ingredientsMax || taille+utf8.RuneCountInString(s)+1 > 2000 {
+			rec.Entiers = append(rec.Entiers, entier)
+			continue
+		}
+		if coupe {
+			rec.Entiers = append(rec.Entiers, entier)
 		}
 		taille += utf8.RuneCountInString(s) + 1
 		l = append(l, s)
 	}
 	rec.Ingredients = strings.Join(l, "\n")
-	rec.Preparation = preparation(o["recipeInstructions"])
+	// Ce qui ne tient pas dans les limites est écrit à la fin de la préparation :
+	// rien n'est coupé sans le dire (un allergène peut s'y cacher).
+	note := noteEntiers(rec.Entiers)
+	rec.Preparation, rec.Suite = preparation(o["recipeInstructions"], preparationMax-utf8.RuneCountInString(note)-1)
+	rec.Preparation = strings.TrimSpace(rec.Preparation + "\n" + note)
 	if rec.Minutes = minutes(o["totalTime"]); rec.Minutes == 0 {
 		rec.Minutes = min(minutes(o["prepTime"])+minutes(o["cookTime"]), minutesMax)
 	}
 	return rec
 }
 
+// noteEntiers : les ingrédients raccourcis ou pas repris, pour la préparation.
+func noteEntiers(l []string) string {
+	if len(l) == 0 {
+		return ""
+	}
+	note := "### Ingrédients à lire en entier"
+	for _, x := range l {
+		ligne := "\n- " + riche.Echapper(x)
+		if utf8.RuneCountInString(note+ligne) > notesMax {
+			return note + "\n- … (la suite est sur le site)"
+		}
+		note += ligne
+	}
+	return note
+}
+
+// coupures : ce qui manque dans la recette reprise (vide : rien).
+func (rec *recetteLue) coupures() string {
+	var l []string
+	if n := len(rec.Entiers); n > 0 {
+		l = append(l, appli.Pluriel(n, "ingrédient trop long ou en trop", "ingrédients trop longs ou en trop")+" (voir la fin de la préparation)")
+	}
+	if rec.Suite {
+		l = append(l, "préparation coupée")
+	}
+	return strings.Join(l, ", ")
+}
+
 var (
-	reCollee = regexp.MustCompile(`(?i)^(` + motifNombre + `)(kg|gr|g|mg|cl|dl|ml|l)\b`)
-	reDebut  = regexp.MustCompile(`^(` + motifNombre + `)`)
+	reCollee = regexp.MustCompile(`(?i)^(` + courses.MotifNombre + `)(kg|gr|g|mg|cl|dl|ml|l)\b`)
+	reDebut  = regexp.MustCompile(`^(` + courses.MotifNombre + `)`)
 )
 
 // ingredient : une ligne que les courses savent lire (« 200g de farine » →
-// « 200 g de farine », « ½ citron » → « 1/2 citron »), jamais trop longue.
-func ingredient(s string) string {
+// « 200 g de farine », « ½ citron » → « 1/2 citron »), jamais trop longue
+// (coupe : il a fallu la raccourcir).
+func ingredient(s string) (ligne string, coupe bool) {
 	s = strings.TrimSpace(strings.TrimLeft(s, "-•*·–— "))
+	s = courses.Milliers(s)
 	s = reCollee.ReplaceAllString(s, "$1 $2")
 	if m := reDebut.FindString(s); m != "" && strings.ContainsAny(m, "½¼¾⅓⅔⅛/ \u00a0") {
-		if n, ok := nombre(m); ok && n > 0 && !estFractionSimple(m) {
+		if n, ok := courses.Nombre(m); ok && n > 0 && !estFractionSimple(m) {
 			t := strconv.FormatFloat(float64(int(n*100+0.5))/100, 'f', -1, 64)
 			for f, v := range map[string]float64{"1/2": 0.5, "1/4": 0.25, "3/4": 0.75, "1/3": 1.0 / 3, "2/3": 2.0 / 3} {
 				if d := n - v; d < 0.001 && d > -0.001 {
@@ -216,38 +263,58 @@ func ingredient(s string) string {
 	}
 	// Trop long pour un produit : coupé à la fin du nom.
 	for i := 0; i < 8 && s != "" && !courses.SaisieValide(s); i++ {
+		coupe = true
 		n := min(utf8.RuneCountInString(s)-10, 80)
 		if n < 10 {
-			return ""
+			return "", true
 		}
 		s = strings.TrimSpace(string([]rune(s)[:n]))
 	}
-	return s
+	return s, coupe
 }
 
 func estFractionSimple(s string) bool {
 	return !strings.ContainsAny(s, "½¼¾⅓⅔⅛ \u00a0")
 }
 
-var reEtape = regexp.MustCompile(`^(?:(?:[ée]tape\s*)?\d+\s*[.):-]\s*)`)
+var reEtape = regexp.MustCompile(`(?i)^(?:([ée]tape\s*)\d{1,2}\s*[.):–-]?|\d{1,2}\s*([.):–-]))(\s*)`)
+
+// sansNumero : l'étape sans son numéro (« 1. », « 2) », « Étape 3 : »).
+// « 10-15 minutes » et « 1.5 l d'eau » ne sont pas des numéros.
+func sansNumero(s string) string {
+	m := reEtape.FindStringSubmatch(s)
+	if m == nil {
+		return s
+	}
+	reste := s[len(m[0]):]
+	chiffre := reste != "" && reste[0] >= '0' && reste[0] <= '9'
+	if m[1] == "" && chiffre && (m[3] == "" || m[2] == "-" || m[2] == "–") {
+		return s
+	}
+	return reste
+}
 
 // preparation : les étapes, en liste numérotée (texte mis en forme des
-// recettes). Une section (« Pour la pâte ») devient un petit titre.
-func preparation(v any) string {
+// recettes). Une section (« Pour la pâte ») devient un petit titre. coupee :
+// tout ne tient pas en n caractères ; la fin le dit.
+func preparation(v any, n int) (texte string, coupee bool) {
+	const suite = "\n… (la suite est sur le site)"
+	place := n - utf8.RuneCountInString(suite)
 	var b strings.Builder
-	n, seule := 0, len(liste(v)) == 1
+	num, seule := 0, len(liste(v)) == 1
 	ajouter := func(ligne string) {
-		if utf8.RuneCountInString(b.String())+utf8.RuneCountInString(ligne)+1 <= preparationMax {
-			if b.Len() > 0 {
-				b.WriteString("\n")
-			}
-			b.WriteString(ligne)
+		if coupee = coupee || utf8.RuneCountInString(b.String())+utf8.RuneCountInString(ligne)+1 > place; coupee {
+			return
 		}
+		if b.Len() > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString(ligne)
 	}
 	etape := func(s string) {
-		if s = strings.TrimSpace(reEtape.ReplaceAllString(s, "")); s != "" {
-			n++
-			ajouter(strconv.Itoa(n) + ". " + riche.Echapper(s))
+		if s = strings.TrimSpace(sansNumero(s)); s != "" {
+			num++
+			ajouter(strconv.Itoa(num) + ". " + riche.Echapper(s))
 		}
 	}
 	var lire func(v any, niveau int)
@@ -269,7 +336,7 @@ func preparation(v any) string {
 			if sous := x["itemListElement"]; sous != nil {
 				// Une seule section : son nom n'apprend rien (souvent celui du plat).
 				if nom := propre(x["name"], 120); nom != "" && !seule {
-					n = 0
+					num = 0
 					ajouter("### " + riche.Echapper(nom))
 				}
 				lire(sous, niveau+1)
@@ -283,43 +350,79 @@ func preparation(v any) string {
 		}
 	}
 	lire(v, 0)
-	return b.String()
+	if coupee {
+		b.WriteString(suite)
+	}
+	return b.String(), coupee
 }
 
+const motPersonnes = `(?:personne|part|portion|convive|gens|pers|serv|people|assiette)`
+
 var (
-	reNombre    = regexp.MustCompile(`\d+`)
-	rePersonnes = regexp.MustCompile(`(?i)personne|part|portion|convive|gens|pers|serv|people|assiette`)
+	reNombre = regexp.MustCompile(`\d+`)
+	// « 8 parts », « 4 à 6 personnes » (le premier), « 6 belles portions ».
+	reTant      = regexp.MustCompile(`(?i)(\d+)(?:\s*(?:à|a|ou|-|–|to)\s*\d+)?\s*(?:\p{L}+\s+)?` + motPersonnes)
+	rePersonnes = regexp.MustCompile(`(?i)` + motPersonnes)
 )
 
-// nbPersonnes : « 4 personnes », « 4 », 4, ["4", "4 parts"] → 4. « 12
-// cookies » : pas un nombre de personnes (0).
+// nbPersonnes : « 4 personnes », « 4 », 4, ["1", "1 gâteau (8 parts)"] → 8.
+// « 12 cookies », même avec « 12 » tout seul à côté : pas un nombre de
+// personnes (0).
 func nbPersonnes(v any) int64 {
+	seul, objets := "", map[string]bool{}
 	for _, x := range liste(v) {
-		s := propre(x, 60)
+		s := strings.TrimSpace(propre(x, 200))
 		chiffres := reNombre.FindString(s)
-		if chiffres == "" || (strings.TrimSpace(s) != chiffres && !rePersonnes.MatchString(s)) {
+		if m := reTant.FindStringSubmatch(s); m != nil {
+			chiffres = m[1]
+		} else if chiffres == s {
+			if seul == "" {
+				seul = s
+			}
+			continue
+		} else if !rePersonnes.MatchString(s) {
+			objets[chiffres] = true
 			continue
 		}
 		if n, ok := lirePersonnes(chiffres); ok && n > 0 {
 			return n
 		}
 	}
+	if n, ok := lirePersonnes(seul); ok && !objets[seul] {
+		return n
+	}
 	return 0
 }
 
 const minutesMax = 7 * 24 * 60
 
-var reDuree = regexp.MustCompile(`^P(?:(\d{1,3})D)?T?(?:(\d{1,4})H)?(?:(\d{1,5})M)?`)
+var (
+	reJours  = regexp.MustCompile(`^P(?:(\d{1,4})Y)?(?:(\d{1,4})M)?(?:(\d{1,4})W)?(?:(\d{1,4})D)?$`)
+	reHeures = regexp.MustCompile(`^(?:(\d{1,6}(?:[.,]\d+)?)H)?(?:(\d{1,6}(?:[.,]\d+)?)M)?(?:(\d{1,8}(?:[.,]\d+)?)S)?$`)
+)
 
-// minutes : durée ISO 8601 (« PT1H30M » → 90) ; 0 : inconnue.
+// minutes : durée ISO 8601 (« PT1H30M » → 90, « P0Y0M0DT0H35M0S » → 35,
+// « PT5400S » → 90) ; 0 : inconnue. Le « T » oublié (« P1H30M ») passe aussi.
 func minutes(v any) int64 {
 	s, _ := v.(string)
-	m := reDuree.FindStringSubmatch(strings.ToUpper(strings.TrimSpace(s)))
-	if m == nil {
+	date, heure, avecT := strings.Cut(strings.ToUpper(strings.TrimSpace(s)), "T")
+	if !avecT && strings.HasPrefix(date, "P") && reHeures.MatchString(date[1:]) {
+		date, heure = "P", date[1:]
+	}
+	j, h := reJours.FindStringSubmatch(date), reHeures.FindStringSubmatch(heure)
+	if j == nil || h == nil {
 		return 0
 	}
-	n := func(i int) int64 { k, _ := strconv.ParseInt(m[i], 10, 64); return k }
-	return min(n(1)*24*60+n(2)*60+n(3), minutesMax)
+	total := 0.0
+	for i, vaut := range []float64{365 * 24 * 60, 30 * 24 * 60, 7 * 24 * 60, 24 * 60} {
+		n, _ := strconv.ParseFloat(j[i+1], 64) // vide : 0
+		total += n * vaut
+	}
+	for i, vaut := range []float64{60, 1, 1.0 / 60} {
+		n, _ := strconv.ParseFloat(strings.Replace(h[i+1], ",", ".", 1), 64)
+		total += n * vaut
+	}
+	return int64(min(math.Round(total), minutesMax))
 }
 
 // imageRecette : l'adresse de la photo ; de préférence une que le serveur
@@ -390,11 +493,20 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if m.echecNouvelle(w, r, err, rec.Nom) {
 		return
 	}
-	texte := "Recette reprise ✓ Relisez-la avant de cuisiner."
+	fin := ". Relisez-la avant de cuisiner."
+	if x := rec.coupures(); x != "" {
+		fin = " ⚠️ En partie : " + x + "."
+	}
+	// Un allergène dans un ingrédient raccourci ou pas repris : la fiche ne
+	// le verra pas, c'est dit ici.
+	if x := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), "", strings.Join(rec.Entiers, "\n"))); x != "" {
+		fin = " ⚠️ Allergie : " + x + "." + fin
+	}
+	texte := "Recette reprise ✓" + fin
 	if rec.Image != "" {
 		if err := m.importerPhoto(ctx, c.Famille.ID, cle, rec.Image); err != nil {
 			m.a.Journal.Info("recette : photo non reprise", "site", dehors.Hote(rec.Image), "erreur", err)
-			texte = "Recette reprise ✓ (sans la photo). Relisez-la avant de cuisiner."
+			texte = "Recette reprise ✓ (sans la photo)" + fin
 		}
 	}
 	m.a.Flash(w, texte)

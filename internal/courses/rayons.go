@@ -5,6 +5,7 @@ package courses
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -136,6 +137,8 @@ var sansAccents = strings.NewReplacer(
 	"à", "a", "â", "a", "ä", "a", "á", "a", "ç", "c", "é", "e", "è", "e", "ê", "e", "ë", "e",
 	"î", "i", "ï", "i", "í", "i", "ô", "o", "ö", "o", "ó", "o", "ù", "u", "û", "u", "ü", "u", "ú", "u",
 	"ÿ", "y", "ñ", "n", "œ", "oe", "æ", "ae", "’", "'",
+	// Accents décomposés (« e » puis l'accent), copiés d'un Mac ou d'un site.
+	"\u0300", "", "\u0301", "", "\u0302", "", "\u0303", "", "\u0308", "", "\u0327", "",
 )
 
 // singulier : enlève le « s » ou le « x » final (pommes → pomme, choux → chou).
@@ -180,7 +183,8 @@ func Deviner(nom string) (rayon, emoji string) {
 
 // unites reconnues après un nombre (« 2 kg de … »).
 var unites = map[string]bool{
-	"g": true, "kg": true, "gr": true, "l": true, "cl": true, "ml": true,
+	"g": true, "kg": true, "gr": true, "mg": true, "l": true, "dl": true, "cl": true, "ml": true,
+	"gramme": true, "grammes": true, "kilo": true, "kilos": true, "litre": true, "litres": true,
 	"paquet": true, "paquets": true, "boite": true, "boites": true, "boîte": true, "boîtes": true,
 	"bouteille": true, "bouteilles": true, "sachet": true, "sachets": true, "pot": true, "pots": true,
 	"tranche": true, "tranches": true, "pack": true, "packs": true, "botte": true, "bottes": true,
@@ -189,9 +193,10 @@ var unites = map[string]bool{
 }
 
 // Analyser sépare la quantité du nom : « 2 baguettes » → (« Baguettes », « 2 »),
-// « 1 kg de pommes » → (« Pommes », « 1 kg »), « lait x3 » → (« Lait », « 3 »).
+// « 1 kg de pommes » → (« Pommes », « 1 kg »), « lait x3 » → (« Lait », « 3 »),
+// « 1 1/2 oignon » → (« Oignon », « 1 1/2 »).
 func Analyser(saisie string) (nom, quantite string) {
-	mots := strings.Fields(saisie)
+	mots := strings.Fields(Milliers(saisie))
 	if len(mots) == 0 {
 		return "", ""
 	}
@@ -205,6 +210,10 @@ func Analyser(saisie string) (nom, quantite string) {
 	if len(mots) > 1 && estNombre(mots[0]) {
 		q := []string{mots[0]}
 		i := 1
+		if _, entier := strconv.Atoi(mots[0]); len(mots) > 2 && entier == nil && estFraction(mots[1]) {
+			q[0] += " " + mots[1]
+			i++
+		}
 		if i < len(mots)-1 && unites[strings.ToLower(mots[i])] {
 			q = append(q, mots[i])
 			i++
@@ -230,11 +239,17 @@ func estNombre(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if !unicode.IsDigit(r) && r != ',' && r != '.' && r != '/' {
+		if !unicode.IsDigit(r) && r != ',' && r != '.' && r != '/' && fractions[r] == 0 {
 			return false
 		}
 	}
-	return unicode.IsDigit([]rune(s)[0])
+	r := []rune(s)[0]
+	return unicode.IsDigit(r) || fractions[r] > 0
+}
+
+// estFraction : « 1/2 », « ½ ».
+func estFraction(s string) bool {
+	return estNombre(s) && (strings.Contains(s, "/") || fractions[[]rune(s)[0]] > 0)
 }
 
 // majuscule : première lettre en majuscule.

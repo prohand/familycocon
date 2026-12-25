@@ -344,7 +344,13 @@ func quand(jour string, c *appli.Contexte) (texte string, retard, proche bool) {
 // retard ou proche (« ⏰ Vaccin : dans 3 jours »). Une seule requête pour
 // toute une liste.
 func (s *Suivi) Alertes(ctx context.Context, c *appli.Contexte, module string) (map[int64]string, error) {
-	l, err := s.a.Q.PremieresEcheancesModule(ctx, donnees.PremieresEcheancesModuleParams{FamilleID: c.Famille.ID, Module: module})
+	return s.AlertesSauf(ctx, c, module, "")
+}
+
+// AlertesSauf : comme Alertes, sans compter les échéances de ce libellé
+// (garantie finie : son entretien compte, plus sa « Fin de garantie »).
+func (s *Suivi) AlertesSauf(ctx context.Context, c *appli.Contexte, module, sauf string) (map[int64]string, error) {
+	l, err := s.a.Q.PremieresEcheancesModule(ctx, donnees.PremieresEcheancesModuleParams{FamilleID: c.Famille.ID, Module: module, Sauf: sauf})
 	if err != nil {
 		return nil, err
 	}

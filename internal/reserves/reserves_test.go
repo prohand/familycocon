@@ -12,6 +12,19 @@ import (
 	"familycocon/internal/essai"
 )
 
+// « 7 Up » fini : c'est le nom d'un produit, pas 7 fois « Up ».
+func TestFiniNomAvecNombre(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, func(a *appli.App) { courses.Brancher(a); Brancher(a) })
+	marie := essai.Famille(t, srv)
+	marie.Get("/reserves/nouveau")
+	marie.Post("/reserves", map[string]string{"nom": "7 Up", "lieu": "cave", "nombre": "1"})
+	marie.Post("/reserves/1/fini", nil)
+	var nom, qte string
+	if err := a.DB.QueryRow(`SELECT nom, quantite FROM produits`).Scan(&nom, &qte); err != nil || nom != "7 Up" || qte != "" {
+		t.Fatalf("aux courses : %q %q %v", nom, qte, err)
+	}
+}
+
 func TestReserves(t *testing.T) {
 	a, srv := essai.NouvelleApp(t, func(a *appli.App) { courses.Brancher(a); Brancher(a) })
 	marie := essai.Famille(t, srv)

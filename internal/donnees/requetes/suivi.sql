@@ -7,10 +7,11 @@ SELECT * FROM echeances WHERE famille_id = ? AND module = ? AND objet_id = ? ORD
 SELECT * FROM echeances WHERE famille_id = ? AND module = ? AND jour >= sqlc.arg(du) AND jour < sqlc.arg(au) ORDER BY jour;
 
 -- La premiere echeance de chaque objet d'un module (alertes des listes) :
--- avec min(), SQLite prend le libelle de la meme ligne.
+-- avec min(), SQLite prend le libelle de la meme ligne. sauf : un libelle
+-- a ne pas compter (vide : tous comptent).
 -- name: PremieresEcheancesModule :many
 SELECT objet_id, libelle, CAST(min(jour) AS TEXT) AS jour FROM echeances
-WHERE famille_id = ? AND module = ? GROUP BY objet_id;
+WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND libelle <> sqlc.arg(sauf) GROUP BY objet_id;
 
 -- name: CompterEcheancesObjet :one
 SELECT count(*) FROM echeances WHERE famille_id = ? AND module = ? AND objet_id = ?;
