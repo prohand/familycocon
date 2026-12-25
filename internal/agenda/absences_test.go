@@ -72,6 +72,120 @@ func TestAbsences(t *testing.T) {
 // « Qui emmène cette fois ? » : une seule fois change (agenda, rappel, résumé
 // du soir) ; elle suit l'événement si l'heure change, et le conducteur qui
 // quitte la famille n'emmène plus.
+// L'événement d'un membre parti reste dans l'agenda (« Ancien membre »), et
+// nulle part ailleurs : il ne devient jamais « toute la famille ».
+func TestEvenementAncienMembre(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Parent(t, srv, marie, "Paul") // n° 2
+	m := &Module{a: a}
+	auj := minuit(essai.Maintenant())
+	demain := auj.AddDate(0, 0, 1)
+	cle := func(j int) string { return auj.AddDate(0, 0, j).Format("2006-01-02") }
+	evt := func(titre string, champs map[string]string) {
+		t.Helper()
+		x := map[string]string{"titre": titre, "date": cle(0), "repetition": "jour", "heure_debut": "10:00", "rappel": "1", "rappel_avant": "1h"}
+		for k, v := range champs {
+			x[k] = v
+		}
+		if code, _ := marie.Post("/agenda", x); code != 200 {
+			t.Fatalf("%s : %d", titre, code)
+		}
+	}
+	marie.Get("/agenda/nouveau")
+	evt("Kine", map[string]string{"membre_2": "1"})
+	evt("Yoga", map[string]string{"membre_1": "1", "membre_2": "1"})
+	evt("Repas", nil)
+	_, p := marie.Post("/agenda/calendrier", nil)
+	lien := essai.Trouver(t, p, `value="(http[^"]+\.ics)"`)
+	lien = lien[strings.Index(lien, "/ical/"):]
+	marie.Get("/famille")
+	if code, _ := marie.Post("/famille/membres/2/retirer", nil); code != 200 {
+		t.Fatalf("départ : %d", code)
+	}
+
+	mb, _ := a.Q.MembreParID(t.Context(), donnees.MembreParIDParams{ID: 1, FamilleID: 1})
+	f, _ := a.Q.FamilleParID(t.Context(), 1)
+	// lus : tout ce qui lit l'agenda sans être l'agenda.
+	lus := func() map[string]string {
+		c := &appli.Contexte{Membre: mb, Famille: f, Lieu: auj.Location()}
+		out := map[string]string{}
+		prog, err := m.programme(t.Context(), c, demain, demain.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range prog {
+			out["baby-sitter"] += l.Texte + " "
+		}
+		soir, err := m.demain(t.Context(), c, demain, demain.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out["soir"] = strings.Join(soir, " ")
+		ech, err := m.echeances(t.Context(), f, demain, demain.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range ech {
+			out["à venir"] += e.Titre + " "
+		}
+		if _, err := a.DB.Exec("DELETE FROM evenements_rappels"); err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range m.rappelsAvantDus(t.Context(), time.Date(demain.Year(), demain.Month(), demain.Day(), 9, 0, 0, 0, demain.Location())) {
+			out["rappel"] += e.texte + " "
+		}
+		occ, err := m.duJourMeme(t.Context(), c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range occ {
+			out["accueil"] += o.Evt.Titre + " "
+		}
+		out["semaine"], _ = m.semaine(t.Context(), c, demain, demain.AddDate(0, 0, 1))
+		return out
+	}
+	x := lus()
+	for _, ou := range []string{"soir", "à venir", "rappel", "accueil"} {
+		if strings.Contains(x[ou], "Kine") || !strings.Contains(x[ou], "Yoga") || !strings.Contains(x[ou], "Repas") {
+			t.Errorf("%s : %q", ou, x[ou])
+		}
+	}
+	if x["semaine"] != "2 événements" || !strings.Contains(x["baby-sitter"], "Repas") || strings.Contains(x["baby-sitter"], "Kine") || strings.Contains(x["baby-sitter"], "Yoga") {
+		t.Errorf("semaine %q, baby-sitter %q", x["semaine"], x["baby-sitter"])
+	}
+	// Dans l'agenda : montré, avec « Ancien membre » ; dans le téléphone, sans alarme.
+	_, p = marie.Get("/agenda?date=" + cle(1))
+	if j := jourDe(t, p, appli.TitreJour(demain)); !strings.Contains(j, "Kine") || strings.Count(j, "Ancien membre") != 1 || strings.Count(j, ">Tous<") != 1 {
+		t.Errorf("agenda :\n%s", j)
+	}
+	_, ics := essai.NouveauNavigateur(t, srv).Get(lien)
+	for _, v := range strings.Split(ics, "BEGIN:VEVENT")[1:] {
+		if alarme := strings.Contains(v, "VALARM"); alarme == strings.Contains(v, "SUMMARY:Kine") {
+			t.Fatalf("alarme %v :\n%s", alarme, v)
+		}
+	}
+
+	// Enregistrer la fiche ne le rend pas « toute la famille »…
+	modif := map[string]string{"titre": "Kine", "date": cle(0), "repetition": "jour", "heure_debut": "10:00", "rappel": "1", "rappel_avant": "1h"}
+	if _, p := marie.Get("/agenda/1"); !strings.Contains(p, `name="sans_partis"`) {
+		t.Error("ancien membre absent de la fiche")
+	}
+	if _, p := marie.Get("/agenda/3"); strings.Contains(p, `name="sans_partis"`) {
+		t.Error("ancien membre dans la fiche de toute la famille")
+	}
+	marie.Post("/agenda/1", modif)
+	if s := lus()["baby-sitter"]; strings.Contains(s, "Kine") {
+		t.Errorf("après enregistrement : %q", s)
+	}
+	// … sauf si on retire l'ancien membre.
+	modif["sans_partis"] = "1"
+	marie.Post("/agenda/1", modif)
+	if s := lus()["baby-sitter"]; !strings.Contains(s, "Kine") {
+		t.Errorf("ancien membre retiré : %q", s)
+	}
+}
+
 func TestConducteurUneFois(t *testing.T) {
 	var m *Module
 	a, srv := essai.NouvelleApp(t, func(a *appli.App) { Brancher(a); m = &Module{a: a} })

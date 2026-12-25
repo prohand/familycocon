@@ -23,7 +23,8 @@ import (
 //     jours, et le moment : demain matin, samedi soir ;
 //   - une heure : 18h, 18h30, 18:30, à midi ;
 //   - une répétition : chaque jour, tous les lundis, les lundis, tous les
-//     soirs, chaque semaine, tous les 10 jours, le 15 du mois ;
+//     soirs, chaque semaine, tous les 10 jours, le 15 du mois ; avec un
+//     jour, il est le départ : « le 15 mai chaque année » ;
 //   - une personne : son prénom (ou « pour Léa ») tout à la fin, APRÈS un
 //     jour ou une heure, ou « @Léa » n'importe où ;
 //   - tâches : « !! », importante ;
@@ -60,7 +61,9 @@ type Comprise struct {
 	Important    bool
 	options      Options
 	joursSemaine bool   // la date vient d'un nom de jour (« lundi »)
+	depart       bool   // tâche : Regle.Depuis vient du texte
 	moment       string // « matin », « midi », « soir », « apres-midi »
+	jourMois     int    // la date vient d'un numéro seul (« le 5 »)
 }
 
 var numerosJours = map[string]int{"lundi": 1, "mardi": 2, "mercredi": 3, "jeudi": 4, "vendredi": 5, "samedi": 6, "dimanche": 7}
@@ -108,6 +111,11 @@ const motsExpression = 6
 func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 	auj := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, maintenant.Location())
 	date := func(j time.Time) bool {
+		// Tâche, « … le 15 mai chaque année » : la répétition part de ce jour.
+		if !t.options.Agenda && t.Regle.Type == repetition.Tous && !t.depart {
+			t.Regle.Depuis, t.depart = repetition.CleJour(j), true
+			return true
+		}
 		if t.Date != "" || (t.Regle.Repete() && !t.options.Agenda) {
 			return false
 		}
@@ -115,11 +123,27 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 		return true
 	}
 	regle := func(r repetition.Regle) bool {
-		if (t.Date != "" && !t.options.Agenda) || t.Regle.Repete() {
+		if t.Regle.Repete() {
 			return false
+		}
+		depart := false
+		if t.Date != "" && !t.options.Agenda {
+			// Tâche, le jour d'abord : « chaque année le 15 mai », « chaque
+			// mois le 5 ».
+			switch {
+			case r.Type == repetition.Tous:
+				depart = true
+			case r.Type == repetition.Mois && t.jourMois > 0:
+				r = repetition.Regle{Type: repetition.JourDuMois, N: t.jourMois}
+			default:
+				return false
+			}
 		}
 		if r.Datee() {
 			r.Depuis = repetition.CleJour(auj)
+			if depart {
+				r.Depuis = t.Date
+			}
 			// Relue : les valeurs sont vérifiées (« le 40 du mois »).
 			if r = repetition.Lire(r.String()); !r.Repete() {
 				return false
@@ -129,6 +153,9 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 			return false
 		}
 		t.Regle = r
+		if !t.options.Agenda {
+			t.Date, t.depart = "", depart
+		}
 		return true
 	}
 	heure := func(h, m int) bool {
@@ -221,8 +248,24 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 	}
 	if m := reLe.FindStringSubmatch(s); m != nil {
 		j, _ := strconv.Atoi(strings.TrimSuffix(m[3], "er"))
+		// Tâche, « le 5 chaque mois » : le 5 du mois.
+		seul := m[1]+m[2] == ""
+		if seul && !t.options.Agenda && t.Regle.Type == repetition.Mois {
+			t.Regle = repetition.Regle{}
+			if !regle(repetition.Regle{Type: repetition.JourDuMois, N: j}) {
+				t.Regle = repetition.Regle{Type: repetition.Mois}
+				return false
+			}
+			return true
+		}
 		d, ok := jourDansMois(auj, j)
-		return ok && bonJour(d, m[1]+m[2]) && date(d)
+		if !ok || !bonJour(d, m[1]+m[2]) || !date(d) {
+			return false
+		}
+		if seul {
+			t.jourMois = j
+		}
+		return true
 	}
 	if m := reDans.FindStringSubmatch(s); m != nil {
 		n, err := strconv.Atoi(m[1])
@@ -534,6 +577,9 @@ func (t Comprise) Resume(maintenant time.Time) string {
 	var l []string
 	if t.Regle.Repete() {
 		l = append(l, appli.Minuscule(t.Regle.Texte()))
+		if d, err := time.Parse(formatDate, t.Regle.Depuis); err == nil && t.depart {
+			l[0] += " à partir du " + appli.DateCourte(d, maintenant)
+		}
 	}
 	if j, err := time.Parse(formatDate, t.Date); err == nil {
 		s := appli.JourProche(j, maintenant)

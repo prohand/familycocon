@@ -397,6 +397,37 @@ func (q *Queries) EvenementParID(ctx context.Context, arg EvenementParIDParams) 
 	return i, err
 }
 
+const evenementsDesPartis = `-- name: EvenementsDesPartis :many
+SELECT em.evenement_id FROM evenements_membres em
+JOIN evenements e ON e.id = em.evenement_id JOIN membres m ON m.id = em.membre_id
+WHERE e.famille_id = ? GROUP BY em.evenement_id HAVING max(m.actif) = 0
+`
+
+// Les evenements dont tous les participants ont quitte la famille : montres
+// dans l'agenda (" Ancien membre "), jamais rappeles.
+func (q *Queries) EvenementsDesPartis(ctx context.Context, familleID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, evenementsDesPartis, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var evenement_id int64
+		if err := rows.Scan(&evenement_id); err != nil {
+			return nil, err
+		}
+		items = append(items, evenement_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const evenementsJournee = `-- name: EvenementsJournee :many
 SELECT id, debut, fin FROM evenements WHERE famille_id = ? AND journee = 1
 `
@@ -1188,10 +1219,18 @@ func (q *Queries) VacancesPeriode(ctx context.Context, arg VacancesPeriodeParams
 }
 
 const viderParticipants = `-- name: ViderParticipants :exec
-DELETE FROM evenements_membres WHERE evenement_id = ?
+DELETE FROM evenements_membres WHERE evenement_id = ?1
+  AND (CAST(?2 AS INTEGER) = 1 OR membre_id IN (SELECT m.id FROM membres m WHERE m.actif = 1))
 `
 
-func (q *Queries) ViderParticipants(ctx context.Context, evenementID int64) error {
-	_, err := q.db.ExecContext(ctx, viderParticipants, evenementID)
+type ViderParticipantsParams struct {
+	EvenementID int64
+	Partis      int64
+}
+
+// Les participants coches dans le formulaire ; un membre parti n'y est plus :
+// il reste, sinon l'evenement passerait pour " toute la famille ".
+func (q *Queries) ViderParticipants(ctx context.Context, arg ViderParticipantsParams) error {
+	_, err := q.db.ExecContext(ctx, viderParticipants, arg.EvenementID, arg.Partis)
 	return err
 }

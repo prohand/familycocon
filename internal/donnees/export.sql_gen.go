@@ -650,6 +650,44 @@ func (q *Queries) ExportHabitudes(ctx context.Context, arg ExportHabitudesParams
 	return items, nil
 }
 
+const exportHabitudesAvant = `-- name: ExportHabitudesAvant :many
+SELECT a.habitude_id, a.jusqu_au, a.repetition, a.cible FROM habitudes_avant a JOIN habitudes h ON h.id = a.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = ?1 AND (h.membre_id = ?2 OR m.role = 'enfant')
+`
+
+type ExportHabitudesAvantParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+func (q *Queries) ExportHabitudesAvant(ctx context.Context, arg ExportHabitudesAvantParams) ([]HabitudesAvant, error) {
+	rows, err := q.db.QueryContext(ctx, exportHabitudesAvant, arg.FamilleID, arg.MembreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HabitudesAvant{}
+	for rows.Next() {
+		var i HabitudesAvant
+		if err := rows.Scan(
+			&i.HabitudeID,
+			&i.JusquAu,
+			&i.Repetition,
+			&i.Cible,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportHabitudesJours = `-- name: ExportHabitudesJours :many
 SELECT j.habitude_id, j.jour, j.nombre FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN membres m ON m.id = h.membre_id
 WHERE h.famille_id = ?1 AND (h.membre_id = ?2 OR m.role = 'enfant')

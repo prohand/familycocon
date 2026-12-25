@@ -69,6 +69,9 @@ var sectionsExport = []sectionExport{
 	sm("habitudes_jours", (*donnees.Queries).ExportHabitudesJours, func(f, m int64) donnees.ExportHabitudesJoursParams {
 		return donnees.ExportHabitudesJoursParams{FamilleID: f, MembreID: m}
 	}),
+	sm("habitudes_avant", (*donnees.Queries).ExportHabitudesAvant, func(f, m int64) donnees.ExportHabitudesAvantParams {
+		return donnees.ExportHabitudesAvantParams{FamilleID: f, MembreID: m}
+	}),
 	s("agenda_evenements", (*donnees.Queries).ExportEvenements),
 	s("agenda_participants", (*donnees.Queries).ExportEvenementsMembres),
 	s("agenda_contacts", (*donnees.Queries).ExportEvenementsContacts),

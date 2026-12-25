@@ -38,6 +38,19 @@ SELECT j.* FROM habitudes_jours j JOIN habitudes h ON h.id = j.habitude_id JOIN 
 WHERE h.famille_id = sqlc.arg(famille_id) AND j.jour >= sqlc.arg(depuis)
   AND (h.membre_id = sqlc.arg(membre_id) OR (CAST(sqlc.arg(parent) AS INTEGER) = 1 AND m.role = 'enfant'));
 
+-- Anciennes regles de ces memes habitudes, de la plus ancienne a la plus
+-- recente : elles valent pour les jours avant jusqu_au.
+-- name: ReglesAvantHabitudes :many
+SELECT a.* FROM habitudes_avant a JOIN habitudes h ON h.id = a.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND a.jusqu_au > sqlc.arg(depuis)
+  AND (h.membre_id = sqlc.arg(membre_id) OR (CAST(sqlc.arg(parent) AS INTEGER) = 1 AND m.role = 'enfant'))
+ORDER BY a.jusqu_au;
+
+-- Changee deux fois le meme jour : la premiere regle notee reste.
+-- name: NoterRegleAvant :exec
+INSERT INTO habitudes_avant (habitude_id, jusqu_au, repetition, cible) VALUES (?, ?, ?, ?)
+ON CONFLICT (habitude_id, jusqu_au) DO NOTHING;
+
 -- Celles d'un membre, avec ce qui est deja fait ce jour-la (accueil).
 -- name: HabitudesDuJour :many
 SELECT h.*, CAST(coalesce(j.nombre, 0) AS INTEGER) AS fait FROM habitudes h

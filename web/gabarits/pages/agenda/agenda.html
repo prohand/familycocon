@@ -74,7 +74,7 @@
        aria-label="{{.Titre}} {{$.Donnees.Titre}} : {{with .Ferie}}{{.}}, {{end}}{{with .Vacances}}{{.}}, {{end}}{{range .Absents}}sans {{.Membre.Nom}}, {{end}}{{pluriel (ajouter (len .Occurrences) .Plus) "événement" "événements"}}"{{if or .Ferie .Vacances}} title="{{.Ferie}}{{if and .Ferie .Vacances}} · {{end}}{{.Vacances}}"{{end}}>
       <span class="num">{{.Date.Day}}</span>{{if .Absents}}<span class="absents" aria-hidden="true">🧳</span>{{end}}
       {{- range .Occurrences}}
-      <span class="evt-mini {{if .Membres}}c{{(index .Membres 0).Couleur}}{{else}}ctous{{end}}">{{.Evt.Titre}}</span>
+      <span class="evt-mini {{if .Membres}}c{{(index .Membres 0).Couleur}}{{else if .Partis}}cparti{{else}}ctous{{end}}">{{.Evt.Titre}}</span>
       {{- end}}
       {{if .Plus}}<span class="plus-evt">+{{.Plus}}</span>{{end}}
       {{if .Elements}}<span class="points-taches" title="{{len .Elements}} tâche(s)">{{range .Elements}}<i class="{{if .Faite}}faite{{end}}"></i>{{end}}</span>{{end}}
@@ -114,7 +114,7 @@
 <a class="ligne evt" href="{{.Lien}}">
   <span class="heure">{{.Heure}}{{with .HeureFin}}<small>{{.}}</small>{{end}}</span>
   <span class="quoi">{{.Evt.Titre}}{{if .Modifiee}}<small>✏️ modifié cette fois</small>{{end}}{{if .Evt.Lieu}}<small>📍 {{.Evt.Lieu}}</small>{{end}}{{if .Contacts}}<small>👤 {{range $i, $x := .Contacts}}{{if $i}}, {{end}}{{$x.Nom}}{{end}}</small>{{end}}{{with .Conducteur}}<small class="conducteur">🚗 {{.Nom}} emmène{{if $.AutreConducteur}} cette fois{{end}}</small>{{else}}{{if .AutreConducteur}}<small class="conducteur">🚗 personne n'emmène cette fois</small>{{end}}{{end}}</span>
-  <span class="pastilles">{{template "pastilles" .Membres}}</span>
+  <span class="pastilles">{{if .Partis}}<span class="pastille cparti">Ancien membre</span>{{else}}{{template "pastilles" .Membres}}{{end}}</span>
 </a>
 {{end}}
 

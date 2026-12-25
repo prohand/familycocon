@@ -156,12 +156,22 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 			m.a.Journal.Error("agenda : rappels juste avant", "famille", fam.ID, "erreur", err)
 			continue
 		}
+		var partis map[int64]bool // lus seulement si un rappel est dû
 		for _, f := range lf {
 			quand, ok := heureRappelAvant(f, f.evt.RappelAvant, lieu)
 			// Pas avant l'heure, pas trop tard, jamais l'événement commencé,
 			// ni pour un événement créé après l'heure du rappel.
 			if !ok || ici.Before(quand) || ici.Sub(quand) > rattrapageAvant || !ici.Before(f.debut) || f.evt.CreeLe > quand.Unix() {
 				continue
+			}
+			if partis == nil {
+				if partis, err = m.desPartis(ctx, fam.ID); err != nil {
+					m.a.Journal.Error("agenda : rappels juste avant", "famille", fam.ID, "erreur", err)
+					break // réessayé à la minute suivante
+				}
+			}
+			if partis[f.evt.ID] {
+				continue // pour quelqu'un qui a quitté la famille
 			}
 			n, err := m.a.Q.MarquerRappelAvant(ctx, donnees.MarquerRappelAvantParams{EvenementID: f.evt.ID, Debut: f.debut.Unix(), EnvoyeLe: maintenant.Unix()})
 			if err != nil {

@@ -124,23 +124,51 @@ type vueHabitudes struct {
 	Enfants []groupe // pour un parent
 }
 
-// calculer : les chiffres d'une habitude. jours : fois faites par jour.
-func calculer(h donnees.Habitude, jours map[string]int64, maintenant time.Time, lieu *time.Location) Ligne {
+// passe : ce qui est noté d'une habitude.
+type passe struct {
+	jours map[string]int64         // fois faites par jour
+	avant []donnees.HabitudesAvant // ses anciennes règles, de la plus ancienne à la plus récente
+}
+
+// ancienne : la règle remplacée depuis, si c'est elle qui valait ce jour-là
+// (nil : celle d'aujourd'hui). Passer de 6 à 8 verres ne change pas les jours
+// déjà réussis.
+func (p passe) ancienne(cle string) *donnees.HabitudesAvant {
+	for i := range p.avant {
+		if cle < p.avant[i].JusquAu {
+			return &p.avant[i]
+		}
+	}
+	return nil
+}
+
+// calculer : les chiffres d'une habitude.
+func calculer(h donnees.Habitude, p passe, maintenant time.Time, lieu *time.Location) Ligne {
 	auj := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, lieu)
 	cree := repetition.CleJour(time.Unix(h.CreeLe, 0).In(lieu))
+	jours := p.jours
 	l := Ligne{Habitude: h, Regle: repetition.Lire(h.Repetition), Nombre: jours[repetition.CleJour(auj)], Taux: -1}
 	_, l.Prevue = l.Regle.Occurrence(auj)
 	l.Faite = l.Nombre >= h.Cible
+	// regleDu : prévue ce jour-là, et combien de fois ?
+	regleDu := func(j time.Time, cle string) (prevu bool, cible int64) {
+		regle, cible := l.Regle, h.Cible
+		if x := p.ancienne(cle); x != nil {
+			regle, cible = repetition.Lire(x.Repetition), x.Cible
+		}
+		_, prevu = regle.Occurrence(j)
+		return prevu, cible
+	}
 
 	// Du plus récent au plus ancien : la série s'arrête au premier jour prévu
 	// manqué. Aujourd'hui pas encore fait ne la casse pas (la journée n'est
 	// pas finie) ; un jour non prévu ne compte ni en plus ni en moins.
-	prevus, faits, suite := 0, 0, true
+	prevus, faits, suite, ok := 0, 0, true, false
 	for i := 0; i < joursLus; i++ {
 		j := auj.AddDate(0, 0, -i)
 		cle := repetition.CleJour(j)
-		ok := jours[cle] >= h.Cible
-		_, prevu := l.Regle.Occurrence(j)
+		prevu, cible := regleDu(j, cle)
+		ok = jours[cle] >= cible
 		// Avant sa création : seulement les jours notés après coup.
 		if !prevu || (cle < cree && !ok) {
 			if prevu {
@@ -167,20 +195,20 @@ func calculer(h donnees.Habitude, jours map[string]int64, maintenant time.Time, 
 		}
 	}
 	// Encore faite au plus ancien jour lu : la série est plus longue.
-	l.EtPlus = suite && jours[repetition.CleJour(auj.AddDate(0, 0, 1-joursLus))] >= h.Cible
+	l.EtPlus = suite && ok
 	if prevus > 0 {
 		l.Taux = (faits*100 + prevus/2) / prevus
 	}
 	jour := func(j time.Time) Jour {
 		cle := repetition.CleJour(j)
 		x := Jour{Cle: cle, Numero: j.Day(), Aujourdhui: cle == repetition.CleJour(auj), AVenir: j.After(auj)}
-		_, prevu := l.Regle.Occurrence(j)
+		prevu, cible := regleDu(j, cle)
 		texte := ""
 		switch n := jours[cle]; {
-		case n >= h.Cible:
+		case n >= cible:
 			x.Etat, texte = fait, "fait"
 		case n > 0:
-			x.Etat, texte = partiel, fmt.Sprintf("%d sur %d", n, h.Cible)
+			x.Etat, texte = partiel, fmt.Sprintf("%d sur %d", n, cible)
 		case !prevu || (cle < cree):
 			x.Etat, texte = libre, "pas prévu"
 		default:
@@ -206,25 +234,37 @@ func parent(c *appli.Contexte) int64 {
 	return 0
 }
 
-// jours : les jours notés, par habitude (celles que ce membre voit).
-func (m *Module) jours(ctx context.Context, c *appli.Contexte) (map[int64]map[string]int64, error) {
-	l, err := m.a.Q.JoursHabitudes(ctx, donnees.JoursHabitudesParams{FamilleID: c.Famille.ID, MembreID: c.Membre.ID, Parent: parent(c),
-		Depuis: repetition.CleJour(c.Maintenant().AddDate(0, 0, -joursLus))})
+// passes : les jours notés et les anciennes règles, par habitude (celles que
+// ce membre voit).
+func (m *Module) passes(ctx context.Context, c *appli.Contexte) (map[int64]passe, error) {
+	depuis := repetition.CleJour(c.Maintenant().AddDate(0, 0, -joursLus))
+	l, err := m.a.Q.JoursHabitudes(ctx, donnees.JoursHabitudesParams{FamilleID: c.Famille.ID, MembreID: c.Membre.ID, Parent: parent(c), Depuis: depuis})
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64]map[string]int64{}
+	avant, err := m.a.Q.ReglesAvantHabitudes(ctx, donnees.ReglesAvantHabitudesParams{FamilleID: c.Famille.ID, MembreID: c.Membre.ID, Parent: parent(c), Depuis: depuis})
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64]passe{}
 	for _, x := range l {
-		if out[x.HabitudeID] == nil {
-			out[x.HabitudeID] = map[string]int64{}
+		p := out[x.HabitudeID]
+		if p.jours == nil {
+			p.jours = map[string]int64{}
+			out[x.HabitudeID] = p
 		}
-		out[x.HabitudeID][x.Jour] = x.Nombre
+		p.jours[x.Jour] = x.Nombre
+	}
+	for _, x := range avant {
+		p := out[x.HabitudeID]
+		p.avant = append(p.avant, x)
+		out[x.HabitudeID] = p
 	}
 	return out, nil
 }
 
 func (m *Module) vue(ctx context.Context, c *appli.Contexte) (*vueHabitudes, error) {
-	jours, err := m.jours(ctx, c)
+	passes, err := m.passes(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +274,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte) (*vueHabitudes, err
 	}
 	v := &vueHabitudes{}
 	for _, h := range miennes {
-		v.Miennes = append(v.Miennes, calculer(h, jours[h.ID], c.Maintenant(), c.Lieu))
+		v.Miennes = append(v.Miennes, calculer(h, passes[h.ID], c.Maintenant(), c.Lieu))
 	}
 	if !c.EstParent() {
 		return v, nil
@@ -257,7 +297,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte) (*vueHabitudes, err
 			v.Enfants = append(v.Enfants, groupe{Membre: *mb})
 		}
 		g := &v.Enfants[len(v.Enfants)-1]
-		g.Lignes = append(g.Lignes, calculer(h, jours[h.ID], c.Maintenant(), c.Lieu))
+		g.Lignes = append(g.Lignes, calculer(h, passes[h.ID], c.Maintenant(), c.Lieu))
 	}
 	return v, nil
 }
@@ -349,12 +389,12 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		if !ok {
 			return
 		}
-		jours, err := m.jours(r.Context(), c)
+		passes, err := m.passes(r.Context(), c)
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		f.Ligne, titre = calculer(h, jours[h.ID], c.Maintenant(), c.Lieu), h.Nom
+		f.Ligne, titre = calculer(h, passes[h.ID], c.Maintenant(), c.Lieu), h.Nom
 	}
 	m.a.Afficher(w, r, c, "habitudes/formulaire", titre, mod, f)
 }
@@ -440,8 +480,19 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if err := m.a.Q.ModifierHabitude(r.Context(), donnees.ModifierHabitudeParams{Nom: h.Nom, Emoji: h.Emoji, Repetition: h.Repetition,
-		Cible: h.Cible, Rappel: h.Rappel, ID: avant.ID, FamilleID: c.Famille.ID}); err != nil {
+	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		// Autre règle : les jours d'avant gardent l'ancienne (créée
+		// aujourd'hui, elle n'en a pas : c'est une correction).
+		auj := repetition.CleJour(c.Maintenant())
+		if (h.Cible != avant.Cible || h.Repetition != avant.Repetition) && repetition.CleJour(c.Heure(avant.CreeLe)) < auj {
+			if err := q.NoterRegleAvant(r.Context(), donnees.NoterRegleAvantParams{HabitudeID: avant.ID, JusquAu: auj,
+				Repetition: avant.Repetition, Cible: avant.Cible}); err != nil {
+				return err
+			}
+		}
+		return q.ModifierHabitude(r.Context(), donnees.ModifierHabitudeParams{Nom: h.Nom, Emoji: h.Emoji, Repetition: h.Repetition,
+			Cible: h.Cible, Rappel: h.Rappel, ID: avant.ID, FamilleID: c.Famille.ID})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -534,9 +585,17 @@ func (m *Module) noterJour(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusBadRequest, "Ce jour ne peut pas être changé.")
 		return
 	}
+	passes, err := m.passes(r.Context(), c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	var n int64
 	if r.PostFormValue("fait") == "1" {
 		n = h.Cible
+		if x := passes[h.ID].ancienne(jour); x != nil {
+			n = x.Cible // celle de ce jour-là
+		}
 	}
 	if err := m.noter(r.Context(), h.ID, jour, n); err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -547,12 +606,11 @@ func (m *Module) noterJour(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Rediriger(w, r, "/habitudes/"+strconv.FormatInt(h.ID, 10))
 		return
 	}
-	jours, err := m.jours(r.Context(), c)
-	if err != nil {
+	if passes, err = m.passes(r.Context(), c); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Fragment(w, r, c, "habitudes/formulaire", "mois-habitude", calculer(h, jours[h.ID], auj, c.Lieu))
+	m.a.Fragment(w, r, c, "habitudes/formulaire", "mois-habitude", calculer(h, passes[h.ID], auj, c.Lieu))
 }
 
 // duJour : mes habitudes et ce qui est fait aujourd'hui, lus une seule fois
