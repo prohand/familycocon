@@ -237,8 +237,9 @@ func vaut1(r *http.Request, champ string) int64 {
 	return 0
 }
 
-// lire : les champs du formulaire ; msg : ce qui ne va pas.
-func lire(r *http.Request, c *appli.Contexte) (x donnees.Covoiturage, familles []donnees.CovoiturageFamille, msg string) {
+// lire : les champs du formulaire ; msg : ce qui ne va pas. ancien : le
+// premier jour déjà noté, toujours accepté (un vieux covoiturage se modifie).
+func lire(r *http.Request, c *appli.Contexte, ancien string) (x donnees.Covoiturage, familles []donnees.CovoiturageFamille, msg string) {
 	x.Nom, x.Note = propre(r.PostFormValue("nom")), strings.TrimSpace(r.PostFormValue("note"))
 	x.Aller, x.Retour, x.Rotation, x.Depuis = r.PostFormValue("aller"), r.PostFormValue("retour"), r.PostFormValue("rotation"), r.PostFormValue("depuis")
 	x.Alterne, x.Vacances, x.Rappel = vaut1(r, "alterne"), vaut1(r, "vacances"), vaut1(r, "rappel")
@@ -266,7 +267,7 @@ func lire(r *http.Request, c *appli.Contexte) (x donnees.Covoiturage, familles [
 		return x, nil, "Choisissez : une semaine ou un jour chacun."
 	}
 	auj := c.Maintenant()
-	if d, err := time.ParseInLocation(formatJour, x.Depuis, c.Lieu); err != nil || d.Before(auj.AddDate(-2, 0, 0)) || d.After(auj.AddDate(1, 0, 0)) {
+	if d, err := time.ParseInLocation(formatJour, x.Depuis, c.Lieu); err != nil || x.Depuis != ancien && (d.Before(auj.AddDate(-2, 0, 0)) || d.After(auj.AddDate(1, 0, 0))) {
 		return x, nil, "Donnez le premier jour (moins de deux ans en arrière)."
 	}
 	nous := 0
@@ -291,18 +292,33 @@ func lire(r *http.Request, c *appli.Contexte) (x donnees.Covoiturage, familles [
 
 func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
-	x, familles, msg := lire(r, c)
-	if msg != "" {
-		m.a.Echec(w, r, http.StatusBadRequest, msg)
-		return
-	}
 	var ancien plan
 	if r.PathValue("id") != "" {
 		var ok bool
 		if ancien, ok = m.un(w, r, c); !ok {
 			return
 		}
-		x.ID = ancien.ID
+	}
+	x, familles, msg := lire(r, c, ancien.Depuis)
+	if msg != "" {
+		m.a.Echec(w, r, http.StatusBadRequest, msg)
+		return
+	}
+	reparti := ""
+	if x.ID = ancien.ID; x.ID != 0 {
+		auj := minuit(c.Maintenant())
+		conges, err := m.conges(ctx, c, []plan{ancien}, auj.AddDate(0, 0, joursVus))
+		if err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
+		if depuis, ordre, ok := ancien.repartir(x, familles, auj, conges); ok {
+			x.Depuis, familles = depuis, ordre
+			for i := range familles {
+				familles[i].Rang = int64(i)
+			}
+			reparti = " Le tour repart d'ici, avec " + familles[0].Nom + "."
+		}
 	} else if n, err := m.a.Q.CompterCovoiturages(ctx, c.Famille.ID); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -329,7 +345,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, x.Nom+" : enregistré ✓")
+	m.a.Flash(w, x.Nom+" : enregistré ✓"+reparti)
 	m.a.Rediriger(w, r, adresse(x.ID))
 }
 

@@ -102,6 +102,43 @@ func (p *plan) trajet(jour, sens, heure string, rang int) trajet {
 	return t
 }
 
+// repartir : le premier jour et l'ordre des familles pour que le tour continue
+// à partir de maintenant, quand un réglage change ce qui a déjà été fait (une
+// famille de plus ou de moins, d'autres jours). Celle dont c'est le tour le
+// garde ; si elle s'en va, c'est la suivante. Sans cela, tout le tour serait
+// recompté depuis le début : la famille de cette semaine et les trajets
+// passés changeraient. ok : le tour repart.
+func (p *plan) repartir(x donnees.Covoiturage, familles []donnees.CovoiturageFamille, auj time.Time, conges map[string]string) (string, []donnees.CovoiturageFamille, bool) {
+	memes := slices.EqualFunc(p.Familles, familles, func(a, b donnees.CovoiturageFamille) bool { return a.ID == b.ID })
+	if memes && x.Jours == p.Jours && x.Rotation == p.Rotation && x.Vacances == p.Vacances {
+		return "", nil, false
+	}
+	depuis := auj
+	if x.Rotation == parSemaine {
+		depuis = repetition.Lundi(auj)
+	}
+	// Pas encore commencé, ou un autre premier jour choisi : rien à garder.
+	jour := max(depuis.Format(formatJour), p.Depuis)
+	if x.Depuis != p.Depuis || p.Depuis >= auj.Format(formatJour) {
+		return "", nil, false
+	}
+	// À qui était-ce ? Sans les échanges d'un jour, ni le retour par la suivante.
+	q := *p
+	q.fois, q.Alterne = nil, 0
+	l := q.trajets(depuis, auj.AddDate(0, 0, joursVus), conges)
+	if len(l) == 0 {
+		return "", nil, false
+	}
+	i := slices.IndexFunc(p.Familles, func(f donnees.CovoiturageFamille) bool { return f.ID == l[0].Qui })
+	for k := range p.Familles {
+		id := p.Familles[(i+k)%len(p.Familles)].ID
+		if n := slices.IndexFunc(familles, func(f donnees.CovoiturageFamille) bool { return f.ID == id }); n >= 0 {
+			return jour, append(slices.Clone(familles[n:]), familles[:n]...), true
+		}
+	}
+	return "", nil, false
+}
+
 // jourTrajets : les trajets d'un même jour.
 type jourTrajets struct {
 	Cle, Quand string

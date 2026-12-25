@@ -214,3 +214,34 @@ func TestVCardVariantes(t *testing.T) {
 		t.Errorf("N seul : %+v", cartes[1])
 	}
 }
+
+// Import : un site sans « https:// », et ce qui n'a pas de case va dans les
+// notes ; quand il n'y a plus de place, c'est dit.
+func TestVCardRienPerdu(t *testing.T) {
+	carte := "BEGIN:VCARD\nFN:Plombier\nURL:www.plombier.fr\nTEL:0601020304\nTEL:0101020304\nTEL:0201020304\nTEL:06 01 02 03 04\nTEL:0301020304\n" +
+		"EMAIL:a@exemple.fr\nEMAIL:A@exemple.fr\nEMAIL:b@exemple.fr\nEMAIL:pas une adresse\nNOTE:Bon travail\nEND:VCARD\n"
+	l, err := lireVCards(context.Background(), strings.NewReader(carte))
+	if err != nil || len(l) != 1 {
+		t.Fatal(err, len(l))
+	}
+	if s := l[0]; s.site != "https://www.plombier.fr" || s.email != "a@exemple.fr" || s.perdu ||
+		s.notes != "Bon travail\nAutre numéro : 0301020304\nAutre e-mail : b@exemple.fr\nAutre e-mail : pas une adresse" {
+		t.Errorf("%+v", s)
+	}
+	for v, attendu := range map[string]string{"http://exemple.fr/a": "http://exemple.fr/a", "exemple.fr": "https://exemple.fr", "mailto:a@exemple.fr": "", "javascript:alert(1)": "",
+		"javascript://exemple.fr/%0Aalert(1)": "", "tel:0601020304": "", "a@exemple.fr": "", "exemple": "", "": ""} {
+		if s := siteVCard(v); s != attendu {
+			t.Errorf("site %q : %q, attendu %q", v, s, attendu)
+		}
+	}
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/contacts")
+	if _, p := envoyerFichierHtmx(t, marie, srv.URL+"/contacts/import", carte); !strings.Contains(p, "1 contact importé") || strings.Contains(p, "laissé de côté") {
+		t.Error("import ordinaire")
+	}
+	pleine := strings.NewReplacer("FN:Plombier", "FN:Garage", "Bon travail", strings.Repeat("a", 2000)).Replace(carte)
+	if _, p := envoyerFichierHtmx(t, marie, srv.URL+"/contacts/import", pleine); !strings.Contains(p, "laissé de côté pour 1 contact") {
+		t.Error("numéro laissé de côté sans le dire")
+	}
+}

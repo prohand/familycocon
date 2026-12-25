@@ -12,7 +12,8 @@ import (
 
 // chercher : recherche globale (titre, lieu, note des événements).
 func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]appli.Resultat, error) {
-	l, err := m.a.Q.ChercherEvenements(ctx, donnees.ChercherEvenementsParams{FamilleID: c.Famille.ID, Motif: q})
+	l, err := m.a.Q.ChercherEvenements(ctx, donnees.ChercherEvenementsParams{FamilleID: c.Famille.ID, Motif: q,
+		Vieux: c.Maintenant().AddDate(0, -icsMoisAvant, 0).Unix()})
 	if err != nil {
 		return nil, err
 	}

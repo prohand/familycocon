@@ -61,6 +61,10 @@ type GenreCorbeille struct {
 	Efface func(ctx context.Context, q *donnees.Queries, famille, id int64) error
 	// Remis : dernière retouche après la remise (facultatif).
 	Remis func(ctx context.Context, q *donnees.Queries, famille, id int64) error
+	// Renumerote : des lignes ont pu changer de numéro à la remise (table →
+	// ancien numéro → nouveau) : pour un genre dont le texte en cite (les
+	// photos d'une note). Appelé avant Remis (facultatif).
+	Renumerote func(ctx context.Context, q *donnees.Queries, famille, id int64, nouveaux map[string]map[int64]int64) error
 }
 
 // PartieCorbeille : une table dont des lignes appartiennent à l'objet.
@@ -486,6 +490,11 @@ func (a *App) remettre(ctx context.Context, q *donnees.Queries, k donnees.Corbei
 		}
 		if _, err := bd.ExecContext(ctx, `UPDATE "`+ci.Table+`" SET "`+ci.Colonne+`" = ? WHERE id = ? AND famille_id = ? AND "`+ci.Colonne+`" IS NULL`,
 			id, ci.ID, k.FamilleID); err != nil {
+			return 0, err
+		}
+	}
+	if g.Renumerote != nil {
+		if err := g.Renumerote(ctx, q, k.FamilleID, id, nouveaux); err != nil {
 			return 0, err
 		}
 	}

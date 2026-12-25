@@ -131,3 +131,24 @@ func TestVoyages(t *testing.T) {
 		t.Errorf("voyageurs après le départ : %v", l)
 	}
 }
+
+// Réservation notée au budget et envoyée deux fois : une seule des deux côtés.
+func TestReservationEnvoyeeDeuxFois(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, func(a *appli.App) { agenda.Brancher(a); budget.Brancher(a); Brancher(a) })
+	marie := essai.Famille(t, srv)
+	j := essai.Maintenant().AddDate(0, 0, 5).Format(formatJour)
+	marie.Get("/voyages/nouveau")
+	marie.PostValeurs("/voyages", url.Values{"nom": {"Bretagne"}, "du": {j}, "au": {j}, "voyageur": {"1"}, "budget": {"500"}})
+	x := map[string]string{"genre": "transport", "titre": "Train", "prix": "100", "budget": "1"}
+	for range 2 {
+		if code, _ := marie.Post("/voyages/1/resas", x); code != 200 {
+			t.Errorf("envoi : %d", code)
+		}
+	}
+	var resas, ops int
+	a.DB.QueryRow("SELECT count(*) FROM voyages_resas").Scan(&resas)
+	a.DB.QueryRow("SELECT count(*) FROM operations").Scan(&ops)
+	if resas != 1 || ops != 1 {
+		t.Errorf("%d réservation(s) et %d opération(s), une de chaque attendue", resas, ops)
+	}
+}

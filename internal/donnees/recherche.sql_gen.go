@@ -13,15 +13,18 @@ import (
 const chercherEvenements = `-- name: ChercherEvenements :many
 
 SELECT id, titre, lieu, debut, fin, journee, repetition, repetition_fin FROM evenements
-WHERE famille_id = ?1
+WHERE evenements.famille_id = ?1
   AND (instr(plier(titre), plier(?2)) > 0 OR instr(plier(lieu), plier(?2)) > 0
        OR instr(plier(note), plier(?2)) > 0)
+  -- Vieilles vacances : gardees pour le tour des covoiturages, pas montrees.
+  AND NOT (fin < ?3 AND EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances'))
 ORDER BY debut DESC LIMIT 8
 `
 
 type ChercherEvenementsParams struct {
 	FamilleID int64
 	Motif     interface{}
+	Vieux     int64
 }
 
 type ChercherEvenementsRow struct {
@@ -38,7 +41,7 @@ type ChercherEvenementsRow struct {
 // Recherche globale (page Chercher) : quelques resultats par module, sans
 // majuscules ni accents (fonction plier, voir internal/base/fonctions.go).
 func (q *Queries) ChercherEvenements(ctx context.Context, arg ChercherEvenementsParams) ([]ChercherEvenementsRow, error) {
-	rows, err := q.db.QueryContext(ctx, chercherEvenements, arg.FamilleID, arg.Motif)
+	rows, err := q.db.QueryContext(ctx, chercherEvenements, arg.FamilleID, arg.Motif, arg.Vieux)
 	if err != nil {
 		return nil, err
 	}

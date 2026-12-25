@@ -5,11 +5,16 @@ package agenda
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"familycocon/internal/appli"
+	"familycocon/internal/covoiturage"
+	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
+	"familycocon/internal/repetition"
 )
 
 func TestFeries(t *testing.T) {
@@ -87,5 +92,84 @@ func TestVacancesScolaires(t *testing.T) {
 	marie.Post("/agenda/vacances", map[string]string{"zone": "", "feries": ""})
 	if _, p = lea.Get("/agenda"); strings.Contains(p, "Vacances d&#39;essai") {
 		t.Fatal("vacances encore là")
+	}
+}
+
+// Le tour d'un covoiturage saute les vacances et se recompte depuis son
+// premier jour : les vacances passées restent en base, sans se montrer.
+func TestVacancesPasseesGardees(t *testing.T) {
+	lundi := repetition.Lundi(essai.Maintenant())
+	evt := func(uid, titre string, du, au int) string {
+		return "BEGIN:VEVENT\r\nUID:" + uid + "\r\nDTSTART;VALUE=DATE:" + lundi.AddDate(0, 0, du).Format("20060102") +
+			"\r\nDTEND;VALUE=DATE:" + lundi.AddDate(0, 0, au).Format("20060102") + "\r\nSUMMARY:" + titre + "\r\nEND:VEVENT\r\n"
+	}
+	passees, futures := evt("1", "Vacances anciennes", -112, -105), evt("2", "Vacances prochaines", 70, 84)
+	ics := passees + futures
+	faux := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte("BEGIN:VCALENDAR\r\n" + ics + "END:VCALENDAR\r\n"))
+	}))
+	defer faux.Close()
+	icsPermettreLocal = true
+	ancienne := adresseVacances
+	adresseVacances = faux.URL + "/"
+	t.Cleanup(func() { icsPermettreLocal, adresseVacances = false, ancienne })
+	a, srv := essai.NouvelleApp(t, func(a *appli.App) { Brancher(a); covoiturage.Brancher(a) })
+	marie := essai.Famille(t, srv)
+	marie.Get("/agenda/abonnements")
+	marie.Post("/agenda/vacances", map[string]string{"zone": "a", "feries": ""})
+	x := map[string]string{"nom": "Judo", "aller": "08:15", "rotation": "semaine", "depuis": lundi.AddDate(0, 0, -182).Format("2006-01-02"),
+		"f0_nous": "1", "f0_nom": "Nous", "f1_nom": "Martin"}
+	for _, j := range "1234567" {
+		x["jour"+string(j)] = "1"
+	}
+	marie.Post("/covoiturage", x)
+	// 26 semaines depuis le début, dont une de vacances : c'est à Martin.
+	verifier := func(quand string) {
+		t.Helper()
+		var n int
+		a.DB.QueryRow("SELECT count(*) FROM evenements WHERE titre = 'Vacances anciennes'").Scan(&n)
+		if n != 1 {
+			t.Errorf("%s : vacances passées %d fois en base, 1 attendue", quand, n)
+		}
+		a.DB.QueryRow("SELECT count(*) FROM evenements WHERE titre = 'Vacances prochaines'").Scan(&n)
+		if n != 1 {
+			t.Errorf("%s : vacances prochaines %d fois en base, 1 attendue", quand, n)
+		}
+		_, p := marie.Get("/covoiturage/1")
+		_, suite, _ := strings.Cut(p, "Prochains trajets")
+		if i, j := strings.Index(suite, "Martin"), strings.Index(suite, "À nous"); i < 0 || j < i {
+			t.Errorf("%s : le tour a changé", quand)
+		}
+	}
+	verifier("première lecture")
+	ics = futures // le fichier officiel n'a plus les années passées
+	marie.Get("/agenda/abonnements")
+	marie.Post("/agenda/abonnements/1/relire", nil)
+	verifier("fichier sans le passé")
+	ics = ""
+	marie.Post("/agenda/vacances", map[string]string{"zone": "b", "feries": ""})
+	ics = futures
+	marie.Post("/agenda/vacances", map[string]string{"zone": "c", "feries": ""})
+	verifier("autre zone")
+	ics = passees + futures
+	ab, _ := a.Q.AbonnementsIcs(t.Context(), 1)
+	marie.Post("/agenda/abonnements/"+strconv.FormatInt(ab[0].ID, 10)+"/relire", nil)
+	verifier("passé revenu")
+
+	// Pas montrées plus qu'avant ; et un agenda ordinaire reste à trois mois.
+	if _, p := marie.Get("/agenda?date=" + lundi.AddDate(0, 0, -110).Format("2006-01-02")); strings.Contains(p, "Vacances anciennes") {
+		t.Error("vieilles vacances dans l'agenda")
+	}
+	f, _ := a.Q.FamilleParID(t.Context(), 1)
+	c := a.NouveauContexte(donnees.Membre{ID: 1, FamilleID: 1, Role: appli.RoleParent}, f, "", nil)
+	m := &Module{a: a}
+	if l, err := m.chercher(t.Context(), c, "vacances"); err != nil || len(l) != 1 {
+		t.Errorf("recherche : %d résultats, 1 attendu (%v)", len(l), err)
+	}
+	marie.Post("/agenda/abonnements", map[string]string{"nom": "École", "url": faux.URL + "/ecole.ics"})
+	var n int
+	a.DB.QueryRow("SELECT count(*) FROM evenements WHERE titre = 'Vacances anciennes'").Scan(&n)
+	if ab, _ = a.Q.AbonnementsIcs(t.Context(), 1); n != 1 || len(ab) != 2 {
+		t.Errorf("agenda ordinaire : %d fois, %d agendas", n, len(ab))
 	}
 }

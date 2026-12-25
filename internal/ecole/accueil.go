@@ -5,6 +5,7 @@ package ecole
 import (
 	"context"
 	"html/template"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,6 +51,21 @@ func (p *planning) jourDe(j time.Time, seul int64) []ligneEleve {
 	return out
 }
 
+// presents : sans les enfants absents le jour j, ni ceux qui dorment chez
+// l'autre parent le soir donné (leur sac se fait là-bas), comme rappelerSac.
+func (m *Module) presents(ctx context.Context, famille int64, l []ligneEleve, soir, jour string) ([]ligneEleve, error) {
+	if len(l) == 0 {
+		return l, nil
+	}
+	abs, err := m.a.AbsencesDepuis(ctx, famille, soir)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(l, func(e ligneEleve) bool {
+		return abs.Absent(e.Membre.ID, jour) || abs.ChezAutre(e.Membre.ID, soir)
+	}), nil
+}
+
 // fini : tous ces cours sont-ils passés à cette heure ?
 func fini(l []ligneEleve, heure string) bool {
 	for _, e := range l {
@@ -77,16 +93,25 @@ func (m *Module) journee(ctx context.Context, c *appli.Contexte, p *planning, to
 	if err != nil {
 		return nil, err
 	}
-	if conges[repetition.CleJour(maintenant)] == "" {
-		if l := p.jourDe(maintenant, seul); !fini(l, maintenant.Format("15:04")) {
-			return m.avecSacs(ctx, c, &journee{Titre: "École", Jour: repetition.CleJour(maintenant), Lignes: l})
+	auj := repetition.CleJour(maintenant)
+	if conges[auj] == "" {
+		l, err := m.presents(ctx, c.Famille.ID, p.jourDe(maintenant, seul), auj, auj)
+		if err != nil {
+			return nil, err
+		}
+		if !fini(l, maintenant.Format("15:04")) {
+			return m.avecSacs(ctx, c, &journee{Titre: "École", Jour: auj, Lignes: l})
 		}
 	}
 	// Midi : l'heure ne change pas le jour, même la nuit du changement d'heure.
 	demain := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day()+1, 12, 0, 0, 0, c.Lieu)
-	if conges[repetition.CleJour(demain)] == "" {
-		if l := p.jourDe(demain, seul); len(l) > 0 {
-			return m.avecSacs(ctx, c, &journee{Titre: "École demain", Jour: repetition.CleJour(demain), Lignes: l})
+	if jour := repetition.CleJour(demain); conges[jour] == "" {
+		l, err := m.presents(ctx, c.Famille.ID, p.jourDe(demain, seul), auj, jour)
+		if err != nil {
+			return nil, err
+		}
+		if len(l) > 0 {
+			return m.avecSacs(ctx, c, &journee{Titre: "École demain", Jour: jour, Lignes: l})
 		}
 	}
 	return nil, nil
@@ -160,7 +185,14 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	if c.EstParent() {
 		seul = 0
 	}
-	switch l := p.jourDe(auj, seul); {
+	l := p.jourDe(auj, seul)
+	cours := len(l) > 0
+	if l, err = m.presents(ctx, c.Famille.ID, l, repetition.CleJour(auj), repetition.CleJour(auj)); err != nil {
+		return appli.Resume{}
+	}
+	switch {
+	case len(l) == 0 && cours: // il y a cours, mais personne n'est là
+		return appli.Resume{Info: "Cours de la semaine"}
 	case len(l) == 0:
 		return appli.Resume{Info: "Pas cours aujourd'hui"}
 	case len(l) > 1:
@@ -229,7 +261,10 @@ func (m *Module) coursDemain(ctx context.Context, c *appli.Contexte, p *planning
 	if c.EstParent() {
 		seul = 0
 	}
-	l := p.jourDe(debut, seul)
+	l, err := m.presents(ctx, c.Famille.ID, p.jourDe(debut, seul), repetition.CleJour(debut.AddDate(0, 0, -1)), repetition.CleJour(debut))
+	if err != nil {
+		return nil, err
+	}
 	if err := m.marquerSacs(ctx, c.Famille.ID, repetition.CleJour(debut), l); err != nil {
 		return nil, err
 	}

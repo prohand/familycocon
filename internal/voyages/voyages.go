@@ -573,10 +573,11 @@ func (m *Module) creerResa(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		}
 		if auBudget {
 			o, cree, err := budget.Ecrire(ctx, q, c, budget.Ecriture{Montant: x.Prix, Categorie: "vacances", Libelle: x.Titre, Jour: repetition.CleJour(c.Maintenant())})
-			if err != nil {
+			// Pas écrite : double envoi, la réservation est déjà là aussi.
+			if err != nil || !cree {
 				return err
 			}
-			x.OperationID = sql.NullInt64{Int64: o.ID, Valid: cree}
+			x.OperationID = sql.NullInt64{Int64: o.ID, Valid: true}
 		}
 		_, err = q.CreerResa(ctx, x)
 		return err

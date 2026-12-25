@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -348,7 +349,16 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 	var out []saisie
 	var s *saisie
 	var prenomNom string
-	var notes []string
+	var notes, autres []string // autres : numéros et e-mails sans case
+	autre := func(l string) {
+		switch {
+		case slices.Contains(autres, l):
+		case len(autres) == 100: // plus que les notes ne peuvent en tenir
+			s.perdu = true
+		default:
+			autres = append(autres, l)
+		}
+	}
 	err := lignes(ctx, r, func(l string) error {
 		// Marque d'ordre des octets (BOM) en tête de fichier (Windows,
 		// Outlook) : sans ce retrait, « BEGIN » n'est pas reconnu et le
@@ -361,7 +371,7 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 		switch p.nom {
 		case "BEGIN":
 			if strings.EqualFold(p.valeur, "VCARD") {
-				s, prenomNom, notes = &saisie{relation: "autre"}, "", nil
+				s, prenomNom, notes, autres = &saisie{relation: "autre"}, "", nil, nil
 			}
 		case "END":
 			if s != nil && strings.EqualFold(p.valeur, "VCARD") {
@@ -369,7 +379,8 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 					s.nom = prenomNom
 				}
 				// Coupées tout de suite : 3000 cartes ne gardent pas 3000 longues notes.
-				s.notes = borner(strings.Join(notes, "\n"), 2000)
+				s.notes = borner(strings.Join(notes, "\n"), notesMax)
+				s.noterAutres(autres)
 				if s.nom != "" {
 					if len(out) == CartesMax {
 						return errTropDeCartes
@@ -395,7 +406,12 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 			prenomNom = strings.TrimSpace(prenom + " " + strings.TrimSpace(c[0]))
 		case "TEL":
 			num := texteVCard(strings.TrimPrefix(p.valeur, "tel:"))
+			n := LienTel(num)
 			switch {
+			case num == "" || n != "" && (n == LienTel(s.tel) || n == LienTel(s.fixe) || n == LienTel(s.travail)):
+				// vide, ou déjà noté
+			case utf8.RuneCountInString(num) > 30:
+				autre("Autre numéro : " + num)
 			case p.a("WORK") && s.travail == "":
 				s.travail = num
 			case p.a("HOME") && !p.a("CELL") && s.fixe == "":
@@ -406,10 +422,16 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 				s.fixe = num
 			case s.travail == "":
 				s.travail = num
+			default:
+				autre("Autre numéro : " + num)
 			}
 		case "EMAIL":
-			if s.email == "" {
-				s.email = texteVCard(p.valeur)
+			switch v := texteVCard(p.valeur); {
+			case v == "" || strings.EqualFold(v, s.email):
+			case s.email == "" && EmailValide(v) && utf8.RuneCountInString(v) <= 120:
+				s.email = v
+			default:
+				autre("Autre e-mail : " + v)
 			}
 		case "ADR":
 			if s.adresse == "" {
@@ -434,8 +456,8 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 				s.metier = texteVCard(p.valeur)
 			}
 		case "URL":
-			if v := texteVCard(p.valeur); SiteSur(v) != "" && s.site == "" {
-				s.site = v
+			if s.site == "" {
+				s.site = siteVCard(texteVCard(p.valeur))
 			}
 		case "NOTE":
 			if v := texteVCard(p.valeur); v != "" {
@@ -456,6 +478,29 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 		return nil
 	})
 	return out, err
+}
+
+// siteVCard : le site d'une carte, comme dans le formulaire (« www.exemple.fr »
+// devient « https://www.exemple.fr »). Vide pour ce qui n'est pas un site
+// (« mailto:… », « tel:… »).
+func siteVCard(v string) string {
+	if !strings.Contains(v, "://") && (strings.ContainsAny(v, ":@") || !strings.Contains(v, ".")) {
+		return ""
+	}
+	site, _ := NormaliserSite(v)
+	return site
+}
+
+// noterAutres : les numéros et e-mails sans case vont dans les notes, tant
+// qu'il y a la place (sinon : perdu, dit à la fin de l'import).
+func (s *saisie) noterAutres(autres []string) {
+	for _, l := range autres {
+		if n := strings.TrimSpace(s.notes + "\n" + l); utf8.RuneCountInString(n) <= notesMax {
+			s.notes = n
+		} else {
+			s.perdu = true
+		}
+	}
 }
 
 // borner : un champ importé coupé à n caractères.
@@ -537,7 +582,7 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	for _, ct := range existants {
 		deja[cle(ct.Nom, PremierTel(ct.Telephone, ct.TelFixe, ct.TelTravail))] = true
 	}
-	ajoutes, doublons, refuses := 0, 0, 0
+	ajoutes, doublons, refuses, perdus := 0, 0, 0, 0
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		t := time.Now().Unix()
 		for _, s := range cartes {
@@ -552,9 +597,6 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				continue
 			}
 			deja[k] = true
-			if !EmailValide(s.email) {
-				s.email = ""
-			}
 			if _, err := q.CreerContact(ctx, donnees.CreerContactParams{
 				FamilleID: c.Famille.ID, Nom: borner(s.nom, 80), Relation: s.relation, Naissance: s.naissance,
 				Telephone: borner(s.tel, 30), TelFixe: borner(s.fixe, 30), TelTravail: borner(s.travail, 30),
@@ -565,6 +607,9 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				return err
 			}
 			ajoutes++
+			if s.perdu {
+				perdus++
+			}
 		}
 		return nil
 	})
@@ -579,6 +624,9 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	if refuses > 0 {
 		msg += fmt.Sprintf(" ; carnet plein (%d contacts au plus) : %d non ajouté(s)", ContactsMax, refuses)
+	}
+	if perdus > 0 {
+		msg += " ; notes pleines : numéro ou e-mail en trop laissé de côté pour " + appli.Pluriel(perdus, "contact", "contacts")
 	}
 	if ajoutes > 0 {
 		m.a.Publier(c, modContacts, "")
