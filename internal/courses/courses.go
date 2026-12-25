@@ -68,7 +68,7 @@ const (
 )
 
 // SaisieValide : la ligne peut-elle devenir un produit (nom de 80
-// caractères au plus, quantité de 20 au plus) ? Les menus s'en servent pour
+// caractères au plus, quantité de 40 au plus) ? Les menus s'en servent pour
 // refuser un ingrédient trop long dès l'enregistrement du repas.
 func SaisieValide(saisie string) bool {
 	nom, quantite := Analyser(saisie)
@@ -107,6 +107,16 @@ func AjouterProduitsDans(ctx context.Context, q *donnees.Queries, c *appli.Conte
 		n++
 	}
 	return n, nil
+}
+
+// AjouterNom : un produit dont le nom est déjà connu (réserve finie) : il
+// n'est pas relu comme une saisie (« 7 Up » n'est pas 7 fois « Up »).
+func AjouterNom(ctx context.Context, q *donnees.Queries, c *appli.Contexte, nom string) error {
+	liste, err := listeParDefaut(ctx, q, c)
+	if err == nil {
+		_, _, err = ajouterNom(ctx, q, c, liste.ID, nom, "", "")
+	}
+	return err
 }
 
 // listeParDefaut : la première liste de la famille (créée au besoin).
@@ -340,10 +350,11 @@ func (m *Module) contenu(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	m.renvoyerContenu(w, r, c, liste, 0)
 }
 
-// Saisie limitée : un nom de produit tient en 80 caractères, une quantité en 20.
+// Saisie limitée : un nom de produit tient en 80 caractères, une quantité en
+// 40 (comme le détail d'une réserve), pour une somme « 1,5 kg + 2 boîtes + 3 ».
 const (
 	longueurMax = 80
-	quantiteMax = 20
+	quantiteMax = 40
 )
 
 // peutRetenir : le produit est-il déjà connu de la famille, ou reste-t-il
@@ -366,6 +377,11 @@ func ajouterProduit(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 		return donnees.Produit{}, false, errSaisie
 	}
 	nom, quantite := Analyser(saisie)
+	return ajouterNom(ctx, q, c, liste, nom, quantite, rayonChoisi)
+}
+
+// ajouterNom : la suite d'ajouterProduit, nom et quantité déjà séparés.
+func ajouterNom(ctx context.Context, q *donnees.Queries, c *appli.Contexte, liste int64, nom, quantite, rayonChoisi string) (p donnees.Produit, deja bool, err error) {
 	cle := Cle(nom)
 	existants, err := q.ProduitsCles(ctx, liste)
 	if err != nil {
@@ -444,42 +460,6 @@ func reprendre(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x *do
 		return nil
 	}
 	return q.RetenirProduit(ctx, donnees.RetenirProduitParams{FamilleID: c.Famille.ID, Cle: cle, Nom: x.Nom, Rayon: x.Rayon, Emoji: x.Emoji, VuLe: time.Now().Unix()})
-}
-
-// Difference : ce qu'il manque pour passer d'une quantité à l'autre
-// (« 2 » → « 3 » : « 1 » ; « 500 g » → « 250 g » : « »). ok faux si elles
-// ne se comparent pas (« 2 » et « 1 kg »).
-func Difference(avant, apres string) (string, bool) {
-	na, ua, okA := nombreEtUnite(avant)
-	nb, ub, okB := nombreEtUnite(apres)
-	if !okA || !okB || !strings.EqualFold(ua, ub) {
-		return "", false
-	}
-	if nb <= na {
-		return "", true
-	}
-	return strings.TrimSpace(strconv.Itoa(nb-na) + " " + ub), true
-}
-
-// Additionner : la quantité d'un produit ajouté une seconde fois.
-// « 2 » + « 3 » = « 5 », « 500 g » + « 250 g » = « 750 g » ; sinon les deux
-// sont mises bout à bout (« 2 + 1 kg »), ou la nouvelle si c'est trop long.
-func Additionner(avant, ajout string) string {
-	switch {
-	case ajout == "":
-		return avant
-	case avant == "":
-		return ajout
-	}
-	na, ua, okA := nombreEtUnite(avant)
-	nb, ub, okB := nombreEtUnite(ajout)
-	if okA && okB && strings.EqualFold(ua, ub) {
-		return strings.TrimSpace(strconv.Itoa(na+nb) + " " + ua)
-	}
-	if somme := avant + " + " + ajout; utf8.RuneCountInString(somme) <= quantiteMax {
-		return somme
-	}
-	return ajout
 }
 
 // Compte : une quantité vue des réserves : « 3 » → 3 ; « 500 g » → 1 et le
@@ -616,7 +596,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	nom := strings.TrimSpace(r.PostFormValue("nom"))
 	quantite := strings.TrimSpace(r.PostFormValue("quantite"))
 	if nom == "" || utf8.RuneCountInString(nom) > longueurMax || utf8.RuneCountInString(quantite) > quantiteMax {
-		m.a.Echec(w, r, http.StatusBadRequest, "Nom (80 caractères) ou quantité (20) invalide.")
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Nom (%d caractères) ou quantité (%d) invalide.", longueurMax, quantiteMax))
 		return
 	}
 	ray, ok := RayonParCle(r.PostFormValue("rayon"))

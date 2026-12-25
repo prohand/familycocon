@@ -170,8 +170,8 @@ func TestBornesCourses(t *testing.T) {
 	// Quantité trop longue : le message parle bien de la quantité.
 	n.Htmx = true
 	req := func(champs map[string]string) (int, string) { return n.Post("/courses/liste/"+id+"/produits", champs) }
-	if code, _ := req(map[string]string{"produit": strings.Repeat("9", 25) + " kg de farine"}); code != http.StatusBadRequest {
-		t.Fatalf("quantité de 25 chiffres acceptée : %d", code)
+	if code, _ := req(map[string]string{"produit": strings.Repeat("9", 40) + " kg de farine"}); code != http.StatusBadRequest {
+		t.Fatalf("quantité de 40 chiffres acceptée : %d", code)
 	}
 	if !SaisieValide("2 kg de farine") || SaisieValide(strings.Repeat("a", 81)) || SaisieValide("  ") {
 		t.Fatal("SaisieValide")
@@ -219,7 +219,12 @@ func TestProduitEnDouble(t *testing.T) {
 
 func TestAdditionner(t *testing.T) {
 	cas := [][3]string{{"2", "3", "5"}, {"500 g", "250 g", "750 g"}, {"", "2", "2"}, {"2", "", "2"},
-		{"2", "1 kg", "2 + 1 kg"}, {"un gros paquet", "deux petits sachets", "deux petits sachets"}}
+		{"2", "1 kg", "2 + 1 kg"}, {"un gros paquet", "deux petits sachets", "un gros paquet + deux petits sachets"},
+		{"500 g", "1 kg", "1,5 kg"}, {"1,5 kg + 500 g", "250 g", "2,25 kg"}, {"1,5 kg", "750 g", "2,25 kg"}, {"2,1 kg", "150 g", "2,25 kg"}, {"50 cl", "1 l", "1,5 l"},
+		{"10 cl", "25 ml", "125 ml"}, {"1/2", "1", "1,5"}, {"1/3", "2/3", "1"}, {"1 1/2", "½", "2"}, {"2 + 1 kg", "500 g + 1", "3 + 1,5 kg"},
+		{"1 boîte", "1 boîte", "2 boîtes"}, {"2 boîtes", "1 boîte", "3 boîtes"},
+		{"un gros paquet + deux petits sachets", "12 g", "un gros paquet + deux petits sachets + …"}, {"un gros paquet + deux petits sachets + …", "3", "un gros paquet + deux petits sachets + …"},
+		{strings.Repeat("a", 40), "3", strings.Repeat("a", 36) + " + …"}}
 	for _, c := range cas {
 		if got := Additionner(c[0], c[1]); got != c[2] {
 			t.Errorf("Additionner(%q, %q) = %q, attendu %q", c[0], c[1], got, c[2])

@@ -148,6 +148,18 @@ func TestMedicaments(t *testing.T) {
 		t.Errorf("échéances : %v %v", l, err)
 	}
 
+	// Stock déjà bas (reste 3 et 0 jours) : dans « À venir » aujourd'hui, mais
+	// pas répété par le rappel de chaque matin.
+	marie.PostValeurs("/medicaments", champs("Gélules", "0", "08:00"))
+	minuit := time.Date(auj.Year(), auj.Month(), auj.Day(), 0, 0, 0, 0, auj.Location())
+	l, _ = (&Module{a: a}).echeances(t.Context(), f, minuit, minuit.AddDate(0, 0, 31))
+	if len(l) != 2 || !l[0].Jour.Equal(minuit) || !l[1].Jour.Equal(minuit) {
+		t.Errorf("stock bas dans « À venir » : %v", l)
+	}
+	if l, _ = (&Module{a: a}).echeances(t.Context(), f, minuit, minuit.AddDate(0, 0, 1)); len(l) != 0 {
+		t.Errorf("rappel du matin : %v", l)
+	}
+
 	// Départ de Léa : ses médicaments partent avec elle.
 	marie.Get("/famille")
 	if code, _ := marie.Post("/famille/membres/2/retirer", map[string]string{"mdp": "un grand nid douillet"}); code != http.StatusOK {

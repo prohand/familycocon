@@ -21,6 +21,9 @@ func TestPapiers(t *testing.T) {
 		t.Fatalf("papiers ouverts à un enfant : %d", code)
 	}
 	fin := essai.Maintenant().AddDate(2, 0, 0).Format("2006-01-02")
+	if _, p := marie.Get("/papiers/nouveau"); !strings.Contains(p, `value="passeport" data-avance="6"`) {
+		t.Error("passeport : rappel conseillé 6 mois avant")
+	}
 	code, page := marie.Post("/papiers", map[string]string{"genre": "passeport", "membre_id": "0", "titulaire": "Mamie",
 		"fin": fin, "avance_mois": "3", "numero": "12AB34567"})
 	if code != 200 || !strings.Contains(page, "Passeport de Mamie") {

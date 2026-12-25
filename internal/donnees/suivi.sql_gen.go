@@ -1122,12 +1122,13 @@ func (q *Queries) PremierJourObjet(ctx context.Context, arg PremierJourObjetPara
 
 const premieresEcheancesModule = `-- name: PremieresEcheancesModule :many
 SELECT objet_id, libelle, CAST(min(jour) AS TEXT) AS jour FROM echeances
-WHERE famille_id = ? AND module = ? GROUP BY objet_id
+WHERE famille_id = ?1 AND module = ?2 AND libelle <> ?3 GROUP BY objet_id
 `
 
 type PremieresEcheancesModuleParams struct {
 	FamilleID int64
 	Module    string
+	Sauf      string
 }
 
 type PremieresEcheancesModuleRow struct {
@@ -1137,9 +1138,10 @@ type PremieresEcheancesModuleRow struct {
 }
 
 // La premiere echeance de chaque objet d'un module (alertes des listes) :
-// avec min(), SQLite prend le libelle de la meme ligne.
+// avec min(), SQLite prend le libelle de la meme ligne. sauf : un libelle
+// a ne pas compter (vide : tous comptent).
 func (q *Queries) PremieresEcheancesModule(ctx context.Context, arg PremieresEcheancesModuleParams) ([]PremieresEcheancesModuleRow, error) {
-	rows, err := q.db.QueryContext(ctx, premieresEcheancesModule, arg.FamilleID, arg.Module)
+	rows, err := q.db.QueryContext(ctx, premieresEcheancesModule, arg.FamilleID, arg.Module, arg.Sauf)
 	if err != nil {
 		return nil, err
 	}

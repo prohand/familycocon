@@ -170,7 +170,7 @@
 <form class="edition-produit" hx-post="/courses/produit/{{.P.ID}}" hx-target="#liste-courses" hx-swap="outerHTML">
   <div class="rangee">
     <label class="champ"><span>Produit</span><input name="nom" value="{{.P.Nom}}" maxlength="80" required></label>
-    <label class="champ etroit"><span>Quantité</span><input name="quantite" value="{{.P.Quantite}}" maxlength="20"></label>
+    <label class="champ etroit"><span>Quantité</span><input name="quantite" value="{{.P.Quantite}}" maxlength="40"></label>
     <label class="champ etroit"><span title="Prix d'un seul ; pour « 500 g » ou « 1 kg », prix du tout">Prix</span><input name="prix" inputmode="decimal" placeholder="0,00" value="{{if .P.Prix}}{{montantSaisie .P.Prix}}{{end}}" maxlength="12"></label>
   </div>
   <label class="champ"><span>Rayon</span>

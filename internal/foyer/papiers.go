@@ -47,7 +47,7 @@ type GenrePapier struct {
 // GenresPapiers : les genres proposés (« autre » en dernier).
 var GenresPapiers = []GenrePapier{
 	{"cni", "Carte d'identité", "🪪", 3},
-	{"passeport", "Passeport", "🛂", 3},
+	{"passeport", "Passeport", "🛂", 6},
 	{"permis", "Permis de conduire", "🚗", 2},
 	{"vitale", "Carte Vitale", "💚", 1},
 	{"sejour", "Titre de séjour", "📄", 4},

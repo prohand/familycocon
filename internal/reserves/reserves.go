@@ -322,15 +322,15 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	if !ok {
 		return
 	}
-	texte, ajoute, retires := x.Nom+" retiré", 0, int64(0)
+	texte, ajoute, retires := x.Nom+" retiré", false, int64(0)
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		var err error
 		retires, err = q.SupprimerReserve(ctx, donnees.SupprimerReserveParams{ID: x.ID, FamilleID: c.Famille.ID})
 		if err != nil || retires == 0 || !c.Voit("courses") {
 			return err // 0 : quelqu'un vient de le retirer, pas deux fois aux courses
 		}
-		ajoute, err = courses.AjouterProduits(ctx, q, c, []string{x.Nom})
-		return err
+		ajoute = true
+		return courses.AjouterNom(ctx, q, c, x.Nom)
 	})
 	if errors.Is(err, courses.ErrListePleine) {
 		m.a.Echec(w, r, http.StatusBadRequest, "La liste de courses est pleine : rangez les produits pris, puis recommencez.")
@@ -340,7 +340,7 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if ajoute > 0 {
+	if ajoute {
 		texte = x.Nom + " ajouté aux courses 🛒"
 		m.a.Publier(c, "courses", "")
 	}

@@ -28,7 +28,7 @@ func Plier(s string) string {
 		r = unicode.ToLower(r)
 		if rempl, ok := sansAccents[r]; ok {
 			b.WriteString(rempl)
-		} else {
+		} else if r < 0x300 || r > 0x36f { // accent décomposé (« e » puis « ´ ») : retiré
 			b.WriteRune(r)
 		}
 	}

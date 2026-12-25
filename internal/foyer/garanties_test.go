@@ -53,6 +53,14 @@ func TestGarantiesClassees(t *testing.T) {
 		}
 		avant = i
 	}
+	// « Fin de garantie » jamais cochée, donc en retard : l'entretien reste
+	// visible, en haut.
+	if _, err := a.DB.Exec(`INSERT INTO echeances (famille_id, module, objet_id, libelle, jour, repetition_mois, cree_le) VALUES (1, 'garanties', ?, 'Fin de garantie', ?, 0, 1)`, id, achat(26)); err != nil {
+		t.Fatal(err)
+	}
+	if _, p := marie.Get("/garanties"); strings.Index(p, "<b>Chaudière</b>") > strings.Index(p, "Garanties finies (2)") || !strings.Contains(p, "⏰ Entretien") {
+		t.Fatalf("entretien caché par la fin de garantie :\n%s", p)
+	}
 	if strings.Contains(p, `anciens-garanties" open`) {
 		t.Fatal("garanties finies non repliées")
 	}
