@@ -201,6 +201,12 @@ var (
 // dit : la phrase parle d'allergie ou d'intolérance.
 func dit(s string) bool { return strings.Contains(s, "allerg") || strings.Contains(s, "intoler") }
 
+// finitParAllergie : « lait : allergique », « ne pas donner de lait, allergie » :
+// l'aliment est dit avant le mot.
+func finitParAllergie(s string) bool {
+	return dit(s[strings.LastIndexByte(s, ' ')+1:])
+}
+
 // morceaux : les bouts d'un texte (entre virgules, parenthèses, « mais »,
 // « sauf »…), en clé, sans ceux que le texte écarte (« pas d'allergie aux
 // œufs »). parle : le texte parle déjà d'allergie ; faux : seulement à partir
@@ -211,6 +217,7 @@ func morceaux(texte string, parle bool) ([]string, bool) {
 	// nie : après « pas d'allergie ». avant : l'état avant la parenthèse, ou
 	// avant « pas » (« allergique au lait, pas aux œufs, arachide »).
 	avant, nie := parle, false
+	var attente []string // avant qu'il soit question d'allergie
 	for _, bout := range decouper(texte) {
 		if nie && avant {
 			parle, nie = true, false
@@ -246,12 +253,19 @@ func morceaux(texte string, parle bool) ([]string, bool) {
 					avant = parle
 				}
 				parle, nie = false, true
-			case nie && debut(refus), dit(x):
-				parle, nie = true, false
+			case nie && debut(refus), nie && strings.HasPrefix(x, "mais "), dit(x):
+				// « Plus allergique aux œufs mais toujours à l'arachide ».
+				if !parle && finitParAllergie(x) { // « arachide, lait : allergique »
+					out = append(out, attente...)
+				}
+				parle, nie, attente = true, false, nil
 			}
 			if parle {
 				out = append(out, x)
 				continue
+			}
+			if !nie {
+				attente = append(attente, x)
 			}
 			for _, m := range []string{"coeliaque", "aplv"} { // le mot suffit
 				if !nie && contient(x, m) {
@@ -263,15 +277,15 @@ func morceaux(texte string, parle bool) ([]string, bool) {
 	return out, parle
 }
 
-// decouper : aux virgules, points-virgules et parenthèses (gardées).
+// decouper : aux virgules, points-virgules, tirets et parenthèses (gardées).
 func decouper(texte string) []string {
-	r := strings.NewReplacer(",", "\x00", ";", "\x00", "(", "\x00(\x00", ")", "\x00)\x00")
+	r := strings.NewReplacer(" - ", "\x00", " – ", "\x00", ",", "\x00", ";", "\x00", "(", "\x00(\x00", ")", "\x00)\x00")
 	return strings.Split(r.Replace(texte), "\x00")
 }
 
 // separateurs du champ : « arachides - kiwi », « kiwi / lait & œufs ». Le
 // trait d'union d'un mot (« petits-suisses ») n'en est pas un.
-var separateurs = strings.NewReplacer("St. ", "st ", "st. ", "st ", "/", ",", "\n", ",", "+", ",", "&", ",", "•", ",", ":", ",", " - ", ",", "- ", ",", " -", ",", "–", ",", "—", ",", ". ", ",")
+var separateurs = strings.NewReplacer("St. ", "st ", "st. ", "st ", "St.", "st ", "/", ",", "\n", ",", "+", ",", "&", ",", "•", ",", ":", ",", " - ", ",", "- ", ",", " -", ",", "–", ",", "—", ",", ".", ",")
 
 // lireChamp : « arachides, kiwi et lait ». Un aliment inconnu (« kiwi ») est
 // cherché tel quel.
