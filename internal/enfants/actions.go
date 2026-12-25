@@ -357,6 +357,13 @@ func (m *Module) bonus(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	var deja int64
 	pasAssez, dispo := false, int64(0)
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Double envoi : le même bonus à l'instant n'est pas répété. Cherché
+		// avant le solde : le premier envoi a pu le vider.
+		var err error
+		deja, err = q.BonusIdentiqueRecent(ctx, donnees.BonusIdentiqueRecentParams{EnfantID: e.ID, Etoiles: n, Motif: motif, Le: time.Now().Unix() - 10})
+		if err != nil || deja > 0 {
+			return err
+		}
 		if n < 0 {
 			sol, err := soldeAvec(ctx, q, e.ID)
 			if err != nil {
@@ -366,12 +373,6 @@ func (m *Module) bonus(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 				pasAssez, dispo = true, sol.Disponible
 				return nil
 			}
-		}
-		// Double envoi : le même bonus à l'instant n'est pas répété.
-		var err error
-		deja, err = q.BonusIdentiqueRecent(ctx, donnees.BonusIdentiqueRecentParams{EnfantID: e.ID, Etoiles: n, Motif: motif, Le: time.Now().Unix() - 10})
-		if err != nil || deja > 0 {
-			return err
 		}
 		return q.AjouterBonus(ctx, donnees.AjouterBonusParams{FamilleID: c.Famille.ID, EnfantID: e.ID, Etoiles: n, Motif: motif,
 			Par: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, Le: time.Now().Unix()})
@@ -628,17 +629,25 @@ func (m *Module) creerMission(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	var mi donnees.Mission
+	var prevenir []int64 // les enfants qui ont vraiment reçu la mission
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		maintenant := time.Now().Unix()
 		for _, enfant := range s.enfants {
-			var err error
-			mi, err = q.CreerMission(ctx, donnees.CreerMissionParams{
+			// Double envoi : la même mission, donnée à l'instant, n'est pas répétée.
+			if deja, err := q.MissionIdentiqueRecente(ctx, donnees.MissionIdentiqueRecenteParams{FamilleID: c.Famille.ID, EnfantID: enfant, Titre: s.titre,
+				Etoiles: s.etoiles, Categorie: s.categorie, Repetition: s.regle.String(), SansVerification: s.sansVerification,
+				CreePar: appli.IDMembre(c), CreeLe: maintenant - 10}); err != nil {
+				return err
+			} else if deja > 0 {
+				continue
+			}
+			if _, err := q.CreerMission(ctx, donnees.CreerMissionParams{
 				FamilleID: c.Famille.ID, EnfantID: enfant, Titre: s.titre, Emoji: s.emoji, Etoiles: s.etoiles,
-				Categorie: s.categorie, Repetition: s.regle.String(), SansVerification: s.sansVerification, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
-			})
-			if err != nil {
+				Categorie: s.categorie, Repetition: s.regle.String(), SansVerification: s.sansVerification, CreePar: appli.IDMembre(c), CreeLe: maintenant,
+			}); err != nil {
 				return err
 			}
+			prevenir = append(prevenir, enfant)
 		}
 		return nil
 	})
@@ -646,7 +655,9 @@ func (m *Module) creerMission(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.PublierPour(c, mod, fmt.Sprintf("Nouvelle mission : « %s » %s (%d ⭐)", mi.Titre, mi.Emoji, mi.Etoiles), s.enfants)
+	if len(prevenir) > 0 {
+		m.a.PublierPour(c, mod, fmt.Sprintf("Nouvelle mission : « %s » %s (%d ⭐)", s.titre, s.emoji, s.etoiles), prevenir)
+	}
 	if len(s.enfants) > 1 {
 		m.a.Flash(w, fmt.Sprintf("Mission ajoutée pour %d enfants ⭐", len(s.enfants)))
 		m.a.Rediriger(w, r, "/enfants")
@@ -757,11 +768,24 @@ func (m *Module) creerRecompense(w http.ResponseWriter, r *http.Request, c *appl
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if _, err := m.a.Q.CreerRecompense(r.Context(), donnees.CreerRecompenseParams{FamilleID: c.Famille.ID, Titre: titre, Emoji: emoji, Prix: prix, CreeLe: time.Now().Unix()}); err != nil {
+	ctx := r.Context()
+	var deja int64
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) (err error) {
+		// Double envoi : la même récompense, ajoutée à l'instant, n'est pas répétée.
+		maintenant := time.Now().Unix()
+		if deja, err = q.RecompenseIdentiqueRecente(ctx, donnees.RecompenseIdentiqueRecenteParams{FamilleID: c.Famille.ID, Titre: titre, Emoji: emoji,
+			Prix: prix, CreeLe: maintenant - 10}); err != nil || deja > 0 {
+			return err
+		}
+		_, err = q.CreerRecompense(ctx, donnees.CreerRecompenseParams{FamilleID: c.Famille.ID, Titre: titre, Emoji: emoji, Prix: prix, CreeLe: maintenant})
+		return err
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Publier(c, mod, fmt.Sprintf("Nouvelle récompense : « %s » %s (%d ⭐)", titre, emoji, prix))
+	if deja == 0 {
+		m.a.Publier(c, mod, fmt.Sprintf("Nouvelle récompense : « %s » %s (%d ⭐)", titre, emoji, prix))
+	}
 	m.a.Flash(w, "Récompense ajoutée 🎁")
 	m.a.Rediriger(w, r, "/enfants")
 }

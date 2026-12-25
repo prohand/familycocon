@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,9 +29,10 @@ import (
 // (tickets, factures) quand la sauvegarde en contient.
 //   - le fichier est écrit sur le disque, à côté de la base, le temps de
 //     la lecture (jamais en entier en mémoire), puis effacé ;
-//   - une ligne déjà présente (même jour, libellé, montant, kilométrage)
-//     n'est pas ajoutée deux fois : on peut reprendre la sauvegarde
-//     suivante sans doublons ;
+//   - une ligne déjà reprise (son identifiant Fuelio est gardé dans
+//     fuelio_lignes) ne revient pas, même corrigée ou supprimée depuis ;
+//     sans identifiant connu, une ligne déjà présente (même jour, libellé,
+//     montant, kilométrage) n'est pas ajoutée deux fois ;
 //   - budget : le choix envoyé avec le fichier (?budget=, voir app.js)
 //     devient le réglage du véhicule, et les lignes du carnet (reprises
 //     maintenant ou avant) vont dans ce budget (voir vehicules_budget.go).
@@ -316,15 +318,49 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 	vues := map[cle]int64{}   // lignes identiques lues dans le fichier
 	ajouts := map[cle]int64{} // lignes identiques écrites par cette reprise
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		connues, err := q.FuelioLignes(ctx, donnees.FuelioLignesParams{VehiculeID: x.ID, FamilleID: c.Famille.ID})
+		if err != nil {
+			return err
+		}
+		reprises := make(map[string]bool, len(connues)) // lues dans la base
+		for _, s := range connues {
+			reprises[s] = true
+		}
+		// marquer : le plein oublié d'avant celui-ci, sur une ligne déjà là
+		// (reprise par une version qui ne le lisait pas).
+		marquer := func(l fuelio.Ligne) error {
+			if !l.Oublie {
+				return nil
+			}
+			return q.MarquerPleinOublie(ctx, donnees.MarquerPleinOublieParams{FamilleID: c.Famille.ID, Module: modVehicules, ObjetID: x.ID,
+				Jour: l.Jour, Libelle: l.Libelle, Montant: l.Montant, Km: l.Km, Litres: l.Litres})
+		}
 		for i, l := range v.Lignes {
 			k := cle{l.Jour, l.Libelle, l.Montant, l.Km}
 			vues[k]++
+			cles := l.Identifiants()
+			// Déjà reprise : ce qui a été corrigé ou supprimé ici le reste.
+			if slices.ContainsFunc(cles, func(s string) bool { return reprises[s] }) {
+				ret.deja++
+				continue
+			}
+			noter := func() error {
+				for _, s := range cles {
+					if err := q.NoterFuelioLigne(ctx, donnees.NoterFuelioLigneParams{Cle: s, VehiculeID: x.ID, FamilleID: c.Famille.ID}); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
 			deja, err := q.CarnetExiste(ctx, donnees.CarnetExisteParams{FamilleID: c.Famille.ID, Module: modVehicules, ObjetID: x.ID,
 				Jour: l.Jour, Libelle: l.Libelle, Montant: l.Montant, Km: l.Km})
 			if err != nil {
 				return err
 			}
 			if deja-ajouts[k] >= vues[k] {
+				if err := errors.Join(marquer(l), noter()); err != nil {
+					return err
+				}
 				ret.deja++
 				continue
 			}
@@ -338,6 +374,9 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 					return err
 				}
 				if k > 0 {
+					if err := errors.Join(marquer(l), noter()); err != nil {
+						return err
+					}
 					ret.corriges++
 					continue
 				}
@@ -346,10 +385,17 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 				ret.plein = true
 				break
 			}
+			var oublie int64
+			if l.Oublie {
+				oublie = 1
+			}
 			ligne, err := q.AjouterCarnet(ctx, donnees.AjouterCarnetParams{FamilleID: c.Famille.ID, Module: modVehicules, ObjetID: x.ID,
 				Jour: l.Jour, Libelle: l.Libelle, Montant: l.Montant, Km: l.Km, Litres: l.Litres, Note: l.Note,
-				CreePar: auteur, CreeLe: maintenant})
+				CreePar: auteur, CreeLe: maintenant, Oublie: oublie})
 			if err != nil {
+				return err
+			}
+			if err := noter(); err != nil {
 				return err
 			}
 			total++

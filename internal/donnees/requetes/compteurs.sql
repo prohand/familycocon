@@ -12,6 +12,11 @@ SELECT count(*) FROM compteurs WHERE famille_id = ?;
 -- name: CreerCompteur :one
 INSERT INTO compteurs (famille_id, nom, genre, unite, prix, cree_le) VALUES (?, ?, ?, ?, ?, ?) RETURNING id;
 
+-- Le meme compteur ajoute a l'instant (double envoi) : son id, 0 sinon.
+-- name: CompteurIdentiqueRecent :one
+SELECT CAST(coalesce(max(id), 0) AS INTEGER) FROM compteurs
+WHERE famille_id = ? AND nom = ? AND genre = ? AND unite = ? AND prix = ? AND cree_le >= ?;
+
 -- name: ModifierCompteur :exec
 UPDATE compteurs SET nom = ?, unite = ?, prix = ? WHERE id = ? AND famille_id = ?;
 

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"familycocon/internal/appli"
+	"familycocon/internal/budget"
 	"familycocon/internal/essai"
 	"familycocon/internal/suivi"
 )
@@ -460,5 +461,168 @@ func TestFuelioTousNomsCreesUneFois(t *testing.T) {
 	if strings.Contains(p, "(ajouté") || !strings.Contains(p, "Véhicule Fuelio : rien de nouveau · 1 déjà là") ||
 		!strings.Contains(p, "Voiture d : rien de nouveau") {
 		t.Fatalf("véhicules recréés à la deuxième reprise : %s", p)
+	}
+}
+
+// vehiculeFuelio : une famille avec un véhicule lié au budget commun, et de
+// quoi reprendre une sauvegarde dedans puis lire le budget.
+func vehiculeFuelio(t *testing.T) (a *appli.App, marie *essai.Navigateur, id string, reprendre func(csv string) string, budgetTotal func() string) {
+	t.Helper()
+	a, srv := essai.NouvelleApp(t, func(a *appli.App) {
+		budget.Brancher(a)
+		Brancher(a, suivi.Brancher(a))
+	})
+	marie = essai.Famille(t, srv)
+	_, page := marie.Post("/vehicules", map[string]string{"nom": "Focus", "genre": "voiture", "budget": "commun"})
+	id = essai.Trouver(t, page, `action="/vehicules/(\d+)/km"`)
+	reprendre = func(csv string) string {
+		return envoyerFuelio(t, marie, srv.URL, "/vehicules/"+id+"/fuelio", "/vehicules/"+id, []byte(csv))
+	}
+	budgetTotal = func() string {
+		var n, m int
+		if err := a.DB.QueryRow("SELECT count(*), coalesce(sum(montant), 0) FROM operations").Scan(&n, &m); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("%d opérations, %d c", n, m)
+	}
+	return a, marie, id, reprendre, budgetTotal
+}
+
+const enteteFocus = "\"## Vehicle\"\n\"Name\",\"DistUnit\",\"FuelUnit\"\n\"Focus\",\"0\",\"0\"\n"
+
+// Une ligne reprise puis corrigée ou supprimée ici ne revient pas à la
+// sauvegarde suivante, ni après un passage du véhicule par la corbeille.
+func TestFuelioLigneCorrigeeNeRevientPas(t *testing.T) {
+	a, marie, id, reprendre, budgetTotal := vehiculeFuelio(t)
+	// Le plein et la vidange portent le même UniqueId : ce sont deux lignes.
+	csv := func(guid bool, fin string) string {
+		titre, g := "", func(string) string { return "" }
+		if guid { // sauvegarde d'une version plus récente de Fuelio
+			titre, g = ",\"guid\"", func(s string) string { return ",\"" + s + "\"" }
+		}
+		return enteteFocus + "\"## Log\"\n\"Data\",\"Odo (km)\",\"Fuel (litres)\",\"Full\",\"Price\",\"UniqueId\"" + titre + "\n" +
+			"\"2025-01-20\",\"10000\",\"40\",\"1\",\"70\",\"1\"" + g("AA-1") + "\n" +
+			"\"## Costs\"\n\"CostTitle\",\"Date\",\"Odo\",\"CostTypeID\",\"Notes\",\"Cost\",\"isTemplate\",\"isIncome\",\"UniqueId\"" + titre + "\n" +
+			"\"Vidange\",\"2025-01-20\",\"10500\",\"1\",\"\",\"200\",\"0\",\"0\",\"1\"" + g("AA-2") + "\n" +
+			"\"Pneus\",\"2025-02-20\",\"10700\",\"1\",\"\",\"300\",\"0\",\"0\",\"2\"" + g("AA-3") + "\n" + fin
+	}
+	if p := reprendre(csv(false, "")); !strings.Contains(p, "1 plein et 2 dépenses repris") {
+		t.Fatal("première reprise incomplète")
+	}
+	ligne := func(libelle string) (n string) {
+		if err := a.DB.QueryRow("SELECT id FROM carnet WHERE libelle = ?", libelle).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if code, _ := marie.Post("/suivi/carnet/"+ligne("Vidange"), map[string]string{"libelle": "Vidange + filtre", "jour": "2025-01-20", "km": "10500", "montant": "210"}); code != 200 {
+		t.Fatalf("correction : %d", code)
+	}
+	if code, _ := marie.Post("/suivi/carnet/"+ligne("Pneus")+"/supprimer", nil); code != 200 {
+		t.Fatalf("suppression : %d", code)
+	}
+	avant := budgetTotal()
+	verifier := func(quand, p, attendu string) {
+		t.Helper()
+		if !strings.Contains(p, "rien de nouveau · 3 déjà là") {
+			t.Errorf("%s : lignes revenues", quand)
+		}
+		if b := budgetTotal(); b != attendu {
+			t.Errorf("%s : budget %s, attendu %s", quand, b, attendu)
+		}
+	}
+	verifier("même sauvegarde", reprendre(csv(false, "")), avant)
+	verifier("Fuelio plus récent (guid)", reprendre(csv(true, "")), avant)
+	if code, _ := marie.Post("/vehicules/"+id+"/supprimer", nil); code != 200 {
+		t.Fatalf("véhicule jeté : %d", code)
+	}
+	_, p := marie.Get("/corbeille")
+	n := essai.Trouver(t, p, `action="/corbeille/(\d+)/remettre"`)
+	le := essai.Trouver(t, p, `name="le" value="(\d+)"`)
+	if code, _ := marie.Post("/corbeille/"+n+"/remettre", map[string]string{"le": le}); code != 200 {
+		t.Fatalf("remettre : %d", code)
+	}
+	remis := budgetTotal()
+	verifier("après la corbeille", reprendre(csv(false, "")), remis)
+	// Une vraie nouvelle ligne arrive toujours.
+	if p := reprendre(csv(true, "\"Péage\",\"2025-03-01\",\"0\",\"1\",\"\",\"5\",\"0\",\"0\",\"3\",\"AA-4\"\n")); !strings.Contains(p, "1 dépense reprise · 3 déjà là") {
+		t.Error("nouvelle dépense non reprise")
+	}
+}
+
+// Véhicule repris avant cette version (aucun identifiant noté) : rien n'est
+// doublé, et la reprise note alors les identifiants et le plein oublié.
+func TestFuelioAncienneReprise(t *testing.T) {
+	a, _, _, reprendre, budgetTotal := vehiculeFuelio(t)
+	csv := enteteFocus + "\"## Log\"\n\"Data\",\"Odo (km)\",\"Fuel (litres)\",\"Full\",\"Price\",\"Missed\",\"UniqueId\"\n" +
+		"\"2025-01-20\",\"10000\",\"40\",\"1\",\"70\",\"1\",\"1\"\n"
+	reprendre(csv)
+	if _, err := a.DB.Exec("DELETE FROM fuelio_lignes; UPDATE carnet SET oublie = 0"); err != nil {
+		t.Fatal(err)
+	}
+	avant := budgetTotal()
+	if p := reprendre(csv); !strings.Contains(p, "rien de nouveau · 1 déjà là") || budgetTotal() != avant {
+		t.Error("plein doublé")
+	}
+	var cles, oublies int
+	if err := a.DB.QueryRow("SELECT (SELECT count(*) FROM fuelio_lignes), (SELECT sum(oublie) FROM carnet)").Scan(&cles, &oublies); err != nil || cles != 1 || oublies != 1 {
+		t.Errorf("identifiants %d, pleins marqués %d (%v)", cles, oublies, err)
+	}
+}
+
+// « Missed » de Fuelio : le plein d'après un oubli n'a pas de consommation,
+// et la marque reste quand la ligne est corrigée.
+func TestFuelioPleinOublie(t *testing.T) {
+	a, marie, id, reprendre, _ := vehiculeFuelio(t)
+	reprendre(enteteFocus + "\"## Log\"\n\"Data\",\"Odo (km)\",\"Fuel (litres)\",\"Full\",\"Price\",\"Missed\",\"UniqueId\"\n" +
+		"\"2025-01-01\",\"10000\",\"40\",\"1\",\"70\",\"0\",\"1\"\n" +
+		"\"2025-01-20\",\"10650\",\"40\",\"1\",\"70\",\"0\",\"2\"\n" +
+		"\"2025-03-01\",\"11950\",\"40\",\"1\",\"70\",\"1\",\"3\"\n")
+	verifier := func(quand string, attendus, absents []string) {
+		t.Helper()
+		_, p := marie.Get("/vehicules/" + id + "?onglet=pleins")
+		_, ch := marie.Get("/vehicules/" + id + "?onglet=chiffres&periode=2025")
+		for _, x := range attendus {
+			if !strings.Contains(p, x) {
+				t.Errorf("%s : « %s » manque", quand, x)
+			}
+		}
+		for _, x := range absents {
+			if strings.Contains(p+ch, x) {
+				t.Errorf("%s : « %s » affiché", quand, x)
+			}
+		}
+	}
+	verifier("reprise", []string{"6,2 L/100", "plein oublié avant"}, []string{"3,1", "4,1 L"})
+	var ligne string
+	if err := a.DB.QueryRow("SELECT id FROM carnet WHERE km = 11950").Scan(&ligne); err != nil {
+		t.Fatal(err)
+	}
+	x := map[string]string{"libelle": "Plein", "jour": "2025-03-01", "km": "11950", "litres": "40", "montant": "72"}
+	marie.Post("/suivi/carnet/"+ligne, x) // page ouverte avant la mise à jour : pas de case
+	verifier("corrigé sans la case", []string{"6,2 L/100", "plein oublié avant"}, []string{"3,1"})
+	x["avec_oublie"] = "1" // case décochée
+	marie.Post("/suivi/carnet/"+ligne, x)
+	verifier("case décochée", []string{"6,2 L/100", "3,1 L/100"}, []string{"plein oublié avant"})
+	x["oublie"] = "1"
+	marie.Post("/suivi/carnet/"+ligne, x)
+	verifier("case cochée", []string{"6,2 L/100", "plein oublié avant"}, []string{"3,1"})
+	// Un plein ajouté à la main, avec la case.
+	marie.Post("/suivi/vehicules/"+id+"/carnet", map[string]string{"libelle": "Plein", "jour": "2025-04-01", "km": "12950", "litres": "20", "oublie": "1", "avec_oublie": "1"})
+	verifier("ajout avec la case", []string{"12\u202f950", "6,2 L/100"}, []string{"2,0 L/100"})
+}
+
+// Double envoi : une échéance ajoutée deux fois de suite n'en fait qu'une.
+func TestEcheanceDoubleEnvoi(t *testing.T) {
+	a, marie, id, _, _ := vehiculeFuelio(t)
+	x := map[string]string{"libelle": "Contrôle technique", "jour": essai.Maintenant().AddDate(0, 2, 0).Format("2006-01-02"), "repetition_mois": "24"}
+	for range 2 {
+		if code, _ := marie.Post("/suivi/vehicules/"+id+"/echeances", x); code != 200 {
+			t.Fatalf("échéance : %d", code)
+		}
+	}
+	var n int
+	if err := a.DB.QueryRow("SELECT count(*) FROM echeances").Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d échéances (%v)", n, err)
 	}
 }

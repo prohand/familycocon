@@ -381,6 +381,7 @@ func (m *Module) corbeilleVehicules() {
 			{Table: "pieces", Colonne: "carnet_id", De: "carnet"},
 			{Table: "pieces_jointes", Colonne: "objet_id", De: "vehicules", Module: modVehicules},
 			{Table: "pieces_jointes", Colonne: "objet_id", De: "carnet", Module: "carnet"},
+			{Table: "fuelio_lignes", Colonne: "vehicule_id", De: "vehicules"}, // sinon une reprise après la remise doublerait tout
 		},
 		Voir: func(c *appli.Contexte) bool { return c.Voit(modVehicules) },
 		URL:  func(id int64) string { return fmt.Sprintf("/vehicules/%d", id) }})

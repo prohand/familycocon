@@ -333,13 +333,18 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		if plein = n >= fraisMax; plein {
 			return nil
 		}
+		// Double envoi : le même frais, pour la même personne, noté à l'instant.
+		if deja, err := q.FraisIdentiqueRecent(ctx, donnees.FraisIdentiqueRecentParams{FamilleID: c.Famille.ID, Membre: x.MembreID.Int64, Titre: x.Titre,
+			Jour: x.Jour, Montant: x.Montant, CreePar: appli.IDMembre(c), Depuis: time.Now().Unix() - 10}); err != nil || deja > 0 {
+			return err
+		}
 		var op sql.NullInt64
 		if auBudget {
-			o, cree, err := budget.Ecrire(ctx, q, c, budget.Ecriture{Montant: x.Montant, Categorie: "sante", Libelle: x.Titre, Jour: x.Jour})
+			o, err := budget.Ajouter(ctx, q, c, budget.Ecriture{Montant: x.Montant, Categorie: "sante", Libelle: x.Titre, Jour: x.Jour})
 			if err != nil {
 				return err
 			}
-			op = sql.NullInt64{Int64: o.ID, Valid: cree}
+			op = sql.NullInt64{Int64: o.ID, Valid: true}
 		}
 		return q.CreerFrais(ctx, donnees.CreerFraisParams{FamilleID: c.Famille.ID, MembreID: x.MembreID, Titre: x.Titre, Jour: x.Jour, Montant: x.Montant,
 			Secu: x.Secu, Mutuelle: x.Mutuelle, Rappel: dansUnMois(x.Jour), OperationID: op,
@@ -388,6 +393,18 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		x.Rappel = dansUnMois(x.Jour)
 	}
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		l, err := q.RetoursFrais(ctx, ancien.ID)
+		if err != nil {
+			return err
+		}
+		var recu int64
+		for _, y := range l {
+			recu += y.Montant
+		}
+		if x.Montant < recu {
+			msg = appli.Montant(recu, c.Famille.Devise) + " sont déjà revenus : le montant payé ne peut pas être plus petit."
+			return nil
+		}
 		if err := q.ModifierFrais(ctx, donnees.ModifierFraisParams{MembreID: x.MembreID, Titre: x.Titre, Jour: x.Jour, Montant: x.Montant,
 			Secu: x.Secu, Mutuelle: x.Mutuelle, Rappel: x.Rappel, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil || !ancien.OperationID.Valid {
 			return err
@@ -396,6 +413,10 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			ID: ancien.OperationID.Int64, FamilleID: c.Famille.ID})
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if msg != "" {
+		m.a.Echec(w, r, http.StatusConflict, msg)
 		return
 	}
 	m.publier(c, ancien.OperationID.Valid)
@@ -453,11 +474,11 @@ func (m *Module) ajouterRetour(w http.ResponseWriter, r *http.Request, c *appli.
 		}
 		var op sql.NullInt64
 		if auBudget {
-			o, cree, err := budget.Ecrire(ctx, q, c, budget.Ecriture{Montant: montant, Categorie: "remboursements", Libelle: x.Titre + " (" + s.Nom + ")", Jour: jour})
+			o, err := budget.Ajouter(ctx, q, c, budget.Ecriture{Montant: montant, Categorie: "remboursements", Libelle: x.Titre + " (" + s.Nom + ")", Jour: jour})
 			if err != nil {
 				return err
 			}
-			op = sql.NullInt64{Int64: o.ID, Valid: cree}
+			op = sql.NullInt64{Int64: o.ID, Valid: true}
 		}
 		if err := q.CreerRetourFrais(ctx, donnees.CreerRetourFraisParams{FraisID: x.ID, Source: s.Cle, Jour: jour, Montant: montant, OperationID: op}); err != nil {
 			return err

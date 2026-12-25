@@ -10,6 +10,12 @@ SELECT * FROM missions WHERE id = ? AND famille_id = ? AND active = 1;
 INSERT INTO missions (famille_id, enfant_id, titre, emoji, etoiles, categorie, repetition, sans_verification, cree_par, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
+-- La meme mission donnee a l'instant au meme enfant (double envoi).
+-- name: MissionIdentiqueRecente :one
+SELECT count(*) FROM missions
+WHERE famille_id = ? AND enfant_id = ? AND titre = ? AND etoiles = ? AND categorie = ? AND repetition = ? AND sans_verification = ?
+  AND active = 1 AND cree_par = ? AND cree_le >= ?;
+
 -- name: ModifierMission :exec
 UPDATE missions SET enfant_id = ?, titre = ?, emoji = ?, etoiles = ?, categorie = ?, repetition = ?, sans_verification = ?
 WHERE id = ? AND famille_id = ?;
@@ -80,6 +86,10 @@ SELECT * FROM recompenses WHERE id = ? AND famille_id = ? AND active = 1;
 
 -- name: CreerRecompense :one
 INSERT INTO recompenses (famille_id, titre, emoji, prix, cree_le) VALUES (?, ?, ?, ?, ?) RETURNING *;
+
+-- La meme recompense ajoutee a l'instant (double envoi).
+-- name: RecompenseIdentiqueRecente :one
+SELECT count(*) FROM recompenses WHERE famille_id = ? AND titre = ? AND emoji = ? AND prix = ? AND active = 1 AND cree_le >= ?;
 
 -- name: ModifierRecompense :exec
 UPDATE recompenses SET titre = ?, emoji = ?, prix = ? WHERE id = ? AND famille_id = ?;
