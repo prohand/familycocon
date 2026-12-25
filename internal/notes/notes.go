@@ -57,8 +57,9 @@ func Brancher(a *appli.App) {
 			{Table: "photos_notes", Colonne: "note_id", De: "notes"},
 			{Table: "pieces_jointes", Colonne: "objet_id", De: "notes", Module: mod},
 		},
-		Voir: func(c *appli.Contexte) bool { return c.Voit(mod) },
-		URL:  func(id int64) string { return "/notes/" + strconv.FormatInt(id, 10) },
+		Voir:       func(c *appli.Contexte) bool { return c.Voit(mod) },
+		URL:        func(id int64) string { return "/notes/" + strconv.FormatInt(id, 10) },
+		Renumerote: renumeroterPhotos,
 		// Un rappel passé pendant son séjour dans la corbeille ne part pas.
 		Remis: func(ctx context.Context, q *donnees.Queries, famille, id int64) error {
 			return q.PasserRappelNote(ctx, donnees.PasserRappelNoteParams{ID: id, FamilleID: famille, Maintenant: time.Now().Unix()})

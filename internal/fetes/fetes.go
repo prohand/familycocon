@@ -10,6 +10,9 @@ package fetes
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -438,11 +441,31 @@ func (m *Module) formInvite(w http.ResponseWriter, r *http.Request, c *appli.Con
 	if !ok {
 		return
 	}
-	m.a.Afficher(w, r, c, "fetes/invite", x.Nom, mod, struct {
+	m.montrerInvite(w, r, c, http.StatusOK, f, x, x)
+}
+
+// montrerInvite : le formulaire d'un invité. x : ce qui est dans les cases ;
+// enBase : la fiche telle qu'elle est maintenant (montrée si elle a changé
+// pendant la saisie).
+func (m *Module) montrerInvite(w http.ResponseWriter, r *http.Request, c *appli.Contexte, statut int, f donnees.Fete, x, enBase donnees.FeteInvite) {
+	v := m.a.NouvelleVue(w, r, c, enBase.Nom, mod)
+	v.Donnees = struct {
 		F                                 donnees.Fete
-		X                                 donnees.FeteInvite
+		X, EnBase                         donnees.FeteInvite
+		Version                           string
+		Change                            bool
 		NomMax, AllergMax, TelMax, MotMax int
-	}{f, x, nomMax, allergMax, telMax, motMax})
+	}{f, x, enBase, version(enBase), statut == http.StatusConflict, nomMax, allergMax, telMax, motMax}
+	if err := m.a.Gabarits.Executer(w, statut, "fetes/invite", "base.html", v); err != nil {
+		m.a.ErreurInterne(w, r, err)
+	}
+}
+
+// version : l'état d'un invité, en court. Dans le formulaire du parent : si
+// l'invité répond par le lien pendant la saisie, sa réponse n'est pas écrasée.
+func version(x donnees.FeteInvite) string {
+	h := sha256.Sum256(fmt.Appendf(nil, "%q %d %q %q %q %d", x.Nom, x.Reponse, x.Allergies, x.Tel, x.Mot, x.ReponduLe))
+	return hex.EncodeToString(h[:8])
 }
 
 // lireInvite : les champs communs au formulaire du parent et à la réponse
@@ -471,12 +494,26 @@ func (m *Module) modifierInvite(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if x.Reponse == ancien.Reponse {
-		x.ReponduLe = ancien.ReponduLe // sinon : la réponse vient maintenant du parent
-	}
-	if err := m.a.Q.ModifierInvite(r.Context(), donnees.ModifierInviteParams{Nom: x.Nom, Reponse: x.Reponse, Allergies: x.Allergies, Tel: x.Tel, Mot: x.Mot,
-		ReponduLe: x.ReponduLe, ID: ancien.ID, FeteID: f.ID}); err != nil {
+	change := false
+	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) (err error) {
+		// Relu ici : une réponse a pu arriver à l'instant.
+		if ancien, err = q.InviteParID(r.Context(), donnees.InviteParIDParams{ID: ancien.ID, ID_2: f.ID, FamilleID: c.Famille.ID}); err != nil {
+			return err
+		}
+		if change = r.PostFormValue("version") != version(ancien); change {
+			return nil
+		}
+		if x.Reponse == ancien.Reponse {
+			x.ReponduLe = ancien.ReponduLe // sinon : la réponse vient maintenant du parent
+		}
+		return q.ModifierInvite(r.Context(), donnees.ModifierInviteParams{Nom: x.Nom, Reponse: x.Reponse, Allergies: x.Allergies, Tel: x.Tel, Mot: x.Mot,
+			ReponduLe: x.ReponduLe, ID: ancien.ID, FeteID: f.ID})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if change {
+		m.montrerInvite(w, r, c, http.StatusConflict, f, x, ancien)
 		return
 	}
 	m.a.Publier(c, mod, "")

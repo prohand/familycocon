@@ -4,13 +4,16 @@ package covoiturage
 
 import (
 	"database/sql"
+	"maps"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
+	"familycocon/internal/repetition"
 )
 
 func jourTest(s string) time.Time {
@@ -186,5 +189,86 @@ func TestCovoiturage(t *testing.T) {
 	}
 	if r := m.resume(ctx, c); !r.Vide {
 		t.Error("résumé")
+	}
+}
+
+// Une famille de plus ou de moins en cours d'année : celle dont c'est le tour
+// le garde, au lieu de tout recompter depuis le premier jour.
+func TestFamilleAjouteeOuEnlevee(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	auj := minuit(essai.Maintenant())
+	lundi := repetition.Lundi(auj)
+	depuis := lundi.AddDate(0, 0, -28).Format(formatJour)
+	m := &Module{a: a}
+	x := map[string]string{"nom": "École", "aller": "08:15", "rotation": "semaine", "vacances": "1", "depuis": depuis,
+		"f0_nous": "1", "f0_nom": "Nous", "f1_nom": "Martin", "f2_nom": "Petit"}
+	for i := 1; i <= 7; i++ {
+		x["jour"+strconv.Itoa(i)] = "1"
+	}
+	// tour : la famille de chaque semaine, à partir de celle-ci.
+	tour := func() string {
+		t.Helper()
+		l, err := m.plans(t.Context(), 1)
+		if err != nil || len(l) != 1 {
+			t.Fatal(err, len(l))
+		}
+		var noms []string
+		for i, s := range l[0].trajets(lundi, lundi.AddDate(0, 0, 28), nil) {
+			if i%7 == 0 || s.Nom != noms[len(noms)-1] {
+				noms = append(noms, s.Nom)
+			}
+		}
+		maps.DeleteFunc(x, func(k, _ string) bool { return k[0] == 'f' })
+		for i, f := range l[0].Familles { // le formulaire suivant
+			n := "f" + strconv.Itoa(i) + "_"
+			x[n+"id"], x[n+"nom"] = strconv.FormatInt(f.ID, 10), f.Nom
+			if f.Nous == 1 {
+				x[n+"nous"] = "1"
+			}
+		}
+		x["depuis"] = l[0].Depuis
+		return strings.Join(noms, " ")
+	}
+	marie.Get("/covoiturage/nouveau")
+	marie.Post("/covoiturage", x)
+	if s := tour(); s != "Martin Petit Nous Martin" {
+		t.Fatalf("au départ : %s", s)
+	}
+	x["f3_nom"] = "Durand"
+	if _, p := marie.Post("/covoiturage/1", x); !strings.Contains(p, "Le tour repart") {
+		t.Error("le parent n'est pas prévenu")
+	}
+	if s := tour(); s != "Martin Petit Durand Nous" && s != "Martin Petit Nous Durand" {
+		t.Errorf("famille ajoutée : %s", s)
+	}
+	// Rien de changé dans le tour : il ne repart pas.
+	x["note"] = "Au portail"
+	if _, p := marie.Post("/covoiturage/1", x); strings.Contains(p, "Le tour repart") {
+		t.Error("le tour repart pour une note")
+	}
+	// Martin, dont c'est la semaine, s'en va : c'est à la suivante.
+	for i := range 4 {
+		if n := "f" + strconv.Itoa(i) + "_nom"; x[n] == "Martin" {
+			x[n] = ""
+		}
+	}
+	marie.Post("/covoiturage/1", x)
+	if s := tour(); !strings.HasPrefix(s, "Petit ") {
+		t.Errorf("famille enlevée : %s", s)
+	}
+	// Commencé il y a plus de deux ans : le reste se modifie encore.
+	if _, err := a.DB.Exec("UPDATE covoiturages SET depuis = ?", auj.AddDate(-3, 0, 0).Format(formatJour)); err != nil {
+		t.Fatal(err)
+	}
+	tour()
+	x["nom"] = "Collège"
+	if code, p := marie.Post("/covoiturage/1", x); code != http.StatusOK || !strings.Contains(p, "Collège") {
+		t.Errorf("vieux covoiturage : %d", code)
+	}
+	// Un autre premier jour trop vieux reste refusé.
+	x["depuis"] = auj.AddDate(-4, 0, 0).Format(formatJour)
+	if code, _ := marie.Post("/covoiturage/1", x); code != http.StatusBadRequest {
+		t.Errorf("premier jour d'il y a 4 ans : %d", code)
 	}
 }

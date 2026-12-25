@@ -62,18 +62,18 @@ func Brancher(a *appli.App) {
 }
 
 // minutes : de l'arrivée au départ ; un départ plus tôt que l'arrivée est le
-// lendemain (baby-sitting du soir). 0 : pas encore partie.
-func minutes(arrivee, depart string) int {
-	a, err1 := time.Parse(formatHeure, arrivee)
-	d, err2 := time.Parse(formatHeure, depart)
+// lendemain (baby-sitting du soir). Le jour et le fuseau comptent : la nuit du
+// changement d'heure a une heure de plus ou de moins. 0 : pas encore partie.
+func minutes(jour, arrivee, depart string, lieu *time.Location) int {
+	a, err1 := time.ParseInLocation(formatJour+" "+formatHeure, jour+" "+arrivee, lieu)
+	d, err2 := time.ParseInLocation(formatJour+" "+formatHeure, jour+" "+depart, lieu)
 	if err1 != nil || err2 != nil {
 		return 0
 	}
-	n := int(d.Sub(a).Minutes())
-	if n < 0 {
-		n += 24 * 60
+	if depart < arrivee {
+		d = time.Date(a.Year(), a.Month(), a.Day()+1, d.Hour(), d.Minute(), 0, 0, lieu)
 	}
-	return n
+	return max(0, int(d.Sub(a).Minutes()))
 }
 
 // Duree : 495 → « 8 h 15 », 45 → « 45 min ».
@@ -109,13 +109,13 @@ type ligne struct {
 	Nuit    bool // partie après minuit
 }
 
-func enLigne(x donnees.NounouHeures) ligne {
+func enLigne(x donnees.NounouHeures, lieu *time.Location) ligne {
 	l := ligne{NounouHeures: x, De: heureFR(x.Arrivee)}
 	if j, err := time.Parse(formatJour, x.Jour); err == nil {
 		l.Titre = appli.TitreJour(j)
 	}
 	if x.Depart != "" {
-		l.A, l.Minutes, l.Nuit = heureFR(x.Depart), minutes(x.Arrivee, x.Depart), x.Depart < x.Arrivee
+		l.A, l.Minutes, l.Nuit = heureFR(x.Depart), minutes(x.Jour, x.Arrivee, x.Depart, lieu), x.Depart < x.Arrivee
 		l.Duree = Duree(l.Minutes)
 	}
 	return l
@@ -152,7 +152,7 @@ func (m *Module) lireMois(ctx context.Context, c *appli.Contexte, n donnees.Noun
 	}
 	avant := ""
 	for _, x := range l {
-		y := enLigne(x)
+		y := enLigne(x, c.Lieu)
 		v.Lignes = append(v.Lignes, y)
 		v.Minutes += y.Minutes
 		if x.Depart == "" {
@@ -222,7 +222,7 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 			if x.NounouID != choisie.ID {
 				continue
 			}
-			y := enLigne(x)
+			y := enLigne(x, c.Lieu)
 			if ok && !oubliee && x.ID == la.ID {
 				v.La = &y
 			} else {
@@ -354,8 +354,17 @@ func (m *Module) arrivee(w http.ResponseWriter, r *http.Request, c *appli.Contex
 			deja = heureFR(x.Arrivee)
 			return nil
 		}
-		_, err = q.CreerHeures(ctx, donnees.CreerHeuresParams{NounouID: n.ID, Jour: repetition.CleJour(maintenant), Arrivee: maintenant.Format(formatHeure)})
-		return err
+		jour, heure := repetition.CleJour(maintenant), maintenant.Format(formatHeure)
+		if k, err := q.CreerHeures(ctx, donnees.CreerHeuresParams{NounouID: n.ID, Jour: jour, Arrivee: heure}); err != nil || k > 0 {
+			return err
+		}
+		// Une ligne commence déjà à cette minute. Départ touché par erreur :
+		// elle est rouverte. Sinon elle a été saisie à la main avec son départ.
+		if k, err := q.RouvrirHeures(ctx, donnees.RouvrirHeuresParams{NounouID: n.ID, Jour: jour, Arrivee: heure}); err != nil || k > 0 {
+			return err
+		}
+		deja = heureFR(heure)
+		return nil
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -401,7 +410,7 @@ func (m *Module) depart(w http.ResponseWriter, r *http.Request, c *appli.Context
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Départ noté : "+Duree(minutes(x.Arrivee, heure))+" ✓")
+	m.a.Flash(w, "Départ noté : "+Duree(minutes(x.Jour, x.Arrivee, heure, c.Lieu))+" ✓")
 	m.a.Rediriger(w, r, adresse(n.ID, ""))
 }
 
@@ -464,7 +473,7 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Heures notées : "+Duree(minutes(x.Arrivee, x.Depart))+" ✓")
+	m.a.Flash(w, "Heures notées : "+Duree(minutes(x.Jour, x.Arrivee, x.Depart, c.Lieu))+" ✓")
 	m.a.Rediriger(w, r, adresse(n.ID, x.Jour))
 }
 
@@ -495,7 +504,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 	if !ok {
 		return
 	}
-	m.a.Afficher(w, r, c, "nounou/ligne", "Heures de "+n.Nom, mod, vueLigne{N: n, L: enLigne(x), Aujourdhui: repetition.CleJour(c.Maintenant()), NoteMax: noteMax})
+	m.a.Afficher(w, r, c, "nounou/ligne", "Heures de "+n.Nom, mod, vueLigne{N: n, L: enLigne(x, c.Lieu), Aujourdhui: repetition.CleJour(c.Maintenant()), NoteMax: noteMax})
 }
 
 func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

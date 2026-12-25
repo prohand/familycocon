@@ -109,7 +109,13 @@ func (m *Module) vacances(ctx context.Context, c *appli.Contexte, debut, fin tim
 			continue
 		}
 		o := Occurrence{Debut: c.Heure(e.Debut), Fin: c.Heure(e.Fin)}
-		for j := debut; j.Before(fin); j = j.AddDate(0, 0, 1) {
+		// De jour en jour, mais seulement ceux de ces vacances (un covoiturage
+		// demande deux ans d'un coup).
+		j := debut
+		if d := minuit(o.Debut); d.After(j) {
+			j = d
+		}
+		for ; j.Before(fin) && !j.After(o.Fin); j = j.AddDate(0, 0, 1) {
 			if cle := repetition.CleJour(j); noms[cle] == "" && chevauche(o.Debut, o.Fin, j, j.AddDate(0, 0, 1)) {
 				noms[cle] = e.Titre
 			}
@@ -196,7 +202,8 @@ func (m *Module) reglerVacances(w http.ResponseWriter, r *http.Request, c *appli
 		if err := q.ReglerFeries(ctx, donnees.ReglerFeriesParams{Feries: feries, ID: c.Famille.ID}); err != nil {
 			return err
 		}
-		// Une seule zone : l'ancienne part, avec ses dates.
+		// Une seule zone : l'ancienne part, avec ses dates à venir.
+		var anciennes []int64
 		for _, ab := range l {
 			if ab.Genre != genreVacances {
 				continue
@@ -205,17 +212,28 @@ func (m *Module) reglerVacances(w http.ResponseWriter, r *http.Request, c *appli
 				deja = true
 				continue
 			}
-			if err := q.SupprimerAbonnementIcs(ctx, donnees.SupprimerAbonnementIcsParams{ID: ab.ID, FamilleID: c.Famille.ID}); err != nil {
+			anciennes = append(anciennes, ab.ID)
+		}
+		if lien != "" && !deja {
+			ab, err := q.CreerAbonnementIcs(ctx, donnees.CreerAbonnementIcsParams{FamilleID: c.Famille.ID, Nom: "Vacances scolaires, " + zonesVacances[i].Nom,
+				Url: lien, Genre: genreVacances, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()})
+			if err != nil {
+				return err
+			}
+			nouveau = &ab
+		}
+		for _, id := range anciennes {
+			if nouveau != nil {
+				if err := q.GarderVacancesPassees(ctx, donnees.GarderVacancesPasseesParams{Nouveau: sql.NullInt64{Int64: nouveau.ID, Valid: true},
+					Ancien: sql.NullInt64{Int64: id, Valid: true}, Maintenant: time.Now().Unix()}); err != nil {
+					return err
+				}
+			}
+			if err := q.SupprimerAbonnementIcs(ctx, donnees.SupprimerAbonnementIcsParams{ID: id, FamilleID: c.Famille.ID}); err != nil {
 				return err
 			}
 		}
-		if lien == "" || deja {
-			return nil
-		}
-		ab, err := q.CreerAbonnementIcs(ctx, donnees.CreerAbonnementIcsParams{FamilleID: c.Famille.ID, Nom: "Vacances scolaires, " + zonesVacances[i].Nom,
-			Url: lien, Genre: genreVacances, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()})
-		nouveau = &ab
-		return err
+		return nil
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

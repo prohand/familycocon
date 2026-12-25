@@ -434,7 +434,13 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 			elements[e.Jour] = append(elements[e.Jour], e)
 		}
 	}
-	vacances, err := m.vacances(ctx, c, debut, fin)
+	// Vacances : pas au-delà de trois mois en arrière, comme les agendas
+	// externes (les plus anciennes ne servent qu'au tour des covoiturages).
+	depuis := debut
+	if d := aujourdhui.AddDate(0, -icsMoisAvant, 0); d.After(depuis) {
+		depuis = d
+	}
+	vacances, err := m.vacances(ctx, c, depuis, fin)
 	if err != nil {
 		return nil, err
 	}

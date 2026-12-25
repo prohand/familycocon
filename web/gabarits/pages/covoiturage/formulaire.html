@@ -26,7 +26,7 @@
   </div>
   {{end}}
   </details>
-  <p class="aide">La première commence. Pour commencer par une autre famille : « Le tour est décalé ? », sur la page suivante.</p>
+  <p class="aide">La première commence. Pour commencer par une autre famille : « Le tour est décalé ? », sur la page suivante.{{if not .Nouveau}} Ajouter ou enlever une famille ne change pas les trajets passés : le tour et les comptes repartent d'ici, et la famille dont c'est le tour le garde.{{end}}</p>
   <fieldset class="repetition"><legend>Chacun son tour</legend>
     <div class="pilules-choix">
       <label><input type="radio" name="rotation" value="semaine"{{if eq .P.Rotation "semaine"}} checked{{end}}><span>Une semaine chacun</span></label>

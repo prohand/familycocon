@@ -3,7 +3,8 @@
 -- sauf a son auteur. parent : 1 pour un parent.
 
 -- Liste : debut du texte seulement, nombre borne. motif '' : pas de
--- recherche ; sinon le texte cherche, tel quel (% et _ compris) ; filtre : '', 'partagees' ou 'privees'.
+-- recherche ; sinon le texte cherche, tel quel (% et _ compris), sans les " \ " que
+-- l'editeur met devant un signe (jean\_dupont) ; filtre : '', 'partagees' ou 'privees'.
 -- Filtre : '' toutes, 'privees', 'partagees' ou 'enfants' (celles que les enfants voient) ; categorie : 0 toutes, -1 sans categorie, sinon son numero.
 -- name: NotesVisibles :many
 SELECT n.id, n.auteur_id, n.titre, CAST(substr(n.texte, 1, 300) AS TEXT) AS debut, n.couleur, n.epinglee, n.privee, n.modifie_le, n.modele,
@@ -15,7 +16,7 @@ WHERE n.famille_id = sqlc.arg(famille_id) AND (n.auteur_id = sqlc.arg(membre_id)
     OR (sqlc.arg(filtre) = 'enfants' AND n.privee = 0 AND (NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1))
       OR EXISTS (SELECT 1 FROM membres e WHERE e.id = n.auteur_id AND e.role = 'enfant'))))
   AND (sqlc.arg(categorie) = 0 OR (sqlc.arg(categorie) = -1 AND n.categorie_id IS NULL) OR n.categorie_id = sqlc.arg(categorie))
-  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(plier(n.texte), plier(sqlc.arg(motif))) > 0)
+  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(replace(plier(n.texte), '\', ''), replace(plier(sqlc.arg(motif)), '\', '')) > 0)
 ORDER BY n.epinglee DESC, n.modifie_le DESC LIMIT sqlc.arg(nombre);
 
 -- name: NoteParID :one
@@ -151,7 +152,7 @@ SELECT CAST(count(*) AS INTEGER) AS toutes,
 FROM notes n
 WHERE n.famille_id = sqlc.arg(famille_id) AND (n.auteur_id = sqlc.arg(membre_id) OR (n.privee = 0 AND (CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
   AND (sqlc.arg(categorie) = 0 OR (sqlc.arg(categorie) = -1 AND n.categorie_id IS NULL) OR n.categorie_id = sqlc.arg(categorie))
-  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(plier(n.texte), plier(sqlc.arg(motif))) > 0);
+  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(replace(plier(n.texte), '\', ''), replace(plier(sqlc.arg(motif)), '\', '')) > 0);
 
 
 -- Modeles : notes a reutiliser (modele = 1), avec les memes regles de
@@ -182,3 +183,7 @@ WHERE notes.id = sqlc.arg(id) AND notes.famille_id = sqlc.arg(famille_id) AND no
 -- Remise de la corbeille : un rappel deja passe n'est pas envoye.
 -- name: PasserRappelNote :exec
 UPDATE notes SET rappel_envoye = 1 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND rappel_le > 0 AND rappel_le <= sqlc.arg(maintenant);
+
+-- Note remise de la corbeille : ses photos ont pu changer de numero.
+-- name: RenumeroterNote :exec
+UPDATE notes SET texte = sqlc.arg(texte) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);

@@ -3,9 +3,11 @@
 
 -- name: ChercherEvenements :many
 SELECT id, titre, lieu, debut, fin, journee, repetition, repetition_fin FROM evenements
-WHERE famille_id = sqlc.arg(famille_id)
+WHERE evenements.famille_id = sqlc.arg(famille_id)
   AND (instr(plier(titre), plier(sqlc.arg(motif))) > 0 OR instr(plier(lieu), plier(sqlc.arg(motif))) > 0
        OR instr(plier(note), plier(sqlc.arg(motif))) > 0)
+  -- Vieilles vacances : gardees pour le tour des covoiturages, pas montrees.
+  AND NOT (fin < sqlc.arg(vieux) AND EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances'))
 ORDER BY debut DESC LIMIT 8;
 
 -- Comme TachesActives : sans les taches " une fois " faites avant

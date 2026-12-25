@@ -419,6 +419,7 @@ type saisie struct {
 	nom, relation, naissance, tel, fixe, travail, email, adresse string
 	societe, metier, site, groupes, notes, idees                 string
 	favori, pro                                                  int64
+	perdu                                                        bool // import : un numéro ou un e-mail n'a pas trouvé de place
 }
 
 func lire(r *http.Request) (saisie, string) {

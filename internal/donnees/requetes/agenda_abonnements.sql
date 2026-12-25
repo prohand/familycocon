@@ -30,6 +30,16 @@ UPDATE agenda_abonnements SET empreinte = ? WHERE id = ?;
 -- name: EffacerEvenementsAbonnement :exec
 DELETE FROM evenements WHERE abonnement_id = ?;
 
+-- Vacances : seulement celles que le fichier relu couvre. Les plus anciennes
+-- restent : le tour d'un covoiturage se recompte depuis son premier jour.
+-- name: EffacerVacancesDepuis :exec
+DELETE FROM evenements WHERE abonnement_id = sqlc.arg(abonnement_id) AND fin >= sqlc.arg(depuis);
+
+-- Changement de zone : les vacances passees suivent (le nouveau fichier les
+-- remplace s'il les contient).
+-- name: GarderVacancesPassees :exec
+UPDATE evenements SET abonnement_id = sqlc.arg(nouveau) WHERE abonnement_id = sqlc.arg(ancien) AND fin < sqlc.arg(maintenant);
+
 -- name: CreerEvenementExterne :one
 INSERT INTO evenements (famille_id, titre, lieu, note, debut, fin, journee, repetition, repetition_fin, abonnement_id, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;

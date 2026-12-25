@@ -25,7 +25,12 @@ import (
 //     répondu, elle est ajoutée et le parent voit « en double ? » ;
 //   - 80 invités par fête, 20 envois par quart d'heure et par adresse.
 
-const seuilReponses = 20
+const (
+	seuilReponses = 20
+	// memeReponse : la même réponse, mot pour mot, dans ce délai (secondes),
+	// est un double envoi.
+	memeReponse = 15 * 60
+)
 
 var errComplet = errors.New("liste complète")
 
@@ -118,7 +123,7 @@ func (m *Module) repondre(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fin(true) // chaque envoi compte
-	nom, err := m.noterReponse(r.Context(), f, x)
+	nom, deja, err := m.noterReponse(r.Context(), f, x)
 	switch {
 	case errors.Is(err, errComplet):
 		m.montrerReponse(w, r, c, f, http.StatusBadRequest, vueReponse{X: x, Erreur: "La liste est pleine : répondez directement aux parents."})
@@ -132,20 +137,31 @@ func (m *Module) repondre(w http.ResponseWriter, r *http.Request) {
 	if x.Reponse == vientPas {
 		nouvelle, merci = nom+" ne vient pas à « "+f.Titre+" »", "non"
 	}
-	m.a.SignalerParents(r.Context(), c, mod, nouvelle, adresse(f.ID))
+	if !deja {
+		m.a.SignalerParents(r.Context(), c, mod, nouvelle, adresse(f.ID))
+	}
 	http.Redirect(w, r, "/fete/"+f.Jeton+"?merci="+merci, http.StatusSeeOther)
 }
 
 // noterReponse : l'invité du même nom qui n'a pas encore répondu ; sinon, une
-// nouvelle ligne. Rend le nom gardé dans la liste.
-func (m *Module) noterReponse(ctx context.Context, f donnees.Fete, x donnees.FeteInvite) (string, error) {
-	nom := x.Nom
-	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+// nouvelle ligne. Rend le nom gardé dans la liste. deja : cette réponse est
+// déjà notée (double envoi), rien n'est écrit.
+func (m *Module) noterReponse(ctx context.Context, f donnees.Fete, x donnees.FeteInvite) (nom string, deja bool, err error) {
+	nom = x.Nom
+	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		l, err := q.InvitesFete(ctx, f.ID)
 		if err != nil {
 			return err
 		}
 		maintenant := time.Now().Unix()
+		for _, i := range l {
+			// Une allergie ou un téléphone laissés vides ont pu garder ce que le parent savait.
+			if i.Reponse == x.Reponse && i.ReponduLe > maintenant-memeReponse && texte.Plier(i.Nom) == texte.Plier(x.Nom) &&
+				i.Allergies == premier(x.Allergies, i.Allergies) && i.Tel == premier(x.Tel, i.Tel) && i.Mot == x.Mot {
+				nom, deja = i.Nom, true
+				return nil
+			}
+		}
 		for _, i := range l {
 			if i.Reponse == attend && texte.Plier(i.Nom) == texte.Plier(x.Nom) {
 				nom = i.Nom
@@ -159,7 +175,7 @@ func (m *Module) noterReponse(ctx context.Context, f donnees.Fete, x donnees.Fet
 		return q.CreerInvite(ctx, donnees.CreerInviteParams{FeteID: f.ID, Nom: x.Nom, Reponse: x.Reponse, Allergies: x.Allergies, Tel: x.Tel, Mot: x.Mot,
 			ReponduLe: maintenant, CreeLe: maintenant})
 	})
-	return nom, err
+	return nom, deja, err
 }
 
 // premier : le premier texte non vide.

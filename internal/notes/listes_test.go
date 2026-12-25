@@ -548,3 +548,79 @@ func TestVersionApresCoche(t *testing.T) {
 		t.Fatalf("enregistrement après la coche : %d", code)
 	}
 }
+
+// Une note remise de la corbeille cite ses photos, même si leur numéro a été
+// repris entre-temps par une photo d'une autre note.
+func TestPhotosNoteRemise(t *testing.T) {
+	if s := renumeroter("[photo 1]\nA\n[photo 2]\n[photo 3]\nvoir [photo 1]", map[int64]int64{1: 2, 2: 1}); s != "[photo 2]\nA\n[photo 1]\nvoir [photo 1]" {
+		t.Errorf("renumeroter : %q", s)
+	}
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	note := func(titre string) string {
+		marie.Get("/notes/nouvelle")
+		_, p := marie.Post("/notes", map[string]string{"titre": titre, "texte": "Plan", "suite": "ouvrir"})
+		return essai.Trouver(t, p, `data-editeur="(\d+)"`)
+	}
+	var b bytes.Buffer
+	_ = png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 40, 30)))
+	envoyer := func(id string) string {
+		req, _ := http.NewRequest("POST", srv.URL+"/notes/"+id+"/photos?place=1", bytes.NewReader(b.Bytes()))
+		req.Header.Set("Content-Type", "image/png")
+		req.Header.Set("X-Jeton", marie.Jeton)
+		rep, err := marie.C.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rep.Body.Close()
+		var r struct{ ID int64 }
+		_ = json.NewDecoder(rep.Body).Decode(&r)
+		return strconv.FormatInt(r.ID, 10)
+	}
+	na, nb := note("A"), note("B")
+	ancien := envoyer(na)
+	_, p := marie.Get("/notes/" + na)
+	marie.Post("/notes/"+na, map[string]string{"titre": "A", "version": essai.Trouver(t, p, `name="version" value="(\d+)"`), "texte": "Plan\n[photo " + ancien + "]"})
+	marie.Post("/notes/"+na+"/supprimer", nil)
+	if n := envoyer(nb); n != ancien {
+		t.Fatalf("la photo de B a le numéro %s, %s attendu", n, ancien)
+	}
+	_, p = marie.Get("/corbeille")
+	marie.Post("/corbeille/"+essai.Trouver(t, p, `/corbeille/(\d+)/remettre`)+"/remettre", map[string]string{"le": essai.Trouver(t, p, `name="le" value="(\d+)"`)})
+	var id int64
+	var texte string
+	if err := a.DB.QueryRow("SELECT p.id, n.texte FROM photos_notes p JOIN notes n ON n.id = p.note_id WHERE n.titre = 'A'").Scan(&id, &texte); err != nil {
+		t.Fatal(err)
+	}
+	if texte != "Plan\n[photo "+strconv.FormatInt(id, 10)+"]" {
+		t.Errorf("la note A dit %q, sa photo est la %d", texte, id)
+	}
+}
+
+// Un signe échappé dans le texte (jean\_dupont) se cherche comme on le lit.
+func TestChercherSigneEchappe(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/notes/nouvelle")
+	_, p := marie.Post("/notes", map[string]string{"titre": "Adresses", "texte": "[ ] un", "suite": "ouvrir"})
+	id := essai.Trouver(t, p, `data-editeur="(\d+)"`)
+	marie.Post("/notes/"+id+"/element", map[string]string{"element": "jean_dupont@orange.fr"})
+	marie.Post("/notes/"+id+"/element", map[string]string{"element": "remise 100% *"})
+	var texte string
+	a.DB.QueryRow("SELECT texte FROM notes").Scan(&texte)
+	if !strings.Contains(texte, `jean\_dupont`) {
+		t.Fatalf("pas échappé : %q", texte)
+	}
+	f, _ := a.Q.FamilleParID(t.Context(), 1)
+	l, _ := a.Q.MembresDeFamille(t.Context(), 1)
+	c := a.NouveauContexte(l[0], f, "", nil)
+	m := &Module{a: a}
+	for q, trouve := range map[string]bool{"jean_dupont": true, `jean\_dupont`: true, "dupont": true, "100%": true, "100% *": true, "jean%dupont": false, "jeanXdupont": false, "j_an": false} {
+		if _, p := marie.Get("/notes?q=" + url.QueryEscape(q)); strings.Contains(p, "Adresses") != trouve {
+			t.Errorf("page Notes, %q : trouvé %v", q, !trouve)
+		}
+		if r, err := m.chercher(t.Context(), c, q); err != nil || (len(r) > 0) != trouve {
+			t.Errorf("recherche globale, %q : %d (%v)", q, len(r), err)
+		}
+	}
+}
