@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
@@ -88,5 +89,59 @@ func TestTitrerAnnees(t *testing.T) {
 	titrerAnnees(nil)
 	if x[0].Annee != "" {
 		t.Error("titre pour une seule année")
+	}
+}
+
+// Un souvenir du 29 février ressort le 28 les années sans 29.
+func TestSouvenir29Fevrier(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/souvenirs/nouveau")
+	marie.Post("/souvenirs", map[string]string{"genre": "mot", "texte": "Bissextile", "jour": "2024-02-29"})
+	for j, veut := range map[string]int{"2024-02-29": 0, "2025-02-27": 0, "2025-02-28": 1, "2025-03-01": 0, "2028-02-28": 0, "2028-02-29": 1} {
+		d, _ := time.Parse(formatJour, j)
+		jour, aussi := memeJour(d)
+		l, err := a.Q.SouvenirsDuJour(t.Context(), donnees.SouvenirsDuJourParams{FamilleID: 1, MoisJour: jour, Aussi: aussi, Jour: j})
+		if err != nil || len(l) != veut {
+			t.Errorf("%s : %d souvenir(s), attendu %d (%v)", j, len(l), veut, err)
+		}
+	}
+}
+
+// Un membre retiré : ses souvenirs restent les siens, même corrigés. Et la
+// liste agrandie (« Plus anciens ») le reste quand elle se met à jour.
+func TestSouvenirMembreParti(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa")
+	marie.Get("/souvenirs/nouveau")
+	x := map[string]string{"genre": "mot", "texte": "Un mot de Léa", "jour": "2020-01-02", "membre": "2"}
+	marie.Post("/souvenirs", x)
+	marie.Post("/souvenirs", map[string]string{"genre": "mot", "texte": "À tous", "jour": "2020-01-03"})
+	if _, p := marie.Get("/souvenirs?qui=0&n=200"); !strings.Contains(p, `hx-get="/souvenirs?qui=0&amp;n=200"`) {
+		t.Error("mise à jour de la liste sans « n »")
+	}
+	if code, _ := marie.Post("/famille/membres/2/retirer", nil); code != 200 {
+		t.Fatalf("retrait : %d", code)
+	}
+	if _, p := marie.Get("/souvenirs"); !strings.Contains(p, "<b>Ancien membre</b>") {
+		t.Error("liste : sans « Ancien membre »")
+	}
+	if _, p := marie.Get("/souvenirs/1"); !strings.Contains(p, `<option value="2" selected>Ancien membre</option>`) {
+		t.Error("formulaire : l'ancien membre n'est pas choisi")
+	}
+	x["texte"] = "Un mot de Léa, corrigé"
+	if code, _ := marie.Post("/souvenirs/1", x); code != 200 {
+		t.Errorf("correction : %d", code)
+	}
+	if s, err := a.Q.SouvenirParID(t.Context(), donnees.SouvenirParIDParams{ID: 1, FamilleID: 1}); err != nil || s.MembreID.Int64 != 2 || s.Texte != x["texte"] {
+		t.Errorf("après correction : %+v %v", s, err)
+	}
+	// Pas sur le souvenir d'un autre, ni sur un nouveau.
+	if code, _ := marie.Post("/souvenirs/2", x); code != 400 {
+		t.Errorf("ancien membre donné à un autre souvenir : %d", code)
+	}
+	if code, _ := marie.Post("/souvenirs", x); code != 400 {
+		t.Errorf("nouveau souvenir d'un ancien membre : %d", code)
 	}
 }

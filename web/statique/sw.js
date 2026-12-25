@@ -5,7 +5,8 @@
 //     « hors ligne » ;
 //   - liste de courses : la dernière ouverte est gardée, pour la lire et la
 //     cocher au magasin sans réseau (cache vidé à la déconnexion, par
-//     app.js ; les produits cochés hors ligne attendent dans app.js) ;
+//     app.js, et quand un autre membre se connecte ; les produits cochés
+//     hors ligne attendent dans app.js) ;
 //   - fiche urgence (/urgence) : gardée de la même façon, pour la lire
 //     sans réseau (la baby-sitter, une coupure) ; app.js la relit une fois
 //     par jour, même si personne ne l'ouvre ;
@@ -76,10 +77,12 @@ self.addEventListener("fetch", function (e) {
   }
   // Liste ouverte par un lien htmx (hx-boost : page complète) ou relue par
   // app.js pour garder une copie à jour (« X-Hors-Ligne: garder ») : gardée
-  // comme une page ouverte directement.
-  if (LISTE.test(url.pathname) && (req.headers.get("HX-Boosted") === "true" || req.headers.get("X-Hors-Ligne") === "garder")) {
+  // comme une page ouverte directement. « /courses » (barre du bas) mène à
+  // une liste : c'est l'adresse d'arrivée qui compte.
+  if ((LISTE.test(url.pathname) || url.pathname === "/courses") && (req.headers.get("HX-Boosted") === "true" || req.headers.get("X-Hors-Ligne") === "garder")) {
     e.respondWith(fetch(req).then(function (rep) {
-      if (aGarder(rep)) garderListe(url.pathname, rep);
+      const arrivee = new URL(rep.url || req.url).pathname;
+      if (LISTE.test(arrivee) && pageHtml(rep)) garderListe(arrivee, rep);
       return rep;
     }));
     return;
@@ -120,16 +123,23 @@ self.addEventListener("fetch", function (e) {
 // Pas une session expirée (204 + HX-Redirect, ou redirection vers la
 // connexion) : elle remplacerait la bonne copie par du vide.
 function aGarder(rep) {
-  return rep.status === 200 && !rep.redirected && (rep.headers.get("Content-Type") || "").indexOf("text/html") === 0;
+  return !rep.redirected && pageHtml(rep);
+}
+function pageHtml(rep) {
+  return rep.status === 200 && (rep.headers.get("Content-Type") || "").indexOf("text/html") === 0;
 }
 
 // Une copie de la liste de courses, sous son adresse et sous /courses.
+// Recopiée dans une réponse neuve : le navigateur refuse d'ouvrir une page
+// marquée « redirigée » (/courses → /courses/liste/3).
 function garderListe(chemin, rep) {
-  const copie = rep.clone(), copie2 = rep.clone();
-  caches.open(PAGES).then(function (c) {
-    c.put(chemin, copie);
-    c.put("/courses", copie2);
-  });
+  const entetes = rep.headers;
+  rep.clone().text().then(function (html) {
+    return caches.open(PAGES).then(function (c) {
+      c.put(chemin, new Response(html, { headers: entetes }));
+      c.put("/courses", new Response(html, { headers: entetes }));
+    });
+  }).catch(function () {});
 }
 
 self.addEventListener("push", function (e) {

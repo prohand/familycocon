@@ -97,6 +97,8 @@ func lignes(l []donnees.Souvenir, membres []donnees.Membre, c *appli.Contexte) [
 		out[i] = ligne{Souvenir: x, Emoji: unGenre(x.Genre).Emoji, Date: appli.DateLongueAn(j, c.Maintenant()), Modifiable: modifiable(x, c)}
 		if k := slices.IndexFunc(membres, func(mb donnees.Membre) bool { return x.MembreID.Valid && mb.ID == x.MembreID.Int64 }); k >= 0 {
 			out[i].Qui, out[i].Age = membres[k].Nom, appli.Age(membres[k].Naissance, j)
+		} else if x.MembreID.Valid {
+			out[i].Qui = "Ancien membre"
 		}
 	}
 	return out
@@ -170,6 +172,7 @@ type formSouvenir struct {
 	X          donnees.Souvenir
 	Genres     []genre
 	Membres    []donnees.Membre
+	Ancien     int64 // celui du souvenir, s'il a quitté la famille (0 : non)
 	Aujourdhui string
 	TexteMax   int
 }
@@ -190,7 +193,14 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	if f.X.MembreID.Valid && !present(f.Membres, f.X.MembreID.Int64) {
+		f.Ancien = f.X.MembreID.Int64
+	}
 	m.a.Afficher(w, r, c, "souvenirs/formulaire", "Un souvenir", mod, f)
+}
+
+func present(membres []donnees.Membre, id int64) bool {
+	return slices.ContainsFunc(membres, func(mb donnees.Membre) bool { return mb.ID == id })
 }
 
 // un : le souvenir {id}, que ce membre peut corriger.
@@ -210,6 +220,13 @@ func (m *Module) un(w http.ResponseWriter, r *http.Request, c *appli.Contexte) (
 
 func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
+	var ancien donnees.Souvenir
+	if r.PathValue("id") != "" {
+		var ok bool
+		if ancien, ok = m.un(w, r, c); !ok {
+			return
+		}
+	}
 	x := donnees.Souvenir{Genre: r.PostFormValue("genre"), Texte: strings.TrimSpace(r.PostFormValue("texte")), Jour: r.PostFormValue("jour")}
 	if n := utf8.RuneCountInString(x.Texte); n < 1 || n > texteMax {
 		m.a.Echec(w, r, http.StatusBadRequest, "Écrivez le souvenir (600 caractères au plus).")
@@ -226,15 +243,12 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	}
 	qui, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64)
 	x.MembreID = sql.NullInt64{Int64: qui, Valid: qui > 0}
-	if unGenre(x.Genre).Cle != x.Genre || x.MembreID.Valid && !slices.ContainsFunc(membres, func(mb donnees.Membre) bool { return mb.ID == qui }) {
+	// Un membre parti reste accepté sur ses souvenirs (« Ancien membre »).
+	if unGenre(x.Genre).Cle != x.Genre || x.MembreID.Valid && x.MembreID != ancien.MembreID && !present(membres, qui) {
 		m.a.Echec(w, r, http.StatusBadRequest, "Choix invalide : rechargez la page.")
 		return
 	}
-	if r.PathValue("id") != "" {
-		ancien, ok := m.un(w, r, c)
-		if !ok {
-			return
-		}
+	if ancien.ID != 0 {
 		err = m.a.Q.ModifierSouvenir(ctx, donnees.ModifierSouvenirParams{MembreID: x.MembreID, Genre: x.Genre, Texte: x.Texte, Jour: x.Jour, ID: ancien.ID, FamilleID: c.Famille.ID})
 	} else {
 		var n int64
@@ -281,10 +295,21 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	return appli.Resume{Info: appli.Pluriel(n, "souvenir", "souvenirs")}
 }
 
+// memeJour : la fin des dates à ressortir ce jour-là (« -12-22 »). Un
+// souvenir du 29 février ressort le 28 les années sans 29, comme un anniversaire.
+func memeJour(auj time.Time) (jour, aussi string) {
+	jour = auj.Format("-01-02")
+	if jour == "-02-28" && auj.AddDate(0, 0, 1).Month() == time.March {
+		return jour, "-02-29"
+	}
+	return jour, jour
+}
+
 // blocAccueil : le même jour, les années d'avant.
 func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.HTML, error) {
 	auj := c.Maintenant()
-	l, err := m.a.Q.SouvenirsDuJour(ctx, donnees.SouvenirsDuJourParams{FamilleID: c.Famille.ID, MoisJour: auj.Format("-01-02"), Jour: auj.Format(formatJour)})
+	jour, aussi := memeJour(auj)
+	l, err := m.a.Q.SouvenirsDuJour(ctx, donnees.SouvenirsDuJourParams{FamilleID: c.Famille.ID, MoisJour: jour, Aussi: aussi, Jour: auj.Format(formatJour)})
 	if err != nil || len(l) == 0 {
 		return "", err
 	}

@@ -82,7 +82,11 @@ func decalee(p donnees.Poubelle, j time.Time, feries string) (time.Time, bool) {
 	case "semaine":
 		for d := lundi(j); !d.After(j); d = d.AddDate(0, 0, 1) {
 			if agenda.Ferie(d, feries) != "" {
-				return j.AddDate(0, 0, 1), true
+				// Jamais sur un autre férié (25 et 26 décembre en Alsace-Moselle).
+				for j = j.AddDate(0, 0, 1); agenda.Ferie(j, feries) != ""; {
+					j = j.AddDate(0, 0, 1)
+				}
+				return j, true
 			}
 		}
 	case "annulee":
