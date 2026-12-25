@@ -6,11 +6,13 @@ import (
 	"database/sql"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
 	"familycocon/internal/repetition"
@@ -288,6 +290,23 @@ func TestRappelTaches(t *testing.T) {
 	}
 	if n, _ := a.Q.MarquerRappelTache(t.Context(), donnees.MarquerRappelTacheParams{TacheID: poubelles, Jour: repetition.CleJour(demain), EnvoyeLe: 1}); n != 0 {
 		t.Fatal("rappel de 18:00 non envoyé")
+	}
+}
+
+// Tâche confiée à un enfant à qui les tâches sont cachées : il ne recevrait
+// rien, les parents sont prévenus.
+func TestRappelTachesCachees(t *testing.T) {
+	marie, lea := donnees.Membre{ID: 1, Role: appli.RoleParent}, donnees.Membre{ID: 2, Role: "enfant"}
+	membres := []donnees.Membre{marie, lea}
+	if l, ok := destinataires(donnees.TachesAvecRappelRow{}, &lea, membres); !ok || !slices.Equal(l, []int64{2}) {
+		t.Errorf("Léa voit les tâches : %v", l)
+	}
+	lea.ModulesCaches = "notes,taches"
+	if l, ok := destinataires(donnees.TachesAvecRappelRow{}, &lea, membres); !ok || !slices.Equal(l, []int64{1}) {
+		t.Errorf("tâches cachées à Léa : %v", l)
+	}
+	if l, ok := destinataires(donnees.TachesAvecRappelRow{}, nil, membres); !ok || len(l) != 0 {
+		t.Errorf("toute la famille : %v", l)
 	}
 }
 

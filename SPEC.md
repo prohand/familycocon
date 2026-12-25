@@ -1449,8 +1449,8 @@ police (gros changement, à faire seul).
   pas « inverser » : renvoyer une action déjà faite ne change rien. Produit
   retiré entre-temps : action oubliée ; session terminée (401) : la file
   attend la reconnexion ; jeton refusé (403, page gardée d'une ancienne
-  session) : la page est rechargée une fois. En ligne, l'état envoyé est
-  celui de la case (`htmx:configRequest`), plus celui écrit dans la page.
+  session) : la page est rechargée une fois. Depuis le 25/12/2026, en ligne
+  aussi tout passe par la file (voir « Revue des bugs (25/12/2026) »).
 - **Copie hors ligne à jour** (sw.js) : la liste ouverte par un lien htmx
   (`HX-Boosted`) est aussi gardée ; app.js la relit quand l'appli passe en
   arrière-plan (`X-Hors-Ligne: garder`).
@@ -2427,8 +2427,16 @@ Le plus gênant d'abord :
 - **Fuseau horaire changé** : les fois déplacées, « certains jours », les fins de série et la corbeille suivent.
 - **Ancien membre** : ses événements restent dans l'agenda (« Ancien membre »), et l'agenda se modifie sans l'effacer.
 
+- **Courses au magasin** : un produit touché est noté dans le téléphone **avant** l'envoi et n'en sort qu'une fois reçu.
+  Réseau qui ne répond pas, page fermée, liste rechargée : rien ne se perd. Une action après l'autre, un seul onglet à la
+  fois ; un envoi muet est refait après 10 s. La bande ne s'affiche que hors ligne ou après 3 s d'attente. Une case de plus de
+  12 h n'est plus envoyée (elle recocherait un produit remis) : un message le dit.
+- **Appareil partagé** : les copies hors ligne (courses, fiche urgence) sont effacées quand un autre membre se connecte, et
+  sur la page de connexion. Les cases en attente gardent le nom de leur auteur.
+- **Bouton « Retour »** : session finie ou page supprimée, on voit la connexion ou l'erreur, plus une page blanche.
+
 Par module :
-- **Agenda, tâches** : date et répétition dans la même phrase, événement qui passait minuit, heure de rappel changée,
+- **Agenda, tâches** : tâche confiée à un enfant à qui le module est caché, les parents reçoivent le rappel ; date et répétition dans la même phrase, événement qui passait minuit, heure de rappel changée,
   garde alternée renommée.
 - **Habitudes** : changer la règle ne réécrit plus les jours passés (`habitudes_avant`).
 - **Véhicules** : une reprise Fuelio refaite ne remet pas un plein corrigé ou supprimé (`fuelio_lignes`) ; case « J'ai
@@ -2444,6 +2452,8 @@ Par module :
 - **Fêtes** : la réponse d'un invité pendant la saisie d'un parent n'est plus écrasée ; pas de double réponse.
 - **Nounou** : départ touché par erreur, nuits du changement d'heure. **Contacts** : numéros et e-mails en trop gardés
   dans les notes.
+- **Poubelles** : même règle pour l'enfant désigné ; un ramassage décalé ne tombe plus sur un autre jour férié.
+- **Souvenirs** : « Ancien membre » ; le 29 février ressort le 28 les années sans 29.
 - **Export complet** : cinq tables manquaient ; un test échoue maintenant si une nouvelle table est oubliée.
 
 À savoir :
