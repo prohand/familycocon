@@ -17,6 +17,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -148,7 +149,8 @@ type Occurrence struct {
 	Evt      donnees.Evenement
 	Debut    time.Time
 	Fin      time.Time
-	Membres  []*donnees.Membre // vide : toute la famille
+	Membres  []*donnees.Membre // vide : toute la famille (ou Partis)
+	Partis   bool              // tous ses participants ont quitté la famille
 	Contacts []ContactEvt      // contacts du carnet cités (dentiste, Léo…)
 	Jour     string            // événement qui revient : date d'origine de cette fois
 	Modifiee bool              // fois modifiée (date, heure, lieu ou titre)
@@ -272,8 +274,9 @@ func (m *Module) Occurrences(ctx context.Context, c *appli.Contexte, debut, fin 
 		return nil, err
 	}
 	parID := appli.MembresParID(membres)
-	parEvt := map[int64][]*donnees.Membre{}
+	parEvt, avecMembres := map[int64][]*donnees.Membre{}, map[int64]bool{}
 	for _, p := range parts {
+		avecMembres[p.EvenementID] = true
 		if mb := parID[p.MembreID]; mb != nil {
 			parEvt[p.EvenementID] = append(parEvt[p.EvenementID], mb)
 		}
@@ -289,6 +292,7 @@ func (m *Module) Occurrences(ctx context.Context, c *appli.Contexte, debut, fin 
 	for _, f := range lf {
 		o := Occurrence{Evt: f.evt, Debut: f.debut, Fin: f.fin, Membres: parEvt[f.evt.ID], Contacts: cites[f.evt.ID],
 			Jour: f.jour, Modifiee: f.modifiee, AutreConducteur: f.autreConducteur}
+		o.Partis = avecMembres[f.evt.ID] && len(o.Membres) == 0
 		if f.evt.ConducteurID.Valid {
 			o.Conducteur = parID[f.evt.ConducteurID.Int64] // nil s'il a quitté la famille
 		}
@@ -301,6 +305,23 @@ func (m *Module) Occurrences(ctx context.Context, c *appli.Contexte, debut, fin 
 		return out[i].Debut.Before(out[j].Debut)
 	})
 	return out, nil
+}
+
+// sansPartis : sans les événements de ceux qui ont quitté la famille. Ils ne
+// se voient que dans l'agenda : ni accueil, ni résumés, ni baby-sitter.
+func sansPartis(occ []Occurrence) []Occurrence {
+	return slices.DeleteFunc(occ, func(o Occurrence) bool { return o.Partis })
+}
+
+// desPartis : les mêmes, par numéro, pour ce qui part des événements sans
+// leurs participants (rappels, « À venir », lien du téléphone).
+func (m *Module) desPartis(ctx context.Context, famille int64) (map[int64]bool, error) {
+	l, err := m.a.Q.EvenementsDesPartis(ctx, famille)
+	out := make(map[int64]bool, len(l))
+	for _, id := range l {
+		out[id] = true
+	}
+	return out, err
 }
 
 // minuit : le jour t à 00:00.
@@ -481,6 +502,7 @@ type formEvt struct {
 	HeureFin   string
 	Membres    []donnees.Membre
 	Choisis    map[int64]bool
+	Partis     bool // concerne aussi quelqu'un qui a quitté la famille
 	Choix      []ChoixRepetition
 	Regle      regle  // répétition actuelle (cases des jours)
 	TexteRep   string // « Chaque 2e mardi du mois »
@@ -592,8 +614,10 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
+		parID := appli.MembresParID(f.Membres)
 		for _, p := range parts {
 			f.Choisis[p.MembreID] = true
+			f.Partis = f.Partis || parID[p.MembreID] == nil
 		}
 		if e.Repetition != "" {
 			lignes, err := m.a.Q.ExceptionsEvenement(ctx, e.ID)
@@ -657,6 +681,7 @@ type saisie struct {
 	rappel                        bool
 	rappelAvant                   string // '', 15min, 1h, veille
 	membres                       []int64
+	sansPartis                    bool // ne plus compter l'ancien membre
 	contacts                      []int64
 	conducteur                    sql.NullInt64 // « Qui emmène ? » (un parent)
 	// carnet : le formulaire proposait-il les contacts ? Sinon (carnet
@@ -749,6 +774,12 @@ func (m *Module) lireValeurs(ctx context.Context, f url.Values, c *appli.Context
 	if max := dureeMax(rg.Type) + time.Hour; s.repetition != "" && s.fin.Sub(s.debut) > max {
 		return s, "Un événement qui revient ne peut pas durer plus longtemps que l'écart entre deux fois."
 	}
+	// « Certains jours », fin avant le premier jour coché : l'événement
+	// n'aurait jamais lieu.
+	if s.repetitionFin != "" && len(premieresFois(donnees.Evenement{Debut: s.debut.Unix(), Fin: s.fin.Unix(), Journee: bool01(s.journee),
+		Repetition: s.repetition, RepetitionFin: s.repetitionFin}, c.Lieu)) == 0 {
+		return s, "Aucun des jours cochés ne tombe avant la fin de la répétition."
+	}
 	membres, err := m.a.Membres(ctx, c)
 	if err != nil {
 		return s, "Erreur interne."
@@ -758,6 +789,7 @@ func (m *Module) lireValeurs(ctx context.Context, f url.Values, c *appli.Context
 			s.membres = append(s.membres, mb.ID)
 		}
 	}
+	s.sansPartis = f.Get("sans_partis") == "1"
 	// « Qui emmène ? » : vide (personne) ou un parent actif de la famille.
 	if v := f.Get("conducteur"); v != "" {
 		id, _ := strconv.ParseInt(v, 10, 64)
@@ -814,11 +846,14 @@ func enregistrerContacts(ctx context.Context, q *donnees.Queries, evt int64, con
 	return nil
 }
 
-func (m *Module) enregistrerMembres(ctx context.Context, q *donnees.Queries, evt int64, membres []int64) error {
-	if err := q.ViderParticipants(ctx, evt); err != nil {
+// enregistrerMembres : les participants choisis. Un ancien membre reste noté,
+// sauf demande : sans lui, l'événement deviendrait « toute la famille » sans
+// le dire.
+func (m *Module) enregistrerMembres(ctx context.Context, q *donnees.Queries, evt int64, s saisie) error {
+	if err := q.ViderParticipants(ctx, donnees.ViderParticipantsParams{EvenementID: evt, Partis: bool01(s.sansPartis)}); err != nil {
 		return err
 	}
-	for _, id := range membres {
+	for _, id := range s.membres {
 		if err := q.AjouterParticipant(ctx, donnees.AjouterParticipantParams{EvenementID: evt, MembreID: id}); err != nil {
 			return err
 		}
@@ -854,7 +889,7 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		if err != nil {
 			return err
 		}
-		if err := m.enregistrerMembres(ctx, q, e.ID, s.membres); err != nil {
+		if err := m.enregistrerMembres(ctx, q, e.ID, s); err != nil {
 			return err
 		}
 		return enregistrerContacts(ctx, q, e.ID, s.contacts)
@@ -902,7 +937,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		}); err != nil {
 			return err
 		}
-		if err := m.enregistrerMembres(ctx, q, e.ID, s.membres); err != nil {
+		if err := m.enregistrerMembres(ctx, q, e.ID, s); err != nil {
 			return err
 		}
 		// Plus de répétition : les fois annulées ou modifiées n'ont plus de
@@ -962,11 +997,13 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	m.a.Rediriger(w, r, "/agenda")
 }
 
-// duJourMeme : les occurrences d'aujourd'hui (calculées une fois par requête).
+// duJourMeme : les occurrences d'aujourd'hui pour l'accueil et le tableau de
+// cuisine (calculées une fois par requête).
 func (m *Module) duJourMeme(ctx context.Context, c *appli.Contexte) ([]Occurrence, error) {
 	return m.aujourdhui.Lire(c, func() ([]Occurrence, error) {
 		j := minuit(c.Maintenant())
-		return m.Occurrences(ctx, c, j, j.AddDate(0, 0, 1))
+		occ, err := m.Occurrences(ctx, c, j, j.AddDate(0, 0, 1))
+		return sansPartis(occ), err
 	})
 }
 
@@ -990,7 +1027,7 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 // emmènes ») ; rien s'il n'y a aucun événement.
 func (m *Module) semaine(ctx context.Context, c *appli.Contexte, debut, fin time.Time) (string, error) {
 	occ, err := m.Occurrences(ctx, c, debut, fin)
-	if err != nil || len(occ) == 0 {
+	if occ = sansPartis(occ); err != nil || len(occ) == 0 {
 		return "", err
 	}
 	s := appli.Pluriel(len(occ), "événement", "événements")
@@ -1054,7 +1091,11 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 	if err != nil {
 		return nil, err
 	}
-	aRappeler := func(e donnees.Evenement) bool { return e.Rappel == 1 }
+	partis, err := m.desPartis(ctx, f.ID)
+	if err != nil {
+		return nil, err
+	}
+	aRappeler := func(e donnees.Evenement) bool { return e.Rappel == 1 && !partis[e.ID] }
 	var garder []donnees.Evenement
 	for _, e := range evts {
 		if aRappeler(e) {

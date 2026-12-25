@@ -1158,6 +1158,13 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				return err
 			}
 		}
+		// Autre heure de rappel, encore à venir : il repart aujourd'hui, même
+		// si celui de l'ancienne heure est déjà parti.
+		if maintenant := c.Maintenant(); s.rappel != t.Rappel && s.rappel > maintenant.Format(formatHeure) {
+			if err := q.OublierRappelTache(r.Context(), donnees.OublierRappelTacheParams{TacheID: t.ID, Jour: repetition.CleJour(maintenant)}); err != nil {
+				return err
+			}
+		}
 		return ecrireEtapes(r.Context(), q, t.ID, s.etapes)
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)

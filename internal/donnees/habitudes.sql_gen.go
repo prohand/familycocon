@@ -453,6 +453,78 @@ func (q *Queries) NoterJourHabitude(ctx context.Context, arg NoterJourHabitudePa
 	return err
 }
 
+const noterRegleAvant = `-- name: NoterRegleAvant :exec
+INSERT INTO habitudes_avant (habitude_id, jusqu_au, repetition, cible) VALUES (?, ?, ?, ?)
+ON CONFLICT (habitude_id, jusqu_au) DO NOTHING
+`
+
+type NoterRegleAvantParams struct {
+	HabitudeID int64
+	JusquAu    string
+	Repetition string
+	Cible      int64
+}
+
+// Changee deux fois le meme jour : la premiere regle notee reste.
+func (q *Queries) NoterRegleAvant(ctx context.Context, arg NoterRegleAvantParams) error {
+	_, err := q.db.ExecContext(ctx, noterRegleAvant,
+		arg.HabitudeID,
+		arg.JusquAu,
+		arg.Repetition,
+		arg.Cible,
+	)
+	return err
+}
+
+const reglesAvantHabitudes = `-- name: ReglesAvantHabitudes :many
+SELECT a.habitude_id, a.jusqu_au, a.repetition, a.cible FROM habitudes_avant a JOIN habitudes h ON h.id = a.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = ?1 AND a.jusqu_au > ?2
+  AND (h.membre_id = ?3 OR (CAST(?4 AS INTEGER) = 1 AND m.role = 'enfant'))
+ORDER BY a.jusqu_au
+`
+
+type ReglesAvantHabitudesParams struct {
+	FamilleID int64
+	Depuis    string
+	MembreID  int64
+	Parent    int64
+}
+
+// Anciennes regles de ces memes habitudes, de la plus ancienne a la plus
+// recente : elles valent pour les jours avant jusqu_au.
+func (q *Queries) ReglesAvantHabitudes(ctx context.Context, arg ReglesAvantHabitudesParams) ([]HabitudesAvant, error) {
+	rows, err := q.db.QueryContext(ctx, reglesAvantHabitudes,
+		arg.FamilleID,
+		arg.Depuis,
+		arg.MembreID,
+		arg.Parent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HabitudesAvant{}
+	for rows.Next() {
+		var i HabitudesAvant
+		if err := rows.Scan(
+			&i.HabitudeID,
+			&i.JusquAu,
+			&i.Repetition,
+			&i.Cible,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const supprimerHabitude = `-- name: SupprimerHabitude :exec
 DELETE FROM habitudes WHERE id = ? AND famille_id = ?
 `

@@ -147,7 +147,8 @@ func lireRappelAvant(v string, s saisieTache) (string, string) {
 
 // rappelAvance : faut-il envoyer maintenant le rappel en avance d'une fois
 // d'aujourd'hui ou de demain ? Renvoie cette fois, sa clé d'envoi (une par
-// jour et heure prévus : reportée, elle est de nouveau rappelée), le texte et
+// jour, heure et avance choisis : reportée ou réglée autrement, elle est de
+// nouveau rappelée), le texte et
 // le jour visé (qui est absent ce jour-là ne compte pas dans le tour).
 func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage, cle, texte, leJour string, du bool) {
 	if t.RappelAvant == "" {
@@ -177,7 +178,7 @@ func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage,
 			prevu, texte = cible.Add(-time.Hour), "À "+cible.Format(formatHeure)
 		}
 		if aLHeure(t, prevu, maintenant) {
-			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure), texte, repetition.CleJour(jour), true
+			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure) + " " + t.RappelAvant, texte, repetition.CleJour(jour), true
 		}
 	}
 	return p, "", "", "", false

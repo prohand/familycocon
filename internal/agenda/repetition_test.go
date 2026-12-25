@@ -164,6 +164,21 @@ func TestPremiereFois(t *testing.T) {
 // « Judo » créé le lundi 13 décembre, répété mardi et jeudi : après la
 // création, l'agenda (et la notification) vont au mardi 14, la première
 // vraie fois.
+// « Certains jours » qui finit avant le premier jour coché : refusé (il
+// n'aurait jamais lieu).
+func TestCertainsJoursSansFois(t *testing.T) {
+	_, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/agenda/nouveau")
+	// Le 5/1/2028 est un mercredi ; mardi est coché.
+	for fin, voulu := range map[string]int{"2028-01-07": 400, "2028-01-10": 400, "2028-01-11": 200, "": 200} {
+		if code, _ := marie.Post("/agenda", map[string]string{"titre": "Piscine", "date": "2028-01-05", "heure_debut": "10:00",
+			"repetition": "jours", "rjour2": "1", "repetition_fin": fin}); code != voulu {
+			t.Errorf("fin %q : %d, attendu %d", fin, code, voulu)
+		}
+	}
+}
+
 func TestCreationCertainsJoursPremiereFois(t *testing.T) {
 	_, srv := essai.NouvelleApp(t, Brancher)
 	marie := essai.Famille(t, srv)

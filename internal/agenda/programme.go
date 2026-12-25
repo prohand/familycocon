@@ -21,7 +21,7 @@ func (m *Module) programme(ctx context.Context, c *appli.Contexte, debut, fin ti
 		return nil, err
 	}
 	var out []appli.LigneProgramme
-	for _, o := range occ {
+	for _, o := range sansPartis(occ) {
 		pourEnfant := len(o.Membres) == 0 || slices.ContainsFunc(o.Membres, func(mb *donnees.Membre) bool { return mb.Role != appli.RoleParent })
 		if o.Evt.AbonnementID.Valid || !pourEnfant {
 			continue

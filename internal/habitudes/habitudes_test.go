@@ -27,23 +27,39 @@ func TestCalculer(t *testing.T) {
 		}
 		return m
 	}
+	// Deux verres par jour, puis chaque lundi seulement, puis comme h.
+	avant := []donnees.HabitudesAvant{{JusquAu: "2026-12-01", Repetition: "jour", Cible: 2}, {JusquAu: "2026-12-15", Repetition: "jours:1", Cible: 1}}
+	deux := func(m map[string]int64) map[string]int64 {
+		for cle := range m {
+			if cle < "2026-12-01" {
+				m[cle] = 2
+			}
+		}
+		return m
+	}
 	for _, x := range []struct {
 		nom   string
 		h     donnees.Habitude
 		jours map[string]int64
 		serie int
 		taux  int
+		avant []donnees.HabitudesAvant
 	}{
-		{"rien", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: auj.Unix()}, nil, 0, -1},
-		{"fait aujourd'hui aussi", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(0, 4), 5, 17},
-		{"aujourd'hui pas encore fait", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(1, 4), 4, 14},
-		{"hier manqué", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(0, 10, 1), 1, 33},
-		{"plus de 30 jours de suite", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(0, 44), 45, 100},
+		{"rien", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: auj.Unix()}, nil, 0, -1, nil},
+		{"fait aujourd'hui aussi", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(0, 4), 5, 17, nil},
+		{"aujourd'hui pas encore fait", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(1, 4), 4, 14, nil},
+		{"hier manqué", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(0, 10, 1), 1, 33, nil},
+		{"plus de 30 jours de suite", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, jours(0, 44), 45, 100, nil},
 		// Lundi, mercredi, vendredi : les autres jours ne cassent pas la série.
-		{"certains jours", donnees.Habitude{Repetition: "jours:1,3,5", Cible: 1, CreeLe: cree}, jours(3, 7), 3, 25},
-		{"cible pas atteinte", donnees.Habitude{Repetition: "jour", Cible: 8, CreeLe: cree}, jours(0, 4), 0, 0},
+		{"certains jours", donnees.Habitude{Repetition: "jours:1,3,5", Cible: 1, CreeLe: cree}, jours(3, 7), 3, 25, nil},
+		{"cible pas atteinte", donnees.Habitude{Repetition: "jour", Cible: 8, CreeLe: cree}, jours(0, 4), 0, 0, nil},
+		// Règle changée : chaque jour se compte avec celle qui valait. Du 15
+		// au 21 : 7 jours ; les lundis 14 et 7 ; du 30 au 21 novembre : 10.
+		{"anciennes règles", donnees.Habitude{Repetition: "jour", Cible: 1, CreeLe: cree}, deux(jours(0, 30)), 19, 100, avant},
+		{"cible augmentée aujourd'hui", donnees.Habitude{Repetition: "jour", Cible: 8, CreeLe: cree}, jours(1, 40), 40, 100,
+			[]donnees.HabitudesAvant{{JusquAu: "2026-12-21", Repetition: "jour", Cible: 1}}},
 	} {
-		l := calculer(x.h, x.jours, auj, paris)
+		l := calculer(x.h, passe{jours: x.jours, avant: x.avant}, auj, paris)
 		if l.Serie != x.serie || l.Taux != x.taux {
 			t.Errorf("%s : série %d, taux %d ; attendu %d, %d", x.nom, l.Serie, l.Taux, x.serie, x.taux)
 		}
@@ -134,6 +150,46 @@ func TestHabitudesDeBoutEnBout(t *testing.T) {
 }
 
 // Rappel : à l'heure, un jour prévu, pas si c'est déjà fait, une seule fois.
+// Changer « fois par jour » ne touche pas aux jours d'avant, ni à un oubli
+// rattrapé ensuite.
+func TestRegleChangee(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	jour := func(n int) string { return repetition.CleJour(essai.Maintenant().AddDate(0, 0, n)) }
+	h, err := a.Q.CreerHabitude(t.Context(), donnees.CreerHabitudeParams{FamilleID: 1, MembreID: 1, Nom: "Eau", Emoji: "💧", Repetition: "jour", Cible: 6,
+		CreeLe: essai.Maintenant().AddDate(0, 0, -10).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []int{-1, -2, -4} {
+		_ = a.Q.NoterJourHabitude(t.Context(), donnees.NoterJourHabitudeParams{HabitudeID: h.ID, Jour: jour(n), Nombre: 6})
+	}
+	marie.Get("/habitudes/1")
+	for _, cible := range []string{"8", "7"} { // deux fois le même jour : 6 reste la règle d'avant
+		if code, _ := marie.Post("/habitudes/1", map[string]string{"nom": "Eau", "repetition": "jour", "cible": cible}); code != 200 {
+			t.Fatalf("cible %s : %d", cible, code)
+		}
+	}
+	if _, p := marie.Get("/habitudes"); !strings.Contains(p, "0/7") || !strings.Contains(p, "🔥 2 jours") {
+		t.Fatalf("série perdue :\n%s", p)
+	}
+	// Il y a trois jours, oublié : rattrapé avec la règle de ce jour-là.
+	marie.Post("/habitudes/1/jour", map[string]string{"jour": jour(-3), "fait": "1"})
+	if n, _ := a.Q.JourHabitude(t.Context(), donnees.JourHabitudeParams{HabitudeID: 1, Jour: jour(-3)}); n != 6 {
+		t.Errorf("rattrapé : %d fois", n)
+	}
+	if _, p := marie.Get("/habitudes"); !strings.Contains(p, "🔥 4 jours") {
+		t.Error("série après le rattrapage")
+	}
+	// Changée le jour de sa création : une correction, rien à garder.
+	marie.Post("/habitudes", map[string]string{"nom": "Lire", "repetition": "jour", "cible": "3"})
+	marie.Post("/habitudes/2", map[string]string{"nom": "Lire", "repetition": "jour", "cible": "1"})
+	l, err := a.Q.ExportHabitudesAvant(t.Context(), donnees.ExportHabitudesAvantParams{FamilleID: 1, MembreID: 1})
+	if err != nil || len(l) != 1 || l[0].HabitudeID != 1 || l[0].Cible != 6 || l[0].JusquAu != jour(0) {
+		t.Errorf("anciennes règles : %+v %v", l, err)
+	}
+}
+
 func TestRappelHabitude(t *testing.T) {
 	a, srv := essai.NouvelleApp(t, Brancher)
 	essai.Famille(t, srv)

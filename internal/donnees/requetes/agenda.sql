@@ -57,8 +57,18 @@ SELECT id, nom, metier FROM contacts WHERE famille_id = ? ORDER BY nom COLLATE N
 -- name: AjouterParticipant :exec
 INSERT OR IGNORE INTO evenements_membres (evenement_id, membre_id) VALUES (?, ?);
 
+-- Les participants coches dans le formulaire ; un membre parti n'y est plus :
+-- il reste, sinon l'evenement passerait pour " toute la famille ".
 -- name: ViderParticipants :exec
-DELETE FROM evenements_membres WHERE evenement_id = ?;
+DELETE FROM evenements_membres WHERE evenement_id = sqlc.arg(evenement_id)
+  AND (CAST(sqlc.arg(partis) AS INTEGER) = 1 OR membre_id IN (SELECT m.id FROM membres m WHERE m.actif = 1));
+
+-- Les evenements dont tous les participants ont quitte la famille : montres
+-- dans l'agenda (" Ancien membre "), jamais rappeles.
+-- name: EvenementsDesPartis :many
+SELECT em.evenement_id FROM evenements_membres em
+JOIN evenements e ON e.id = em.evenement_id JOIN membres m ON m.id = em.membre_id
+WHERE e.famille_id = ? GROUP BY em.evenement_id HAVING max(m.actif) = 0;
 
 -- Fois annulees ou modifiees des evenements lus (elles ne sont plus a
 -- leur date d'origine).

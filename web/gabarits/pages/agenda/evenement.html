@@ -41,6 +41,9 @@
       {{- end}}
     </div>
   </fieldset>
+  {{/* Il reste noté : sans lui, l'événement deviendrait « toute la famille ». */}}
+  {{if .Partis}}<p class="aide">Concerne aussi un ancien membre de la famille.</p>
+  <label class="case-a-cocher"><input type="checkbox" name="sans_partis" value="1"> Retirer l'ancien membre</label>{{end}}
 
   {{/* « Qui emmène ? » : un parent, facultatif. */}}
   {{if .Adultes}}

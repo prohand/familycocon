@@ -240,6 +240,11 @@ func (m *Module) modifierFois(w http.ResponseWriter, r *http.Request, c *appli.C
 	// « Week-end » du vendredi 18:00 au dimanche 18:00 finit toujours deux
 	// jours après son début (sans heure : toute la journée, sur ces jours).
 	nbJours := int(numeroJour(origine[1]) - numeroJour(origine[0]))
+	// Une soirée qui passe minuit (22:00 à 01:00) n'est pas « deux jours » :
+	// ramenée à 19:00-22:00, elle finit le soir même.
+	if nbJours == 1 && e.Journee == 0 && origine[1].Format("15:04") < origine[0].Format("15:04") {
+		nbJours = 0
+	}
 	var debut, fin time.Time
 	journee := f.Get("heure_debut") == ""
 	if journee {

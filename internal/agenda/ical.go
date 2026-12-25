@@ -146,6 +146,12 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "erreur", http.StatusInternalServerError)
 		return
 	}
+	partis, err := m.desPartis(ctx, f.ID)
+	if err != nil {
+		m.a.Journal.Error("agenda : flux iCal", "erreur", err)
+		http.Error(w, "erreur", http.StatusInternalServerError)
+		return
+	}
 	lf = plusProches(lf, maintenant, icalMaxFois)
 	_ = m.a.Q.NoterLectureIcal(ctx, donnees.NoterLectureIcalParams{LuLe: time.Now().Unix(), MembreID: lien.MembreID})
 	h := w.Header()
@@ -194,7 +200,8 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		// Rappel juste avant : le téléphone prévient au même moment que
 		// l'appli. Sinon « Me le rappeler » : une heure avant (la veille au
 		// soir pour une journée entière).
-		if declencheur := declencheurIcal(x, lieu); declencheur != "" {
+		// Personne n'est prévenu pour quelqu'un qui a quitté la famille.
+		if declencheur := declencheurIcal(x, lieu); declencheur != "" && !partis[e.ID] {
 			l("BEGIN:VALARM")
 			l("ACTION:DISPLAY")
 			l("DESCRIPTION:" + echapperIcal(e.Titre))

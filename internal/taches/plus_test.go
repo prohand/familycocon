@@ -133,6 +133,11 @@ func TestEnvoiRappelAvance(t *testing.T) {
 			t.Fatalf("%s : %d envois, attendu %d", x.quand.Format("15:04"), n, x.total)
 		}
 	}
+	// Une autre avance, choisie après l'envoi : rappelée de nouveau.
+	marie.Post(fmt.Sprintf("/taches/%d", id), map[string]string{"titre": "Colis", "repetition": "unique", "date_rappel": jourEssai(3), "rappel": "18:00", "rappel_avant": "15min"})
+	if m.envoyerRappels(ctx, h(17, 45)); envois() != 3 {
+		t.Fatal("15 min avant, après 1 h avant : pas de rappel")
+	}
 	// Faite : plus rien.
 	marie.Post("/taches", map[string]string{"titre": "Colis", "repetition": "jour", "rappel": "18:00", "rappel_avant": "1h"})
 	id = idTache(t, a, "Colis")
