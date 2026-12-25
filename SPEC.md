@@ -2411,3 +2411,42 @@ visible à l'échelle d'une famille.
 ## Tests plus rapides (23/12/2026)
 - Chaque test rejouait les 83 migrations : la CI dépassait sa limite de 15 minutes. Elles sont jouées une fois par paquet de
   tests, puis chaque test part d'une copie de cette base (`internal/essai/bases`). Les migrations gardent leurs propres tests (`internal/base`).
+
+## Revue des bugs (25/12/2026, v0.14.1)
+Relecture de tout le code : 51 bugs trouvés et corrigés, avec un test pour presque chacun.
+
+Le plus gênant d'abord :
+- **Documents recyclés** : un voyage, une activité ou un objet supprimé laissait ses documents ; SQLite redonnant
+  le numéro, ils réapparaissaient sur le suivant. Trois déclencheurs les effacent maintenant.
+- **Allergies** : listes sur plusieurs lignes, « sauf », « mais toujours à… », cœliaque, APLV, une centaine d'aliments
+  en plus. Dans le doute, l'alerte est donnée (une de trop vaut mieux qu'une oubliée).
+- **Compte bloqué** (adresse de l'appli changée, clé perdue) : `familycocon -reinitialiser-mfa IDENTIFIANT` retire la
+  double authentification d'un compte. Il faut l'accès au serveur ; rien n'est possible par le site.
+- **Covoiturage** : les vacances passées sont gardées 25 mois (le tour se recompte depuis le premier jour). Ajouter ou
+  enlever une famille fait repartir le tour d'aujourd'hui, sans changer les trajets passés.
+- **Fuseau horaire changé** : les fois déplacées, « certains jours », les fins de série et la corbeille suivent.
+- **Ancien membre** : ses événements restent dans l'agenda (« Ancien membre »), et l'agenda se modifie sans l'effacer.
+
+Par module :
+- **Agenda, tâches** : date et répétition dans la même phrase, événement qui passait minuit, heure de rappel changée,
+  garde alternée renommée.
+- **Habitudes** : changer la règle ne réécrit plus les jours passés (`habitudes_avant`).
+- **Véhicules** : une reprise Fuelio refaite ne remet pas un plein corrigé ou supprimé (`fuelio_lignes`) ; case « J'ai
+  oublié de noter le plein d'avant », pour ne pas fausser la consommation.
+- **Budget, frais, compteurs** : arrondis, doubles envois et échéances.
+- **Courses, menus** : « 1,5 kg + 500 g » s'additionne ; un repas renvoyé n'ajoute que la différence ; « Semaine aux
+  courses » laisse ce qui est en réserve, et le dit ; « 7 Up » reste « 7 Up ». Une quantité a 40 caractères au plus.
+- **Reprise d'une recette** : personnes, durées et étapes mieux lues ; ce qui est coupé est recopié en bas et annoncé.
+- **Garanties, médicaments, papiers** : l'entretien d'un achat hors garantie reste en haut ; « Racheter » reste affiché
+  tant que la boîte est basse ; passeport rappelé 6 mois avant.
+- **École** : un enfant absent n'est plus montré ; celui qui est chez l'autre parent garde ses propres cours.
+- **Notes** : photos au bon endroit après la corbeille ; la recherche trouve « jean_dupont ».
+- **Fêtes** : la réponse d'un invité pendant la saisie d'un parent n'est plus écrasée ; pas de double réponse.
+- **Nounou** : départ touché par erreur, nuits du changement d'heure. **Contacts** : numéros et e-mails en trop gardés
+  dans les notes.
+- **Export complet** : cinq tables manquaient ; un test échoue maintenant si une nouvelle table est oubliée.
+
+À savoir :
+- Fuelio : une ligne corrigée ou supprimée **avant** cette version reviendra une fois, à la prochaine reprise.
+- Covoiturage commencé il y a plus de 3 mois : le tour peut changer une fois (« Le tour est décalé ? » le remet).
+- Migration 0084. Aucune dépendance ajoutée.
