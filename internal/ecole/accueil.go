@@ -53,7 +53,9 @@ func (p *planning) jourDe(j time.Time, seul int64) []ligneEleve {
 
 // presents : sans les enfants absents le jour j, ni ceux qui dorment chez
 // l'autre parent le soir donné (leur sac se fait là-bas), comme rappelerSac.
-func (m *Module) presents(ctx context.Context, famille int64, l []ligneEleve, soir, jour string) ([]ligneEleve, error) {
+// moi : l'enfant qui regarde (0 : personne en particulier). Chez l'autre
+// parent, il va quand même à l'école : il garde ses propres cours.
+func (m *Module) presents(ctx context.Context, famille, moi int64, l []ligneEleve, soir, jour string) ([]ligneEleve, error) {
 	if len(l) == 0 {
 		return l, nil
 	}
@@ -61,7 +63,12 @@ func (m *Module) presents(ctx context.Context, famille int64, l []ligneEleve, so
 	if err != nil {
 		return nil, err
 	}
+	// Une semaine de garde n'a pas de numéro (voir appli.AbsencesDepuis).
+	vraies := slices.DeleteFunc(slices.Clone(abs), func(x donnees.Absence) bool { return x.ID == 0 })
 	return slices.DeleteFunc(l, func(e ligneEleve) bool {
+		if e.Membre.ID == moi {
+			return vraies.Absent(moi, jour)
+		}
 		return abs.Absent(e.Membre.ID, jour) || abs.ChezAutre(e.Membre.ID, soir)
 	}), nil
 }
@@ -88,6 +95,10 @@ func (m *Module) journee(ctx context.Context, c *appli.Contexte, p *planning, to
 	if tous || c.EstParent() {
 		seul = 0
 	}
+	moi := c.Membre.ID
+	if tous {
+		moi = 0 // tableau de cuisine : ce qui se passe à la maison
+	}
 	maintenant := c.Maintenant()
 	conges, err := m.conges(ctx, c, maintenant, 2)
 	if err != nil {
@@ -95,7 +106,7 @@ func (m *Module) journee(ctx context.Context, c *appli.Contexte, p *planning, to
 	}
 	auj := repetition.CleJour(maintenant)
 	if conges[auj] == "" {
-		l, err := m.presents(ctx, c.Famille.ID, p.jourDe(maintenant, seul), auj, auj)
+		l, err := m.presents(ctx, c.Famille.ID, moi, p.jourDe(maintenant, seul), auj, auj)
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +117,7 @@ func (m *Module) journee(ctx context.Context, c *appli.Contexte, p *planning, to
 	// Midi : l'heure ne change pas le jour, même la nuit du changement d'heure.
 	demain := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day()+1, 12, 0, 0, 0, c.Lieu)
 	if jour := repetition.CleJour(demain); conges[jour] == "" {
-		l, err := m.presents(ctx, c.Famille.ID, p.jourDe(demain, seul), auj, jour)
+		l, err := m.presents(ctx, c.Famille.ID, moi, p.jourDe(demain, seul), auj, jour)
 		if err != nil {
 			return nil, err
 		}
@@ -187,7 +198,7 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	}
 	l := p.jourDe(auj, seul)
 	cours := len(l) > 0
-	if l, err = m.presents(ctx, c.Famille.ID, l, repetition.CleJour(auj), repetition.CleJour(auj)); err != nil {
+	if l, err = m.presents(ctx, c.Famille.ID, c.Membre.ID, l, repetition.CleJour(auj), repetition.CleJour(auj)); err != nil {
 		return appli.Resume{}
 	}
 	switch {
@@ -261,7 +272,7 @@ func (m *Module) coursDemain(ctx context.Context, c *appli.Contexte, p *planning
 	if c.EstParent() {
 		seul = 0
 	}
-	l, err := m.presents(ctx, c.Famille.ID, p.jourDe(debut, seul), repetition.CleJour(debut.AddDate(0, 0, -1)), repetition.CleJour(debut))
+	l, err := m.presents(ctx, c.Famille.ID, c.Membre.ID, p.jourDe(debut, seul), repetition.CleJour(debut.AddDate(0, 0, -1)), repetition.CleJour(debut))
 	if err != nil {
 		return nil, err
 	}

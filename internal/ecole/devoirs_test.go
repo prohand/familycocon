@@ -173,6 +173,12 @@ func TestEcoleEnfantAbsent(t *testing.T) {
 		t.Fatal(err)
 	}
 	essaiSans("Léa chez son père")
+	// Elle va quand même à l'école : elle voit toujours ses cours.
+	p, _ := m.charger(t.Context(), c)
+	lea := a.NouveauContexte(l[1], f, "", nil)
+	if j, err := m.journee(t.Context(), lea, p, false); err != nil || j == nil || len(j.Lignes) != 1 || lea.Membre.Nom != "Léa" {
+		t.Errorf("Léa ne voit plus ses cours : %+v %v", j, err)
+	}
 	a.DB.Exec("INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_le) VALUES (1, 3, ?, ?, 'Voyage', 0)", cle(0), cle(3))
 	if j, r, s := vus(); j != "" || strings.Contains(r, "Pas cours") || s != "" {
 		t.Errorf("personne : %q %q %q", j, r, s)
