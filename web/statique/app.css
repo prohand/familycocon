@@ -418,13 +418,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* Blocs du jour (agenda, tâches) : dans la grille, sur 2 colonnes ;
    sur PC, ils remplissent les cases libres après les tuiles. */
+.blocs-accueil { display: contents; }
 .bloc-accueil { grid-column: 1 / -1; }
 @media (min-width: 900px) { .bloc-accueil { grid-column: span 2; } }
 .bloc-accueil .section-titre { margin-top: 6px; }
 /* Programme du jour en haut (« Mon accueil ») : toute la largeur, avant
    les tuiles. */
 .bloc-accueil.en-haut { grid-column: 1 / -1; }
-.bloc-accueil.en-haut + .tuile { margin-top: 4px; }
+.blocs-accueil.en-haut + .tuile { margin-top: 4px; }
 /* Tuiles compactes : 3 par ligne sur téléphone, sans le résumé. */
 .tuiles.compactes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 600px) { .tuiles.compactes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
@@ -1164,6 +1165,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .score b { font-size: var(--t-titre); color: var(--taches-t); }
 .jour-histo { font-size: var(--t-petit); color: var(--texte-doux); margin: 12px 0 2px; text-transform: none; }
 .jour-histo:first-child { margin-top: 0; }
+.jour-op { margin-top: 12px; }
 
 /* Choix de la répétition */
 .repetition { border: 0; padding: 0; margin: 14px 0; }
@@ -1202,6 +1204,10 @@ button.coche:hover { border-color: var(--taches-t); }
 .centre-petit { text-align: center; margin: 4px 0 8px; }
 /* minmax(0, …) : un titre long ne pousse pas la carte hors de l'écran. */
 .semaine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* Emploi du temps : autant de colonnes que de jours montrés (5, 6 ou 7),
+   sans toucher les cartes du dessus. */
+#ecole .semaine { margin-top: 18px; }
+@media (min-width: 1000px) { #ecole .semaine { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 /* Jour sans rien : une ligne fine. */
 .jour-semaine.vide { padding: 8px 18px; }
 .jour-semaine.vide h3 { font-size: var(--t-moyen); color: var(--texte-doux); }
@@ -1939,6 +1945,9 @@ details.replie-avatar > summary { cursor: pointer; margin: 4px 0 10px; }
 .piece .crayon { width: 28px; height: 28px; font-size: var(--t-tres-petit); background: var(--carte); opacity: .9; }
 .ajout-piece span { display: inline-block; padding: 8px 12px; border-radius: 999px; border: 1.5px dashed var(--bordure); font-size: var(--t-petit); font-weight: 700; color: var(--texte-doux); cursor: pointer; min-height: 40px; }
 
+/* Documents d'une ligne du carnet : alignés sur le bouton « Ticket, facture ». */
+.joints-ligne { padding-left: 64px; }
+
 /* Notes : photos (miniatures plus grandes que dans le carnet), listes. */
 .photos-note .pieces { padding: 0; }
 .photos-note .piece img { width: 96px; height: 96px; }
@@ -2477,13 +2486,17 @@ dialog.menu-budget { padding: 14px 16px 18px; }
    À partir de 1200 px, la page prend toute la largeur (2600 px au plus : sur
    un écran géant, l'œil se perd). Pour que rien ne s'étire inutilement :
    - les cartes qui se suivent vont côte à côte (2, puis 3 colonnes) ;
+     app.js (« Colonnes serrées ») remonte chaque carte sous celle du dessus ;
    - une longue liste dans une carte seule passe sur 2 ou 3 colonnes ;
    - les formulaires mettent leurs champs côte à côte.
    Règles générales : une nouvelle page en profite sans rien ajouter. */
 @media screen and (min-width: 1200px) {
   .conteneur { max-width: 2600px; padding: 0 32px; }
   .tuiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .bloc-accueil, .bloc-accueil.en-haut { grid-column: span 3; align-self: start; }
+  /* Accueil : les blocs à part des tuiles, en 2 colonnes (3 dès 1600 px). */
+  .blocs-accueil { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+  .blocs-accueil:not(:has(> .bloc-accueil ~ .bloc-accueil)) { grid-template-columns: minmax(0, 1fr); }
+  .tuiles .blocs-accueil > .bloc-accueil { grid-column: auto; min-width: 0; margin-bottom: 14px; }
   .tuiles.compactes { grid-template-columns: repeat(9, minmax(0, 1fr)); }
   .petites-tuiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .groupe-ajout .actions { grid-template-columns: repeat(9, minmax(0, 1fr)); }
@@ -2533,19 +2546,51 @@ dialog.menu-budget { padding: 14px 16px 18px; }
   .liste-modules > form:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 40px; }
   .liste-modules > form:last-child > .boutons { grid-column: 1 / -1; }
 
-  /* Formulaires : champs côte à côte (un grand texte garde toute la largeur). */
-  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
-  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) > * { grid-column: 1 / -1; min-width: 0; }
-  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) > :is(.champ, .rangee):not(:has(textarea)) { grid-column: auto; margin: 12px 0; }
-  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) > .rangee > .champ { margin: 0; }
+  /* Pleins d'un véhicule : deux colonnes aussi. Une ligne seule ne s'étire pas. */
+  .carte:has(> .ligne-plein ~ .ligne-plein) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; align-items: start; }
+  .carte:has(> .ligne-plein ~ .ligne-plein) > :not(.ligne-plein) { grid-column: 1 / -1; }
+  .carte:has(> .ligne):not(:has(> .ligne ~ .ligne)) > .ligne { max-width: 900px; }
+
+  /* Fiche véhicule : l'identité puis le résumé, chacun sur toute la largeur. */
+  main.conteneur .carte.bloc:is(:has(> .tuiles-resume), :has(+ .carte.bloc > .tuiles-resume)) { grid-column: 1 / -1; }
+  .tuiles-resume { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .actions-vehicule { max-width: 640px; }
+
+  /* Formulaires : champs côte à côte, autant qu'il en tient (520 px au moins
+     chacun) ; un grand texte garde toute la ligne. */
+  main.conteneur :is(form.carte, form.carte > fieldset:has(> .champ ~ .champ)) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 0 24px; align-items: start; }
+  main.conteneur :is(form.carte, form.carte > fieldset:has(> .champ ~ .champ)) > * { grid-column: 1 / -1; min-width: 0; }
+  main.conteneur :is(form.carte, form.carte > fieldset:has(> .champ ~ .champ)) > :is(.champ, .rangee):not(:has(textarea)) { grid-column: auto; margin: 12px 0; }
+  main.conteneur form.carte > .rangee > .champ { margin: 0; }
+  main.conteneur form.carte > .bouton:not(.large) { justify-self: start; }
+  /* Ailleurs (carte avec un petit formulaire, recherche) : une largeur lisible. */
+  .champ :is(input:not([type=checkbox], [type=radio]), select) { max-width: 640px; }
+  .champ textarea { max-width: 1100px; }
+  .rangee { max-width: 1240px; }
+  .ajout { max-width: 900px; }
+
+  /* Barre du bas : plus fine, elle cache moins la page. */
+  .nav-bas { --nav-h: 56px; width: 440px; bottom: 12px; }
+  .nav-bas .plus { width: 52px; height: 52px; margin-top: -20px; font-size: 1.9rem; border-width: 4px; }
+  .toasts { bottom: 90px; }
+
+  /* Graphiques : le dessin (340 de large) grandit avec la carte, pas ses
+     textes ni ses traits. */
+  :has(> svg.graphique) { container-type: inline-size; }
+  @container (min-width: 480px) { .graphique :is(.g-valeur, .g-date) { font-size: 7.5px; } .graphique .g-ligne { stroke-width: 1.6; } }
+  @container (min-width: 640px) { .graphique :is(.g-valeur, .g-date) { font-size: 6px; } .graphique .g-ligne { stroke-width: 1.2; } .graphique :is(.g-grille, .g-moyenne) { stroke-width: .6; } .graphique .g-point { stroke-width: 1; } }
+  @container (min-width: 800px) { .graphique :is(.g-valeur, .g-date) { font-size: 5px; } .graphique .g-ligne { stroke-width: 1; } .graphique :is(.g-grille, .g-moyenne) { stroke-width: .5; } }
+  @container (min-width: 1000px) { .graphique :is(.g-valeur, .g-date) { font-size: 4px; } .graphique .g-ligne { stroke-width: .8; } }
 }
 @media screen and (min-width: 1600px) {
+  .blocs-accueil:has(> .bloc-accueil ~ .bloc-accueil ~ .bloc-accueil) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #liste-courses:has(> .rayon ~ .rayon ~ .rayon),
   main.conteneur > div[id]:has(> section.bloc ~ section.bloc > .lettre) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .liste-projets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media screen and (min-width: 2000px) {
-  :is(main.conteneur, main.conteneur > div[id]):has(> .carte.bloc + .carte.bloc + .carte.bloc) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Trois cartes de suite, sans compter celles qui ont toute la largeur. */
+  :is(main.conteneur, main.conteneur > div[id]):has(> .carte.bloc:not(.vide, .reste, .tableau-prevu) + .carte.bloc + .carte.bloc) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 

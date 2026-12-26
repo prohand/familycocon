@@ -2482,7 +2482,16 @@ Demandé par l'utilisateur ; le compte commun et le budget perso restent tous le
 
 ## Grand écran (26/12/2026)
 - À partir de 1200 px, les pages prennent la largeur de l'écran (2600 px au plus), au lieu de s'arrêter à 1080 px.
-- Rien n'est simplement étiré : plus de tuiles par ligne, cartes côte à côte (2 colonnes, 3 dès 2000 px), listes et champs
-  des formulaires sur 2 colonnes, rayons des courses et contacts sur 3 dès 1600 px. Une carte seule garde toute la largeur.
-- Tout est en CSS (bloc « Grand écran » de `app.css`, avec `:has()`). Un navigateur trop ancien pour `:has()` garde une colonne.
-- Téléphone, tablette et impression : inchangés.
+- Rien n'est simplement étiré : plus de tuiles par ligne, cartes côte à côte (2 colonnes, 3 dès 2000 px), listes
+  sur 2 colonnes, rayons des courses et contacts sur 3 dès 1600 px. Une carte seule garde toute la largeur.
+- **Colonnes serrées** : chaque carte se place sous la précédente, dans la colonne la moins haute (fin des grands trous).
+  Une carte ouverte ou rechargée garde sa colonne. C'est un petit morceau de `app.js` ; sans lui, les trous reviennent, rien de plus.
+- **Accueil** : les blocs du jour sur 2 colonnes, 3 dès 1600 px, à part des tuiles.
+- **Formulaires** : champs côte à côte, autant que la largeur le permet ; un champ fait 640 px au plus, un texte long 1100 px.
+  Barres d'ajout et de recherche : 900 px au plus.
+- **Courbes** : le texte et les traits gardent leur taille quand la courbe s'élargit.
+- **Barre du bas** : plus fine (56 px). Pas de barre à gauche : l'utilisateur n'en veut pas.
+- **Fiche d'un véhicule** : le résumé tient sur une ligne ; pleins sur 2 colonnes. **Emploi du temps** : les jours prennent toute la largeur.
+- Le reste est en CSS (bloc « Grand écran » de `app.css`, avec `:has()`). Un navigateur trop ancien pour `:has()` garde une colonne.
+- Téléphone et tablette : inchangés, sauf un espace au-dessus de l'emploi du temps et le bouton « Document »
+  du carnet d'entretien, aligné. Impression : inchangée.
