@@ -38,8 +38,9 @@ import (
 // texte reçu est traité comme du texte simple : aucune balise ne passe.
 
 const (
-	pageMax      = 4 << 20 // 4 Mo : page du site
-	imageMax     = 8 << 20 // 8 Mo : photo
+	pageMax      = 4 << 20   // 4 Mo : page du site
+	blocMax      = 512 << 10 // 512 Ko : un bloc JSON de la page (une recette en fait 5 à 50)
+	imageMax     = 8 << 20   // 8 Mo : photo
 	importDelai  = 15 * time.Second
 	importAgent  = "FamilyCocon (recettes)"
 	photoCote    = 900  // pixels : affichée au plus en largeur de page
@@ -67,14 +68,20 @@ var errPasDeRecette = errors.New("ce site ne donne pas sa recette dans un format
 func lireRecette(page []byte, adresse string) (*recetteLue, error) {
 	texte := string(page)
 	if !utf8.ValidString(texte) { // vieille page en latin-1
-		r := make([]rune, len(page))
-		for i, b := range page {
-			r[i] = rune(b)
+		var s strings.Builder
+		s.Grow(len(page) + len(page)/8)
+		for _, b := range page {
+			s.WriteRune(rune(b))
 		}
-		texte = string(r)
+		texte = s.String()
 	}
 	for _, m := range reScript.FindAllStringSubmatch(texte, 200) {
 		if !strings.Contains(strings.ToLower(m[1]), "ld+json") {
+			continue
+		}
+		// Un bloc énorme (page piégée) prend 20 fois sa taille en mémoire une
+		// fois lu : sauté.
+		if len(m[2]) > blocMax {
 			continue
 		}
 		var v any
@@ -341,6 +348,9 @@ func sansNumero(s string) string {
 	return reste
 }
 
+// reLignes : ce qui sépare deux étapes dans un seul texte.
+var reLignes = regexp.MustCompile(`(?i)\r?\n|<br\s*/?>|</p>|</li>`)
+
 // preparation : les étapes, en liste numérotée (texte mis en forme des
 // recettes). Une section (« Pour la pâte ») devient un petit titre. coupee :
 // tout ne tient pas en n caractères ; la fin le dit.
@@ -366,13 +376,13 @@ func preparation(v any, n int) (texte string, coupee bool) {
 	}
 	var lire func(v any, niveau int)
 	lire = func(v any, niveau int) {
-		if niveau > profondeurLD {
+		if niveau > profondeurLD || coupee { // coupée : la suite ne sera pas gardée
 			return
 		}
 		switch x := v.(type) {
 		case string:
 			// Tout dans un seul texte : une étape par ligne ou paragraphe.
-			for _, l := range regexp.MustCompile(`(?i)\r?\n|<br\s*/?>|</p>|</li>`).Split(x, -1) {
+			for _, l := range reLignes.Split(x, -1) {
 				etape(propre(l, 1500))
 			}
 		case []any:

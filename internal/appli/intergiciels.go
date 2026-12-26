@@ -27,6 +27,16 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 // TailleMaxCorps : 1 Mio, bien assez pour des formulaires.
 const TailleMaxCorps = 1 << 20
 
+// TailleMaxPublic : 16 Kio pour un formulaire envoyé sans être connecté
+// (connexion, inscription, invitation, réponse à une fête). Go garde un
+// formulaire en entier en mémoire : à 1 Mio chacun, une centaine d'envois en
+// même temps suffisait à arrêter le conteneur (128 Mo).
+const TailleMaxPublic = 16 << 10
+
+// cheminsPublics : début des chemins où un inconnu peut envoyer un
+// formulaire. Les autres refusent sans lire ce qui est envoyé.
+var cheminsPublics = []string{"/connexion", "/inscription", "/invitation/", "/fete/"}
+
 // TailleMaxImport : 8 Mio pour l'import d'un carnet vCard.
 const TailleMaxImport = 8 << 20
 
@@ -105,6 +115,10 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 		// après une déconnexion sur la tablette partagée ne remontre rien).
 		// Les fichiers statiques remplacent cet en-tête (voir Statique.Servir).
 		h.Set("Cache-Control", "no-store")
+		// Appli privée : aucune page dans Google et les autres moteurs, même
+		// celle de connexion.
+		h.Set("X-Robots-Tag", "noindex, nofollow")
+		a.avertirProxy(r)
 		if a.Config.CookieSecurise() {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
 		}
@@ -133,6 +147,11 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 		if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct == "application/x-www-form-urlencoded" {
 			taille = min(taille, TailleMaxCorps)
 		}
+		for _, debut := range cheminsPublics {
+			if strings.HasPrefix(r.URL.Path, debut) {
+				taille = TailleMaxPublic
+			}
+		}
 		r.Body = http.MaxBytesReader(e, r.Body, taille)
 		interne.ServeHTTP(e, r)
 	})
@@ -155,16 +174,8 @@ func allongerDelais(w http.ResponseWriter, lecture time.Duration) {
 // première adresse qui n'est pas un proxy de confiance (un navigateur peut
 // écrire ce qu'il veut à gauche de la liste).
 func (a *App) IPClient(r *http.Request) netip.Addr {
-	hote, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		hote = r.RemoteAddr
-	}
-	ip, err := netip.ParseAddr(hote)
-	if err != nil {
-		return netip.Addr{}
-	}
-	ip = ip.Unmap()
-	if !a.deConfiance(ip) {
+	ip := ipDirecte(r)
+	if !ip.IsValid() || !a.deConfiance(ip) {
 		return ip
 	}
 	liste := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
@@ -179,6 +190,36 @@ func (a *App) IPClient(r *http.Request) netip.Addr {
 		}
 	}
 	return ip
+}
+
+// ipDirecte : l'adresse qui a ouvert la connexion (le navigateur, ou le
+// reverse proxy).
+func ipDirecte(r *http.Request) netip.Addr {
+	hote, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		hote = r.RemoteAddr
+	}
+	ip, err := netip.ParseAddr(hote)
+	if err != nil {
+		return netip.Addr{}
+	}
+	return ip.Unmap()
+}
+
+// avertirProxy : écrit une fois au journal qu'un reverse proxy n'est pas
+// déclaré. Sans FC_PROXYS, tous les visiteurs ont l'adresse du proxy : les
+// essais ratés d'un inconnu bloquent alors toute la famille. Seule une
+// adresse du réseau interne compte : un inconnu sur Internet peut écrire
+// l'en-tête X-Forwarded-For lui-même.
+func (a *App) avertirProxy(r *http.Request) {
+	if a.proxyAverti.Load() || r.Header.Get("X-Forwarded-For") == "" {
+		return
+	}
+	ip := ipDirecte(r)
+	if (ip.IsPrivate() || ip.IsLoopback()) && !a.deConfiance(ip) && a.proxyAverti.CompareAndSwap(false, true) {
+		a.Journal.Warn("reverse proxy non déclaré : ajoutez son adresse à FC_PROXYS, sinon tous les visiteurs ont la même adresse et se bloquent entre eux",
+			"proxy", ip.String())
+	}
 }
 
 func (a *App) deConfiance(ip netip.Addr) bool {

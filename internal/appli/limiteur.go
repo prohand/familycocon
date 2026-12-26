@@ -11,7 +11,7 @@ import (
 // Limite des tentatives de connexion (mot de passe, code PIN), en mémoire
 // (idée reprise de mirador-stack, internal/server/auth/verrou.go, en plus
 // simple) :
-//   - chaque clé (« ip|… », « compte|… », « pin|… ») a son seuil d'échecs
+//   - chaque clé (« ip|… », « compte|… », « maison|… », « pin|… ») a son seuil d'échecs
 //     dans une fenêtre de 15 minutes ;
 //   - le seuil atteint, la clé est verrouillée : 15 min, puis le double à
 //     chaque nouveau verrou (24 h au plus) ; la série repart de zéro après

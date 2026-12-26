@@ -58,6 +58,10 @@ SELECT x.* FROM voyages_valise x JOIN voyages v ON v.id = x.voyage_id WHERE x.id
 -- name: CreerAffaire :exec
 INSERT INTO voyages_valise (voyage_id, membre_id, texte) VALUES (?, ?, ?);
 
+-- Affaire retiree par erreur : remise comme avant, cochee ou non.
+-- name: RemettreAffaire :exec
+INSERT INTO voyages_valise (voyage_id, membre_id, texte, pret) VALUES (?, ?, ?, ?);
+
 -- name: CocherAffaire :exec
 UPDATE voyages_valise SET pret = ? WHERE id = ?;
 

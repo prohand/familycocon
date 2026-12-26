@@ -38,7 +38,7 @@ import (
 // Bornes.
 const (
 	lectureMax    = 12 << 20 // octets lus dans le fichier (pièces jointes : 10 Mo au plus)
-	texteOctets   = 4 << 20  // octets lus pour le texte
+	texteOctets   = 1 << 20  // octets lus pour le texte (et autant pour sa version HTML)
 	texteMax      = 100_000  // caractères de texte montrés
 	profondeurMax = 6        // parties imbriquées
 	piecesMax     = 50
@@ -88,11 +88,11 @@ func EstImage(typ string) bool { return typesImages[typ] != "" }
 // ErrIntrouvable : pas de pièce à ce rang.
 var ErrIntrouvable = errors.New("pièce introuvable")
 
-// places : deux messages lus à la fois au plus, pour tout le serveur
+// places : un seul message lu à la fois, pour tout le serveur
 // (comme photo.Decoder) : des ouvertures en même temps ne s'additionnent
 // pas en mémoire. Extraire rend sa place dès que la pièce est trouvée :
 // l'envoi au navigateur (lent sur un téléphone) ne bloque pas les autres.
-var places = make(chan struct{}, 2)
+var places = make(chan struct{}, 1)
 
 // prendrePlace : attend une place, ou l'abandon de la requête (navigateur
 // fermé, page quittée) : une requête abandonnée n'attend pas pour rien.
@@ -167,7 +167,7 @@ func Lire(ctx context.Context, r io.Reader) (Message, error) {
 		texte = string([]rune(texte)[:texteMax])
 		m.Coupe = true
 	}
-	if lr.N <= 0 {
+	if lr.N <= 0 || l.coupe {
 		m.Coupe = true
 	}
 	m.Morceaux, m.Distantes = decouper(texte, distantes)
@@ -241,6 +241,7 @@ func assezGrande(r io.Reader) bool {
 type lecteur struct {
 	lireTexte       bool
 	texte, html     string
+	coupe           bool // texte plus long que texteOctets : la fin n'est pas lue
 	vuTexte, vuHTML bool
 	num             int
 	parties         int // parties parcourues (partiesMax au plus)
@@ -305,13 +306,20 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 		if !l.lireTexte {
 			return
 		}
-		b, err := io.ReadAll(io.LimitReader(decodeur(get("Content-Transfer-Encoding"), corps), texteOctets))
+		b, err := io.ReadAll(io.LimitReader(decodeur(get("Content-Transfer-Encoding"), corps), texteOctets+1))
 		if err != nil && len(b) == 0 {
 			return
+		}
+		if len(b) > texteOctets {
+			b, l.coupe = b[:texteOctets], true
 		}
 		if s := versUTF8(b, params["charset"]); typ == "text/plain" {
 			l.texte = s
 		} else {
+			// Coupé au milieu d'une balise : son début n'est pas du texte.
+			if i := strings.LastIndexByte(s, '<'); l.coupe && i > strings.LastIndexByte(s, '>') {
+				s = s[:i]
+			}
 			l.html = s
 		}
 		return

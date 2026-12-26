@@ -44,8 +44,10 @@ const (
 	icsTitreMax      = 200
 	icsLieuMax       = 200
 	icsNoteMax       = 2000
-	icsExclusMax     = 500   // fois annulées par événement
-	icsExclusTotal   = 10000 // et pour tout le fichier
+	icsExclusMax     = 500    // fois annulées par événement
+	icsExclusTotal   = 10000  // et pour tout le fichier
+	icsLignesMax     = 200000 // lignes utiles gardées ; la suite est ignorée
+	icsFuseauxMax    = 50     // fuseaux différents cherchés dans un fichier
 )
 
 // icsUtiles : les propriétés lues ; les autres ne sont pas gardées en mémoire.
@@ -56,7 +58,8 @@ var icsUtiles = map[string]bool{"BEGIN": true, "END": true, "UID": true, "SUMMAR
 // ligneICS : une propriété (« DTSTART;TZID=Europe/Paris:20270105T083000 »).
 type ligneICS struct {
 	nom    string
-	params map[string]string
+	fuseau string // TZID
+	genre  string // VALUE (« DATE » : une journée)
 	valeur string
 }
 
@@ -73,7 +76,7 @@ func lignesICS(r io.Reader) ([]ligneICS, error) {
 			out = append(out, l)
 		}
 	}
-	for sc.Scan() {
+	for len(out) < icsLignesMax && sc.Scan() {
 		l := bytes.TrimRight(sc.Bytes(), "\r")
 		if len(l) > 0 && (l[0] == ' ' || l[0] == '\t') {
 			if len(courante)+len(l) <= icsMaxLigne {
@@ -104,24 +107,30 @@ func decouperICS(s string) (ligneICS, bool) {
 	if fin <= 0 {
 		return ligneICS{}, false
 	}
+	if strings.Count(s[:fin], ";") > 50 { // aucune propriété n'en a autant
+		return ligneICS{}, false
+	}
 	tete := strings.Split(s[:fin], ";")
 	l := ligneICS{nom: strings.ToUpper(tete[0]), valeur: s[fin+1:]}
 	for _, p := range tete[1:] {
 		if k, v, ok := strings.Cut(p, "="); ok {
-			if l.params == nil {
-				l.params = map[string]string{}
+			switch strings.ToUpper(k) { // les autres ne servent pas
+			case "TZID":
+				l.fuseau = strings.Trim(v, `"`)
+			case "VALUE":
+				l.genre = strings.Trim(v, `"`)
 			}
-			l.params[strings.ToUpper(k)] = strings.Trim(v, `"`)
 		}
 	}
 	return l, true
 }
 
+var echappementsICS = strings.NewReplacer(`\n`, "\n", `\N`, "\n", `\,`, ",", `\;`, ";", `\\`, `\`)
+
 // texteICS : enlève les échappements (« \n », « \, », « \; ») et les
 // caractères de contrôle, coupe à max caractères.
 func texteICS(s string, max int) string {
-	r := strings.NewReplacer(`\n`, "\n", `\N`, "\n", `\,`, ",", `\;`, ";", `\\`, `\`)
-	s = r.Replace(s)
+	s = echappementsICS.Replace(s)
 	s = strings.Map(func(c rune) rune {
 		if c == '\n' {
 			return c
@@ -140,13 +149,13 @@ func texteICS(s string, max int) string {
 
 // dateICS : « 20270105 » (journée), « 20270105T083000Z » (UTC),
 // « 20270105T083000 » avec ou sans TZID (heure locale). Un fuseau inconnu
-// (noms Windows) prend celui de la famille.
-func dateICS(l ligneICS, lieu *time.Location) (t time.Time, journee bool, ok bool) {
+// (noms Windows) prend celui de la famille. fz : voir fuseaux.
+func dateICS(l ligneICS, lieu *time.Location, fz fuseaux) (t time.Time, journee bool, ok bool) {
 	v := strings.TrimSpace(l.valeur)
 	if i := strings.IndexByte(v, ','); i >= 0 { // plusieurs dates : la première
 		v = v[:i]
 	}
-	if len(v) == 8 || l.params["VALUE"] == "DATE" {
+	if len(v) == 8 || l.genre == "DATE" {
 		t, err := time.ParseInLocation("20060102", v[:min(8, len(v))], lieu)
 		return t, true, err == nil
 	}
@@ -155,13 +164,28 @@ func dateICS(l ligneICS, lieu *time.Location) (t time.Time, journee bool, ok boo
 		return t.In(lieu), false, err == nil
 	}
 	ici := lieu
-	if tz := l.params["TZID"]; tz != "" {
-		if x, err := time.LoadLocation(tz); err == nil {
-			ici = x
-		}
+	if x := fz.chercher(l.fuseau); x != nil {
+		ici = x
 	}
 	t, err := time.ParseInLocation("20060102T150405", v, ici)
 	return t.In(lieu), false, err == nil
+}
+
+// fuseaux : ceux déjà cherchés pour ce fichier (nil : inconnu). Go relit le
+// fuseau à chaque demande : un fichier piégé avec des millions de dates
+// occupait le processeur plusieurs secondes.
+type fuseaux map[string]*time.Location
+
+func (fz fuseaux) chercher(nom string) *time.Location {
+	if nom == "" {
+		return nil
+	}
+	x, vu := fz[nom]
+	if !vu && len(fz) < icsFuseauxMax {
+		x, _ = time.LoadLocation(nom) // nil si inconnu
+		fz[nom] = x
+	}
+	return x
 }
 
 // dureeICS : « P1D », « PT1H30M », « P2W » (sans mois ni année, interdits
@@ -294,7 +318,7 @@ func regleICS(rrule string, debut time.Time, decalage int, lieu *time.Location) 
 		return "", ""
 	}
 	if u := p["UNTIL"]; u != "" {
-		t, journee, ok := dateICS(ligneICS{valeur: u, params: map[string]string{}}, lieu)
+		t, journee, ok := dateICS(ligneICS{valeur: u}, lieu, nil)
 		if !ok {
 			return "", ""
 		}
@@ -395,7 +419,8 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 	var e *evtExterne
 	var rrule string
 	var dtend, duree *ligneICS
-	exclus := 0     // fois annulées lues dans tout le fichier
+	exclus := 0 // fois annulées lues (ou essayées) dans tout le fichier
+	fz := fuseaux{}
 	profondeur := 0 // composant dans le VEVENT (VALARM) : ignoré
 	for i := range lignes {
 		l := lignes[i]
@@ -412,7 +437,7 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 			profondeur--
 			continue
 		case l.nom == "END" && strings.EqualFold(l.valeur, "VEVENT"):
-			if finirICS(e, rrule, dtend, duree, lieu) {
+			if finirICS(e, rrule, dtend, duree, lieu, fz) {
 				tous = append(tous, *e)
 			}
 			e = nil
@@ -432,7 +457,7 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 		case "STATUS":
 			e.annule = strings.EqualFold(strings.TrimSpace(l.valeur), "CANCELLED")
 		case "DTSTART":
-			if t, j, ok := dateICS(l, lieu); ok {
+			if t, j, ok := dateICS(l, lieu, fz); ok {
 				e.Debut, e.Journee = t, j
 				e.decalage = 0
 				if v := strings.TrimSpace(l.valeur); len(v) >= 8 {
@@ -454,13 +479,13 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 				if len(e.Exclus) >= icsExclusMax || exclus >= icsExclusTotal {
 					break
 				}
-				if t, _, ok := dateICS(x, lieu); ok {
+				exclus++
+				if t, _, ok := dateICS(x, lieu, fz); ok {
 					e.Exclus = append(e.Exclus, repetition.CleJour(t))
-					exclus++
 				}
 			}
 		case "RECURRENCE-ID":
-			if t, _, ok := dateICS(l, lieu); ok {
+			if t, _, ok := dateICS(l, lieu, fz); ok {
 				e.recurrence = repetition.CleJour(t)
 			}
 		}
@@ -508,7 +533,7 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 
 // finirICS : calcule la fin et la répétition ; faux si l'événement est
 // inutilisable (pas de début).
-func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Location) bool {
+func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Location, fz fuseaux) bool {
 	if e.Debut.IsZero() {
 		return false
 	}
@@ -521,7 +546,7 @@ func finirICS(e *evtExterne, rrule string, dtend, duree *ligneICS, lieu *time.Lo
 		fin = e.Debut.AddDate(0, 0, 1)
 	}
 	if dtend != nil {
-		if t, _, ok := dateICS(*dtend, lieu); ok && t.After(e.Debut) {
+		if t, _, ok := dateICS(*dtend, lieu, fz); ok && t.After(e.Debut) {
 			fin = t
 		}
 	} else if duree != nil {

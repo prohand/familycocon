@@ -216,9 +216,9 @@ chaque point vérifié puis corrigé avec un test :
   rappels à 9 h dans le fuseau de chaque famille, menus « déjà aux courses ».
 Aucun accès aux données d'une autre famille n'a été trouvé.
 
-Non corrigé (choix à faire) : changer de mot de passe ne retire pas les
+Non corrigé à l'époque : changer de mot de passe ne retire pas les
 passkeys ; un inconnu peut bloquer un compte 15 min et plus en ratant le mot
-de passe (la passkey reste possible) ; sessions glissantes sans durée maximale (corrigé : FC_SESSION_MAX_JOURS, 1 an par défaut).
+de passe (les deux corrigés : voir « Audit de sécurité (26/12/2026) ») ; sessions glissantes sans durée maximale (corrigé : FC_SESSION_MAX_JOURS, 1 an par défaut).
 
 ## 12. Revue de sécurité, bugs, design et performance (23/11/2026, v0.4.3)
 Quatre relectures (authentification, modules, socle/front, déploiement). Aucun
@@ -2542,3 +2542,24 @@ Beaucoup existait déjà : code-barres, liste partagée, courses sans réseau, �
   l'utilisateur en passant de la v0.15.0 à la v0.16.0). `app.js` compare les versions des fichiers citées par la réponse et
   charge la page en entier : au lien suivant, ou tout seul, sauf pendant une saisie. Utile à partir de la version d'après.
 - Migration 0087. Aucune dépendance ajoutée.
+
+## Audit de sécurité (26/12/2026)
+Pages sans connexion, droits, fichiers et adresses reçus, déploiement. Aucun accès sans connexion, aucun accès aux données d'une
+autre famille. Corrigé, avec un test par point de l'appli (`audit_test.go` dans chaque module) :
+- **Envois sans être connecté** : 16 Kio au plus (connexion, inscription, invitation, réponse à une fête), au lieu de 1 Mio gardé en
+  mémoire. 100 envois lents : 85 Mio au lieu de 166 ; 200 complets : 89 au lieu de 267 (conteneur : 128 Mo).
+- **Images piégées** : un JPEG qui annonce deux tailles est refusé ; un PNG gris avec transparence est compté en couleur (4 fois plus gros).
+- **Blocage d'un compte par un inconnu** : les essais faits depuis un appareil de confiance de la famille ont leur propre compteur (un seul
+  pour tous ses appareils, 20 essais). L'appareil d'une autre famille n'y a pas droit. La limite par adresse ne change pas.
+- **Recette d'un site** : un bloc JSON de plus de 512 Ko est sauté. **Courriel .eml** : 1 Mo de texte lu au plus (le reste est annoncé
+  « coupé »), un seul message lu à la fois. **CSV Fuelio** : ligne de 256 Ko au plus. **Agenda externe** : fuseaux cherchés une fois,
+  200 000 lignes au plus. **Relevé bancaire** : 100 colonnes au plus.
+- **Tâches** : un enfant ne peut plus passer en « Moi seul » une tâche partagée (il pouvait ensuite la supprimer). Même règle que les notes.
+- **Réserves et valise** : les enfants gardent le droit de retirer (toute la famille s'en sert), avec un bouton « Annuler ».
+- **Mot de passe changé** : deux cases pour retirer aussi les passkeys et couper le lien de l'agenda. Décochées au départ.
+- **`noindex`** sur toutes les pages. Pas de `robots.txt` : il empêcherait les moteurs de lire cette consigne.
+- **`FC_PROXYS` oublié** : un avertissement au journal, une fois, quand un proxy du réseau interne n'est pas déclaré.
+- **Nginx (exemple)** : liens secrets masqués au journal, 20 envois par minute sur les formulaires publics, 51 Mo aussi pour créer une
+  note, une tâche ou un projet avec ses fichiers (refusé avant au-delà de 1 Mo). **fail2ban** : double authentification et passkeys ajoutées.
+- Aucune migration, aucune dépendance ajoutée.
+- Pas vérifié : l'intérieur de PDF.js et de Tesseract, la restauration d'une base piégée.

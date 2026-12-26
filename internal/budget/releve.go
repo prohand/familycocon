@@ -36,6 +36,7 @@ type ligneReleve struct {
 const (
 	releveMax        = 400 // opérations par import
 	releveLibelleMax = 80  // comme le formulaire
+	releveColonnes   = 100 // colonnes d'un relevé : au-delà, ce n'en est pas un
 )
 
 // colonnes : la place des colonnes utiles (-1 : absente).
@@ -92,7 +93,22 @@ func lireCSV(s string, sep rune) ([][]string, error) {
 	// Tabulations : elles comptent comme des espaces, et une case vide (débit
 	// d'un virement reçu) décalerait les colonnes.
 	lc.TrimLeadingSpace = sep != '\t'
-	return lc.ReadAll()
+	var lignes [][]string
+	for {
+		l, err := lc.Read()
+		if err == io.EOF {
+			return lignes, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		// Fichier piégé : chercher les colonnes parmi des centaines de milliers
+		// de cases occupait le processeur 15 secondes.
+		if len(l) > releveColonnes {
+			return nil, csv.ErrFieldCount
+		}
+		lignes = append(lignes, l)
+	}
 }
 
 // tableau : les lignes du fichier et ses colonnes. Chaque séparateur est

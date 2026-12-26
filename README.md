@@ -179,7 +179,7 @@ Prérequis : Docker avec Docker Compose, et un nom de domaine en HTTPS (reverse 
    ```
 
 4. Brancher le reverse proxy sur `127.0.0.1:8080` :
-   - **Nginx** : exemple dans [`deploy/nginx.conf`](deploy/nginx.conf). Pensez à `proxy_set_header Host $host;` et à `proxy_buffering off` pour `/direct` (le temps réel).
+   - **Nginx** : exemple dans [`deploy/nginx.conf`](deploy/nginx.conf). Il masque les liens secrets dans le journal et limite les essais de connexion. Pensez à `proxy_set_header Host $host;` et à `proxy_buffering off` pour `/direct` (le temps réel).
    - **Traefik** : exemple dans [`deploy/docker-compose.traefik.yml`](deploy/docker-compose.traefik.yml).
    - **Proxy qui demande une connexion** (Pangolin, Authelia…) : l'iPhone demande l'icône de l'écran d'accueil sans cookie. Laissez passer sans connexion le seul chemin `/apple-touch-icon*` (une image publique) ; sinon l'icône est une lettre sur fond gris.
 
@@ -332,11 +332,15 @@ scrape_configs:
 
 ```ini
 [Definition]
-failregex = "msg":"(échec de connexion|mauvais code PIN|connexion refusée : trop d'essais)".*"ip":"<HOST>"
+failregex = "msg":"(?:échec de connexion|mauvais code PIN|mauvais code de double authentification|passkey refusée|connexion par passkey refusée|connexion refusée : trop d'essais|connexion refusée : trop de calculs|code PIN refusé : trop d'essais|second facteur refusé : trop d'essais|inscription refusée : trop d'essais)".*"ip":"<HOST>"
 ```
 
+Derrière un reverse proxy, `FC_PROXYS` doit être réglé : sinon l'IP écrite est celle du proxy, et c'est lui que fail2ban bloque. Un avertissement l'écrit au journal (« reverse proxy non déclaré »).
+
 **Protections intégrées** :
-- limite de tentatives par IP et par compte, avec verrou progressif (15 min, puis le double) ;
+- limite de tentatives par IP et par compte, avec verrou progressif (15 min, puis le double). Les appareils de confiance de la famille ont leur propre compteur : un inconnu ne peut pas les bloquer ;
+- 16 Ko au plus par envoi sans être connecté, et images, courriels, recettes et agendas contrôlés avant lecture, pour ne pas saturer la mémoire ;
+- aucune page proposée aux moteurs de recherche ;
 - protection CSRF (origine des requêtes, plus un jeton par session) ;
 - CSP stricte ;
 - mots de passe et codes PIN hachés en Argon2id.

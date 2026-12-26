@@ -161,6 +161,28 @@ func attenteLisible(d time.Duration) string {
 	return fmt.Sprintf("%d min", max(1, int(d.Minutes()+0.5)))
 }
 
+// Compteurs d'essais d'un compte. « maison » : essais faits depuis un
+// appareil de confiance de sa famille, comptés à part. Sinon un inconnu
+// pouvait bloquer un compte en ratant exprès son mot de passe : la famille
+// ne pouvait plus se connecter, même de chez elle.
+func cleInconnu(ident string) string { return "compte|" + strings.ToLower(ident) }
+func cleMaison(ident string) string  { return "maison|" + strings.ToLower(ident) }
+
+// cleCompte : le compteur à utiliser pour cette requête. L'appareil doit être
+// de la famille du compte : une autre famille du serveur n'y gagne aucun
+// essai. Un seul compteur pour tous les appareils de la famille.
+func (a *App) cleCompte(r *http.Request, ident string) string {
+	fam, ok := a.AppareilDe(r)
+	if !ok || ident == "" {
+		return cleInconnu(ident)
+	}
+	m, err := a.Q.MembreParIdentifiant(r.Context(), sql.NullString{String: ident, Valid: true})
+	if err != nil || m.FamilleID != fam {
+		return cleInconnu(ident)
+	}
+	return cleMaison(ident)
+}
+
 func (a *App) connexion(w http.ResponseWriter, r *http.Request) {
 	ident := strings.TrimSpace(r.PostFormValue("identifiant"))
 	mdp := r.PostFormValue("mdp")
@@ -169,7 +191,7 @@ func (a *App) connexion(w http.ResponseWriter, r *http.Request) {
 	if len(ident) > 64 { // aucun identifiant n'est si long (et la clé du limiteur reste petite)
 		ident = ident[:64]
 	}
-	cleCompte := "compte|" + strings.ToLower(ident)
+	cleCompte := a.cleCompte(r, ident)
 
 	fin, attente, ok := a.Limiteur.Essayer(time.Now(), Limite{CleIP(ip), seuilIP}, Limite{cleCompte, seuilCompte})
 	if !ok {

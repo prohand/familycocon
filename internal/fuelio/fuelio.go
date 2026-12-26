@@ -37,9 +37,11 @@ import (
 
 // Limites (garde-fous contre un fichier piégé ou démesuré).
 const (
-	LignesMax    = 20000    // lignes lues par véhicule
-	ImagesMax    = 2000     // photos lues dans le ZIP (chacune est décodée : ~0,5 s)
-	csvMax       = 16 << 20 // taille d'un CSV une fois décompressé
+	LignesMax    = 20000     // lignes lues par véhicule
+	ImagesMax    = 2000      // photos lues dans le ZIP (chacune est décodée : ~0,5 s)
+	csvMax       = 16 << 20  // taille d'un CSV une fois décompressé
+	csvLigneMax  = 256 << 10 // octets d'une ligne du CSV
+	csvMemoire   = 48 << 20  // mémoire des lignes gardées d'un CSV
 	VehiculesMax = 50
 	// ZIP rangés dans le ZIP : pictures.data (sauvegarde complète) et un
 	// ZIP de synchro (vehicle-N-sync.csv.zip). Les suivants sont ignorés.
@@ -416,15 +418,23 @@ func LireCSV(r io.Reader) (Vehicule, error) {
 	if debut, _ := br.Peek(3); string(debut) == "\ufeff" {
 		_, _ = br.Discard(3) // marque UTF-8 en tête de fichier
 	}
-	cr := csv.NewReader(br)
+	// Ligne sans fin (fichier piégé) : chaque case vide prend 24 octets de
+	// mémoire pour 1 octet dans le fichier. La lecture s'arrête avant.
+	ligne := &io.LimitedReader{R: br}
+	cr := csv.NewReader(ligne)
 	cr.FieldsPerRecord = -1
 	cr.LazyQuotes = true
 	cr.ReuseRecord = false
 	parties := map[string]*partie{}
 	var p *partie
-	total := 0
+	total, memoire := 0, int64(0)
 	for {
+		ligne.N = csvLigneMax
+		avant := cr.InputOffset()
 		l, err := cr.Read()
+		if ligne.N <= 0 {
+			return Vehicule{}, ErrFormat
+		}
 		if errors.Is(err, io.EOF) {
 			break
 		}
@@ -433,6 +443,10 @@ func LireCSV(r io.Reader) (Vehicule, error) {
 		}
 		if len(l) == 0 {
 			continue
+		}
+		// Le texte de la ligne, et 16 octets par case.
+		if memoire += cr.InputOffset() - avant + 16*int64(len(l)); memoire > csvMemoire {
+			return Vehicule{}, ErrFormat
 		}
 		if strings.HasPrefix(strings.TrimSpace(l[0]), "##") {
 			nom := strings.ToLower(strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l[0]), "#")))

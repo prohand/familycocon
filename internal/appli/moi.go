@@ -26,6 +26,7 @@ type donneesMoi struct {
 	Appareils   int64       // appareils abonnés
 	TOTP        bool        // double authentification active
 	NbPasskeys  int64
+	LienAgenda  bool // lien d'abonnement à l'agenda actif
 	// Résumés des parties repliées.
 	BarreTexte string // « Accueil, Agenda, Courses, Moi »
 	NbPush     int    // notifications choisies
@@ -54,6 +55,8 @@ func (a *App) pageMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	d.Appareils, _ = a.Q.CompterAbonnements(r.Context(), c.Membre.ID)
 	d.TOTP = c.Membre.Totp != ""
 	d.NbPasskeys, _ = a.Q.CompterPasskeys(r.Context(), c.Membre.ID)
+	_, err := a.Q.IcalMembre(r.Context(), c.Membre.ID)
+	d.LienAgenda = err == nil
 	var noms []string
 	for _, rc := range Raccourcis(c) {
 		d.Choisis = append(d.Choisis, rc.Cle)
@@ -304,17 +307,38 @@ func (a *App) mdpMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		a.Echec(w, r, http.StatusServiceUnavailable, "Serveur occupé : réessayez dans un instant.")
 		return
 	}
-	if err := a.Q.ModifierMdp(r.Context(), donnees.ModifierMdpParams{Mdp: sql.NullString{String: empreinte, Valid: true}, ID: c.Membre.ID}); err != nil {
+	// Cochés par le membre s'il pense que quelqu'un d'autre a eu accès à son
+	// compte : une passkey et le lien de l'agenda marchent sans mot de passe.
+	passkeys, lien := r.PostFormValue("passkeys") == "1", r.PostFormValue("lien") == "1"
+	if err := a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		if err := q.ModifierMdp(r.Context(), donnees.ModifierMdpParams{Mdp: sql.NullString{String: empreinte, Valid: true}, ID: c.Membre.ID}); err != nil {
+			return err
+		}
+		if passkeys {
+			if err := q.SupprimerPasskeysMembre(r.Context(), c.Membre.ID); err != nil {
+				return err
+			}
+		}
+		if lien {
+			if err := q.SupprimerIcal(r.Context(), c.Membre.ID); err != nil {
+				return err
+			}
+		}
+		// Les autres appareils sont déconnectés ; celui-ci reste connecté.
+		return q.SupprimerAutresSessions(r.Context(), donnees.SupprimerAutresSessionsParams{MembreID: c.Membre.ID, Empreinte: c.jeton})
+	}); err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}
-	// Les autres appareils sont déconnectés ; celui-ci reste connecté.
-	if err := a.Q.SupprimerAutresSessions(r.Context(), donnees.SupprimerAutresSessionsParams{MembreID: c.Membre.ID, Empreinte: c.jeton}); err != nil {
-		a.ErreurInterne(w, r, err)
-		return
+	a.Journal.Info("mot de passe changé", "membre", c.Membre.ID, "passkeys_retirees", passkeys, "lien_agenda_coupe", lien)
+	texte := "Mot de passe changé ✓ (autres appareils déconnectés"
+	if passkeys {
+		texte += ", passkeys retirées"
 	}
-	a.Journal.Info("mot de passe changé", "membre", c.Membre.ID)
-	a.Flash(w, "Mot de passe changé ✓ (autres appareils déconnectés)")
+	if lien {
+		texte += ", lien de l'agenda coupé"
+	}
+	a.Flash(w, texte+")")
 	a.Rediriger(w, r, "/moi")
 }
 
