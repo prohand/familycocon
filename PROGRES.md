@@ -92,7 +92,7 @@
 | Tri des modules, fêtes, activités, covoiturage, inventaire, souvenirs (SPEC « 8e lot ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 1280 px ; notifications et bouton « Envoyer » : voir « Non vérifié ici ») |
 | Notes : liste classée par catégorie ou par date (v0.14.0, SPEC « Notes : classement de la liste ») | **fait** (tests ; essai Chromium de 320 à 1200 px, clair et sombre) |
 | Garanties, recettes, tâches, souvenirs, abonnements : listes mieux classées (v0.14.0, SPEC « Listes mieux classées ») | **fait** (tests ; essai Chromium) |
-| Revue des bugs du 25/12/2026 : 52 bugs corrigés (v0.14.1, SPEC « Revue des bugs (25/12/2026) ») | **fait** (make verif, tests -race ; essai Chromium : 44 contrôles sur les courses sans réseau et l'appareil partagé, 130 pages sans erreur) |
+| Revue des bugs du 25/12/2026 : 58 bugs corrigés (v0.14.1, SPEC « Revue des bugs (25/12/2026) ») | **fait** (make verif, tests -race ; essai Chromium : 53 contrôles sur les courses sans réseau et l'appareil partagé, 130 pages sans erreur) |
 
 ## Mesures
 

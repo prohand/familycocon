@@ -2257,7 +2257,8 @@ document.addEventListener("change", function (e) {
 // hors ligne ou si l'envoi traîne : « Hors ligne : 3 changements à envoyer ».
 (function () {
   "use strict";
-  var CLE = "fc-courses-file";
+  var ANCIENNE = "fc-courses-file"; // la file d'avant le 25/12/2026, en une seule liste
+  var CLE = "fc-courses:"; // début du nom de chaque entrée (voir lire)
   var RECHARGE = "fc-courses-recharge"; // page rechargée une fois (jeton périmé)
   var COCHER = /^\/courses\/produit\/\d+\/cocher$/;
   var LISTE = /^\/courses\/liste\/\d+$/;
@@ -2274,20 +2275,48 @@ document.addEventListener("change", function (e) {
   function jeton() {
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
   }
-  // La file : [{ url, pris, membre, le }] (le : heure du toucher), la plus
-  // ancienne d'abord.
-  function lire() {
-    try { return JSON.parse(localStorage.getItem(CLE)) || secours; } catch (_) { return secours; }
-  }
-  function ecrire(file) {
-    secours = [];
+  // La file : { cle, url, pris, membre, le } (le : heure du toucher), la plus
+  // ancienne d'abord. Chaque toucher a sa propre entrée de localStorage : deux
+  // onglets qui écrivent au même instant ne s'effacent rien. Produit touché
+  // deux fois : seul le dernier compte.
+  function toutes() {
+    var l = secours.slice();
     try {
-      if (file.length) localStorage.setItem(CLE, JSON.stringify(file));
-      else localStorage.removeItem(CLE);
-    } catch (_) { secours = file; }
-    bande();
+      for (var i = 0; i < localStorage.length; i++) {
+        var cle = localStorage.key(i);
+        if (cle.indexOf(CLE) !== 0) continue;
+        try {
+          var a = JSON.parse(localStorage.getItem(cle));
+          if (a && a.url) { a.cle = cle; l.push(a); }
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return l.sort(function (a, b) { return a.le - b.le; });
   }
-  function age(a) { return a.le ? Date.now() - a.le : LENT; }
+  function lire() {
+    var l = toutes();
+    return l.filter(function (a, i) { return !l.slice(i + 1).some(function (b) { return b.url === a.url; }); });
+  }
+  function ajouter(a) {
+    a.cle = CLE + a.le + ":" + a.membre + ":" + a.url;
+    try { localStorage.setItem(a.cle, JSON.stringify(a)); } catch (_) { secours.push(a); }
+  }
+  // Faite ou abandonnée : cette action, et les plus anciennes du même produit.
+  function retirer(a) {
+    toutes().forEach(function (b) {
+      if (b.url !== a.url || b.le > a.le) return;
+      try { localStorage.removeItem(b.cle); } catch (_) {}
+      secours = secours.filter(function (c) { return c.cle !== b.cle; });
+    });
+  }
+  // File écrite par la version d'avant : reprise une fois.
+  try {
+    (JSON.parse(localStorage.getItem(ANCIENNE)) || []).forEach(function (a, i) {
+      ajouter({ url: a.url, pris: a.pris, membre: a.membre, le: a.le || Date.now() + i });
+    });
+    localStorage.removeItem(ANCIENNE);
+  } catch (_) {}
+  function age(a) { return Date.now() - a.le; }
   // Seulement les actions du membre connecté (appareil partagé).
   function miennes() {
     var m = membre();
@@ -2301,10 +2330,10 @@ document.addEventListener("change", function (e) {
 
   // Mise en file : une seule action par produit (la dernière compte).
   function garder(elt) {
-    var url = adresse(elt);
-    var file = lire().filter(function (a) { return a.url !== url; });
-    file.push({ url: url, pris: elt.checked ? "1" : "0", membre: membre(), le: Date.now() });
-    ecrire(file);
+    // Toujours après la dernière, même si l'horloge du téléphone a reculé.
+    var l = toutes(), le = Math.max(Date.now(), l.length ? l[l.length - 1].le + 1 : 0);
+    ajouter({ url: adresse(elt), pris: elt.checked ? "1" : "0", membre: membre(), le: le });
+    bande();
     setTimeout(bande, LENT + 100);
     compter();
   }
@@ -2368,10 +2397,11 @@ document.addEventListener("change", function (e) {
   // Une action de la veille n'est plus envoyée : le produit a pu être acheté
   // puis remis sur la liste, il ne faut pas le recocher. On le dit.
   function oublierVieilles() {
-    var file = lire(), reste = file.filter(function (a) { return age(a) <= VIEUX; });
-    if (reste.length === file.length) return;
+    var vieilles = lire().filter(function (a) { return age(a) > VIEUX; });
+    if (!vieilles.length) return;
     var n = miennes().length;
-    ecrire(reste);
+    vieilles.forEach(retirer);
+    bande();
     n -= miennes().length;
     if (!n) return;
     window.fcToast(n > 1 ? n + " cases cochées il y a longtemps n'ont pas pu être envoyées : vérifiez la liste."
@@ -2404,15 +2434,37 @@ document.addEventListener("change", function (e) {
       if (encore) rejouer();
     });
   }
-  // navigator.locks n'existe qu'en https. Un onglet endormi peut garder le
-  // verrou : au bout de 15 secondes, on s'en passe.
+  // navigator.locks n'existe qu'en https (sinon : verrouSimple). Un onglet
+  // endormi peut garder le verrou : au bout de 15 secondes, on s'en passe.
   function verrou(f) {
-    if (!navigator.locks) return f();
+    if (!navigator.locks) return verrouSimple(f);
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 15000);
     return navigator.locks.request("fc-courses", { signal: c.signal }, function () {
       clearTimeout(t);
       return f();
     }).catch(f);
+  }
+  // Sans https : un mot dans localStorage, rafraîchi tant que l'onglet envoie,
+  // périmé après 5 secondes (onglet fermé). Relu un peu après avoir été
+  // écrit : si deux onglets l'écrivent ensemble, le dernier gagne.
+  function verrouSimple(f) {
+    var CLE2 = "fc-courses-verrou", moi = Math.random().toString(36).slice(2), fin = Date.now() + 15000;
+    function lu() { try { return JSON.parse(localStorage.getItem(CLE2)) || {}; } catch (_) { return {}; } }
+    function tenir() { try { localStorage.setItem(CLE2, JSON.stringify({ qui: moi, le: Date.now() })); return true; } catch (_) { return false; } }
+    return new Promise(function (ok) {
+      (function essayer() {
+        var v = lu();
+        if (v.qui && v.qui !== moi && Math.abs(Date.now() - v.le) < 5000 && Date.now() < fin) { setTimeout(essayer, 200); return; }
+        if (!tenir()) { ok(); return; }
+        setTimeout(function () { if (lu().qui === moi || Date.now() >= fin) ok(); else essayer(); }, 60);
+      })();
+    }).then(function () {
+      var r = setInterval(tenir, 1500);
+      return f().finally(function () {
+        clearInterval(r);
+        if (lu().qui === moi) localStorage.removeItem(CLE2);
+      });
+    });
   }
   function envoyer(a) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, DELAI);
@@ -2444,7 +2496,8 @@ document.addEventListener("change", function (e) {
       // Fait, ou refusé pour de bon (produit retiré entre-temps…) : suivante.
       // Case retouchée pendant l'envoi : son nouvel état reste dans la file.
       sessionStorage.removeItem(RECHARGE);
-      ecrire(lire().filter(function (x) { return !(x.url === a.url && x.pris === a.pris && x.membre === a.membre && x.le === a.le); }));
+      retirer(a);
+      bande();
       if (r.statut >= 400 && age(a) < 2 * DELAI) {
         try { htmx.trigger(document.body, "fc-toast", JSON.parse(r.message)["fc-toast"]); } catch (_) {}
       }
@@ -2464,7 +2517,7 @@ document.addEventListener("change", function (e) {
   });
   // La file a changé dans un autre onglet.
   window.addEventListener("storage", function (e) {
-    if (e.key === CLE) { appliquer(); bande(); }
+    if (!e.key || e.key.indexOf(CLE) === 0) { appliquer(); bande(); }
   });
 
   // Quand renvoyer la file ? Le navigateur croit souvent avoir du réseau

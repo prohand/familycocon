@@ -176,6 +176,7 @@ type ligneResa struct {
 type vueFiche struct {
 	K        carte
 	Resas    []ligneResa
+	Derniere int64 // numéro de la plus récente (voir creerResa : double envoi)
 	Genres   []genreResa
 	Valise   []partValise
 	Prets    int // affaires prêtes
@@ -256,6 +257,7 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 				lg.Quand += " à " + y.Heure
 			}
 		}
+		v.Derniere = max(v.Derniere, y.ID)
 		v.Depense += y.Prix
 		if !c.EstParent() { // les prix : pour les parents
 			lg.Prix = 0
@@ -562,6 +564,7 @@ func (m *Module) creerResa(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
+	vue, errV := strconv.ParseInt(r.PostFormValue("vue"), 10, 64)
 	plein := false
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		l, err := q.ResasVoyage(ctx, v.ID)
@@ -571,10 +574,17 @@ func (m *Module) creerResa(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		if plein = len(l) >= resasMax; plein {
 			return nil
 		}
+		// La même, notée depuis l'affichage de cette page : double envoi. Deux
+		// billets identiques notés l'un après l'autre font bien deux lignes (la
+		// page est revenue entre les deux, avec un nouveau numéro).
+		if errV == nil && slices.ContainsFunc(l, func(y donnees.VoyageResa) bool {
+			return y.ID > vue && y.Genre == x.Genre && y.Titre == x.Titre && y.Jour == x.Jour && y.Heure == x.Heure && y.Reference == x.Reference && y.Prix == x.Prix
+		}) {
+			return nil
+		}
 		if auBudget {
-			o, cree, err := budget.Ecrire(ctx, q, c, budget.Ecriture{Montant: x.Prix, Categorie: "vacances", Libelle: x.Titre, Jour: repetition.CleJour(c.Maintenant())})
-			// Pas écrite : double envoi, la réservation est déjà là aussi.
-			if err != nil || !cree {
+			o, err := budget.Ajouter(ctx, q, c, budget.Ecriture{Montant: x.Prix, Categorie: "vacances", Libelle: x.Titre, Jour: repetition.CleJour(c.Maintenant())})
+			if err != nil {
 				return err
 			}
 			x.OperationID = sql.NullInt64{Int64: o.ID, Valid: true}

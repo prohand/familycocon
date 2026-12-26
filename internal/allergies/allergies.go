@@ -102,7 +102,7 @@ func init() {
 			}
 		}
 	}
-	for _, l := range [][]string{negations, vides, refus, donne, defend} {
+	for _, l := range [][]string{negations, vides, refus, donne, defend, attenue, interdits} {
 		for i, s := range l {
 			l[i] = cle(s)
 		}
@@ -189,7 +189,14 @@ var (
 	// negations : « pas d'allergie connue » n'est pas une allergie.
 	negations = []string{"pas d'allergie", "pas allergique", "aucune allergie", "sans allergie", "plus allergique", "plus d'allergie", "non allergique", "ni allergique",
 		"pas d'intolérance", "pas intolérant", "pas intolérante", "aucune intolérance", "plus intolérant", "plus intolérante", "plus d'intolérance", "non intolérant", "non intolérante",
+		"pas de réaction à", "pas de réaction au", "pas de réaction aux", "aucune réaction à", "aucune réaction au", "aucune réaction aux", "plus de réaction à", "plus de réaction au", "plus de réaction aux",
 		"pas coeliaque", "non coeliaque", "pas de maladie coeliaque", "pas aplv", "pas d'aplv", "plus aplv", "plus d'aplv", "mais pas", "et pas", "et non"}
+	// attenue : « mais pas de réaction grave aux œufs », « et pas seulement
+	// cru » : ce « pas » n'écarte pas l'aliment.
+	attenue = []string{"de", "d", "que", "seulement", "uniquement", "toujours", "encore", "trop", "très", "si", "forcément", "grave", "sévère", "au point"}
+	// interdits : la phrase dit d'éviter un aliment, sans le mot « allergie ».
+	interdits = []string{"anaphylactique", "anaphylaxie", "réaction", "ne supporte pas", "ne tolère pas", "ne digère pas", "ne doit pas manger", "ne peut pas manger", "ne mange pas", "ne pas donner", "ne pas manger",
+		"ne jamais donner", "éviter", "évite", "interdit", "interdite", "régime sans"}
 	// refus : ce qui suit fait exception (« pas d'allergie sauf arachide »).
 	refus = []string{"sauf", "hormis", "excepté", "à part", "en dehors de", "en dehors des", "en dehors du"}
 	// donne : ce qu'on peut manger (« lui donner du lait d'amande »), si
@@ -198,8 +205,10 @@ var (
 	defend = []string{"ne", "pas", "jamais", "sans", "éviter", "évite", "interdit", "interdite", "si", "cas", "contre", "mal", "quand", "réaction", "gonfle"}
 )
 
-// dit : la phrase parle d'allergie ou d'intolérance.
-func dit(s string) bool { return strings.Contains(s, "allerg") || strings.Contains(s, "intoler") }
+// dit : la phrase (en clé) parle d'allergie, d'intolérance ou d'un aliment à éviter.
+func dit(s string) bool {
+	return strings.Contains(s, "allerg") || strings.Contains(s, "intoler") || slices.ContainsFunc(interdits, func(m string) bool { return contient(s, m) })
+}
 
 // finitParAllergie : « lait : allergique », « ne pas donner de lait, allergie » :
 // l'aliment est dit avant le mot.
@@ -247,7 +256,14 @@ func morceaux(texte string, parle bool) ([]string, bool) {
 			debut := func(l []string) bool {
 				return slices.ContainsFunc(l, func(m string) bool { return strings.HasPrefix(x+" ", m+" ") })
 			}
+			doux := false
+			for _, n := range []string{"mais pas ", "et pas "} {
+				if reste, ok := strings.CutPrefix(x, n); ok {
+					doux = slices.ContainsFunc(attenue, func(m string) bool { return strings.HasPrefix(reste+" ", m+" ") })
+				}
+			}
 			switch {
+			case doux && !nie: // rien ne change : la suite compte
 			case debut(negations):
 				if !nie {
 					avant = parle

@@ -28,7 +28,7 @@ self.addEventListener("install", function (e) {
   // gardée hors ligne qui cite des versions plus anciennes (voir « fetch »).
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return c.addAll(["/hors-ligne", "/statique/app.css", "/statique/img/logo.svg", "/statique/fonts/nunito.woff2",
-      "/statique/js/htmx.min.js", "/statique/js/app.js"]);
+      "/statique/js/htmx.min.js", "/statique/js/app.js", "/statique/js/hors-ligne.js"]);
   }));
   self.skipWaiting();
 });

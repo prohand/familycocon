@@ -370,4 +370,36 @@ func TestImportCoupe(t *testing.T) {
 	if n := utf8.RuneCountInString(rec.Preparation); n > preparationMax {
 		t.Errorf("préparation de %d caractères", n)
 	}
+	// L'allergène de la partie coupée est encore trouvé, sur la fiche comme dans la semaine.
+	if l := avecEntiers(rec.Ingredients, rec.Preparation); strings.Contains(rec.Ingredients, "noisettes") || !strings.Contains(l, "avec des noisettes concassées") {
+		t.Errorf("ingrédients pour les allergies :\n%s", l)
+	}
+	if l := avecEntiers("lait", "1. Cuire.\n"+titreEntiers+"\n\n- petits\\-pois\n\nServir avec des noix"); l != "lait\npetits-pois" {
+		t.Errorf("note modifiée à la main : %q", l)
+	}
+}
+
+// Ingrédient raccourci à l'import : l'allergie est signalée partout.
+func TestAllergieIngredientCoupe(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	if _, err := a.DB.Exec("INSERT INTO allergies (membre_id, famille_id, texte) VALUES (1, 1, 'noisettes')"); err != nil {
+		t.Fatal(err)
+	}
+	jour := essai.Maintenant().Format("2006-01-02")
+	if _, err := a.DB.Exec(`INSERT INTO recettes (famille_id, cle, nom, ingredients, preparation, favori, vu_le) VALUES (1, ?, 'Fondant', '200 g de chocolat', ?, 1, 1)`,
+		courses.Cle("Fondant"), titreEntiers+"\n- 200 g de chocolat avec des noisettes"); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"/menus/recettes", "/menus/recettes/voir?cle=" + courses.Cle("Fondant")} {
+		if _, p := marie.Get(u); !strings.Contains(p, "fruits à coque") {
+			t.Errorf("%s : allergie absente", u)
+		}
+	}
+	if _, err := a.DB.Exec(`INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_le) VALUES (1, ?, 'soir', 'Fondant', '200 g de chocolat', 1)`, jour); err != nil {
+		t.Fatal(err)
+	}
+	if _, p := marie.Get("/menus?date=" + jour); !strings.Contains(p, "fruits à coque") {
+		t.Error("semaine : allergie absente")
+	}
 }

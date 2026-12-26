@@ -135,13 +135,17 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 	parID := appli.MembresParID(membres)
 	aujourdhui := repetition.CleJour(c.Maintenant())
 	personnes := m.allergiques(ctx, c)
+	var entiers map[string]string
+	if len(personnes) > 0 {
+		entiers = m.entiersParPlat(ctx, c.Famille.ID)
+	}
 	trouver := func(jour, moment string) Creneau {
 		cr := Creneau{Jour: jour, Moment: moment}
 		for i := range repas {
 			if repas[i].Jour == jour && repas[i].Moment == moment {
 				cr.Repas = &repas[i]
 				cr.NbIngr = len(lignes(repas[i].Ingredients))
-				if cr.Alerte = allergies.Texte(allergies.Chercher(personnes, repas[i].Nom, repas[i].Ingredients)); cr.Alerte != "" {
+				if cr.Alerte = allergies.Texte(allergies.Chercher(personnes, repas[i].Nom, avecEntiers(repas[i].Ingredients, entiers[courses.Cle(repas[i].Nom)]))); cr.Alerte != "" {
 					v.Allergies = true
 				}
 				// Un repas déjà passé n'a plus besoin de courses.
@@ -287,7 +291,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		f.Creneau.Repas = &rp
 		// À cocher : seulement les ingrédients pas encore envoyés aux courses.
 		f.Ingredients = rp.Ingredients
-		f.Alertes = allergies.Chercher(m.allergiques(ctx, c), rp.Nom, rp.Ingredients)
+		f.Alertes = m.alertesPlat(ctx, c, rp.Nom, rp.Ingredients)
 		// Déjà en réserve : montré, mais pas coché.
 		maison := reserves.Noms(ctx, m.a, c)
 		for _, l := range nouvelles(lignes(rp.Ingredients), rp.Envoyes) {
@@ -388,7 +392,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.Publier(c, mod, fmt.Sprintf("%s a prévu « %s » 🍽️", c.Membre.Nom, nom))
 	}
 	bilan := "Repas enregistré ✓"
-	if s := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), nom, rp.Ingredients)); s != "" {
+	if s := allergies.Texte(m.alertesPlat(ctx, c, nom, rp.Ingredients)); s != "" {
 		bilan += " ⚠️ Allergie : " + s
 	}
 	m.a.Flash(w, bilan)

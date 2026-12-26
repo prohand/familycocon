@@ -34,7 +34,7 @@
   <details class="partie">
     <summary><span>＋ Réservation</span></summary>
     <form method="post" action="/voyages/{{$k.ID}}/resas">
-      {{template "jeton" $c.CSRF}}
+      {{template "jeton" $c.CSRF}}<input type="hidden" name="vue" value="{{.Derniere}}">
       <fieldset class="repetition"><legend>Quoi ?</legend>
         <div class="pilules-choix">{{range $i, $g := .Genres}}<label><input type="radio" name="genre" value="{{.Cle}}"{{if eq $i 0}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>{{end}}</div></fieldset>
       <label class="champ"><span>Nom</span><input name="titre" maxlength="{{.TitreMax}}" placeholder="Train aller" autocomplete="off" required></label>

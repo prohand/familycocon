@@ -29,6 +29,17 @@ func TestPhrasesCourantes(t *testing.T) {
 		"Allergie croisée bouleau - pomme - noisette":               "fruits à coque",
 		"Pas d'autre allergie que le lait":                          "lait",
 		"Aucune allergie alimentaire. Allergique aux poils de chat": "",
+		"Allergique au lait mais pas de réaction grave aux œufs":    "lait, œuf",
+		"Allergique au lait mais pas aux œufs":                      "lait",
+		"Allergique au lait et pas seulement cru, arachide":         "lait, arachide",
+		"Pas d'allergie mais pas de lait":                           "",
+		"Ne supporte pas le lait":                                   "lait",
+		"Choc anaphylactique après des noix en 2024":                "fruits à coque",
+		"A fait une réaction aux crevettes":                         "crustacés",
+		"Pas de réaction aux œufs":                                  "",
+		"Régime sans gluten":                                        "gluten",
+		"Réaction au vaccin, boire du lait":                         "",
+		"Boit du lait tous les matins":                              "",
 	} {
 		if l := noms(lireSante(texte)); l != veut {
 			t.Errorf("santé %q : %q, attendu %q", texte, l, veut)

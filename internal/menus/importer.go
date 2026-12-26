@@ -206,12 +206,59 @@ func convertir(o map[string]any, adresse string) *recetteLue {
 	return rec
 }
 
+// titreEntiers : le titre au-dessus des ingrédients recopiés en entier. Les
+// allergies les relisent là (voir avecEntiers) : ne pas le changer.
+const titreEntiers = "### Ingrédients à lire en entier"
+
+// avecEntiers : les ingrédients, et ceux recopiés en entier à la fin de la
+// préparation. Pour les allergies : la ligne raccourcie a pu perdre « amandes ».
+func avecEntiers(ingredients, preparation string) string {
+	_, note, ok := strings.Cut(preparation, titreEntiers)
+	if !ok {
+		return ingredients
+	}
+	for _, l := range strings.Split(note, "\n") {
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		l, puce := strings.CutPrefix(l, "- ")
+		if !puce {
+			break // la note est finie : une étape écrite dessous n'en est pas une ligne
+		}
+		ingredients += "\n" + strings.ReplaceAll(l, "\\", "") // sans les « \ » de riche.Echapper
+	}
+	return ingredients
+}
+
+// entiersParPlat : pour les repas prévus, qui n'ont pas la préparation : la
+// préparation des recettes concernées, par clé.
+func (m *Module) entiersParPlat(ctx context.Context, famille int64) map[string]string {
+	l, err := m.a.Q.RecettesAvecNote(ctx, donnees.RecettesAvecNoteParams{FamilleID: famille, Note: titreEntiers})
+	if err != nil {
+		m.a.Journal.Error("menus : ingrédients en entier illisibles", "erreur", err)
+	}
+	out := map[string]string{}
+	for _, x := range l {
+		out[x.Cle] = x.Preparation
+	}
+	return out
+}
+
+// alertesPlat : les allergies que réveille un plat prévu ou en cours de saisie.
+func (m *Module) alertesPlat(ctx context.Context, c *appli.Contexte, nom, ingredients string) []allergies.Alerte {
+	personnes := m.allergiques(ctx, c)
+	if len(personnes) == 0 {
+		return nil
+	}
+	return allergies.Chercher(personnes, nom, avecEntiers(ingredients, m.entiersParPlat(ctx, c.Famille.ID)[courses.Cle(nom)]))
+}
+
 // noteEntiers : les ingrédients raccourcis ou pas repris, pour la préparation.
 func noteEntiers(l []string) string {
 	if len(l) == 0 {
 		return ""
 	}
-	note := "### Ingrédients à lire en entier"
+	note := titreEntiers
 	for _, x := range l {
 		ligne := "\n- " + riche.Echapper(x)
 		if utf8.RuneCountInString(note+ligne) > notesMax {
@@ -497,8 +544,7 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if x := rec.coupures(); x != "" {
 		fin = " ⚠️ En partie : " + x + "."
 	}
-	// Un allergène dans un ingrédient raccourci ou pas repris : la fiche ne
-	// le verra pas, c'est dit ici.
+	// Un allergène dans un ingrédient raccourci ou pas repris : dit tout de suite.
 	if x := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), "", strings.Join(rec.Entiers, "\n"))); x != "" {
 		fin = " ⚠️ Allergie : " + x + "." + fin
 	}

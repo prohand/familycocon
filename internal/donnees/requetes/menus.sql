@@ -36,6 +36,11 @@ UPDATE repas SET dans_courses = 1, envoyes = ? WHERE id = ? AND famille_id = ? A
 -- name: RecetteParCle :one
 SELECT * FROM recettes WHERE famille_id = ? AND cle = ?;
 
+-- Recettes reprises d'un site dont la preparation porte cette note
+-- (ingredients raccourcis ou pas repris) : pour les allergies.
+-- name: RecettesAvecNote :many
+SELECT cle, preparation FROM recettes WHERE famille_id = sqlc.arg(famille_id) AND instr(preparation, sqlc.arg(note)) > 0;
+
 -- name: RetenirRecette :exec
 INSERT INTO recettes (famille_id, cle, nom, ingredients, compte, vu_le) VALUES (?, ?, ?, ?, 1, ?)
 ON CONFLICT (famille_id, cle) DO UPDATE SET

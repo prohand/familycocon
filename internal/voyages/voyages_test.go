@@ -139,7 +139,7 @@ func TestReservationEnvoyeeDeuxFois(t *testing.T) {
 	j := essai.Maintenant().AddDate(0, 0, 5).Format(formatJour)
 	marie.Get("/voyages/nouveau")
 	marie.PostValeurs("/voyages", url.Values{"nom": {"Bretagne"}, "du": {j}, "au": {j}, "voyageur": {"1"}, "budget": {"500"}})
-	x := map[string]string{"genre": "transport", "titre": "Train", "prix": "100", "budget": "1"}
+	x := map[string]string{"genre": "transport", "titre": "Train", "prix": "100", "budget": "1", "vue": "0"}
 	for range 2 {
 		if code, _ := marie.Post("/voyages/1/resas", x); code != 200 {
 			t.Errorf("envoi : %d", code)
@@ -150,5 +150,14 @@ func TestReservationEnvoyeeDeuxFois(t *testing.T) {
 	a.DB.QueryRow("SELECT count(*) FROM operations").Scan(&ops)
 	if resas != 1 || ops != 1 {
 		t.Errorf("%d réservation(s) et %d opération(s), une de chaque attendue", resas, ops)
+	}
+	// Un second billet identique, noté juste après depuis la page revenue.
+	_, p := marie.Get("/voyages/1")
+	x["vue"] = essai.Trouver(t, p, `name="vue" value="(\d+)"`)
+	marie.Post("/voyages/1/resas", x)
+	a.DB.QueryRow("SELECT count(*) FROM voyages_resas").Scan(&resas)
+	a.DB.QueryRow("SELECT count(*) FROM operations").Scan(&ops)
+	if x["vue"] == "0" || resas != 2 || ops != 2 {
+		t.Errorf("second billet : %d réservation(s) et %d opération(s), deux de chaque attendues", resas, ops)
 	}
 }
