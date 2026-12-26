@@ -97,8 +97,9 @@ sur le téléphone de chacun.
 - **Budget** (parents) :
   - compte commun et budget perso de chaque parent (privé), virements de l'un à l'autre (une fois ou chaque mois) ;
   - « reste à vivre » du mois et courbe des dépenses ;
+  - ajout rapide : montant, libellé, et vos 6 catégories les plus utilisées ;
   - catégories et filtres ;
-  - opérations qui reviennent (chaque semaine, mois, 2 mois, trimestre, semestre ou année), ajoutées toutes seules ;
+  - opérations régulières (chaque semaine, mois, 2 mois, trimestre, semestre ou année), ajoutées toutes seules ;
   - « à venir ce mois-ci » et reste prévu en fin de mois ;
   - plafonds par catégorie (alerte à 90 %), « Payé par » (écart entre parents), recherche sur 12 mois, vue de l'année.
 - **Abonnements** (privés au choix) (parents) : box, téléphone, musique, assurance… prélevés tout seuls dans le budget ;

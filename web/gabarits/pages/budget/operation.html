@@ -4,9 +4,15 @@
 <section class="titre-page">
   <a class="retour" href="/budget?compte={{.Compte}}">‹ Budget</a>
   <h1>{{if .Nouvelle}}{{if eq .Op.Sens "revenu"}}⬆️ Nouveau revenu{{else}}⬇️ Nouvelle dépense{{end}}{{else}}✏️ Opération{{end}}</h1>
-  {{if eq .Compte "perso"}}<p>🔒 Dans votre budget perso (vous seul le voyez).</p>{{end}}
+  {{if and (eq .Compte "perso") (or (not .Nouvelle) .Virement)}}<p>🔒 Dans votre budget perso (vous seul le voyez).</p>{{end}}
   {{if .Virement}}<p>🔁 Virement : l'autre côté (perso ou commun) suit le montant et la date.</p>{{end}}
 </section>
+{{if .Nouvelle}}
+<nav class="segments" aria-label="Dépense ou revenu ?">
+  <a class="{{if ne .Op.Sens "revenu"}}active{{end}}" href="/budget/nouvelle?compte={{.Compte}}{{if .Regulier}}&amp;revient=1{{end}}"{{if ne .Op.Sens "revenu"}} aria-current="page"{{end}}>⬇️ Dépense</a>
+  <a class="{{if eq .Op.Sens "revenu"}}active{{end}}" href="/budget/nouvelle?compte={{.Compte}}&amp;sens=revenu{{if .Regulier}}&amp;revient=1{{end}}"{{if eq .Op.Sens "revenu"}} aria-current="page"{{end}}>⬆️ Revenu</a>
+</nav>
+{{end}}
 {{if .Verrouille}}
 <div class="carte">
   <p><b>{{.Montant}} {{.Devise}}</b> · {{.Op.Libelle}} · {{.Op.Jour}}</p>
@@ -15,22 +21,24 @@
 {{else}}
 <form class="carte" method="post" action="{{if .Nouvelle}}/budget{{else}}/budget/{{.Op.ID}}{{end}}">
   {{template "jeton" $c.CSRF}}
-  <input type="hidden" name="compte" value="{{.Compte}}">
+  {{if .Nouvelle}}
+  {{/* Toujours visible : on voit (et on change) le budget où l'opération ira. */}}
+  <fieldset class="choix-budget">
+    <legend class="sr">Dans quel budget ?</legend>
+    <label><input type="radio" name="compte" value="commun"{{if ne .Compte "perso"}} checked{{end}}><span>👥 Compte commun</span></label>
+    <label><input type="radio" name="compte" value="perso"{{if eq .Compte "perso"}} checked{{end}}><span>🔒 Mon budget perso</span></label>
+  </fieldset>
+  {{else}}<input type="hidden" name="compte" value="{{.Compte}}">{{end}}
   <label class="champ"><span>Montant ({{.Devise}})</span>
     <input class="gros-montant" name="montant" value="{{.Montant}}" inputmode="decimal" placeholder="0,00" autocomplete="off" required autofocus></label>
   {{/* Le libellé juste sous le montant : tapé, il choisit la catégorie (app.js). */}}
   <label class="champ"><span>Libellé (facultatif)</span><input name="libelle" value="{{.Op.Libelle}}" maxlength="80" placeholder="Ex. : Supermarché" list="libelles" autocomplete="off"{{if and .Nouvelle (not .Virement)}} data-cat-auto{{end}}>
     <small class="aide cat-auto" hidden></small></label>
   {{if .Virement}}<input type="hidden" name="categorie" value="{{.Op.Categorie}}">{{else}}
-  <fieldset class="categories">
-    <legend>Catégorie{{if .Nouvelle}} <small>· {{if eq .Op.Sens "revenu"}}<a href="/budget/nouvelle?compte={{.Compte}}">c'est une dépense ?</a>{{else}}<a href="/budget/nouvelle?compte={{.Compte}}&amp;sens=revenu">c'est un revenu ?</a>{{end}}</small>{{end}}</legend>
-    <div class="grille-cat">
-      {{- range .Categories}}
-      <label class="{{.Sens}}"><input type="radio" name="categorie" value="{{.Cle}}"{{if eq .Cle $.Donnees.Op.Categorie}} checked{{end}}{{with index $.Donnees.Mots .Cle}} data-mots="{{.}}"{{end}} required>
-        <span><b>{{.Emoji}}</b>{{.Nom}}</span></label>
-      {{- end}}
-    </div>
-  </fieldset>{{end}}
+  {{template "grille-categories" dict "L" .Categories "EnPlus" .EnPlus "Choisie" .Op.Categorie "Mots" .Mots}}{{end}}
+  {{/* Nouvelle opération : aujourd'hui, payée par soi, une seule fois ; le reste est replié. */}}
+  <details class="plus-options"{{if or (not .Nouvelle) .Regulier}} open{{end}}>
+  <summary class="lien-ajout">{{if .Nouvelle}}Plus d'options <small>date, qui, revient chaque mois…</small>{{else}}Date et qui{{end}}</summary>
   <div class="rangee">
     <label class="champ"><span>Date</span><input type="date" name="jour" value="{{.Op.Jour}}"{{if not .Nouvelle}} required{{end}}></label>
     <label class="champ"><span>Qui ?</span>
@@ -43,18 +51,19 @@
   <div class="revient-op">
     <div class="rangee">
       <label class="champ"><span>🔁 Revient</span>
-        <select name="frequence"><option value="">Une seule fois</option>{{range .Frequences}}<option value="{{.Cle}}">{{.Nom}}</option>{{end}}</select></label>
+        <select name="frequence"><option value="">Une seule fois</option>{{range .Frequences}}<option value="{{.Cle}}"{{if and $.Donnees.Regulier (eq .Cle "mois")}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
       <label class="champ si-revient"><span>Jusqu'au (facultatif)</span><input type="date" name="fin"></label>
     </div>
-    <p class="aide">Salaire, loyer, crédit… : elle sera ajoutée toute seule à chaque date.</p>
+    <p class="aide si-revient">Ajoutée toute seule à chaque date.</p>
     <div class="si-revient">
       <label class="case-a-cocher"><input type="checkbox" name="a_confirmer" value="1"> ⏳ Date variable : à confirmer chaque fois</label>
-      <p class="aide">Cantine, facture, remboursement… : la date peut rester vide (ce mois-ci). Rien n'est ajouté tout seul. À la date prévue, vous dites « C'est passé » (vraie date, vrai montant) ou « Pas cette fois ». En attendant, c'est compté dans le reste à vivre.</p>
+      <p class="aide">Cantine, facture… : à la date prévue, vous dites si c'est passé, et le vrai montant.</p>
     </div>
   </div>
   {{else if .Recurrence}}
   <p class="aide">🔁 Revient {{.Recurrence}} : cette modification ne touche que cette fois-ci. <a href="/recurrences/{{.Op.RecurrenceID.Int64}}">Modifier les prochaines fois ›</a></p>
   {{end}}
+  </details>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
 {{/* data-cat : la catégorie de la dernière fois (choisie toute seule, voir app.js). */}}

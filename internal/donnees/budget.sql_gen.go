@@ -10,6 +10,55 @@ import (
 	"database/sql"
 )
 
+const categoriesUtilisees = `-- name: CategoriesUtilisees :many
+SELECT categorie, count(*) AS nombre FROM operations
+WHERE famille_id = ?1 AND perso_de = ?2 AND sens = ?3
+  AND jour >= ?4 AND recurrence_id IS NULL
+GROUP BY categorie ORDER BY nombre DESC, categorie LIMIT 12
+`
+
+type CategoriesUtiliseesParams struct {
+	FamilleID int64
+	Compte    int64
+	Sens      string
+	Du        string
+}
+
+type CategoriesUtiliseesRow struct {
+	Categorie string
+	Nombre    int64
+}
+
+// Categories les plus utilisees depuis une date (hors operations qui
+// reviennent) : montrees en premier dans le formulaire.
+func (q *Queries) CategoriesUtilisees(ctx context.Context, arg CategoriesUtiliseesParams) ([]CategoriesUtiliseesRow, error) {
+	rows, err := q.db.QueryContext(ctx, categoriesUtilisees,
+		arg.FamilleID,
+		arg.Compte,
+		arg.Sens,
+		arg.Du,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CategoriesUtiliseesRow{}
+	for rows.Next() {
+		var i CategoriesUtiliseesRow
+		if err := rows.Scan(&i.Categorie, &i.Nombre); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const changerCompteOperation = `-- name: ChangerCompteOperation :exec
 UPDATE operations SET perso_de = ? WHERE id = ? AND famille_id = ?
 `

@@ -48,6 +48,14 @@ SELECT libelle, categorie, CAST(max(jour) AS TEXT) AS dernier FROM operations
 WHERE famille_id = ? AND perso_de = ? AND libelle <> ''
 GROUP BY libelle ORDER BY dernier DESC LIMIT 100;
 
+-- Categories les plus utilisees depuis une date (hors operations qui
+-- reviennent) : montrees en premier dans le formulaire.
+-- name: CategoriesUtilisees :many
+SELECT categorie, count(*) AS nombre FROM operations
+WHERE famille_id = sqlc.arg(famille_id) AND perso_de = sqlc.arg(compte) AND sens = sqlc.arg(sens)
+  AND jour >= sqlc.arg(du) AND recurrence_id IS NULL
+GROUP BY categorie ORDER BY nombre DESC, categorie LIMIT 12;
+
 -- Recherche dans les libelles, sans majuscules ni accents, depuis une date.
 -- Motif ou categorie vides : pas de filtre. Periode : du, au (compris).
 -- name: ChercherOperations :many

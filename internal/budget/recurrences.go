@@ -272,7 +272,7 @@ func PlaceRecurrence(ctx context.Context, a *appli.App, famille int64) (string, 
 		return "", err
 	}
 	if n >= RecurrencesMax {
-		return "Trop d'opérations qui reviennent : arrêtez-en d'abord.", nil
+		return "Trop d'opérations régulières : arrêtez-en d'abord.", nil
 	}
 	return "", nil
 }
@@ -599,7 +599,7 @@ func (m *Module) pageRecurrences(w http.ResponseWriter, r *http.Request, c *appl
 	// Sommes sur l'année, divisées une seule fois (pas de centimes perdus).
 	v.RevenusMois, v.DepensesMois = revAn/12, depAn/12
 	v.NetMois = v.RevenusMois - v.DepensesMois
-	m.a.Afficher(w, r, c, "budget/recurrences", "Opérations qui reviennent", mod, v)
+	m.a.Afficher(w, r, c, "budget/recurrences", "Opérations régulières", mod, v)
 }
 
 // recurrence : la récurrence {id}, si elle est dans un budget de ce membre.
@@ -612,9 +612,10 @@ func (m *Module) recurrence(r *http.Request, c *appli.Contexte) (donnees.Recurre
 type formRecurrence struct {
 	R              LigneRecurrence
 	Montant        string
-	ProchaineJ     string // date du champ « Prochaine fois »
-	NouveauMontant string // nouveau montant prévu (saisie), ou « »
-	Categories     []Categorie
+	ProchaineJ     string          // date du champ « Prochaine fois »
+	NouveauMontant string          // nouveau montant prévu (saisie), ou « »
+	Categories     []Categorie     // les plus utilisées d'abord
+	EnPlus         map[string]bool // cachées derrière « Voir toutes »
 	Frequences     []Frequence
 	Membres        []donnees.Membre
 	Devise         string
@@ -623,7 +624,7 @@ type formRecurrence struct {
 func (m *Module) formRecurrence(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	x, ok := m.recurrence(r, c)
 	if !ok {
-		m.a.PageErreur(w, r, c, http.StatusNotFound, "Introuvable", "Cette opération qui revient n'existe plus.")
+		m.a.PageErreur(w, r, c, http.StatusNotFound, "Introuvable", "Cette opération régulière n'existe plus.")
 		return
 	}
 	abonnees, err := m.abonnees(r.Context(), c)
@@ -633,6 +634,7 @@ func (m *Module) formRecurrence(w http.ResponseWriter, r *http.Request, c *appli
 	}
 	f := formRecurrence{R: ligneRecurrence(x, abonnees, c.Maintenant()), Montant: MontantSaisie(x.Montant), Categories: Categories,
 		Frequences: Frequences, Devise: c.Famille.Devise}
+	f.Categories, f.EnPlus = m.ranger(r.Context(), c, x.PersoDe, x.Sens, Categories)
 	if x.NouveauLe != "" {
 		f.NouveauMontant = MontantSaisie(x.NouveauMontant)
 	}
@@ -643,7 +645,7 @@ func (m *Module) formRecurrence(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Afficher(w, r, c, "budget/recurrence", "Opération qui revient", mod, f)
+	m.a.Afficher(w, r, c, "budget/recurrence", "Opération régulière", mod, f)
 }
 
 // modifierRecurrence : change les prochaines occurrences (pas celles déjà écrites).

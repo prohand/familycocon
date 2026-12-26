@@ -405,7 +405,7 @@ document.addEventListener("keydown", function (e) {
 // Budget, nouvelle opération : un libellé déjà tapé (« Carrefour ») choisit
 // tout seul sa catégorie de la dernière fois (option data-cat de la liste),
 // tant qu'on n'a pas touché soi-même une catégorie. Majuscules et accents
-// à part.
+// à part. Une catégorie cachée derrière « Voir toutes » apparaît alors (CSS).
 (function () {
   function plier(t) { return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
   document.addEventListener("change", function (e) {
@@ -422,7 +422,7 @@ document.addEventListener("keydown", function (e) {
       if (plier(liste.options[i].value) === v) { cat = liste.options[i].getAttribute("data-cat"); break; }
     }
     var radio = cat && champ.form.querySelector('input[name=categorie][value="' + cat + '"]');
-    if (!radio || !radio.parentNode.offsetParent) { if (info) info.hidden = true; return; }
+    if (!radio) { if (info) info.hidden = true; return; }
     radio.checked = true;
     if (info) {
       var emoji = radio.parentNode.querySelector("b"), e2 = emoji ? emoji.textContent : "";
@@ -2231,7 +2231,7 @@ document.addEventListener("change", function (e) {
       if (mots(liste.options[i].value).join(" ") === v && info && !info.hidden) return;
     }
     var radio = deviner(form, champ.value);
-    if (radio && radio.parentNode.offsetParent) {
+    if (radio) {
       radio.checked = true;
       if (info) {
         var b = radio.parentNode.querySelector("b"), emoji = b ? b.textContent : "";

@@ -90,8 +90,12 @@ func TestRevueVirementDansLeQuotidien(t *testing.T) {
 	marie.Get("/budget/nouvelle")
 	marie.Post("/budget/virement", map[string]string{"montant": "500", "jour": jour})
 	_, page := marie.Get("/budget?compte=perso&mois=" + jour[:7])
-	if strings.Count(page, "cat=virement#operations") < 2 {
-		t.Fatalf("virement sans ligne ni pastille dans le quotidien :\n%s", page)
+	if !strings.Contains(page, "cat=virement#operations") {
+		t.Fatalf("virement sans ligne dans le quotidien :\n%s", page)
+	}
+	// Sa pastille, dans la liste filtrée (repliée tant qu'il y a peu d'opérations).
+	if _, page = marie.Get("/budget?compte=perso&cat=virement&mois=" + jour[:7]); !strings.Contains(page, `<a class="pilule active" href="/budget?compte=perso&amp;mois=`+jour[:7]+`&amp;cat=virement#operations"`) {
+		t.Fatalf("virement sans pastille :\n%s", page)
 	}
 }
 

@@ -1,46 +1,22 @@
 {{define "contenu"}}
 {{$c := .C}}
 {{with .Donnees}}
-<section class="titre-page">
-  {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "💶"}} Budget</h1>
-</section>
-{{/* Deux budgets : le compte commun (tous les parents) et le budget perso (privé). */}}
-<nav class="segments" aria-label="Budget">
-  <a class="{{if not .Perso}}active{{end}}" href="/budget?compte=commun&amp;mois={{.Mois}}"{{if not .Perso}} aria-current="page"{{end}}>👥 Compte commun</a>
-  <a class="{{if .Perso}}active{{end}}" href="/budget?compte=perso&amp;mois={{.Mois}}"{{if .Perso}} aria-current="page"{{end}}>🔒 Mon budget</a>
-</nav>
-{{template "vues-budget" dict "Compte" .Compte "Active" "mois" "An" (slice .Mois 0 4)}}
+{{template "tete-budget" dict "Retour" (or (and (not $.DansBarre) "/") "") "RetourNom" "Accueil" "Compte" .Compte "Base" (printf "/budget?mois=%s&compte=" .Mois)}}
+{{template "vues-budget" dict "Compte" .Compte "Active" "mois" "An" (slice .Mois 0 4) "Mois" .Mois}}
 <div class="navigation-periode">
-  <a class="fleche" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{.Precedent}}" aria-label="Mois précédent">‹</a>
+  <a class="fleche" href="/budget?compte={{.Compte}}&amp;mois={{.Precedent}}" aria-label="Mois précédent">‹</a>
   <h2>{{.Titre}}</h2>
-  <a class="fleche" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{.Suivant}}" aria-label="Mois suivant">›</a>
-</div>
-<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-budget from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
-
-{{/* Le mois : ce qui rentre, ce qui est prélevé, ce qui est dépensé au quotidien, et ce qui reste. */}}
-<section class="carte bloc carte-dispo">
-  <p class="dispo-titre">{{if .Futur}}Prévu pour ce mois{{else if .EnCours}}Disponible ce mois-ci{{else}}Il est resté{{end}}</p>
-  <p class="dispo-montant{{if lt .Disponible 0}} negatif{{end}}">{{montant .Disponible .Devise}}</p>
-  {{.Jauge}}
-  <div class="cle-jauge">
-    {{if .DejaPreleve}}<span class="deja">{{if .APrelever}}Déjà prélevé{{else}}Prélevé{{end}} {{montant .DejaPreleve .Devise}}</span>{{end}}
-    {{if .APrelever}}<span class="avenir">À prélever {{montant .APrelever .Devise}}</span>{{end}}
-    {{if .Quotidien}}<span class="quotidien">Dépenses du quotidien {{montant .Quotidien .Devise}}</span>{{end}}
-  </div>
-  <p class="aide">Revenus du mois : <b>{{montant .Revenus .Devise}}</b></p>
-</section>
-
-<div class="boutons">
-  <a class="bouton" href="/budget/nouvelle?compte={{$.Donnees.Compte}}">＋ Dépense</a>
-  <a class="bouton secondaire" href="/budget/nouvelle?compte={{$.Donnees.Compte}}&amp;sens=revenu">＋ Revenu</a>
+  <a class="fleche" href="/budget?compte={{.Compte}}&amp;mois={{.Suivant}}" aria-label="Mois suivant">›</a>
 </div>
 {{if .Perso}}
-<p class="aide">🔒 Votre budget perso : vous seul le voyez.</p>
-<details class="carte bloc virement">
-  <summary class="lien-ajout">🔁 Virer vers le compte commun</summary>
+{{/* Virement : hors du bloc rechargé, une saisie en cours n'est jamais perdue. */}}
+<dialog class="fenetre" id="fenetre-virement" aria-labelledby="titre-virement">
   <form method="post" action="/budget/virement">
     {{template "jeton" $c.CSRF}}
+    <div class="tete-fenetre">
+      <h2 id="titre-virement">🔁 Virer vers le commun</h2>
+      <button type="button" class="fermer" data-fermer aria-label="Fermer">✕</button>
+    </div>
     <div class="rangee">
       <label class="champ"><span>Montant</span><input name="montant" inputmode="decimal" placeholder="0,00" required></label>
       <label class="champ"><span>Le</span><input type="date" name="jour" value="{{.Aujourdhui}}" required></label>
@@ -49,10 +25,25 @@
     <label class="champ"><span>Revient</span>
       <select name="frequence"><option value="">Une seule fois</option>{{range .Frequences}}<option value="{{.Cle}}">{{.Nom}}</option>{{end}}</select></label>
     <p class="aide">Une dépense ici, et un revenu « Virement de {{$c.Membre.Nom}} » au compte commun.</p>
-    <button class="bouton petit">Virer</button>
+    <button class="bouton">Virer</button>
   </form>
-</details>
+</dialog>
 {{end}}
+<div id="maj" class="budget-mois" hx-get="{{$.Adresse}}" hx-trigger="maj-budget from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
+
+{{/* À gauche sur grand écran : le mois en un coup d'œil. */}}
+<div class="colonne">
+<section class="carte bloc carte-dispo">
+  <p class="dispo-titre">{{if .Futur}}Prévu pour ce mois{{else if .EnCours}}Disponible ce mois-ci{{else}}Il est resté{{end}}</p>
+  <p class="dispo-montant{{if lt .Disponible 0}} negatif{{end}}">{{montant .Disponible .Devise}}</p>
+  {{.Jauge}}
+</section>
+
+<div class="boutons">
+  <a class="bouton" href="/budget/nouvelle?compte={{.Compte}}">＋ Dépense</a>
+  <a class="bouton secondaire" href="/budget/nouvelle?compte={{.Compte}}&amp;sens=revenu">＋ Revenu</a>
+  {{if .Perso}}<button type="button" class="bouton secondaire" data-ouvrir="fenetre-virement">🔁 Virer au commun</button>{{end}}
+</div>
 
 {{if .Attentes}}
 <section class="carte bloc attentes">
@@ -82,73 +73,82 @@
 </section>
 {{end}}
 
-{{if .RevenusL}}
+{{/* Le calcul du disponible : une ligne par total, à toucher pour le détail. */}}
 <section class="carte bloc liste-mois">
-  <h3>⬆️ Revenus du mois</h3>
-  {{- range .RevenusL}}{{template "ligne-mois" dict "L" . "Devise" $.Donnees.Devise}}{{end}}
+  <details class="rubrique">
+    <summary class="m-ligne"><span class="p-emoji">⬆️</span><span class="quoi">Revenus</span>
+      <b class="montant revenu">{{if .Revenus}}+{{end}}{{montant .Revenus .Devise}}</b></summary>
+    {{- range .RevenusL}}{{template "ligne-mois" dict "L" . "Devise" $.Donnees.Devise}}{{else}}
+    <p class="aide">Rien ce mois-ci.</p>{{end}}
+  </details>
+  <details class="rubrique">
+    <summary class="m-ligne"><span class="p-emoji">🔁</span><span class="quoi">Prélèvements
+      {{if .Prelev}}<small class="cle-jauge">{{if .DejaPreleve}}<span class="deja">{{if .APrelever}}Déjà prélevé{{else}}Tout est prélevé{{end}}{{if .APrelever}} {{montant .DejaPreleve .Devise}}{{end}}</span>{{end}}
+      {{if .APrelever}}<span class="avenir">À prélever {{montant .APrelever .Devise}}</span>{{end}}</small>{{end}}</span>
+      <b class="montant depense">{{if .Prelev}}−{{end}}{{montant .Prelev .Devise}}</b></summary>
+    {{- range .PrelevL}}{{template "ligne-mois" dict "L" . "Devise" $.Donnees.Devise}}{{else}}
+    <p class="aide">Loyer, crédit, abonnements… : ajoutez-les une fois, ils reviennent tout seuls.</p>{{end}}
+    <p><a class="lien-ajout" href="/budget/recurrences?compte={{.Compte}}">Gérer les opérations régulières{{if .NbRecur}} ({{.NbRecur}}){{end}} ›</a></p>
+  </details>
+  <details class="rubrique">
+    <summary class="m-ligne"><span class="p-emoji">🛒</span><span class="quoi">Dépenses du quotidien
+      {{if .Quotidien}}<small class="cle-jauge"><span class="quotidien">{{pluriel (len .ParCat) "catégorie" "catégories"}}</span></small>{{end}}</span>
+      <b class="montant depense">{{if .Quotidien}}−{{end}}{{montant .Quotidien .Devise}}</b></summary>
+    {{- range .ParCat}}
+    <a class="m-ligne" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{$.Donnees.Mois}}&amp;cat={{.Cat.Cle}}#operations">
+      <span class="p-emoji">{{.Cat.Emoji}}</span>
+      <span class="quoi">{{.Cat.Nom}}<small>{{pluriel .Nombre "opération" "opérations"}}</small></span>
+      <b class="montant depense">−{{montant .Montant $.Donnees.Devise}}</b>
+    </a>
+    {{- else}}
+    <p class="aide">Rien ce mois-ci.</p>
+    {{- end}}
+  </details>
+  {{if .PayePar}}
+  <details class="rubrique">
+    <summary class="m-ligne"><span class="p-emoji">👥</span><span class="quoi">Payé par<small>Écart entre vous : {{montant .Ecart .Devise}}</small></span></summary>
+    {{- range .PayePar}}
+    <div class="m-ligne">{{with .Membre}}<span class="avatar petit c{{.Couleur}}">{{visage .}}</span><span class="quoi">{{.Nom}}</span>{{end}}<b>{{montant .Montant $.Donnees.Devise}}</b></div>
+    {{- end}}
+    <p class="aide">Seulement les dépenses où « Qui ? » est rempli.</p>
+  </details>
+  {{end}}
 </section>
-{{end}}
+</div>
 
-<section class="carte bloc liste-mois">
-  <div class="titre-liste"><h3>⬇️ Prélèvements du mois</h3><a href="/budget/recurrences?compte={{$.Donnees.Compte}}">🔁 Gérer{{if .NbRecur}} ({{.NbRecur}}){{end}} ›</a></div>
-  {{- range .PrelevL}}{{template "ligne-mois" dict "L" . "Devise" $.Donnees.Devise}}{{else}}
-  <p class="aide">Aucun. Loyer, crédit, abonnements… : ajoutez-les avec « Revient » pour les voir ici chaque mois.</p>{{end}}
-</section>
-
-{{if .ParCat}}
-<section class="carte bloc liste-mois">
-  <h3>🛒 Dépenses du quotidien</h3>
-  {{- range .ParCat}}
-  <a class="m-ligne" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{$.Donnees.Mois}}&amp;cat={{.Cat.Cle}}#operations">
-    <span class="p-emoji">{{.Cat.Emoji}}</span>
-    <span class="quoi">{{.Cat.Nom}}<small>{{pluriel .Nombre "opération" "opérations"}}</small></span>
-    <b class="montant depense">−{{montant .Montant $.Donnees.Devise}}</b>
-  </a>
+{{/* À droite sur grand écran : les opérations enregistrées. */}}
+<div class="colonne">
+{{if not .Filtre}}
+<section class="carte bloc operations">
+  <h2>Dernières opérations</h2>
+  {{- range .Recentes}}{{template "ligne-operation" dict "L" . "Devise" $.Donnees.Devise "Date" true}}{{else}}
+  <p class="vide-discret"><span class="emoji">🪙</span>Aucune opération enregistrée ce mois-ci.</p>
   {{- end}}
 </section>
 {{end}}
-
-{{if .PayePar}}
-<section class="carte bloc">
-  <div class="section-titre premier"><h2>Payé par</h2></div>
-  {{- range .PayePar}}
-  <div class="ligne">{{with .Membre}}<span class="avatar petit c{{.Couleur}}">{{visage .}}</span><span class="quoi">{{.Nom}}</span>{{end}}<b>{{montant .Montant $.Donnees.Devise}}</b></div>
-  {{- end}}
-  <p class="aide">Écart : <b>{{montant .Ecart .Devise}}</b> (dépenses où « Qui ? » est rempli).</p>
-</section>
-{{end}}
-
-{{/* Toutes les opérations enregistrées (pour les corriger), repliées. */}}
-<details class="bloc toutes-ops" id="operations"{{if .Filtre}} open{{end}}>
-  <summary class="lien-ajout">📋 Toutes les opérations du mois ({{.NbOps}}){{with .Filtre}} · filtrées{{end}}</summary>
-  {{if not .Vide}}
+{{if or .Filtre (gt .NbOps (len .Recentes))}}
+<details class="bloc toutes-ops" id="operations"{{if .Filtre}} open data-ouvert-serveur{{end}}>
+  <summary class="lien-ajout">{{if .Filtre}}Opérations du mois, filtrées ({{.NbOps}}){{else}}Voir les {{.NbOps}} opérations du mois{{end}}</summary>
   <nav class="pilules" aria-label="Filtrer par catégorie">
-    <a class="pilule{{if not .Filtre}} active{{end}}" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{.Mois}}#operations">Tout</a>
+    <a class="pilule{{if not .Filtre}} active{{end}}" href="/budget?compte={{.Compte}}&amp;mois={{.Mois}}">Tout</a>
     {{- range .Pilules}}
     <a class="pilule{{if eq .Cle $.Donnees.Filtre}} active{{end}}" href="/budget?compte={{$.Donnees.Compte}}&amp;mois={{$.Donnees.Mois}}&amp;cat={{.Cle}}#operations">{{.Emoji}} {{.Nom}}</a>
     {{- end}}
   </nav>
-  {{/* Export pour un tableur : le mois affiché, avec le filtre choisi. */}}
-  <p class="export-csv"><a class="bouton secondaire petit" href="/budget/csv?compte={{$.Donnees.Compte}}&amp;mois={{.Mois}}{{with .Filtre}}&amp;cat={{.}}{{end}}" download hx-boost="false">⬇️ CSV</a></p>
-  {{end}}
+  {{/* Export pour un tableur : le mois affiché, avec le filtre choisi (sans filtre : menu « ⋯ »). */}}
+  {{with .Filtre}}<p class="export-csv"><a class="bouton secondaire petit" href="/budget/csv?compte={{$.Donnees.Compte}}&amp;mois={{$.Donnees.Mois}}&amp;cat={{.}}" download hx-boost="false">⬇️ CSV</a></p>{{end}}
   {{- range .Jours}}
   <h3 class="jour-histo">{{.Titre}}</h3>
   <div class="carte operations">
-    {{- range .Ops}}
-    <a class="ligne op" href="/budget/{{.ID}}">
-      <span class="p-emoji">{{.Cat.Emoji}}</span>
-      <span class="quoi">{{if .Libelle}}{{.Libelle}}{{else}}{{.Cat.Nom}}{{end}}<small>{{.Cat.Nom}}{{if .RecurrenceID.Valid}} · 🔁{{end}}</small></span>
-      {{with .Membre}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end}}
-      <b class="montant {{.Sens}}">{{if eq .Sens "depense"}}−{{else}}+{{end}}{{montant .Montant $.Donnees.Devise}}</b>
-    </a>
-    {{- end}}
+    {{- range .Ops}}{{template "ligne-operation" dict "L" . "Devise" $.Donnees.Devise}}{{end}}
   </div>
   {{- else}}
-  <div class="carte vide"><span class="emoji">🪙</span>Aucune opération enregistrée ce mois-ci.</div>
+  <div class="carte vide"><span class="emoji">🪙</span>Aucune opération dans cette catégorie ce mois-ci.</div>
   {{- end}}
 </details>
+{{end}}
 </div>
-<p class="centre bloc"><a class="bouton secondaire petit" href="/budget/import?compte={{.Compte}}">🏦 Importer un relevé de banque (CSV)</a></p>
+</div>
 {{end}}
 {{end}}
 

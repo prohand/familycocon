@@ -2466,3 +2466,23 @@ Par module :
 - Covoiturage commencé il y a plus de 3 mois : le tour peut changer une fois (« Le tour est décalé ? » le remet).
 - Migration 0084. Aucune dépendance ajoutée.
 - Tests : un essai commencé dans les 30 dernières secondes avant minuit (Paris) attend le jour suivant (`internal/essai`).
+
+## Budget plus simple (26/12/2026)
+Demandé par l'utilisateur ; le compte commun et le budget perso restent tous les deux, à un geste l'un de l'autre.
+- **Ajouter** : montant, libellé, budget (👥 commun ou 🔒 perso, celui ouvert en dernier est déjà choisi), 6 catégories.
+  Ce sont les plus utilisées de ce budget depuis 6 mois (saisies à la main), complétées par les plus courantes ; les autres
+  derrière « Voir toutes les catégories ». Une catégorie devinée d'après le libellé apparaît même si elle était cachée.
+  Date, « Qui ? », répétition… : dans « Plus d'options », replié.
+- **Le mois** : disponible et jauge, puis trois lignes à toucher pour le détail (Revenus, Prélèvements, Dépenses du
+  quotidien), « Payé par », et les 5 dernières opérations. La liste complète et ses filtres : repliés, montrés dès 6 opérations.
+- **Moins d'onglets** : Mois, Année (avec les 12 prochains mois), 🔎. Le reste dans « ⋯ » : opérations régulières,
+  12 prochains mois, import d'un relevé, export CSV. Le virement vers le commun s'ouvre dans une fenêtre.
+- **Mots** : « opérations régulières » partout, au lieu de « récurrences » ou « opérations qui reviennent ».
+- Une requête ajoutée (`CategoriesUtilisees`). Ni migration, ni dépendance, ni changement des calculs.
+
+## Grand écran (26/12/2026)
+- À partir de 1200 px, les pages prennent la largeur de l'écran (2600 px au plus), au lieu de s'arrêter à 1080 px.
+- Rien n'est simplement étiré : plus de tuiles par ligne, cartes côte à côte (2 colonnes, 3 dès 2000 px), listes et champs
+  des formulaires sur 2 colonnes, rayons des courses et contacts sur 3 dès 1600 px. Une carte seule garde toute la largeur.
+- Tout est en CSS (bloc « Grand écran » de `app.css`, avec `:has()`). Un navigateur trop ancien pour `:has()` garde une colonne.
+- Téléphone, tablette et impression : inchangés.

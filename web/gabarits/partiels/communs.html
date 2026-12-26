@@ -153,7 +153,7 @@
 </details>
 {{end}}
 
-{{/* Nouveau montant prévu à l'avance (opération qui revient, abonnement).
+{{/* Nouveau montant prévu à l'avance (opération régulière, abonnement).
      dict : Montant (saisie), Le (« 2027-01-01 »), Devise. */}}
 {{define "nouveau-montant"}}
 <details class="nouveau-montant"{{if .Le}} open{{end}}>
@@ -166,12 +166,80 @@
 </details>
 {{end}}
 
-{{/* Les vues du budget : le mois, les prochains mois, l'année, chercher. */}}
+{{/* Haut des pages du budget : le titre et le choix du compte sur une ligne.
+     dict : Retour (adresse) et RetourNom (facultatifs), Compte, Base
+     (adresse de la page, finie par « compte= »). */}}
+{{define "tete-budget"}}
+<section class="titre-page tete-budget">
+  {{with .Retour}}<a class="retour" href="{{.}}">‹ {{$.RetourNom}}</a>{{end}}
+  <div class="titre-ligne">
+    <h1>{{emoji "💶"}} Budget</h1>
+    <nav class="segments choix-compte" aria-label="Quel budget ?">
+      <a class="{{if ne .Compte "perso"}}active{{end}}" href="{{.Base}}commun"{{if ne .Compte "perso"}} aria-current="page"{{end}}>👥 Commun</a>
+      <a class="{{if eq .Compte "perso"}}active{{end}}" href="{{.Base}}perso"{{if eq .Compte "perso"}} aria-current="page"{{end}}>🔒 Perso</a>
+    </nav>
+  </div>
+  {{if eq .Compte "perso"}}<p>🔒 Votre budget perso : vous seul le voyez.</p>{{end}}
+</section>
+{{end}}
+
+{{/* Les vues du budget : le mois, l'année, chercher ; le reste dans « ⋯ ».
+     dict : Compte, Active (mois, annee, chercher), An, Mois (facultatif :
+     le mois affiché, pour l'export). */}}
 {{define "vues-budget"}}
-<nav class="segments vues-budget" aria-label="Vues du budget">
-  <a class="{{if eq .Active "mois"}}active{{end}}" href="/budget?compte={{.Compte}}"{{if eq .Active "mois"}} aria-current="page"{{end}}>📅 Mois</a>
-  <a class="{{if eq .Active "prochains"}}active{{end}}" href="/budget/prochains?compte={{.Compte}}"{{if eq .Active "prochains"}} aria-current="page"{{end}}>🔮 À venir</a>
-  <a class="{{if eq .Active "annee"}}active{{end}}" href="/budget/annee?compte={{.Compte}}&amp;an={{.An}}"{{if eq .Active "annee"}} aria-current="page"{{end}}>📊 Année</a>
-  <a class="etroit{{if eq .Active "chercher"}} active{{end}}" href="/budget/chercher?compte={{.Compte}}" aria-label="Chercher"{{if eq .Active "chercher"}} aria-current="page"{{end}}>🔎</a>
+<div class="vues-budget">
+  <nav class="segments" aria-label="Vues du budget">
+    <a class="{{if eq .Active "mois"}}active{{end}}" href="/budget?compte={{.Compte}}"{{if eq .Active "mois"}} aria-current="page"{{end}}>📅 Mois</a>
+    <a class="{{if eq .Active "annee"}}active{{end}}" href="/budget/annee?compte={{.Compte}}&amp;an={{.An}}"{{if eq .Active "annee"}} aria-current="page"{{end}}>📊 Année</a>
+    <a class="etroit{{if eq .Active "chercher"}} active{{end}}" href="/budget/chercher?compte={{.Compte}}" aria-label="Chercher"{{if eq .Active "chercher"}} aria-current="page"{{end}}>🔎</a>
+  </nav>
+  <button type="button" class="bouton secondaire plus-budget" data-ouvrir="menu-budget" aria-label="Plus : opérations régulières, import, export">⋯</button>
+</div>
+<dialog class="fenetre menu-budget" id="menu-budget" aria-labelledby="titre-menu-budget">
+  <div class="tete-fenetre">
+    <h2 id="titre-menu-budget">Budget {{if eq .Compte "perso"}}perso{{else}}commun{{end}}</h2>
+    <button type="button" class="fermer" data-fermer aria-label="Fermer">✕</button>
+  </div>
+  <a class="m-ligne" href="/budget/recurrences?compte={{.Compte}}"><span class="p-emoji">🔁</span><span class="quoi">Opérations régulières<small>Salaire, loyer, crédit, abonnements…</small></span></a>
+  <a class="m-ligne" href="/budget/prochains?compte={{.Compte}}"><span class="p-emoji">🔮</span><span class="quoi">Les 12 prochains mois<small>Ce qui est déjà prévu</small></span></a>
+  <a class="m-ligne" href="/budget/import?compte={{.Compte}}"><span class="p-emoji">🏦</span><span class="quoi">Importer un relevé<small>Fichier CSV de la banque</small></span></a>
+  {{with .Mois}}<a class="m-ligne" href="/budget/csv?compte={{$.Compte}}&amp;mois={{.}}" download hx-boost="false"><span class="p-emoji">⬇️</span><span class="quoi">Exporter le mois<small>Pour Excel ou LibreOffice (CSV)</small></span></a>{{end}}
+</dialog>
+{{end}}
+
+{{/* Année : les mois passés et le prévu d'une année, ou les 12 prochains mois.
+     dict : Compte, Active (annee, prochains), An. */}}
+{{define "vues-annee"}}
+<nav class="pilules petites voir" aria-label="Quelle période ?">
+  <a class="pilule{{if eq .Active "annee"}} active{{end}}" href="/budget/annee?compte={{.Compte}}&amp;an={{.An}}"{{if eq .Active "annee"}} aria-current="page"{{end}}>Année entière</a>
+  <a class="pilule{{if eq .Active "prochains"}} active{{end}}" href="/budget/prochains?compte={{.Compte}}"{{if eq .Active "prochains"}} aria-current="page"{{end}}>🔮 12 prochains mois</a>
 </nav>
+{{end}}
+
+{{/* Catégories d'un formulaire du budget : les plus utilisées, puis « Voir
+     toutes » (CSS seulement ; une catégorie cochée est toujours visible).
+     dict : L ([]Categorie), EnPlus, Choisie (clé), Mots (facultatif). */}}
+{{define "grille-categories"}}
+<fieldset class="categories">
+  <legend>Catégorie</legend>
+  <div class="grille-cat">
+    {{- range .L}}
+    <label class="{{.Sens}}{{if index $.EnPlus .Cle}} en-plus{{end}}"><input type="radio" name="categorie" value="{{.Cle}}"{{if eq .Cle $.Choisie}} checked{{end}}{{if $.Mots}}{{with index $.Mots .Cle}} data-mots="{{.}}"{{end}}{{end}} required>
+      <span><b>{{.Emoji}}</b>{{.Nom}}</span></label>
+    {{- end}}
+  </div>
+  {{if .EnPlus}}<label class="voir-toutes"><input type="checkbox"><span class="quand-cache">Voir toutes les catégories ▾</span><span class="quand-ouvert">Voir moins ▴</span></label>{{end}}
+</fieldset>
+{{end}}
+
+{{/* Une opération enregistrée. dict : L (ligneOp), Devise, Date (montrer la date ?). */}}
+{{define "ligne-operation"}}
+{{- with .L}}
+<a class="ligne op" href="/budget/{{.ID}}">
+  <span class="p-emoji">{{.Cat.Emoji}}</span>
+  <span class="quoi">{{if .Libelle}}{{.Libelle}}{{else}}{{.Cat.Nom}}{{end}}<small>{{if $.Date}}{{.Mois}} · {{end}}{{.Cat.Nom}}{{if .RecurrenceID.Valid}} · 🔁{{end}}</small></span>
+  {{with .Membre}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{end}}
+  <b class="montant {{.Sens}}">{{if eq .Sens "depense"}}−{{else}}+{{end}}{{montant .Montant $.Devise}}</b>
+</a>
+{{- end}}
 {{end}}

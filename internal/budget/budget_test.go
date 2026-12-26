@@ -46,6 +46,13 @@ func TestCourbeSVG(t *testing.T) {
 	}
 }
 
+// revenusDuMois : la ligne « Revenus » de la page du mois montre ce montant.
+func revenusDuMois(page, montant string) bool {
+	_, suite, ok := strings.Cut(page, `<span class="quoi">Revenus</span>`)
+	ligne, _, _ := strings.Cut(suite, "</summary>")
+	return ok && strings.Contains(ligne, `<b class="montant revenu">+`+montant)
+}
+
 func TestBudget(t *testing.T) {
 	_, srv := essai.NouvelleApp(t, Brancher)
 	marie := essai.Famille(t, srv)
@@ -281,7 +288,7 @@ func TestAConfirmer(t *testing.T) {
 		t.Fatalf("%d opérations écrites toutes seules", len(ops))
 	}
 	_, page := marie.Get("/budget?compte=commun")
-	if !strings.Contains(page, "⏳ À confirmer") || !strings.Contains(page, "À prélever 45,00") || !strings.Contains(page, "Revenus du mois : <b>30,00") {
+	if !strings.Contains(page, "⏳ À confirmer") || !strings.Contains(page, "À prélever 45,00") || !revenusDuMois(page, "30,00") {
 		t.Fatal("à confirmer : absent de la page ou pas compté dans le mois")
 	}
 	cantine := essai.Trouver(t, page, `Cantine<small>[^<]*</small></span>[\s\S]*?action="/recurrences/(\d+)/confirmer"`)

@@ -2401,8 +2401,6 @@ details.partie[open] { padding-bottom: 16px; }
 .dupliquer-note .aide { margin: 0; flex: 1 1 180px; }
 
 /* Budget (11/12/2026) */
-/* Vues du budget (Le mois, Les prochains mois, L'année, Chercher) : sur
-   petit écran, elles passent à la ligne au lieu de sortir de l'écran. */
 /* Segments : un choix sur une seule ligne, parts égales (vues du budget,
    compte commun / mon budget). Remplace deux ou trois lignes de pilules. */
 .segments { display: flex; gap: 2px; padding: 3px; margin: 4px 0 10px; border-radius: 999px;
@@ -2415,6 +2413,49 @@ details.partie[open] { padding-bottom: 16px; }
 /* Nouvelle opération : « Jusqu'au » et « Date variable » seulement pour
    une opération qui revient (cachés quand « Une seule fois » est choisi). */
 .revient-op:has(select[name=frequence] option[value=""]:checked) .si-revient { display: none; }
+/* Budget plus simple (26/12/2026) : titre et choix du compte sur une ligne,
+   deux vues, le reste dans le menu « ⋯ ». */
+.tete-budget { padding-bottom: 6px; }
+.tete-budget .choix-compte { flex: 0 1 230px; margin: 0; }
+.vues-budget { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.vues-budget .segments { flex: 1; min-width: 0; margin: 0; }
+.plus-budget { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: var(--t-tres-grand); line-height: 1; }
+dialog.menu-budget { padding: 14px 16px 18px; }
+.menu-budget .m-ligne { min-height: 56px; }
+/* Une ligne du calcul (revenus, prélèvements…), à toucher pour le détail. */
+.rubrique + .rubrique { border-top: 1px solid var(--bordure); }
+.rubrique > summary { list-style: none; cursor: pointer; min-height: 52px; }
+.rubrique > summary::-webkit-details-marker { display: none; }
+.rubrique > summary::after { content: "›"; flex: none; width: 1em; text-align: center; font-weight: 800; color: var(--texte-doux); transition: transform .15s; }
+.rubrique[open] > summary::after { transform: rotate(90deg); }
+.rubrique > summary .montant { font-size: var(--t-grand); }
+.rubrique > summary small.cle-jauge { display: flex; margin-top: 2px; }
+.rubrique > :not(summary) { margin-left: 14px; }
+.rubrique > summary + .m-ligne { border-top: 1px solid var(--bordure); }
+.rubrique[open] { padding-bottom: 8px; }
+.budget-mois .carte.operations h2 { padding-top: 12px; }
+.vide-discret { margin: 8px 0; color: var(--texte-doux); font-weight: 700; text-align: center; }
+.vide-discret .emoji { margin-right: 6px; }
+/* Dans quel budget va la nouvelle opération : toujours visible. */
+.choix-budget { display: flex; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.choix-budget label { flex: 1 1 0; min-width: 0; position: relative; cursor: pointer; }
+.choix-budget input { position: absolute; opacity: 0; }
+.choix-budget span { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 46px; padding: 6px 8px; text-align: center;
+  border: 1.5px solid var(--bordure); border-radius: var(--rayon-petit); background: var(--fond); font-weight: 800; font-size: var(--t-petit); color: var(--texte-doux); }
+.choix-budget input:checked + span { border-color: var(--budget-t); background: var(--budget); color: var(--budget-t); }
+.choix-budget input:focus-visible + span { outline: 3px solid var(--corail); outline-offset: 2px; }
+/* Catégories : 6 d'abord ; une catégorie cochée (ou devinée) est toujours visible. */
+.categories:not(:has(.voir-toutes input:checked)) .en-plus:not(:has(input:checked)) { display: none; }
+.voir-toutes { display: inline-block; position: relative; margin-top: 8px; padding: 8px 0; color: var(--corail-texte); font-weight: 800; font-size: var(--t-moyen); cursor: pointer; }
+.voir-toutes input { position: absolute; opacity: 0; }
+.voir-toutes input:focus-visible ~ span { outline: 3px solid var(--corail); outline-offset: 2px; border-radius: 6px; }
+.voir-toutes input:checked ~ .quand-cache, .voir-toutes input:not(:checked) ~ .quand-ouvert { display: none; }
+.plus-options > summary { cursor: pointer; padding: 8px 0; margin-top: 4px; }
+.plus-options > summary small { font-weight: 600; color: var(--texte-doux); }
+/* Grand écran : le mois à gauche, les opérations à droite. */
+@media (min-width: 900px) {
+  .budget-mois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+}
 /* Bouton « ⬇️ CSV » (mois affiché, recherche). */
 .export-csv { margin: 8px 0; text-align: right; }
 .reste .export-csv { text-align: center; margin-bottom: 0; }
@@ -2431,6 +2472,82 @@ details.partie[open] { padding-bottom: 16px; }
 .en-glisse { position: relative; z-index: 2; background: var(--carte); border-radius: var(--rayon-petit); box-shadow: var(--ombre-forte); opacity: .95; }
 .ligne.etape .poignee, .ligne-accueil .poignee { margin-right: -8px; }
 .rangee-element .poignee { margin-left: -8px; }
+
+/* ---------- Grand écran (26/12/2026) ----------
+   À partir de 1200 px, la page prend toute la largeur (2600 px au plus : sur
+   un écran géant, l'œil se perd). Pour que rien ne s'étire inutilement :
+   - les cartes qui se suivent vont côte à côte (2, puis 3 colonnes) ;
+   - une longue liste dans une carte seule passe sur 2 ou 3 colonnes ;
+   - les formulaires mettent leurs champs côte à côte.
+   Règles générales : une nouvelle page en profite sans rien ajouter. */
+@media screen and (min-width: 1200px) {
+  .conteneur { max-width: 2600px; padding: 0 32px; }
+  .tuiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bloc-accueil, .bloc-accueil.en-haut { grid-column: span 3; align-self: start; }
+  .tuiles.compactes { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .petites-tuiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .groupe-ajout .actions { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .mur-notes { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .cartes-fidelite { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .liste-objets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+  .liste-projets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Onglets et mois : au large, sans s'étirer d'un bord à l'autre. */
+  .segments { max-width: 640px; }
+  .vues-budget { max-width: 700px; }
+  .navigation-periode { justify-content: center; gap: 28px; }
+
+  /* Cartes côte à côte. Concernés : la page, son bloc mis à jour tout
+     seul (div avec un id) et les formulaires, dès qu'ils ont deux cartes.
+     Le reste garde toute la largeur, comme une carte sans autre carte juste
+     avant ou juste après. */
+  :is(main.conteneur, main.conteneur > div[id], .urgence):has(> .carte.bloc + .carte.bloc),
+  :is(main.conteneur, main.conteneur > div[id]):has(> section.bloc ~ section.bloc),
+  main.conteneur > form:has(> .carte ~ .carte),
+  #liste-courses:has(> .rayon ~ .rayon) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+  :is(main.conteneur, main.conteneur > div[id], .urgence):has(> .carte.bloc + .carte.bloc) > :not(.carte.bloc),
+  :is(main.conteneur, main.conteneur > div[id], .urgence) > .carte.bloc:is(.vide, .reste, .tableau-prevu),
+  :is(main.conteneur, main.conteneur > div[id], .urgence) > .carte.bloc:not(.carte.bloc + .carte.bloc, :has(+ .carte.bloc)),
+  :is(main.conteneur, main.conteneur > div[id]):has(> section.bloc ~ section.bloc) > :not(section.bloc, .carte.bloc),
+  main.conteneur > form:has(> .carte ~ .carte) > :not(.carte),
+  #liste-courses:has(> .rayon ~ .rayon) > :not(.rayon) { grid-column: 1 / -1; }
+  :is(main.conteneur, main.conteneur > div[id], .urgence, main.conteneur > form, #liste-courses) > * { min-width: 0; }
+
+  /* Liste dans une carte qui a toute la largeur : deux colonnes. Pas
+     celles à ranger à la main : le glisser (app.js) ne suit que la hauteur. */
+  :is(main.conteneur, main.conteneur > div[id]):not(:has(> .carte.bloc + .carte.bloc)) > .carte:not([data-glisser]):has(> .ligne ~ .ligne),
+  :is(main.conteneur, main.conteneur > div[id]):not(:has(> section.bloc ~ section.bloc)) > section.bloc > .carte:not([data-glisser]):has(> .ligne ~ .ligne),
+  main.conteneur > form:not(:has(> .carte ~ .carte)) > .carte:not([data-glisser]):has(> .ligne ~ .ligne) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; align-items: start; }
+  :is(main.conteneur, main.conteneur > div[id]):not(:has(> .carte.bloc + .carte.bloc)) > .carte:not([data-glisser]):has(> .ligne ~ .ligne) > :not(.ligne),
+  :is(main.conteneur, main.conteneur > div[id]):not(:has(> section.bloc ~ section.bloc)) > section.bloc > .carte:not([data-glisser]):has(> .ligne ~ .ligne) > :not(.ligne),
+  main.conteneur > form:not(:has(> .carte ~ .carte)) > .carte:not([data-glisser]):has(> .ligne ~ .ligne) > :not(.ligne) { grid-column: 1 / -1; }
+
+  /* Première rangée : pas de trait au-dessus du deuxième. */
+  :is(main.conteneur, main.conteneur > div[id]):not(:has(> .carte.bloc + .carte.bloc)) > .carte:not([data-glisser]) > .ligne:nth-child(2 of .ligne),
+  :is(main.conteneur, main.conteneur > div[id]):not(:has(> section.bloc ~ section.bloc)) > section.bloc > .carte:not([data-glisser]) > .ligne:nth-child(2 of .ligne) { border-top-color: transparent; }
+
+  /* Modules de la famille : longue liste d'interrupteurs. */
+  main.conteneur > .carte.bloc.liste-modules { grid-column: 1 / -1; }
+  .liste-modules > form:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 40px; }
+  .liste-modules > form:last-child > .boutons { grid-column: 1 / -1; }
+
+  /* Formulaires : champs côte à côte (un grand texte garde toute la largeur). */
+  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) > * { grid-column: 1 / -1; min-width: 0; }
+  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) > :is(.champ, .rangee):not(:has(textarea)) { grid-column: auto; margin: 12px 0; }
+  :is(main.conteneur > form.carte:not(.bloc), main.conteneur > form.carte:not(.bloc) > fieldset.sans-bord) > .rangee > .champ { margin: 0; }
+}
+@media screen and (min-width: 1600px) {
+  #liste-courses:has(> .rayon ~ .rayon ~ .rayon),
+  main.conteneur > div[id]:has(> section.bloc ~ section.bloc > .lettre) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .liste-projets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (min-width: 2000px) {
+  :is(main.conteneur, main.conteneur > div[id]):has(> .carte.bloc + .carte.bloc + .carte.bloc) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 
 /* Agenda, urgence, tableau (11/12/2026) */
 /* Agenda : « Qui emmène ? » sur la ligne d'un événement. */
