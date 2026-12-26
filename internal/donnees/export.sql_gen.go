@@ -11,7 +11,7 @@ import (
 )
 
 const exportAbonnements = `-- name: ExportAbonnements :many
-SELECT a.id, a.famille_id, a.recurrence_id, a.emoji, a.engagement_fin, a.site, a.notes, a.cree_le FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id
+SELECT a.id, a.famille_id, a.recurrence_id, a.emoji, a.engagement_fin, a.site, a.notes, a.cree_le, a.prevenir FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id
 WHERE a.famille_id = ? AND r.perso_de IN (0, ?2)
 `
 
@@ -38,6 +38,7 @@ func (q *Queries) ExportAbonnements(ctx context.Context, arg ExportAbonnementsPa
 			&i.Site,
 			&i.Notes,
 			&i.CreeLe,
+			&i.Prevenir,
 		); err != nil {
 			return nil, err
 		}

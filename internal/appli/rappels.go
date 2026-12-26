@@ -29,6 +29,7 @@ type Echeance struct {
 	URL     string
 	Module  string
 	Parents bool  // module réservé aux parents (budget, abonnements) : rien pour les enfants
+	Avant   int   // un rappel en plus, tant de jours avant (0 : seulement 7 jours avant et le jour même ; avantMax au plus)
 	Pour    int64 // privée (abonnement ou projet privé) : ce membre seulement ; 0 : selon Parents
 }
 
@@ -280,12 +281,17 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, aLHeure
 		prives := map[int64][]Echeance{}
 		lignesPrives := map[int64][]string{}
 		nFamille := 0
-		for _, decalage := range []int{0, 7} {
-			jour := auj.AddDate(0, 0, decalage)
-			for _, e := range a.Echeances(ctx, f, jour, jour.AddDate(0, 0, 1)) {
+		for _, periode := range [][2]int{{0, 1}, {7, 8}, {1, avantMax + 1}} {
+			for _, e := range a.Echeances(ctx, f, auj.AddDate(0, 0, periode[0]), auj.AddDate(0, 0, periode[1])) {
 				quand := "Aujourd'hui"
-				if decalage == 7 {
+				switch periode[0] {
+				case 7:
 					quand = "Dans 7 jours"
+				case 1: // celles qui demandent un rappel de plus, ce jour-là
+					if e.Avant <= 0 || e.Avant == 7 || !minuitDe(e.Jour).Equal(auj.AddDate(0, 0, e.Avant)) {
+						continue
+					}
+					quand = "Dans " + Pluriel(e.Avant, "jour", "jours")
 				}
 				ligne := fmt.Sprintf("%s %s : %s", e.Emoji, quand, e.Titre)
 				nFamille++
@@ -383,6 +389,9 @@ func sansCaches(ech []Echeance, lignes []string, caches map[string]bool) ([]Eche
 	}
 	return e2, l2
 }
+
+// avantMax : le plus tôt qu'une échéance peut demander un rappel (Avant).
+const avantMax = 60
 
 // lignesMatin : lignes montrées au plus dans la notification du matin.
 const lignesMatin = 12

@@ -11,7 +11,7 @@ import (
 )
 
 const abonnementDeRecurrence = `-- name: AbonnementDeRecurrence :one
-SELECT id, famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le FROM abonnements WHERE recurrence_id = ? AND famille_id = ?
+SELECT id, famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le, prevenir FROM abonnements WHERE recurrence_id = ? AND famille_id = ?
 `
 
 type AbonnementDeRecurrenceParams struct {
@@ -31,12 +31,13 @@ func (q *Queries) AbonnementDeRecurrence(ctx context.Context, arg AbonnementDeRe
 		&i.Site,
 		&i.Notes,
 		&i.CreeLe,
+		&i.Prevenir,
 	)
 	return i, err
 }
 
 const abonnementParID = `-- name: AbonnementParID :one
-SELECT id, famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le FROM abonnements WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le, prevenir FROM abonnements WHERE id = ? AND famille_id = ?
 `
 
 type AbonnementParIDParams struct {
@@ -56,6 +57,7 @@ func (q *Queries) AbonnementParID(ctx context.Context, arg AbonnementParIDParams
 		&i.Site,
 		&i.Notes,
 		&i.CreeLe,
+		&i.Prevenir,
 	)
 	return i, err
 }
@@ -164,8 +166,8 @@ func (q *Queries) CompterRecurrences(ctx context.Context, familleID int64) (int6
 }
 
 const creerAbonnement = `-- name: CreerAbonnement :one
-INSERT INTO abonnements (famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le
+INSERT INTO abonnements (famille_id, recurrence_id, emoji, engagement_fin, site, notes, prevenir, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le, prevenir
 `
 
 type CreerAbonnementParams struct {
@@ -175,6 +177,7 @@ type CreerAbonnementParams struct {
 	EngagementFin string
 	Site          string
 	Notes         string
+	Prevenir      int64
 	CreeLe        int64
 }
 
@@ -186,6 +189,7 @@ func (q *Queries) CreerAbonnement(ctx context.Context, arg CreerAbonnementParams
 		arg.EngagementFin,
 		arg.Site,
 		arg.Notes,
+		arg.Prevenir,
 		arg.CreeLe,
 	)
 	var i Abonnement
@@ -198,6 +202,7 @@ func (q *Queries) CreerAbonnement(ctx context.Context, arg CreerAbonnementParams
 		&i.Site,
 		&i.Notes,
 		&i.CreeLe,
+		&i.Prevenir,
 	)
 	return i, err
 }
@@ -320,7 +325,7 @@ func (q *Queries) CreerRecurrence(ctx context.Context, arg CreerRecurrenceParams
 }
 
 const listeAbonnements = `-- name: ListeAbonnements :many
-SELECT a.id, a.emoji, a.engagement_fin, a.site, a.notes, r.id AS recurrence_id, r.montant, r.categorie, r.libelle,
+SELECT a.id, a.emoji, a.engagement_fin, a.site, a.notes, a.prevenir, r.id AS recurrence_id, r.montant, r.categorie, r.libelle,
   r.membre_id, r.frequence, r.debut, r.fin, r.faites, r.perso_de, r.nouveau_montant, r.nouveau_le
 FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id
 WHERE a.famille_id = ?1 AND (?2 = -1 OR r.perso_de IN (0, ?2))
@@ -338,6 +343,7 @@ type ListeAbonnementsRow struct {
 	EngagementFin  string
 	Site           string
 	Notes          string
+	Prevenir       int64
 	RecurrenceID   int64
 	Montant        int64
 	Categorie      string
@@ -369,6 +375,7 @@ func (q *Queries) ListeAbonnements(ctx context.Context, arg ListeAbonnementsPara
 			&i.EngagementFin,
 			&i.Site,
 			&i.Notes,
+			&i.Prevenir,
 			&i.RecurrenceID,
 			&i.Montant,
 			&i.Categorie,
@@ -396,7 +403,7 @@ func (q *Queries) ListeAbonnements(ctx context.Context, arg ListeAbonnementsPara
 }
 
 const modifierAbonnement = `-- name: ModifierAbonnement :exec
-UPDATE abonnements SET emoji = ?, engagement_fin = ?, site = ?, notes = ? WHERE id = ? AND famille_id = ?
+UPDATE abonnements SET emoji = ?, engagement_fin = ?, site = ?, notes = ?, prevenir = ? WHERE id = ? AND famille_id = ?
 `
 
 type ModifierAbonnementParams struct {
@@ -404,6 +411,7 @@ type ModifierAbonnementParams struct {
 	EngagementFin string
 	Site          string
 	Notes         string
+	Prevenir      int64
 	ID            int64
 	FamilleID     int64
 }
@@ -414,6 +422,7 @@ func (q *Queries) ModifierAbonnement(ctx context.Context, arg ModifierAbonnement
 		arg.EngagementFin,
 		arg.Site,
 		arg.Notes,
+		arg.Prevenir,
 		arg.ID,
 		arg.FamilleID,
 	)
@@ -470,6 +479,89 @@ func (q *Queries) ModifierRecurrence(ctx context.Context, arg ModifierRecurrence
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const prixAbonnements = `-- name: PrixAbonnements :many
+SELECT o.recurrence_id, o.montant, CAST(min(o.jour) AS TEXT) AS jour
+FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id JOIN operations o ON o.recurrence_id = r.id
+WHERE a.famille_id = ?1 AND r.a_confirmer = 0 AND o.jour >= ?2 AND o.jour >= r.debut
+GROUP BY o.recurrence_id
+`
+
+type PrixAbonnementsParams struct {
+	FamilleID int64
+	Depuis    string
+}
+
+type PrixAbonnementsRow struct {
+	RecurrenceID sql.NullInt64
+	Montant      int64
+	Jour         string
+}
+
+// Abonnement : paye depuis le debut (operations ecrites par la recurrence).
+// Le plus ancien prelevement depuis une date, pour chaque abonnement au
+// montant fixe (SQLite rend le montant de la ligne du min). Pas avant
+// "debut" : il change avec la frequence, un prix par mois ne se compare
+// pas a un prix par an.
+func (q *Queries) PrixAbonnements(ctx context.Context, arg PrixAbonnementsParams) ([]PrixAbonnementsRow, error) {
+	rows, err := q.db.QueryContext(ctx, prixAbonnements, arg.FamilleID, arg.Depuis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PrixAbonnementsRow{}
+	for rows.Next() {
+		var i PrixAbonnementsRow
+		if err := rows.Scan(&i.RecurrenceID, &i.Montant, &i.Jour); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const prixRecurrence = `-- name: PrixRecurrence :many
+SELECT jour, montant FROM operations WHERE famille_id = ? AND recurrence_id = ? ORDER BY jour, id
+`
+
+type PrixRecurrenceParams struct {
+	FamilleID    int64
+	RecurrenceID sql.NullInt64
+}
+
+type PrixRecurrenceRow struct {
+	Jour    string
+	Montant int64
+}
+
+func (q *Queries) PrixRecurrence(ctx context.Context, arg PrixRecurrenceParams) ([]PrixRecurrenceRow, error) {
+	rows, err := q.db.QueryContext(ctx, prixRecurrence, arg.FamilleID, arg.RecurrenceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PrixRecurrenceRow{}
+	for rows.Next() {
+		var i PrixRecurrenceRow
+		if err := rows.Scan(&i.Jour, &i.Montant); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recurrenceIdentiqueRecente = `-- name: RecurrenceIdentiqueRecente :one
@@ -687,7 +779,6 @@ type TotalRecurrenceRow struct {
 	Total  int64
 }
 
-// Abonnement : paye depuis le debut (operations ecrites par la recurrence).
 func (q *Queries) TotalRecurrence(ctx context.Context, arg TotalRecurrenceParams) (TotalRecurrenceRow, error) {
 	row := q.db.QueryRowContext(ctx, totalRecurrence, arg.FamilleID, arg.RecurrenceID)
 	var i TotalRecurrenceRow

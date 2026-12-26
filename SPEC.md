@@ -2531,8 +2531,14 @@ Beaucoup existait déjà : code-barres, liste partagée, courses sans réseau, �
   toujours ni les privés, ni leur montant.
 - **Image devinée** : un abonnement resté sur 📺 en reçoit une d'après son nom (« Forfait mobile » → 📱). Une image choisie n'est
   jamais changée. Rien n'est écrit en base tant que l'abonnement n'est pas enregistré.
+- **Prix qui change** : le montant d'aujourd'hui est comparé au plus ancien prélèvement des 13 derniers mois déjà écrit dans le
+  budget (« 📈 +3,00 € depuis le 04/01/2026 »), avec le total sur l'année en haut. La fiche montre les prix successifs. Rien si
+  le montant varie à chaque fois (« à confirmer »), ni entre deux fréquences différentes.
+- **Prévenir aussi** : un rappel de plus, 3, 15, 30 ou 60 jours avant un renouvellement (trimestre, semestre, année) ou une fin
+  d'engagement, en plus de ceux de 7 jours avant et du jour même. Au départ : automatique, 15 jours avant à partir de 50.
+  `Echeance.Avant` : un autre module peut s'en servir (60 jours au plus).
 - Date du prochain prélèvement plus courte, avec l'année si ce n'est pas celle en cours. Montants alignés à droite.
 - **Appli mise à jour, page restée ouverte** : htmx ne change que le contenu, l'ancien style restait (accueil déformé, vu par
   l'utilisateur en passant de la v0.15.0 à la v0.16.0). `app.js` compare les versions des fichiers citées par la réponse et
   charge la page en entier : au lien suivant, ou tout seul, sauf pendant une saisie. Utile à partir de la version d'après.
-- Ni migration, ni dépendance.
+- Migration 0087. Aucune dépendance ajoutée.

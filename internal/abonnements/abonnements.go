@@ -87,6 +87,7 @@ type Ligne struct {
 	Bientot    bool   // fin d'engagement dans moins de 60 jours
 	Resilie    bool
 	Lien       template.URL // page de gestion
+	Prix       *changement  // prix changé depuis un an (nil : non)
 	NouveauDes string       // date du nouveau montant prévu (« 01/01/2027 »), ou « »
 }
 
@@ -156,6 +157,8 @@ type vueListe struct {
 	Groupes          []groupe      // Actifs, par catégorie
 	Prochains, Suite []prelevement // d'ici 30 jours : les premiers, puis les autres
 	Total30          int64
+	Ecart            int64  // changements de prix depuis un an, sur une année (0 : aucun)
+	EcartTexte       string // « +36,00 € »
 	Actifs, Resilies []Ligne
 	ParMois, ParAn   int64
 	Devise           string
@@ -215,6 +218,10 @@ func (m *Module) liste(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	if err := m.noterPrix(r.Context(), c, l); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	f := lireFiltre(r)
 	v := vueListe{Devise: c.Famille.Devise, Filtres: rangees(l, f, membres), Filtre: f.actif()}
 	v.Resume = resumeFiltres(v.Filtres)
@@ -232,10 +239,14 @@ func (m *Module) liste(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		v.Actifs = append(v.Actifs, x)
 		v.ParMois += x.ParMois
 		v.ParAn += x.ParAn
+		if x.Prix != nil {
+			v.Ecart += budget.ParAn(x.Prix.Ecart, x.ListeAbonnementsRow.Frequence)
+		}
 	}
 	// Total du mois tiré du total de l'année : arrondir chaque ligne
 	// (division entière) faisait perdre quelques centimes.
 	v.ParMois = v.ParAn / 12
+	v.EcartTexte = ecart(v.Ecart, v.Devise)
 	// Les plus chers en haut.
 	sort.SliceStable(v.Actifs, func(i, j int) bool { return v.Actifs[i].ParMois > v.Actifs[j].ParMois })
 	v.Groupes = grouper(v.Actifs)
@@ -265,6 +276,8 @@ type form struct {
 	Paye           int64 // payé depuis le début (prélèvements écrits au budget)
 	NbPaye         int64
 	NouveauMontant string // nouveau montant prévu (saisie), ou « »
+	Prix           []etapePrix
+	Delais         any // choix de « Prévenir aussi »
 }
 
 func (m *Module) abonnement(r *http.Request, c *appli.Contexte) (donnees.Abonnement, donnees.Recurrence, bool) {
@@ -280,7 +293,7 @@ func (m *Module) abonnement(r *http.Request, c *appli.Contexte) (donnees.Abonnem
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	f := form{Nouveau: r.PathValue("id") == "", Emojis: Emojis, Frequences: budget.Frequences, Devise: c.Famille.Devise,
-		A: donnees.Abonnement{Emoji: imageDefaut}, R: donnees.Recurrence{Frequence: "mois", Categorie: "abonnements"}}
+		Delais: delais, A: donnees.Abonnement{Emoji: imageDefaut, Prevenir: prevenirAuto}, R: donnees.Recurrence{Frequence: "mois", Categorie: "abonnements"}}
 	for _, cat := range budget.Categories {
 		if cat.Sens == "depense" {
 			f.Categories = append(f.Categories, cat)
@@ -296,6 +309,9 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		f.A.Emoji = image(ab.Emoji, rec.Libelle)
 		if t, err := m.a.Q.TotalRecurrence(r.Context(), donnees.TotalRecurrenceParams{FamilleID: c.Famille.ID, RecurrenceID: sql.NullInt64{Int64: rec.ID, Valid: true}}); err == nil {
 			f.Paye, f.NbPaye = t.Total, t.Nombre
+		}
+		if h, err := m.historiquePrix(r.Context(), c, rec); err == nil {
+			f.Prix = h
 		}
 		f.Montant = budget.MontantSaisie(rec.Montant)
 		if rec.NouveauLe != "" {
@@ -343,6 +359,13 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			}
 		}
 	}
+	// « Prévenir aussi » : absent (page ouverte avant la mise à jour), rien ne change.
+	prevenir, garderPrevenir, okD := int64(prevenirAuto), true, true
+	if s := r.PostFormValue("prevenir"); s != "" {
+		var err error
+		prevenir, err = strconv.ParseInt(s, 10, 64)
+		okD, garderPrevenir = err == nil && delaiValide(prevenir), false
+	}
 	site, siteOk := contacts.NormaliserSite(strings.TrimSpace(r.PostFormValue("site")))
 	// Jamais une catégorie de virement (faux virement sans moitié liée).
 	cat, catOk := budget.CategorieFormulaire(r.PostFormValue("categorie"))
@@ -356,6 +379,8 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		msg = "Indiquez la fréquence et la date du prochain prélèvement."
 	case engagement != "" && !okE:
 		msg = "Date de fin d'engagement invalide."
+	case !okD:
+		msg = "Choisissez quand être prévenu."
 	case !siteOk:
 		msg = "Adresse du site invalide (http ou https)."
 	case utf8.RuneCountInString(notes) > 1000:
@@ -406,7 +431,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 				return err
 			}
 			_, err = q.CreerAbonnement(ctx, donnees.CreerAbonnementParams{FamilleID: c.Famille.ID, RecurrenceID: rec.ID, Emoji: emoji,
-				EngagementFin: engagement, Site: site, Notes: notes, CreeLe: time.Now().Unix()})
+				EngagementFin: engagement, Site: site, Notes: notes, Prevenir: prevenir, CreeLe: time.Now().Unix()})
 			return err
 		})
 	} else {
@@ -414,6 +439,9 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		if !ok {
 			m.a.Echec(w, r, http.StatusNotFound, "Abonnement introuvable.")
 			return
+		}
+		if garderPrevenir {
+			prevenir = ab.Prevenir
 		}
 		// Une date de fin est déjà prévue (« Jusqu'au », dans le budget) : une
 		// date plus tardive l'arrêterait sans le dire.
@@ -459,7 +487,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 				}
 			}
 			return q.ModifierAbonnement(ctx, donnees.ModifierAbonnementParams{Emoji: emoji, EngagementFin: engagement, Site: site,
-				Notes: notes, ID: ab.ID, FamilleID: c.Famille.ID})
+				Notes: notes, Prevenir: prevenir, ID: ab.ID, FamilleID: c.Famille.ID})
 		})
 		if errors.Is(err, errModifiee) {
 			m.a.Echec(w, r, http.StatusConflict, budget.MessageModifiee)
@@ -620,7 +648,7 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 				if cle := repetition.CleJour(j); cle >= du {
 					out = append(out, appli.Echeance{Jour: time.Date(j.Year(), j.Month(), j.Day(), 0, 0, 0, 0, debut.Location()),
 						Titre: "Renouvellement : " + x.Libelle + " (" + appli.Montant(budget.MontantDu(rec, cle), f.Devise) + ")", Emoji: x.Emoji,
-						URL: fmt.Sprintf("/abonnements/%d", x.ID), Module: mod, Pour: x.PersoDe})
+						URL: fmt.Sprintf("/abonnements/%d", x.ID), Module: mod, Pour: x.PersoDe, Avant: avance(x.Prevenir, budget.MontantDu(rec, cle))})
 				}
 				rec.Faites++
 				if j, actif = budget.Prochaine(rec); !actif {
@@ -631,7 +659,7 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 		if x.EngagementFin >= du && x.EngagementFin < au {
 			if e, err := time.ParseInLocation("2006-01-02", x.EngagementFin, debut.Location()); err == nil {
 				out = append(out, appli.Echeance{Jour: e, Titre: "Fin d'engagement : " + x.Libelle, Emoji: x.Emoji,
-					URL: fmt.Sprintf("/abonnements/%d", x.ID), Module: mod, Pour: x.PersoDe})
+					URL: fmt.Sprintf("/abonnements/%d", x.ID), Module: mod, Pour: x.PersoDe, Avant: avance(x.Prevenir, x.Montant)})
 			}
 		}
 	}

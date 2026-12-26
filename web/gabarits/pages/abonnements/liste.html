@@ -13,7 +13,7 @@
 <section class="carte reste bloc">
   <p class="reste-titre">Chaque mois{{if .Filtre}} <small>(filtre)</small>{{end}}</p>
   <p class="reste-montant">{{montant .ParMois .Devise}}</p>
-  <div class="reste-detail"><span>Par an <b>{{montant .ParAn .Devise}}</b></span><span>{{pluriel (len .Actifs) "abonnement" "abonnements"}}</span></div>
+  <div class="reste-detail"><span>Par an <b>{{montant .ParAn .Devise}}</b></span>{{if .Ecart}}<span>{{if gt .Ecart 0}}📈{{else}}📉{{end}} Prix depuis un an <b>{{.EcartTexte}}/an</b></span>{{end}}<span>{{pluriel (len .Actifs) "abonnement" "abonnements"}}</span></div>
 </section>
 {{/* Filtres : repliés, ouverts quand un filtre est choisi. */}}
 {{if .Filtres}}
@@ -54,6 +54,7 @@
     <span class="p-emoji">{{emoji .Emoji}}</span>
     <span class="quoi">{{if and .PersoDe (not $perso)}}🔒 {{end}}{{.Libelle}}
       <small>{{.Frequence}} · {{.Prochain}}</small>
+      {{with .Prix}}<small class="{{if .Hausse}}hausse{{else}}baisse{{end}}">{{if .Hausse}}📈{{else}}📉{{end}} {{.Texte}}</small>{{end}}
       {{if .NouveauDes}}<small>📅 {{montant .NouveauMontant $.Donnees.Devise}} dès le {{.NouveauDes}}</small>{{end}}
       {{if .Engagement}}<small class="{{if .Bientot}}alerte{{end}}">⏳ {{.Engagement}}</small>{{end}}</span>
     <b class="montant depense">{{montant .Montant $.Donnees.Devise}}{{if ne .ParMois .Montant}}<small>≈ {{montant .ParMois $.Donnees.Devise}}/mois</small>{{end}}</b>
