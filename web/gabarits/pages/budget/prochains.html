@@ -1,11 +1,9 @@
 {{define "contenu"}}
 {{with .Donnees}}
-<section class="titre-page">
-  <a class="retour" href="/budget?compte={{.Compte}}">‹ Budget</a>
-  <h1>🔮 Les prochains mois</h1>
-  <p>D'après les opérations qui reviennent{{if .Perso}} · 🔒 votre budget perso{{end}}</p>
-</section>
-{{template "vues-budget" dict "Compte" .Compte "Active" "prochains" "An" .An}}
+{{template "tete-budget" dict "Retour" (printf "/budget?compte=%s" .Compte) "RetourNom" "Budget" "Compte" .Compte "Base" "/budget/prochains?compte="}}
+{{template "vues-budget" dict "Compte" .Compte "Active" "annee" "An" .An}}
+{{template "vues-annee" dict "Compte" .Compte "Active" "prochains" "An" .An}}
+<p class="aide">D'après vos <a class="lien" href="/budget/recurrences?compte={{.Compte}}">opérations régulières</a>.</p>
 
 {{if .Mois}}
 {{/* Téléphone : un mois par ligne. */}}
@@ -35,7 +33,7 @@
     </tbody>
   </table>
 </section>
-<p class="aide">{{if .Vide}}Ajoutez le salaire, le loyer, les crédits… avec « Revient » : ils apparaissent ici chaque mois. {{end}}Touchez un mois pour voir son détail.</p>
+<p class="aide">{{if .Vide}}Ajoutez le salaire, le loyer, les crédits… dans les opérations régulières : ils apparaîtront ici. {{end}}Touchez un mois pour voir son détail.</p>
 {{end}}
 {{end}}
 {{end}}

@@ -1,10 +1,9 @@
 {{define "contenu"}}
 {{with .Donnees}}
-<section class="titre-page">
-  <a class="retour" href="/budget?compte={{if .Perso}}perso{{else}}commun{{end}}">‹ Budget</a>
-  <h1>📊 Budget de l'année</h1>{{if .Perso}}<p>🔒 Votre budget perso</p>{{end}}
-</section>
-{{template "vues-budget" dict "Compte" (or (and .Perso "perso") "commun") "Active" "annee" "An" .An}}
+{{$compte := or (and .Perso "perso") "commun"}}
+{{template "tete-budget" dict "Retour" (printf "/budget?compte=%s" $compte) "RetourNom" "Budget" "Compte" $compte "Base" (printf "/budget/annee?an=%d&compte=" .An)}}
+{{template "vues-budget" dict "Compte" $compte "Active" "annee" "An" .An}}
+{{template "vues-annee" dict "Compte" $compte "Active" "annee" "An" .An}}
 <div class="navigation-periode">
   <a class="fleche" href="/budget/annee?compte={{if $.Donnees.Perso}}perso{{else}}commun{{end}}&amp;an={{.Precedent}}" aria-label="Année précédente">‹</a>
   <h2>{{.An}}</h2>
@@ -19,9 +18,9 @@
   </div>
   {{- if or .RevenusPrevus .DepensesPrevues}}
   {{- if and (eq .RevenusPrevus .Revenus) (eq .DepensesPrevues .Depenses)}}
-  <p class="aide">Rien n'est encore passé : ces montants sont calculés d'après les opérations qui reviennent (salaire, loyer, abonnements…).</p>
+  <p class="aide">Rien n'est encore passé : ces montants sont calculés d'après les opérations régulières (salaire, loyer, abonnements…).</p>
   {{- else}}
-  <p class="aide">Encore à venir, d'après les opérations qui reviennent : +{{montant .RevenusPrevus .Devise}} de revenus et −{{montant .DepensesPrevues .Devise}} de dépenses. Le reste est déjà passé.</p>
+  <p class="aide">Encore à venir, d'après les opérations régulières : +{{montant .RevenusPrevus .Devise}} de revenus et −{{montant .DepensesPrevues .Devise}} de dépenses. Le reste est déjà passé.</p>
   {{- end}}
   {{- end}}
 </section>

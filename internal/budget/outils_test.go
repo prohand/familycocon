@@ -30,7 +30,7 @@ func TestOutilsBudget(t *testing.T) {
 
 	// « Nouveau revenu » : pas de catégorie de dépense.
 	_, form := marie.Get("/budget/nouvelle?sens=revenu")
-	if strings.Contains(form, `value="courses"`) || !strings.Contains(form, `value="salaire"`) || !strings.Contains(form, "est une dépense ?") {
+	if strings.Contains(form, `value="courses"`) || !strings.Contains(form, `value="salaire"`) || !strings.Contains(form, `aria-current="page">⬆️ Revenu`) {
 		t.Fatalf("formulaire de revenu avec les catégories de dépense :\n%s", form)
 	}
 	_, form = marie.Get("/budget/nouvelle")

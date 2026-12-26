@@ -123,7 +123,7 @@ func TestBudgetPerso(t *testing.T) {
 		suivant = time.Date(essai.Maintenant().Year(), essai.Maintenant().Month()+1, 1, 0, 0, 0, 0, essai.Maintenant().Location()).Format("2006-01")
 	}
 	_, p = paul.Get("/budget?compte=commun&mois=" + suivant)
-	if !strings.Contains(p, "Revenus du mois : <b>850,00") || !strings.Contains(p, "Prévu pour ce mois") || !strings.Contains(p, "Virement de Marie") {
+	if !revenusDuMois(p, "850,00") || !strings.Contains(p, "Prévu pour ce mois") || !strings.Contains(p, "Virement de Marie") {
 		t.Fatal("le virement à venir n'est pas compté dans les revenus du mois")
 	}
 

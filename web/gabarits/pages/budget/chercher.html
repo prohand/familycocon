@@ -1,10 +1,6 @@
 {{define "contenu"}}
 {{with .Donnees}}
-<section class="titre-page">
-  <a class="retour" href="/budget?compte={{.Compte}}">‹ Budget</a>
-  <h1>{{emoji "🔎"}} Chercher</h1>{{if .Perso}}<p>🔒 Dans votre budget perso</p>{{end}}
-  <p>Par libellé et/ou par catégorie</p>
-</section>
+{{template "tete-budget" dict "Retour" (printf "/budget?compte=%s" .Compte) "RetourNom" "Budget" "Compte" .Compte "Base" .Base}}
 {{template "vues-budget" dict "Compte" .Compte "Active" "chercher" "An" ""}}
 <form class="recherche-budget bloc" method="get" action="/budget/chercher" role="search">
   <input type="hidden" name="compte" value="{{.Compte}}">

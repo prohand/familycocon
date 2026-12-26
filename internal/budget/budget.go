@@ -2,9 +2,9 @@
 
 // Package budget : revenus et dépenses de la famille, par catégorie : le
 // compte commun, et le budget perso (privé) de chaque parent (comptes.go).
-// En haut, le « reste à vivre » du mois (revenus − dépenses) ; une courbe
-// des dépenses cumulées, comparée au mois précédent ; des filtres par
-// catégorie. Réservé aux parents.
+// En haut, le « disponible » du mois (revenus − dépenses) et son détail en
+// trois lignes ; les dernières opérations ; des filtres par catégorie.
+// Réservé aux parents.
 package budget
 
 import (
@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -153,6 +154,10 @@ type jourOps struct {
 	Ops   []ligneOp
 }
 
+// maxRecentes : opérations montrées tout de suite sur la page du mois ; les
+// autres sont dans « Toutes les opérations du mois », repliées.
+const maxRecentes = 5
+
 // parCategorie : les dépenses du quotidien d'une catégorie (courses,
 // restaurants…) : nombre d'opérations et total.
 type parCategorie struct {
@@ -199,6 +204,7 @@ type vueBudget struct {
 	PayePar  []payePar      // au moins deux parents ont payé ce mois-ci
 	Ecart    int64          // différence entre le premier et le second
 	Jours    []jourOps      // toutes les opérations enregistrées
+	Recentes []ligneOp      // les dernières enregistrées (maxRecentes au plus)
 	NbOps    int
 	Pilules  []Categorie
 	Attentes []Attente // à date variable : à confirmer (date prévue arrivée)
@@ -299,6 +305,10 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, compte int64, ref t
 		}
 		v.Jours[len(v.Jours)-1].Ops = append(v.Jours[len(v.Jours)-1].Ops, l)
 		v.NbOps++
+		if len(v.Recentes) < maxRecentes {
+			l.Mois = strconv.Itoa(d.Day()) + " " + nom // « 24 décembre »
+			v.Recentes = append(v.Recentes, l)
+		}
 	}
 	// Avec les catégories de virement : un virement ponctuel vers le commun
 	// compte dans le quotidien, il a sa ligne et sa pastille.
@@ -501,9 +511,11 @@ type formOp struct {
 	Nouvelle   bool
 	Op         donnees.Operation
 	Montant    string
-	Categories []Categorie
+	Categories []Categorie     // les plus utilisées d'abord
+	EnPlus     map[string]bool // cachées derrière « Voir toutes »
 	Membres    []donnees.Membre
 	Frequences []Frequence
+	Regulier   bool   // « Revient : chaque mois » déjà choisi (depuis les opérations régulières)
 	Recurrence string // « Chaque mois », si l'opération fait partie d'une récurrence
 	Devise     string
 	Verrouille bool // virement venu du budget perso d'un autre parent : lui seul le change
@@ -547,7 +559,8 @@ func (m *Module) operationModifiable(w http.ResponseWriter, r *http.Request, c *
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	f := formOp{Nouvelle: r.PathValue("id") == "", Categories: Categories, Frequences: Frequences, Devise: c.Famille.Devise}
+	f := formOp{Nouvelle: r.PathValue("id") == "", Categories: Categories, Frequences: Frequences, Devise: c.Famille.Devise,
+		Regulier: r.URL.Query().Get("revient") == "1"}
 	var err error
 	if f.Membres, err = m.a.Membres(r.Context(), c); err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -589,6 +602,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		}
 	}
 	f.Compte = nomCompte(compte)
+	f.Categories, f.EnPlus = m.ranger(r.Context(), c, compte, f.Op.Sens, f.Categories)
 	if f.Libelles, err = m.a.Q.LibellesRecents(r.Context(), donnees.LibellesRecentsParams{FamilleID: c.Famille.ID, PersoDe: compte}); err != nil {
 		m.a.Journal.Warn("budget : libellés illisibles", "erreur", err) // le formulaire marche sans
 	}
@@ -597,6 +611,58 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		titre = "Modifier l'opération"
 	}
 	m.a.Afficher(w, r, c, "budget/operation", titre, mod, f)
+}
+
+// nbCategories : catégories montrées tout de suite dans les formulaires.
+const nbCategories = 6
+
+// courantes : proposées en premier tant que le budget a peu d'opérations.
+var courantes = []string{"courses", "restaurants", "transport", "sante", "loisirs", "vetements"}
+
+// ranger : les catégories du formulaire, les plus utilisées des 6 derniers
+// mois d'abord, puis les autres dans leur ordre habituel. enPlus : celles à
+// cacher derrière « Voir toutes » (aucune si la liste est courte).
+func (m *Module) ranger(ctx context.Context, c *appli.Contexte, compte int64, sens string, toutes []Categorie) (l []Categorie, enPlus map[string]bool) {
+	if len(toutes) <= nbCategories+2 {
+		return toutes, nil
+	}
+	var cles []string
+	utilisees, err := m.a.Q.CategoriesUtilisees(ctx, donnees.CategoriesUtiliseesParams{FamilleID: c.Famille.ID, Compte: compte, Sens: sens,
+		Du: repetition.CleJour(c.Maintenant().AddDate(0, -6, 0))})
+	if err != nil {
+		m.a.Journal.Warn("budget : catégories utilisées illisibles", "erreur", err) // l'ordre habituel suffit
+	}
+	for _, u := range utilisees {
+		cles = append(cles, u.Categorie)
+	}
+	if sens == "depense" {
+		cles = append(cles, courantes...)
+	}
+	for _, cat := range toutes { // peu d'opérations : complété, toujours dans le même sens
+		if cat.Sens == sens {
+			cles = append(cles, cat.Cle)
+		}
+	}
+	prise := map[string]bool{}
+	for _, cle := range cles {
+		if len(l) == nbCategories {
+			break
+		}
+		// Jamais une catégorie de virement, ni celle d'une autre liste.
+		i := slices.IndexFunc(toutes, func(x Categorie) bool { return x.Cle == cle })
+		if i >= 0 && !prise[cle] {
+			prise[cle] = true
+			l = append(l, toutes[i])
+		}
+	}
+	enPlus = map[string]bool{}
+	for _, cat := range toutes {
+		if !prise[cat.Cle] {
+			enPlus[cat.Cle] = true
+			l = append(l, cat)
+		}
+	}
+	return l, enPlus
 }
 
 type saisieOp struct {
@@ -636,7 +702,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisie
 	}
 	if s.jour, ok2 = LireJour(jour, c.Maintenant()); !ok2 {
 		if jour == "" {
-			return s, "Indiquez la date (ou, pour une opération qui revient, cochez « Date variable »)."
+			return s, "Indiquez la date (ou, pour une opération régulière, cochez « Date variable »)."
 		}
 		return s, "Date invalide."
 	}

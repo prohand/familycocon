@@ -39,6 +39,7 @@ type vueRecherche struct {
 	Perso      bool // budget perso
 	Compte     string
 	ExportURL  string // la même recherche, en CSV (export.go)
+	Base       string // la même recherche dans l'autre budget (finie par « compte= »)
 }
 
 // choixPeriode : une pastille de période de la recherche.
@@ -105,6 +106,12 @@ func (m *Module) chercher(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		}
 	}
 	v.ExportURL = "/budget/chercher/csv?" + exp.Encode()
+	exp.Del("compte")
+	v.Base = "/budget/chercher?"
+	if len(exp) > 0 {
+		v.Base += exp.Encode() + "&"
+	}
+	v.Base += "compte="
 	if v.Cherche {
 		ops, err := m.a.Q.ChercherOperations(ctx, donnees.ChercherOperationsParams{FamilleID: c.Famille.ID, Compte: compte, Du: du, Au: au,
 			Categorie: v.Cat, Motif: v.Q})
