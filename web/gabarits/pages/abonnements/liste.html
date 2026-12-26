@@ -2,7 +2,10 @@
 {{with .Donnees}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "📺"}} Abonnements</h1>
+  <div class="titre-ligne large">
+    <h1>{{emoji "📺"}} Abonnements</h1>
+    <a class="bouton" href="/abonnements/nouveau" aria-label="Ajouter un abonnement">＋ Ajouter</a>
+  </div>
   <p>Prélevés tout seuls dans le budget</p>
 </section>
 {{/* Bloc rechargé tout seul quand un autre membre change quelque chose (voir Vue.Adresse). */}}
@@ -10,9 +13,8 @@
 <section class="carte reste bloc">
   <p class="reste-titre">Chaque mois{{if .Filtre}} <small>(filtre)</small>{{end}}</p>
   <p class="reste-montant">{{montant .ParMois .Devise}}</p>
-  <div class="reste-detail"><span>Par an <b>{{montant .ParAn .Devise}}</b></span><span>{{pluriel (len .Actifs) "abonnement" "abonnements"}}</span></div>
+  <div class="reste-detail"><span>Par an <b>{{montant .ParAn .Devise}}</b></span>{{if .Ecart}}<span>{{if gt .Ecart 0}}📈{{else}}📉{{end}} Prix depuis un an <b>{{.EcartTexte}}/an</b></span>{{end}}<span>{{pluriel (len .Actifs) "abonnement" "abonnements"}}</span></div>
 </section>
-<div class="boutons"><a class="bouton" href="/abonnements/nouveau">＋ Abonnement</a></div>
 {{/* Filtres : repliés, ouverts quand un filtre est choisi. */}}
 {{if .Filtres}}
 <details class="filtres-abo bloc"{{if .Filtre}} open{{end}}>
@@ -29,18 +31,32 @@
 </details>
 {{end}}
 {{if .Actifs}}
+{{if .Prochains}}
+<div class="carte bloc">
+  <h2 class="titre-groupe">📅 30 prochains jours<small>{{montant .Total30 .Devise}}</small></h2>
+  {{- range .Prochains}}{{template "ligne-prelevement" dict "P" . "Devise" $.Donnees.Devise}}{{end}}
+  {{- with .Suite}}
+  <details class="suite-a-venir">
+    <summary><span class="si-ferme">Voir les {{len .}} autres ▾</span><span class="si-ouvert">Voir moins ▴</span></summary>
+    {{- range .}}{{template "ligne-prelevement" dict "P" . "Devise" $.Donnees.Devise}}{{end}}
+  </details>
+  {{- end}}
+</div>
+{{end}}
 {{range .Groupes}}
+{{$perso := .Perso}}
 <div class="carte bloc">
   {{- if .Titre}}
   <h2 class="titre-groupe">{{.Titre}}<small>{{montant .ParMois $.Donnees.Devise}}/mois</small></h2>
   {{- end}}
   {{- range .L}}
   <a class="ligne abo" href="/abonnements/{{.ID}}">
-    <span class="p-emoji">{{.Emoji}}</span>
-    <span class="quoi">{{if .PersoDe}}🔒 {{end}}{{.Libelle}}
-      <small>{{.Frequence}} · prochain : {{minuscule .Prochain}}</small>
+    <span class="p-emoji">{{emoji .Emoji}}</span>
+    <span class="quoi">{{if and .PersoDe (not $perso)}}🔒 {{end}}{{.Libelle}}
+      <small>{{.Frequence}} · {{.Prochain}}</small>
+      {{with .Prix}}<small class="{{if .Hausse}}hausse{{else}}baisse{{end}}">{{if .Hausse}}📈{{else}}📉{{end}} {{.Texte}}</small>{{end}}
       {{if .NouveauDes}}<small>📅 {{montant .NouveauMontant $.Donnees.Devise}} dès le {{.NouveauDes}}</small>{{end}}
-      {{if .Engagement}}<small class="{{if .Bientot}}alerte{{end}}">🔒 {{.Engagement}}</small>{{end}}</span>
+      {{if .Engagement}}<small class="{{if .Bientot}}alerte{{end}}">⏳ {{.Engagement}}</small>{{end}}</span>
     <b class="montant depense">{{montant .Montant $.Donnees.Devise}}{{if ne .ParMois .Montant}}<small>≈ {{montant .ParMois $.Donnees.Devise}}/mois</small>{{end}}</b>
   </a>
   {{- end}}
@@ -56,11 +72,19 @@
   <summary class="sous-titre">Résiliés ({{len .Resilies}})</summary>
   <div class="carte">
     {{- range .Resilies}}
-    <a class="ligne terminee" href="/abonnements/{{.ID}}"><span class="p-emoji">{{.Emoji}}</span><span class="quoi">{{.Libelle}}</span><span class="fleche-droite">›</span></a>
+    <a class="ligne terminee" href="/abonnements/{{.ID}}"><span class="p-emoji">{{emoji .Emoji}}</span><span class="quoi">{{.Libelle}}</span><span class="fleche-droite">›</span></a>
     {{- end}}
   </div>
 </details>
 {{end}}
 </div>
 {{end}}
+{{end}}
+
+{{define "ligne-prelevement"}}
+  <a class="ligne abo" href="/abonnements/{{.P.ID}}">
+    <span class="p-emoji">{{emoji .P.Emoji}}</span>
+    <span class="quoi">{{.P.Libelle}}<small>{{.P.Date}}</small></span>
+    <b class="montant depense">{{montant .P.Du .Devise}}</b>
+  </a>
 {{end}}

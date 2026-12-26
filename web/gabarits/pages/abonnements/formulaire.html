@@ -31,6 +31,9 @@
     <label class="champ"><span>Prochain prélèvement</span><input type="date" name="prochain" value="{{.Prochain}}"{{if not .Resilie}} required{{end}}></label>
     <label class="champ"><span>Fin d'engagement (facultatif)</span><input type="date" name="engagement_fin" value="{{.A.EngagementFin}}"></label>
   </div>
+  <label class="champ"><span>Prévenir aussi</span>
+    <select name="prevenir">{{range .Delais}}<option value="{{.Jours}}"{{if eq .Jours $.Donnees.A.Prevenir}} selected{{end}}>{{.Nom}}</option>{{end}}</select>
+    <small class="aide">En plus de 7 jours avant et du jour même, pour un renouvellement (trimestre, semestre, année) ou une fin d'engagement. Automatique : 15 jours avant, à partir de 50 {{.Devise}}.</small></label>
   <div class="rangee">
     <label class="champ"><span>Catégorie du budget</span>
       <select name="categorie">{{range .Categories}}<option value="{{.Cle}}"{{if eq .Cle $.Donnees.R.Categorie}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}</select></label>
@@ -50,6 +53,14 @@
   {{end}}
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
+{{if .Prix}}
+<section class="carte bloc">
+  <h2 class="titre-groupe">📈 Prix</h2>
+  {{- range .Prix}}
+  <div class="ligne"><span class="quoi">{{montant .Montant $.Donnees.Devise}}<small>depuis le {{.Date}}</small></span>{{with .Ecart}}<b class="montant">{{.}}</b>{{end}}</div>
+  {{- end}}
+</section>
+{{end}}
 {{if not .Nouveau}}
 <div class="boutons bloc">
   {{if not .Resilie}}

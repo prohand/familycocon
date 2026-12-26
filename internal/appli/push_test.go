@@ -195,14 +195,20 @@ func TestRappelsDuMatin(t *testing.T) {
 		recus = append(recus, string(corps))
 		return nil
 	}
-	// Une échéance aujourd'hui, une dans 7 jours, une dans 3 jours (pas de rappel).
+	// Une échéance aujourd'hui, une dans 7 jours, une dans 3 jours (pas de
+	// rappel) ; dans 15 jours : une qui demande un rappel ce jour-là, dans 30 :
+	// une qui en demande un 15 jours avant (pas aujourd'hui).
 	a.AjouterEcheances("courses", func(_ context.Context, f donnees.Famille, debut, fin time.Time) ([]Echeance, error) {
 		var out []Echeance
 		auj := minuitDe(time.Now().In(lieuFamille(f)))
-		for _, n := range []int{0, 3, 7} {
+		for _, n := range []int{0, 3, 7, 15, 30} {
 			j := auj.AddDate(0, 0, n)
 			if !j.Before(debut) && j.Before(fin) {
-				out = append(out, Echeance{Jour: j, Titre: fmt.Sprintf("Échéance J+%d", n), Emoji: "⏰", Module: "courses"})
+				avant := 0
+				if n >= 15 {
+					avant = 15
+				}
+				out = append(out, Echeance{Jour: j, Titre: fmt.Sprintf("Échéance J+%d", n), Emoji: "⏰", Module: "courses", Avant: avant})
 			}
 		}
 		return out, nil
@@ -224,8 +230,8 @@ func TestRappelsDuMatin(t *testing.T) {
 		t.Fatalf("%d rappels à 21 h, aucun attendu (trop tard)", n)
 	}
 	// Serveur arrêté à 9 h, revenu à 10 h : les rappels partent quand même…
-	if n := a.envoyerRappelsA(ctx, a9h.Add(time.Hour), true); n != 2 {
-		t.Fatalf("%d rappels à 10 h (rattrapage), 2 attendus", n)
+	if n := a.envoyerRappelsA(ctx, a9h.Add(time.Hour), true); n != 3 {
+		t.Fatalf("%d rappels à 10 h (rattrapage), 3 attendus", n)
 	}
 	// … mais une seule fois par jour.
 	if n := a.envoyerRappelsA(ctx, a9h.Add(2*time.Hour), true); n != 0 {
@@ -244,9 +250,10 @@ func TestRappelsDuMatin(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	tout := strings.Join(recus, "\n")
-	// Une seule notification pour les deux rappels (sinon la seconde
+	// Une seule notification pour les trois rappels (sinon la seconde
 	// remplace la première à l'écran).
-	if len(recus) != 1 || !strings.Contains(tout, "Aujourd'hui : Échéance J+0") || !strings.Contains(tout, "Dans 7 jours : Échéance J+7") {
+	if len(recus) != 1 || !strings.Contains(tout, "Aujourd'hui : Échéance J+0") || !strings.Contains(tout, "Dans 7 jours : Échéance J+7") ||
+		!strings.Contains(tout, "Dans 15 jours : Échéance J+15") || strings.Contains(tout, "J+30") || strings.Contains(tout, "J+3\n") {
 		t.Fatalf("rappels reçus : %v", recus)
 	}
 	// Le bloc « À venir » de l'accueil les montre (30 jours).

@@ -17,6 +17,7 @@ type Abonnement struct {
 	Site          string
 	Notes         string
 	CreeLe        int64
+	Prevenir      int64
 }
 
 type AbonnementsPush struct {

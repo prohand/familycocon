@@ -1969,6 +1969,9 @@ button.lien-ajout { background: none; border: 0; padding: 6px 0; cursor: pointer
 /* « Voir : Toutes · Partagées · Privées · Vues des enfants » : passe à la ligne. */
 .pilules.petites.voir { flex-wrap: wrap; justify-content: flex-start; overflow: visible; gap: 6px; margin-top: 10px; }
 /* Abonnements : rangées de filtres (catégorie, pour qui, budget, fréquence). */
+.ligne.abo .montant { flex-shrink: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ligne.abo small.hausse { color: var(--corail-texte); font-weight: 700; }
+.ligne.abo small.baisse { color: var(--budget-t); font-weight: 700; }
 .filtres-abo { margin-bottom: 4px; }
 .filtres-abo > summary { cursor: pointer; margin-bottom: 8px; }
 .filtres-abo .pilules.petites.voir { margin: 0 0 6px; }

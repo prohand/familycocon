@@ -56,7 +56,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 -- Abonnements vus par un membre (les prives des autres non) ; membre = -1 :
 -- tous (rappels, envoyes a chacun selon ce qu'il voit).
 -- name: ListeAbonnements :many
-SELECT a.id, a.emoji, a.engagement_fin, a.site, a.notes, r.id AS recurrence_id, r.montant, r.categorie, r.libelle,
+SELECT a.id, a.emoji, a.engagement_fin, a.site, a.notes, a.prevenir, r.id AS recurrence_id, r.montant, r.categorie, r.libelle,
   r.membre_id, r.frequence, r.debut, r.fin, r.faites, r.perso_de, r.nouveau_montant, r.nouveau_le
 FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id
 WHERE a.famille_id = sqlc.arg(famille_id) AND (sqlc.arg(membre) = -1 OR r.perso_de IN (0, sqlc.arg(membre)))
@@ -73,16 +73,29 @@ SELECT * FROM abonnements WHERE recurrence_id = ? AND famille_id = ?;
 SELECT recurrence_id FROM abonnements WHERE famille_id = ?;
 
 -- name: CreerAbonnement :one
-INSERT INTO abonnements (famille_id, recurrence_id, emoji, engagement_fin, site, notes, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO abonnements (famille_id, recurrence_id, emoji, engagement_fin, site, notes, prevenir, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierAbonnement :exec
-UPDATE abonnements SET emoji = ?, engagement_fin = ?, site = ?, notes = ? WHERE id = ? AND famille_id = ?;
+UPDATE abonnements SET emoji = ?, engagement_fin = ?, site = ?, notes = ?, prevenir = ? WHERE id = ? AND famille_id = ?;
 
 -- name: SupprimerOccurrences :execrows
 DELETE FROM operations WHERE recurrence_id = ? AND famille_id = ?;
 
 -- Abonnement : paye depuis le debut (operations ecrites par la recurrence).
+-- Le plus ancien prelevement depuis une date, pour chaque abonnement au
+-- montant fixe (SQLite rend le montant de la ligne du min). Pas avant
+-- "debut" : il change avec la frequence, un prix par mois ne se compare
+-- pas a un prix par an.
+-- name: PrixAbonnements :many
+SELECT o.recurrence_id, o.montant, CAST(min(o.jour) AS TEXT) AS jour
+FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id JOIN operations o ON o.recurrence_id = r.id
+WHERE a.famille_id = sqlc.arg(famille_id) AND r.a_confirmer = 0 AND o.jour >= sqlc.arg(depuis) AND o.jour >= r.debut
+GROUP BY o.recurrence_id;
+
+-- name: PrixRecurrence :many
+SELECT jour, montant FROM operations WHERE famille_id = ? AND recurrence_id = ? ORDER BY jour, id;
+
 -- name: TotalRecurrence :one
 SELECT count(*) AS nombre, CAST(coalesce(sum(montant), 0) AS INTEGER) AS total
 FROM operations WHERE famille_id = ? AND recurrence_id = ?;

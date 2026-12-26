@@ -35,7 +35,7 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 		if x.PersoDe != 0 {
 			detail += " · privé"
 		}
-		out = append(out, appli.Resultat{Emoji: x.Emoji, Titre: x.Libelle, Detail: detail, URL: "/abonnements/" + strconv.FormatInt(x.ID, 10)})
+		out = append(out, appli.Resultat{Emoji: image(x.Emoji, x.Libelle), Titre: x.Libelle, Detail: detail, URL: "/abonnements/" + strconv.FormatInt(x.ID, 10)})
 	}
 	return out, nil
 }
