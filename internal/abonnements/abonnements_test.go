@@ -62,7 +62,7 @@ func TestAbonnements(t *testing.T) {
 	}
 
 	// Résilier : plus de prélèvement prévu.
-	id := essai.Trouver(t, page, `href="/abonnements/(\d+)"`)
+	const id = "1" // la box, créée en premier
 	_, fiche := marie.Get("/abonnements/" + id)
 	if !strings.Contains(fiche, `href="https://box.example"`) {
 		t.Fatal("lien de gestion absent")

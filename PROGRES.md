@@ -96,6 +96,7 @@
 | Budget plus simple et pages sur toute la largeur d'un grand écran (SPEC « Budget plus simple », « Grand écran ») | **fait** (make verif, tests -race ; essai Chromium : toutes les pages de 320 à 2560 px sans débordement, clair et sombre) |
 | Grand écran : trous entre les cartes, champs trop larges, accueil en colonnes, courbes, barre du bas plus fine (SPEC « Grand écran ») | **fait** (make verif, tests -race ; essai Chromium : 105 pages à 390, 1000, 1200, 1280, 1920 et 2560 px, sans débordement ni carte l'une sur l'autre ; thème sombre : 6 pages) |
 | Cuisiner ce qu'on a, moins jeter : à finir, ouvert, congelé, jeté et bilan, racheter avant la fin, recettes avec les réserves, pas à pas, plusieurs courses d'un coup, Open Food Facts en option, heure des rappels au choix (v0.16.0, SPEC « Cuisiner ce qu'on a, moins jeter ») | **fait** (make verif, tests -race ; essai Chromium à 320, 360, 390 et 1920 px, thème clair ; Open Food Facts interrogé pour de vrai) |
+| Abonnements plus clairs (30 prochains jours, communs et perso, images), page rechargée après une mise à jour (v0.16.1, SPEC « Abonnements plus clairs ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 2560 px, clair et sombre ; mise à jour jouée avec deux versions) |
 
 ## Mesures
 

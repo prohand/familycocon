@@ -2406,7 +2406,7 @@ visible à l'échelle d'une famille.
   replié. S'il n'y a qu'un groupe, rien n'est replié. Un groupe ouvert le reste quand la liste se recharge (`data-garder-ouvert`).
 - **Souvenirs** : l'année en titre, dans la liste et sur la page à imprimer (rien si tous sont de la même année).
 - **Abonnements** : par catégorie, la plus chère d'abord, avec son total par mois ; une simple liste s'il n'y a qu'une
-  catégorie, ou un seul abonnement dans chacune.
+  catégorie, ou un seul abonnement dans chacune (depuis le 26/12/2026 : les communs puis les privés).
 - Laissés tels quels, déjà bien rangés : courses, réserves, inventaire, contacts, prêts, frais, projets, budget, fidélité.
 - Ni migration, ni requête ajoutée, ni dépendance.
 
@@ -2523,3 +2523,16 @@ Beaucoup existait déjà : code-barres, liste partagée, courses sans réseau, �
 - **Heure des rappels** au choix de la famille, de 6 h à 18 h (9 h au départ), Ma famille → Réglages. Toujours une fois par jour ;
   changée après l'envoi du jour, elle compte à partir du lendemain. Le résumé du soir (19 h) et celui de la semaine ne changent pas.
 - Migrations 0085 et 0086. Aucune dépendance ajoutée.
+
+## Abonnements plus clairs, page ouverte pendant une mise à jour (26/12/2026)
+- **30 prochains jours** : ce qui va être prélevé, dans l'ordre, avec le total (5 lignes, le reste se déplie). Le prélèvement
+  du jour est déjà dans le budget : pas compté. Un nouveau montant prévu compte à partir de sa date. Les filtres s'appliquent.
+- **Communs / Perso** : deux groupes avec leur total par mois, quand tout est dans la même catégorie. L'autre parent ne voit
+  toujours ni les privés, ni leur montant.
+- **Image devinée** : un abonnement resté sur 📺 en reçoit une d'après son nom (« Forfait mobile » → 📱). Une image choisie n'est
+  jamais changée. Rien n'est écrit en base tant que l'abonnement n'est pas enregistré.
+- Date du prochain prélèvement plus courte, avec l'année si ce n'est pas celle en cours. Montants alignés à droite.
+- **Appli mise à jour, page restée ouverte** : htmx ne change que le contenu, l'ancien style restait (accueil déformé, vu par
+  l'utilisateur en passant de la v0.15.0 à la v0.16.0). `app.js` compare les versions des fichiers citées par la réponse et
+  charge la page en entier : au lien suivant, ou tout seul, sauf pendant une saisie. Utile à partir de la version d'après.
+- Ni migration, ni dépendance.

@@ -82,7 +82,7 @@ type Ligne struct {
 	Frequence  string // « Chaque mois »
 	ParMois    int64
 	ParAn      int64
-	Prochain   string // « Vendredi 5 décembre »
+	Prochain   string // « 5 décembre », avec l'année si ce n'est pas celle-ci
 	Engagement string // « Engagé jusqu'au 30 juin 2027 », si l'engagement court encore
 	Bientot    bool   // fin d'engagement dans moins de 60 jours
 	Resilie    bool
@@ -93,13 +93,15 @@ type Ligne struct {
 // groupe : les abonnements d'une catégorie et ce qu'ils coûtent par mois.
 type groupe struct {
 	Titre   string // vide : une seule liste, sans titre
+	Perso   bool   // tous privés : pas de 🔒 sur chaque ligne
 	ParMois int64
 	L       []Ligne
 }
 
 // grouper : par catégorie du budget, la plus chère d'abord (l'ordre des
 // abonnements est gardé dans chacune). Une seule catégorie, ou un seul
-// abonnement dans chacune : une simple liste.
+// abonnement dans chacune : une simple liste, ou les communs puis les
+// privés s'il y a des deux.
 func grouper(l []Ligne) []groupe {
 	if len(l) == 0 {
 		return nil
@@ -122,7 +124,7 @@ func grouper(l []Ligne) []groupe {
 		parAn[titre] += x.ParAn
 	}
 	if len(gs) == 1 || len(gs) == len(l) {
-		return []groupe{{L: l}}
+		return parCompte(l)
 	}
 	for i := range gs { // comme le total : tiré de l'année, sans centimes perdus
 		gs[i].ParMois = parAn[gs[i].Titre] / 12
@@ -131,8 +133,29 @@ func grouper(l []Ligne) []groupe {
 	return gs
 }
 
+// parCompte : les abonnements communs, puis ceux que ce parent est seul à voir.
+func parCompte(l []Ligne) []groupe {
+	gs := []groupe{{Titre: "👪 Communs"}, {Titre: "🔒 Perso", Perso: true}}
+	for _, x := range l {
+		i := 0
+		if x.PersoDe != 0 {
+			i = 1
+		}
+		gs[i].L = append(gs[i].L, x)
+		gs[i].ParMois += x.ParAn
+	}
+	if len(l) < 3 || len(gs[0].L) == 0 || len(gs[1].L) == 0 {
+		return []groupe{{L: l}}
+	}
+	gs[0].ParMois /= 12
+	gs[1].ParMois /= 12
+	return gs
+}
+
 type vueListe struct {
-	Groupes          []groupe // Actifs, par catégorie
+	Groupes          []groupe      // Actifs, par catégorie
+	Prochains, Suite []prelevement // d'ici 30 jours : les premiers, puis les autres
+	Total30          int64
 	Actifs, Resilies []Ligne
 	ParMois, ParAn   int64
 	Devise           string
@@ -159,11 +182,15 @@ func (m *Module) lignes(ctx context.Context, c *appli.Contexte) ([]Ligne, error)
 	auj := repetition.CleJour(c.Maintenant())
 	var out []Ligne
 	for _, x := range l {
+		x.Emoji = image(x.Emoji, x.Libelle)
 		li := Ligne{ListeAbonnementsRow: x, Frequence: budget.NomFrequence(x.Frequence), ParMois: budget.ParMois(x.Montant, x.Frequence),
 			ParAn: budget.ParAn(x.Montant, x.Frequence),
 			Lien:  contacts.SiteSur(x.Site), NouveauDes: budget.DateNouveau(x.NouveauLe, c.Maintenant())}
 		if j, ok := budget.Prochaine(recurrence(x)); ok {
-			li.Prochain = appli.DateLongue(j)
+			li.Prochain = strconv.Itoa(j.Day()) + " " + appli.MoisFR(j.Month())
+			if j.Year() != c.Maintenant().Year() {
+				li.Prochain += " " + strconv.Itoa(j.Year())
+			}
 		} else {
 			li.Resilie = true
 		}
@@ -212,6 +239,11 @@ func (m *Module) liste(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	// Les plus chers en haut.
 	sort.SliceStable(v.Actifs, func(i, j int) bool { return v.Actifs[i].ParMois > v.Actifs[j].ParMois })
 	v.Groupes = grouper(v.Actifs)
+	v.Prochains, v.Total30 = prochains(v.Actifs, c.Maintenant())
+	// Une seule ligne cachée prendrait autant de place que son bouton.
+	if len(v.Prochains) > prochainsVus+1 {
+		v.Prochains, v.Suite = v.Prochains[:prochainsVus], v.Prochains[prochainsVus:]
+	}
 	m.a.Afficher(w, r, c, "abonnements/liste", "Abonnements", mod, v)
 }
 
@@ -248,7 +280,7 @@ func (m *Module) abonnement(r *http.Request, c *appli.Contexte) (donnees.Abonnem
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	f := form{Nouveau: r.PathValue("id") == "", Emojis: Emojis, Frequences: budget.Frequences, Devise: c.Famille.Devise,
-		A: donnees.Abonnement{Emoji: "📺"}, R: donnees.Recurrence{Frequence: "mois", Categorie: "abonnements"}}
+		A: donnees.Abonnement{Emoji: imageDefaut}, R: donnees.Recurrence{Frequence: "mois", Categorie: "abonnements"}}
 	for _, cat := range budget.Categories {
 		if cat.Sens == "depense" {
 			f.Categories = append(f.Categories, cat)
@@ -261,6 +293,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			return
 		}
 		f.A, f.R, f.Lien = ab, rec, contacts.SiteSur(ab.Site)
+		f.A.Emoji = image(ab.Emoji, rec.Libelle)
 		if t, err := m.a.Q.TotalRecurrence(r.Context(), donnees.TotalRecurrenceParams{FamilleID: c.Famille.ID, RecurrenceID: sql.NullInt64{Int64: rec.ID, Valid: true}}); err == nil {
 			f.Paye, f.NbPaye = t.Total, t.Nombre
 		}
@@ -345,7 +378,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			membre = sql.NullInt64{Int64: id, Valid: true}
 		}
 	}
-	emoji := appli.LireEmoji(r.PostFormValue("emoji"), "📺")
+	emoji := image(appli.LireEmoji(r.PostFormValue("emoji"), imageDefaut), nom)
 	auteur := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
 	// Privé : dans le budget perso de ce parent, que lui seul voit.
 	var perso int64
@@ -570,6 +603,7 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 	du, au := repetition.CleJour(debut), repetition.CleJour(fin)
 	var out []appli.Echeance
 	for _, x := range l {
+		x.Emoji = image(x.Emoji, x.Libelle)
 		rec := recurrence(x)
 		if _, actif := budget.Prochaine(rec); !actif {
 			continue
