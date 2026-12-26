@@ -59,8 +59,15 @@ func memoirePNG(b *bufio.Reader) (largeur, hauteur, memoire int64, err error) {
 	largeur = int64(binary.BigEndian.Uint32(h[16:20]))
 	hauteur = int64(binary.BigEndian.Uint32(h[20:24]))
 	profondeur, typeCouleur, entrelace := h[24], h[25], h[28]
+	transparent := typeCouleur == 0 && couleurTransparente(b)
 	var octets int64
 	switch {
+	// Gris avec une couleur transparente : décodé en couleur (NRGBA, NRGBA64),
+	// donc 4 fois plus gros qu'un gris ordinaire.
+	case transparent && profondeur == 16:
+		octets = 8
+	case transparent:
+		octets = 4
 	case typeCouleur == 3 || (typeCouleur == 0 && profondeur <= 8):
 		octets = 1 // palette, ou gris
 	case typeCouleur == 0:
@@ -76,6 +83,37 @@ func memoirePNG(b *bufio.Reader) (largeur, hauteur, memoire int64, err error) {
 	}
 	return largeur, hauteur, memoire, nil
 }
+
+// couleurTransparente : l'image a-t-elle un bloc « tRNS » (une couleur
+// transparente) avant ses pixels ? Dans le doute (fichier abîmé, trop de
+// blocs avant les pixels) : oui, le cas qui prend le plus de mémoire.
+func couleurTransparente(b *bufio.Reader) bool {
+	if _, err := b.Discard(8); err != nil { // signature
+		return true
+	}
+	for lu := int64(0); lu < lectureMaxPNG; {
+		// Bloc : longueur (4), nom (4), données, contrôle (4).
+		var t [8]byte
+		if _, err := io.ReadFull(b, t[:]); err != nil {
+			return true
+		}
+		switch string(t[4:]) {
+		case "tRNS":
+			return true
+		case "IDAT":
+			return false
+		}
+		n := int64(binary.BigEndian.Uint32(t[:4])) + 4
+		if _, err := io.CopyN(io.Discard, b, n); err != nil {
+			return true
+		}
+		lu += 8 + n
+	}
+	return true
+}
+
+// lectureMaxPNG : les blocs avant les pixels se lisent dans ce nombre d'octets.
+const lectureMaxPNG = 4 << 20
 
 // lectureMaxJPEG : l'en-tête d'un JPEG (avec les données de l'appareil,
 // la petite image d'aperçu…) se lit dans ce nombre d'octets.
@@ -102,6 +140,12 @@ func memoireJPEG(b *bufio.Reader) (largeur, hauteur, memoire int64, err error) {
 			return 0, 0, 0, ErrPhoto
 		}
 		lu += 2
+		// « FF 00 » n'est pas un marqueur : Go le saute sans lire de longueur.
+		// En lire une ici faisait sauter la vraie taille de l'image, et un
+		// leurre plus loin annonçait une petite image.
+		if t == 0x00 {
+			return 0, 0, 0, ErrPhoto
+		}
 		if t == 0xD8 || t == 0x01 || (t >= 0xD0 && t <= 0xD7) {
 			continue // marqueurs sans données
 		}

@@ -84,6 +84,34 @@ func (a *App) NotifierAnnulable(w http.ResponseWriter, c *Contexte, module, text
 	w.Header().Set("HX-Trigger", jsonASCII(b))
 }
 
+// cookieAnnuler : le jeton d'annulation montré sur la page suivante.
+const cookieAnnuler = "fc_annuler"
+
+// FlashAnnulable : comme NotifierAnnulable, mais sur la page suivante
+// (suppression faite depuis la fiche, suivie d'une redirection).
+func (a *App) FlashAnnulable(w http.ResponseWriter, c *Contexte, module, texte string, remettre func(ctx context.Context) error) {
+	a.Flash(w, texte)
+	if jeton := a.Annulations.deposer(c.Famille.ID, module, remettre); jeton != "" {
+		http.SetCookie(w, &http.Cookie{Name: cookieAnnuler, Value: jeton, Path: "/", MaxAge: int(dureeAnnuler.Seconds()),
+			HttpOnly: true, Secure: a.Config.CookieSecurise(), SameSite: http.SameSiteLaxMode})
+	}
+}
+
+// lireFlashAnnuler : l'adresse du bouton « Annuler » de la notification de
+// cette page (vide : pas de bouton). Lue une seule fois.
+func (a *App) lireFlashAnnuler(w http.ResponseWriter, r *http.Request) string {
+	ck, err := r.Cookie(cookieAnnuler)
+	if err != nil {
+		return ""
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieAnnuler, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: a.Config.CookieSecurise(), SameSite: http.SameSiteLaxMode})
+	if b, err := hex.DecodeString(ck.Value); err != nil || len(b) != 16 {
+		return ""
+	}
+	return "/annuler/" + ck.Value
+}
+
 // annuler : le bouton « Annuler » de la notification.
 func (a *App) annuler(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	x, ok := a.Annulations.prendre(r.PathValue("jeton"), c.Famille.ID)

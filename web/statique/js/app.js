@@ -34,28 +34,30 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       t.appendChild(a);
     }
     t.appendChild(document.createTextNode(texte));
-    if (annuler) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "toast-action";
-      b.textContent = "Annuler";
-      b.addEventListener("click", function () {
-        b.disabled = true;
-        fetch(annuler, { method: "POST", credentials: "same-origin", headers: { "X-Jeton": jetonPage(), "HX-Request": "true" } })
-          .then(function (r) {
-            t.remove();
-            if (r.ok) toast("Remis ✓");
-            else toast("Trop tard pour annuler", true);
-          }).catch(function () { toast("Pas de réseau : réessayez dans un instant", true); });
-      });
-      t.appendChild(b);
-      t.classList.add("avec-action");
-    }
+    if (annuler) boutonAnnuler(t, annuler);
     zone.appendChild(t);
     retirerPlusTard(t);
     while (zone.children.length > 3) zone.firstChild.remove();
   }
   window.fcToast = toast;
+  // Bouton « Annuler » d'une notification.
+  function boutonAnnuler(t, annuler) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-action";
+    b.textContent = "Annuler";
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      fetch(annuler, { method: "POST", credentials: "same-origin", headers: { "X-Jeton": jetonPage(), "HX-Request": "true" } })
+        .then(function (r) {
+          t.remove();
+          if (r.ok) toast("Remis ✓");
+          else toast("Trop tard pour annuler", true);
+        }).catch(function () { toast("Pas de réseau : réessayez dans un instant", true); });
+    });
+    t.appendChild(b);
+    t.classList.add("avec-action");
+  }
   function jetonPage() {
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
   }
@@ -171,6 +173,11 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   // Notification écrite dans la page par le serveur (après une redirection,
   // ou page changée par htmx) : retirée de la même façon.
   function nettoyer() {
+    document.querySelectorAll("#toasts .toast[data-annuler]").forEach(function (t) {
+      var adresse = t.getAttribute("data-annuler");
+      t.removeAttribute("data-annuler"); // un seul bouton
+      boutonAnnuler(t, adresse);
+    });
     document.querySelectorAll("#toasts .toast").forEach(retirerPlusTard);
   }
   document.addEventListener("DOMContentLoaded", nettoyer);

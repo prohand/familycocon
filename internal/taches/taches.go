@@ -890,7 +890,7 @@ type formTache struct {
 	DansTour   map[int64]bool // membres du tour de rôle
 	Joints     appli.VueJoints
 	// Choix « Qui la voit ? » : PeutPriver propose « Moi seul » (à la
-	// création, puis pour son créateur) ; PeutCacher, « Parents seulement »
+	// création, puis selon peutPriver) ; PeutCacher, « Parents seulement »
 	// (parents).
 	PeutPriver, PeutCacher bool
 	CacheeParCategorie     bool   // déjà cachée aux enfants par sa catégorie
@@ -941,7 +941,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		f.PeutPriver = t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID
+		f.PeutPriver = peutPriver(c, t)
 		f.CacheeParCategorie = m.categorieParents(r.Context(), t.CategorieID)
 		f.Supprimable, f.Copiable = supprimable(c, t), m.copiable(r.Context(), c, t)
 		if f.Joints, err = m.a.Joints(r.Context(), c, mod, t.ID, true, "/taches/"+strconv.FormatInt(t.ID, 10)+"/modifier"); err != nil {
@@ -1112,6 +1112,15 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	m.a.Rediriger(w, r, "/taches")
 }
 
+// peutPriver : qui peut passer une tâche en « Moi seul » ? Celui qui l'a
+// créée ; si elle est déjà partagée, seulement un parent. Elle disparaît
+// pour le reste de la famille, ce qui revient à la supprimer : un enfant
+// pouvait ainsi supprimer une tâche partagée (même règle que les notes).
+func peutPriver(c *appli.Contexte, t donnees.Tache) bool {
+	createur := t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID
+	return createur && (t.Privee == 1 || c.EstParent())
+}
+
 func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	t, err := m.tache(r, c)
 	if err != nil {
@@ -1127,9 +1136,8 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	// Privée : seul son créateur change ce réglage ; « parents seulement » :
-	// un parent. Une tâche privée revient à son créateur.
-	if !(t.CreePar.Valid && t.CreePar.Int64 == c.Membre.ID) {
+	// Privée : voir peutPriver ; « parents seulement » : un parent. Une tâche privée revient à son créateur.
+	if !peutPriver(c, t) {
 		s.privee = t.Privee
 	}
 	if !c.EstParent() {

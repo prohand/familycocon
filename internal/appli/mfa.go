@@ -122,7 +122,8 @@ func (a *App) terminerConnexion(w http.ResponseWriter, r *http.Request, m donnee
 			a.Journal.Error("appareil de confiance", "erreur", err)
 		}
 	}
-	a.Limiteur.Effacer("compte|" + strings.ToLower(m.Identifiant.String))
+	a.Limiteur.Effacer(cleInconnu(m.Identifiant.String))
+	a.Limiteur.Effacer(cleMaison(m.Identifiant.String))
 	a.Journal.Info("connexion", "membre", m.ID, "par", comment, "ip", a.IPClient(r).String())
 	return nil
 }

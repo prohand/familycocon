@@ -240,6 +240,16 @@ func (m *Module) supprimerAffaire(w http.ResponseWriter, r *http.Request, c *app
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	// Toute la famille fait la valise, enfants compris : une affaire retirée
+	// par erreur se remet d'un geste.
+	famille := c.Famille.ID
+	m.a.NotifierAnnulable(w, c, mod, "« "+x.Texte+" » retiré", func(ctx context.Context) error {
+		// Voyage supprimé entre-temps : rien à remettre.
+		if _, err := m.a.Q.VoyageParID(ctx, donnees.VoyageParIDParams{ID: x.VoyageID, FamilleID: famille}); err != nil {
+			return err
+		}
+		return m.a.Q.RemettreAffaire(ctx, donnees.RemettreAffaireParams{VoyageID: x.VoyageID, MembreID: x.MembreID, Texte: x.Texte, Pret: x.Pret})
+	})
 	m.repondreValise(w, r, c, x.VoyageID)
 }
 

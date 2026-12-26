@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"familycocon/internal/base"
@@ -49,7 +50,8 @@ type App struct {
 	// Notifications Web Push (nil tant que DemarrerPush n'a pas été appelé).
 	Push *Pousseur
 
-	compteurs compteurs // pour /metrics
+	compteurs   compteurs   // pour /metrics
+	proxyAverti atomic.Bool // voir avertirProxy
 
 	// Fonctions de gabarit ajoutées par les modules avant Charger.
 	fonctions  template.FuncMap

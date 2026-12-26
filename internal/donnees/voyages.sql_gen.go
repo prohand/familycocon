@@ -354,6 +354,28 @@ func (q *Queries) OublierVoyageurs(ctx context.Context, voyageID int64) error {
 	return err
 }
 
+const remettreAffaire = `-- name: RemettreAffaire :exec
+INSERT INTO voyages_valise (voyage_id, membre_id, texte, pret) VALUES (?, ?, ?, ?)
+`
+
+type RemettreAffaireParams struct {
+	VoyageID int64
+	MembreID sql.NullInt64
+	Texte    string
+	Pret     int64
+}
+
+// Affaire retiree par erreur : remise comme avant, cochee ou non.
+func (q *Queries) RemettreAffaire(ctx context.Context, arg RemettreAffaireParams) error {
+	_, err := q.db.ExecContext(ctx, remettreAffaire,
+		arg.VoyageID,
+		arg.MembreID,
+		arg.Texte,
+		arg.Pret,
+	)
+	return err
+}
+
 const resaParID = `-- name: ResaParID :one
 SELECT r.id, r.voyage_id, r.genre, r.titre, r.jour, r.heure, r.reference, r.prix, r.operation_id FROM voyages_resas r JOIN voyages v ON v.id = r.voyage_id WHERE r.id = ? AND v.famille_id = ?
 `

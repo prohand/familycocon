@@ -464,12 +464,17 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	if !ok {
 		return
 	}
-	if _, err := m.a.Q.SupprimerReserve(r.Context(), donnees.SupprimerReserveParams{ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
+	n, err := m.a.Q.SupprimerReserve(r.Context(), donnees.SupprimerReserveParams{ID: x.ID, FamilleID: c.Famille.ID})
+	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, x.Nom+" retiré")
+	if n > 0 { // 0 : quelqu'un vient de le retirer, il a déjà son « Annuler »
+		m.a.FlashAnnulable(w, c, mod, x.Nom+" retiré", func(ctx context.Context) error {
+			return m.a.Q.CreerReserve(ctx, copie(x))
+		})
+	}
 	m.a.Rediriger(w, r, "/reserves")
 }
 

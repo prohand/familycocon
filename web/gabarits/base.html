@@ -52,6 +52,6 @@
 {{template "contenu" .}}
 </main>
 {{- end}}
-<div id="toasts" class="toasts" aria-live="polite">{{if .Flash}}<div class="toast">{{.Flash}}</div>{{end}}</div>
+<div id="toasts" class="toasts" aria-live="polite">{{if .Flash}}<div class="toast"{{if .Annuler}} data-annuler="{{.Annuler}}"{{end}}>{{.Flash}}</div>{{end}}</div>
 </body>
 </html>{{end}}

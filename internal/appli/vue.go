@@ -215,6 +215,7 @@ type Vue struct {
 	Membres []donnees.Membre // pour l'en-tête (avatars)
 	Barre   []Raccourci      // 4 raccourcis : 2 à gauche du « + », 2 à droite
 	Flash   string           // notification à afficher au chargement
+	Annuler string           // adresse de son bouton « Annuler » (voir FlashAnnulable)
 	Chemin  string
 	// Adresse : chemin et paramètres de la page ; un bloc s'y recharge
 	// lui-même quand un autre membre change quelque chose (hx-get + hx-select).
@@ -261,6 +262,7 @@ func (a *App) NouvelleVue(w http.ResponseWriter, r *http.Request, c *Contexte, t
 		return v // fragment : ni en-tête ni barre
 	}
 	v.Flash = a.lireFlash(w, r)
+	v.Annuler = a.lireFlashAnnuler(w, r)
 	if c != nil {
 		v.Barre = Raccourcis(c)
 		v.Membres, _ = a.Membres(context.WithoutCancel(r.Context()), c)
