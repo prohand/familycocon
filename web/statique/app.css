@@ -2750,6 +2750,18 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .modeles-valise { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Ranger les courses : la case, puis où et jusqu'à quand. */
+/* Réserves : ce qui presse, en haut. */
+.a-finir { border: 2px solid var(--corail); }
+
+/* Recette pas à pas : lisible de loin, gros boutons (doigts mouillés). */
+.cuisine, .cuisine + details { max-width: 900px; width: 100%; margin-inline: auto; }
+.cuisine-ou { margin: 0 0 6px; font-weight: 800; color: var(--texte-doux); }
+.cuisine-texte { font-size: clamp(1.25rem, 5vw, 1.75rem); line-height: 1.45; margin: 18px 0; overflow-wrap: anywhere; }
+.cuisine-texte .case-a-cocher { min-height: 48px; font-size: inherit; color: var(--texte); }
+.cuisine-texte .case-a-cocher:has(:checked) span { opacity: .5; text-decoration: line-through; }
+.cuisine-gestes { display: flex; gap: 10px; }
+.cuisine-gestes .bouton { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 60px; font-size: var(--t-normal); }
+
 .a-ranger { padding: 10px 0; border-bottom: 1px solid var(--bordure); }
 .a-ranger:last-child { border-bottom: 0; }
 .a-ranger .case-a-cocher { min-height: 44px; margin: 0; font-size: var(--t-normal); color: var(--texte); }

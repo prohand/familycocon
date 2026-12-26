@@ -33,6 +33,9 @@ var ErrAdresseInterne = errors.New("adresse interne refusée")
 // ErrTropGros : la réponse dépasse la taille permise.
 var ErrTropGros = errors.New("fichier trop gros")
 
+// ErrAbsent : rien à cette adresse (404).
+var ErrAbsent = errors.New("le site a répondu 404")
+
 // AdresseInterdite : boucle locale, réseau privé, lien local, CGNAT,
 // multicast, réservées… Seules les adresses publiques sont permises.
 func AdresseInterdite(a netip.Addr) bool {
@@ -155,6 +158,9 @@ func Lire(ctx context.Context, client *http.Client, lien, agent, accept string, 
 		return nil, errors.New("connexion impossible")
 	}
 	defer rep.Body.Close()
+	if rep.StatusCode == http.StatusNotFound {
+		return nil, ErrAbsent
+	}
 	if rep.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("le site a répondu %d", rep.StatusCode)
 	}

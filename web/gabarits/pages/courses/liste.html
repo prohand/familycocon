@@ -18,8 +18,9 @@
 <form class="ajout" method="post" action="/courses/liste/{{.Liste.ID}}/produits"
       hx-post="/courses/liste/{{.Liste.ID}}/produits" hx-target="#liste-courses" hx-swap="outerHTML" data-vider>
   {{template "jeton" $c.CSRF}}
-  <input name="produit" placeholder="Ajouter un produit…" title="Ex. : 2 baguettes, 500 g farine" aria-label="Produit à ajouter"
-         list="suggestions-produits" maxlength="100" autocomplete="off" required{{if .Ajout}} autofocus{{end}}>
+  <input type="hidden" name="plusieurs" value="1">
+  <input name="produit" placeholder="Pain, lait, 6 œufs…" title="Un ou plusieurs produits, séparés par des virgules. Au micro du clavier, dites « virgule »." aria-label="Produits à ajouter, séparés par des virgules"
+         list="suggestions-produits" maxlength="400" autocomplete="off" required{{if .Ajout}} autofocus{{end}}>
   <label class="sr" for="rayon-ajout">Rayon</label>
   <select id="rayon-ajout" name="rayon" class="choix-rayon" title="Rayon (deviné si vous ne choisissez pas)">
     <option value="">Rayon auto</option>

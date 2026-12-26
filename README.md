@@ -223,6 +223,7 @@ Variables d'environnement, dans le fichier `.env` (modèle : [`.env.exemple`](.e
 | `FC_NIVEAU_LOGS` / `FC_FORMAT_LOGS` | `info` / `json` | Journal (`debug`, `info`, `warn`, `error` ; `json` ou `texte`). En `info` : démarrage, connexions, sauvegardes, accès refusés et erreurs ; chaque requête n'apparaît qu'en `debug`. |
 | `FC_CONTACT_PUSH` | `mailto:admin@<domaine>` | Contact transmis aux services de notification. |
 | `FC_METRICS_JETON` | (vide) | Ouvre `GET /metrics` (Prometheus) à qui présente ce jeton. 24 caractères au moins (`openssl rand -hex 32`). Vide : la page n'existe pas. |
+| `FC_OPENFOODFACTS` | `non` | `oui` : le nom d'un code-barres jamais scanné est demandé à [Open Food Facts](https://fr.openfoodfacts.org) (données libres, ODbL). Seul le numéro du code-barres sort, envoyé par le serveur. |
 | `TZ` | `UTC` | Fuseau du serveur (heure des sauvegardes et des logs), ex. `Europe/Paris`. |
 | `GOMEMLIMIT` | `48MiB` | Mémoire visée par le ramasse-miettes de Go. |
 

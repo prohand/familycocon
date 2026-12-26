@@ -154,6 +154,10 @@ func (m *Module) ranger(w http.ResponseWriter, r *http.Request, c *appli.Context
 			if !lieuConnu(x.Lieu) || !limiteValide(x.Limite) {
 				return errSaisie{p.Nom}
 			}
+			// « Racheter quand il n'en reste que… » : choisi une fois, retenu.
+			if y, err := q.MemoireReserve(ctx, donnees.MemoireReserveParams{FamilleID: c.Famille.ID, Cle: cleNom(x.Nom)}); err == nil {
+				x.Seuil = y.Seuil
+			}
 			if reserves, err = m.poser(ctx, q, c, reserves, x); err != nil {
 				return err
 			}
@@ -195,7 +199,7 @@ func (e errSaisie) Error() string { return "saisie invalide : " + e.nom }
 // même détail, même date). Rend la liste à jour.
 func (m *Module) poser(ctx context.Context, q *donnees.Queries, c *appli.Contexte, l []donnees.Reserve, x donnees.Reserve) ([]donnees.Reserve, error) {
 	i := slices.IndexFunc(l, func(y donnees.Reserve) bool {
-		return y.ID != 0 && courses.Cle(y.Nom) == courses.Cle(x.Nom) && y.Lieu == x.Lieu && y.Detail == x.Detail && y.Limite == x.Limite
+		return y.ID != 0 && courses.Cle(y.Nom) == courses.Cle(x.Nom) && y.Lieu == x.Lieu && y.Detail == x.Detail && y.Limite == x.Limite && y.OuvertLe == ""
 	})
 	if i >= 0 {
 		n, err := q.CompterReserveAutrement(ctx, donnees.CompterReserveAutrementParams{Delta: x.Nombre, ID: l[i].ID, FamilleID: c.Famille.ID})
@@ -207,29 +211,40 @@ func (m *Module) poser(ctx context.Context, q *donnees.Queries, c *appli.Context
 		return l, errPlein
 	}
 	return append(l, donnees.Reserve{}), q.CreerReserve(ctx, donnees.CreerReserveParams{FamilleID: c.Famille.ID, Nom: x.Nom, Lieu: x.Lieu,
-		Nombre: x.Nombre, Detail: x.Detail, Limite: x.Limite, CreeLe: time.Now().Unix()})
+		Nombre: x.Nombre, Detail: x.Detail, Limite: x.Limite, Seuil: x.Seuil, CreeLe: time.Now().Unix()})
 }
 
 func retenir(ctx context.Context, q *donnees.Queries, c *appli.Contexte, cle string, x donnees.Reserve) error {
-	return q.RetenirReserve(ctx, donnees.RetenirReserveParams{FamilleID: c.Famille.ID, Cle: cle, Nom: x.Nom, Lieu: x.Lieu, Detail: x.Detail, VuLe: time.Now().Unix()})
+	return q.RetenirReserve(ctx, donnees.RetenirReserveParams{FamilleID: c.Famille.ID, Cle: cle, Nom: x.Nom, Lieu: x.Lieu, Detail: x.Detail, Seuil: x.Seuil, VuLe: time.Now().Unix()})
 }
 
 // ---------- Code-barres ----------
 
 // code : GET /reserves/code?code=… : le produit déjà rangé avec ce
 // code-barres ({"nom", "lieu", "detail"}), ou {"nom": ""} la première fois.
-// Rien n'est demandé à Internet : c'est la mémoire de la famille.
+// D'abord la mémoire de la famille ; un code inconnu n'est cherché sur
+// Internet que si l'option est ouverte (voir openfoodfacts.go).
 func (m *Module) code(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	var out struct {
 		Code   string `json:"code"`
 		Nom    string `json:"nom"`
 		Lieu   string `json:"lieu"`
 		Detail string `json:"detail"`
+		Seuil  int64  `json:"seuil"`
+		Source string `json:"source"` // « Open Food Facts » : à relire
+		Marque string `json:"marque"`
 	}
 	if code, ok := lireCode(r.URL.Query().Get("code")); ok {
 		out.Code = code
 		if x, err := m.a.Q.MemoireReserve(r.Context(), donnees.MemoireReserveParams{FamilleID: c.Famille.ID, Cle: cleCode(code)}); err == nil {
-			out.Nom, out.Lieu, out.Detail = x.Nom, x.Lieu, x.Detail
+			out.Nom, out.Lieu, out.Detail, out.Seuil = x.Nom, x.Lieu, x.Detail, x.Seuil
+		} else if m.off != nil {
+			p, err := m.off.chercher(r.Context(), code)
+			if err != nil {
+				m.a.Journal.Warn("réserves : Open Food Facts", "erreur", err)
+			} else if p != nil {
+				out.Nom, out.Detail, out.Marque, out.Source = p.Nom, p.Detail, p.Marque, "Open Food Facts"
+			}
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")

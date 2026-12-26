@@ -718,6 +718,13 @@ document.addEventListener("change", function (e) {
       }
       nom.value = j.nom;
       f.querySelector("[name=detail]").value = j.detail;
+      var seuil = f.querySelector("[name=seuil]");
+      if (seuil) seuil.value = j.seuil || "";
+      if (j.source) { // trouvé sur Internet : à relire, l'endroit reste à choisir
+        info.textContent = "Trouvé sur " + j.source + (j.marque ? " (" + j.marque + ")" : "") + " : corrigez le nom si besoin.";
+        nom.focus();
+        return;
+      }
       f.querySelectorAll("[name=lieu]").forEach(function (l) { l.checked = l.value === j.lieu; });
       info.textContent = "Reconnu : " + j.nom;
       window.fcToast(j.nom + " ✓");

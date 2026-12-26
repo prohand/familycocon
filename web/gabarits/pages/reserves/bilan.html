@@ -1,0 +1,34 @@
+{{define "contenu"}}
+{{$c := .C}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/reserves">‹ Réserves</a>
+  <h1>♻️ Ce qu'on jette</h1>
+  <p>Les 12 derniers mois</p>
+</section>
+{{if .Mois}}
+<section class="carte bloc centre-petit">
+  <p>{{if .Total.Jetes}}<b>{{pluriel .Total.Jetes "produit jeté" "produits jetés"}}</b>{{if .Total.Valeur}}, environ <b>{{montant .Total.Valeur $c.Famille.Devise}}</b>{{end}}{{else}}<b>Rien de jeté 🎉</b>{{end}}</p>
+  <p class="aide">{{pluriel .Total.Finis "produit fini" "produits finis"}}
+    {{- if .Total.SansPrix}} · {{pluriel .Total.SansPrix "jeté sans prix connu" "jetés sans prix connu"}}{{end}}</p>
+</section>
+{{if .Souvent}}
+<section class="carte bloc">
+  <h2>🗑️ Le plus souvent</h2>
+  {{- range .Souvent}}
+  <div class="ligne"><span class="quoi">{{.Nom}}<small>jeté {{pluriel .Nombre "fois" "fois"}}</small></span>{{if .Valeur}}<span class="montant">{{montant .Valeur $c.Famille.Devise}}</span>{{end}}</div>
+  {{- end}}
+</section>
+{{end}}
+<section class="carte bloc">
+  <h2>📅 Mois par mois</h2>
+  {{- range .Mois}}
+  <div class="ligne"><span class="quoi">{{.Titre}}<small>{{pluriel .Jetes "jeté" "jetés"}} · {{pluriel .Finis "fini" "finis"}}</small></span>{{if .Valeur}}<span class="montant">{{montant .Valeur $c.Famille.Devise}}</span>{{end}}</div>
+  {{- end}}
+</section>
+<p class="aide">La valeur vient des prix notés dans les courses.</p>
+{{else}}
+<div class="carte vide bloc"><span class="emoji">♻️</span>Rien pour l'instant : touchez 🗑️ quand un produit part à la poubelle, « Fini » quand il est mangé.</div>
+{{end}}
+{{end}}
+{{end}}

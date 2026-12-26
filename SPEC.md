@@ -2231,7 +2231,8 @@ aucune dépendance ajoutée. Choix faits :
   (`reserves_memoire`, 1000 par famille). Le produit reste sur la liste, marqué
   `range_le` : il peut encore passer au budget. Le décocher enlève la marque.
 - **Code-barres d'une réserve** : même scan que les cartes de fidélité. Le nom est
-  demandé la première fois, puis retenu. Rien n'est cherché sur Internet.
+  demandé la première fois, puis retenu. Rien n'est cherché sur Internet (depuis le 26/12/2026 :
+  Open Food Facts en option, voir « Cuisiner ce qu'on a, moins jeter »).
 - **Garde alternée** (page Absences) : un enfant, un jour de changement, une semaine sur
   deux, semaines échangeables. Les semaines sont calculées, jamais écrites :
   elles sont rendues comme des absences, donc l'agenda, les tâches à tour de rôle, les
@@ -2244,7 +2245,8 @@ aucune dépendance ajoutée. Choix faits :
 - **Liste de médicaments à imprimer** (parents), pour le médecin.
 - **Profils de modules** (Ma famille) : cinq choix tout prêts. Un module coupé garde
   ses données.
-- Écartés : reconnaissance des produits par Internet, et l'assistant IA, analysé le 22/12.
+- Écartés : reconnaissance des produits par Internet (revu le 26/12/2026 : en option, coupée par défaut),
+  et l'assistant IA, analysé le 22/12.
   Peu cher (moins de 1 $ par mois avec un petit modèle), mais les données de la famille
   sortiraient de la maison (pas de choix « Europe » chez le fournisseur regardé) ; en local, il
   demande plusieurs Go de RAM contre 50 Mio pour toute l'appli. L'ajout rapide
@@ -2495,3 +2497,27 @@ Demandé par l'utilisateur ; le compte commun et le budget perso restent tous le
 - Le reste est en CSS (bloc « Grand écran » de `app.css`, avec `:has()`). Un navigateur trop ancien pour `:has()` garde une colonne.
 - Téléphone et tablette : inchangés, sauf un espace au-dessus de l'emploi du temps et le bouton « Document »
   du carnet d'entretien, aligné. Impression : inchangée.
+
+## Cuisiner ce qu'on a, moins jeter (26/12/2026)
+Demandé par l'utilisateur, d'après les fonctions de l'appli Kino Kitchen (ni nom, ni image, ni texte repris).
+Beaucoup existait déjà : code-barres, liste partagée, courses sans réseau, « Je pars faire les courses », « Ranger les courses », prix.
+- **À finir** : en haut des Réserves, les produits dont la date est passée ou dans les 3 jours, tous endroits réunis.
+- **Ouvert** : « Je viens de l'ouvrir », à finir dans 1 à 7 jours. La date ne peut qu'avancer ; un seul est ouvert, les
+  autres gardent la leur. **Congeler** : retire la date limite, note le jour. Aucun conseil de conservation : l'étiquette le dit.
+- **🗑️ Jeté** (un à la fois, annulable) et **« Ce qu'on jette »** (`/reserves/bilan`) : 12 mois, nombre et valeur, d'après le
+  dernier prix noté aux courses. « Fini » compte comme mangé. « Retirer » et « − » ne comptent pas. Gardé 2 ans (`reserves_sorties`).
+- **Racheter quand il n'en reste que…** : ajouté aux courses une fois, quand ce nombre est atteint, toutes dates réunies.
+  Retenu pour la prochaine fois.
+- **Recettes « 🧊 Avec ce qu'on a »** : les recettes **de la famille** qui utilisent les réserves, celles qui sauvent un produit à finir
+  d'abord, puis celles qui demandent le moins d'achats. Un produit à la date dépassée n'est jamais proposé. L'appli compare des noms
+  (« crème » va avec « crème fraîche », pas « lait » avec « lait de coco »), pas des quantités.
+- **Cuisiner pas à pas** : les ingrédients à sortir, puis une étape à la fois, en grand, écran allumé. Fait par le serveur, sans script.
+- **Courses, plusieurs produits d'un coup** : « du pain, 1,5 kg de pommes et 6 œufs », tapé ou dicté au micro du clavier du
+  téléphone. Pas de micro dans l'appli : le clavier le fait déjà. Un nom déjà connu avec une virgule n'est pas coupé.
+- **Open Food Facts** (`FC_OPENFOODFACTS=oui`, **coupé par défaut**) : le nom d'un code-barres que la famille ne connaît pas. Le serveur
+  envoie le numéro du code-barres, rien d'autre ; 12 demandes par minute au plus, 5 s d'attente. Le nom est proposé, à
+  relire : des fiches sont fausses. Source écrite sur la page (licence ODbL).
+- **Pas repris** : lecture d'un ticket de magasin ou d'une liste manuscrite (à décider : le lecteur actuel lit mal l'écriture à
+  la main), recettes d'un site anglais, prix des voisins (il faudrait un serveur commun), heure des rappels au choix
+  (9 h pour toute l'appli), mascotte.
+- Migration 0085. Aucune dépendance ajoutée.

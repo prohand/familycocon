@@ -110,6 +110,7 @@ var sectionsExport = []sectionExport{
 	s("ecole_devoirs", (*donnees.Queries).ExportDevoirs),
 	s("reserves", (*donnees.Queries).ReservesFamille),
 	s("reserves_memoire", (*donnees.Queries).MemoiresReserves),
+	s("reserves_sorties", (*donnees.Queries).SortiesFamille),
 	s("compteurs", (*donnees.Queries).CompteursFamille),
 	s("compteurs_releves", (*donnees.Queries).RelevesFamille),
 	s("prets", (*donnees.Queries).ExportPrets),
