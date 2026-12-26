@@ -36,7 +36,7 @@ func (q *Queries) CompterParents(ctx context.Context, familleID int64) (int64, e
 
 const creerFamille = `-- name: CreerFamille :one
 INSERT INTO familles (nom, fuseau, devise, modules, cree_le) VALUES (?, ?, ?, ?, ?)
-RETURNING id, nom, fuseau, devise, modules, cree_le, feries, tri_le
+RETURNING id, nom, fuseau, devise, modules, cree_le, feries, tri_le, heure_rappels
 `
 
 type CreerFamilleParams struct {
@@ -65,6 +65,7 @@ func (q *Queries) CreerFamille(ctx context.Context, arg CreerFamilleParams) (Fam
 		&i.CreeLe,
 		&i.Feries,
 		&i.TriLe,
+		&i.HeureRappels,
 	)
 	return i, err
 }
@@ -181,7 +182,7 @@ func (q *Queries) EnfantsAvecPin(ctx context.Context, familleID int64) ([]Membre
 }
 
 const familleParID = `-- name: FamilleParID :one
-SELECT id, nom, fuseau, devise, modules, cree_le, feries, tri_le FROM familles WHERE id = ?
+SELECT id, nom, fuseau, devise, modules, cree_le, feries, tri_le, heure_rappels FROM familles WHERE id = ?
 `
 
 func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
@@ -196,6 +197,7 @@ func (q *Queries) FamilleParID(ctx context.Context, id int64) (Famille, error) {
 		&i.CreeLe,
 		&i.Feries,
 		&i.TriLe,
+		&i.HeureRappels,
 	)
 	return i, err
 }
@@ -379,14 +381,15 @@ func (q *Queries) ModifierBlocsReplies(ctx context.Context, arg ModifierBlocsRep
 }
 
 const modifierFamille = `-- name: ModifierFamille :exec
-UPDATE familles SET nom = ?, fuseau = ?, devise = ? WHERE id = ?
+UPDATE familles SET nom = ?, fuseau = ?, devise = ?, heure_rappels = ? WHERE id = ?
 `
 
 type ModifierFamilleParams struct {
-	Nom    string
-	Fuseau string
-	Devise string
-	ID     int64
+	Nom          string
+	Fuseau       string
+	Devise       string
+	HeureRappels int64
+	ID           int64
 }
 
 func (q *Queries) ModifierFamille(ctx context.Context, arg ModifierFamilleParams) error {
@@ -394,6 +397,7 @@ func (q *Queries) ModifierFamille(ctx context.Context, arg ModifierFamilleParams
 		arg.Nom,
 		arg.Fuseau,
 		arg.Devise,
+		arg.HeureRappels,
 		arg.ID,
 	)
 	return err
@@ -607,7 +611,7 @@ func (q *Queries) SupprimerInvitationsDe(ctx context.Context, arg SupprimerInvit
 }
 
 const toutesFamilles = `-- name: ToutesFamilles :many
-SELECT id, nom, fuseau, devise, modules, cree_le, feries, tri_le FROM familles ORDER BY id
+SELECT id, nom, fuseau, devise, modules, cree_le, feries, tri_le, heure_rappels FROM familles ORDER BY id
 `
 
 func (q *Queries) ToutesFamilles(ctx context.Context) ([]Famille, error) {
@@ -628,6 +632,7 @@ func (q *Queries) ToutesFamilles(ctx context.Context) ([]Famille, error) {
 			&i.CreeLe,
 			&i.Feries,
 			&i.TriLe,
+			&i.HeureRappels,
 		); err != nil {
 			return nil, err
 		}

@@ -14,7 +14,7 @@ SELECT * FROM familles ORDER BY id;
 SELECT * FROM familles WHERE id = ?;
 
 -- name: ModifierFamille :exec
-UPDATE familles SET nom = ?, fuseau = ?, devise = ? WHERE id = ?;
+UPDATE familles SET nom = ?, fuseau = ?, devise = ?, heure_rappels = ? WHERE id = ?;
 
 -- name: ReglerFeries :exec
 UPDATE familles SET feries = ? WHERE id = ?;

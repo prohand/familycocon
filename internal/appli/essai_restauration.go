@@ -131,7 +131,7 @@ func (a *App) envoyerAlerte(ctx context.Context, maintenant time.Time) {
 		return
 	}
 	for _, f := range familles {
-		if h := maintenant.Add(time.Minute).In(lieuFamille(f)).Hour(); h < heureRappels || h >= finRattrapage {
+		if !heureDeRappel(f, maintenant.Add(time.Minute).In(lieuFamille(f)).Hour()) {
 			return
 		}
 		a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: string(texte), url: "/famille", parents: true, toujours: true})

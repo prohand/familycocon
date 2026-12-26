@@ -154,6 +154,9 @@
         <select name="fuseau">{{range .Fuseaux}}<option{{if eq . $c.Famille.Fuseau}} selected{{end}}>{{.}}</option>{{end}}</select></label>
       <label class="champ"><span>Monnaie</span>
         <select name="devise">{{range .Devises}}<option{{if eq . $c.Famille.Devise}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+      <label class="champ"><span>Heure des rappels</span>
+        <select name="rappels">{{range .HeuresRappels}}<option value="{{.}}"{{if eq . $c.Famille.HeureRappels}} selected{{end}}>{{.}} h</option>{{end}}</select>
+        <small class="aide">Dates limites, anniversaires, entretiens… une fois par jour.</small></label>
     </div>
     <button class="bouton">Enregistrer</button>
   </form>

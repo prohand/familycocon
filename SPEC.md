@@ -2517,7 +2517,9 @@ Beaucoup existait déjà : code-barres, liste partagée, courses sans réseau, �
 - **Open Food Facts** (`FC_OPENFOODFACTS=oui`, **coupé par défaut**) : le nom d'un code-barres que la famille ne connaît pas. Le serveur
   envoie le numéro du code-barres, rien d'autre ; 12 demandes par minute au plus, 5 s d'attente. Le nom est proposé, à
   relire : des fiches sont fausses. Source écrite sur la page (licence ODbL).
-- **Pas repris** : lecture d'un ticket de magasin ou d'une liste manuscrite (à décider : le lecteur actuel lit mal l'écriture à
-  la main), recettes d'un site anglais, prix des voisins (il faudrait un serveur commun), heure des rappels au choix
-  (9 h pour toute l'appli), mascotte.
-- Migration 0085. Aucune dépendance ajoutée.
+- **Pas repris** : ticket de magasin vers les réserves (pas sans vrais tickets pour vérifier la lecture), liste manuscrite
+  (le lecteur actuel lit mal l'écriture à la main), recettes d'un site anglais, prix des voisins (il faudrait un serveur
+  commun), mascotte.
+- **Heure des rappels** au choix de la famille, de 6 h à 18 h (9 h au départ), Ma famille → Réglages. Toujours une fois par jour ;
+  changée après l'envoi du jour, elle compte à partir du lendemain. Le résumé du soir (19 h) et celui de la semaine ne changent pas.
+- Migrations 0085 et 0086. Aucune dépendance ajoutée.

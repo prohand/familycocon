@@ -430,14 +430,15 @@ type EvenementsRappel struct {
 }
 
 type Famille struct {
-	ID      int64
-	Nom     string
-	Fuseau  string
-	Devise  string
-	Modules string
-	CreeLe  int64
-	Feries  string
-	TriLe   string
+	ID           int64
+	Nom          string
+	Fuseau       string
+	Devise       string
+	Modules      string
+	CreeLe       int64
+	Feries       string
+	TriLe        string
+	HeureRappels int64
 }
 
 type Fete struct {
