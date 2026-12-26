@@ -223,6 +223,7 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     // un formulaire rempli compte même si le curseur n'y est plus.
     return !!(a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value))) || window.fcChange(document);
   }
+  window.fcSaisie = saisieEnCours;
   function connecter() {
     var url = document.body && document.body.getAttribute("data-direct");
     if (!url || source || !window.EventSource) return;
@@ -270,6 +271,36 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       connecter();
     } else if (source && source.readyState === 1) {
       reprise();
+    }
+  });
+})();
+
+// Appli mise à jour pendant qu'une page était ouverte : htmx ne change que le
+// contenu, la page gardait l'ancien style et l'ancien script (accueil tout
+// déformé). Si la réponse cite d'autres versions (« app.css?v=… »), on charge
+// la page en entier : au prochain lien suivi, ou tout seul quand un bloc se
+// met à jour, sauf pendant une saisie. Après un formulaire envoyé, on attend
+// le lien suivant : sa notification serait perdue.
+(function () {
+  "use strict";
+  var FICHIERS = /\/statique\/(?:app\.css|js\/app\.js)\?v=\w+/g;
+  var versions = function (html) { return (html.match(FICHIERS) || []).join(" "); };
+  var chargees = "";
+  document.addEventListener("DOMContentLoaded", function () { chargees = versions(document.head.innerHTML); });
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var d = e.detail, r = d.requestConfig;
+    if (!chargees || !r || r.verb !== "get") return;
+    var recues = versions((d.xhr.responseText || "").split("</head>")[0]);
+    if (!recues || recues === chargees) return; // un simple morceau de page, ou la même version
+    if (d.boosted) {
+      d.shouldSwap = false;
+      var vers = new URL(d.xhr.responseURL || r.path, location.href);
+      if (vers.pathname + vers.search === location.pathname + location.search) { location.reload(); return; }
+      if (d.elt && d.elt.hash) vers.hash = d.elt.hash;
+      location.assign(vers.href);
+    } else if (/^maj/.test((r.triggeringEvent || {}).type || "") && !window.fcSaisie()) {
+      d.shouldSwap = false;
+      location.reload();
     }
   });
 })();
