@@ -323,6 +323,45 @@ func (q *Queries) RecetteParCle(ctx context.Context, arg RecetteParCleParams) (R
 	return i, err
 }
 
+const recettesAvecNote = `-- name: RecettesAvecNote :many
+SELECT cle, preparation FROM recettes WHERE famille_id = ?1 AND instr(preparation, ?2) > 0
+`
+
+type RecettesAvecNoteParams struct {
+	FamilleID int64
+	Note      string
+}
+
+type RecettesAvecNoteRow struct {
+	Cle         string
+	Preparation string
+}
+
+// Recettes reprises d'un site dont la preparation porte cette note
+// (ingredients raccourcis ou pas repris) : pour les allergies.
+func (q *Queries) RecettesAvecNote(ctx context.Context, arg RecettesAvecNoteParams) ([]RecettesAvecNoteRow, error) {
+	rows, err := q.db.QueryContext(ctx, recettesAvecNote, arg.FamilleID, arg.Note)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecettesAvecNoteRow{}
+	for rows.Next() {
+		var i RecettesAvecNoteRow
+		if err := rows.Scan(&i.Cle, &i.Preparation); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recettesConnues = `-- name: RecettesConnues :many
 SELECT nom FROM recettes WHERE famille_id = ? ORDER BY compte DESC, vu_le DESC LIMIT 80
 `

@@ -57,8 +57,18 @@ SELECT id, nom, metier FROM contacts WHERE famille_id = ? ORDER BY nom COLLATE N
 -- name: AjouterParticipant :exec
 INSERT OR IGNORE INTO evenements_membres (evenement_id, membre_id) VALUES (?, ?);
 
+-- Les participants coches dans le formulaire ; un membre parti n'y est plus :
+-- il reste, sinon l'evenement passerait pour " toute la famille ".
 -- name: ViderParticipants :exec
-DELETE FROM evenements_membres WHERE evenement_id = ?;
+DELETE FROM evenements_membres WHERE evenement_id = sqlc.arg(evenement_id)
+  AND (CAST(sqlc.arg(partis) AS INTEGER) = 1 OR membre_id IN (SELECT m.id FROM membres m WHERE m.actif = 1));
+
+-- Les evenements dont tous les participants ont quitte la famille : montres
+-- dans l'agenda (" Ancien membre "), jamais rappeles.
+-- name: EvenementsDesPartis :many
+SELECT em.evenement_id FROM evenements_membres em
+JOIN evenements e ON e.id = em.evenement_id JOIN membres m ON m.id = em.membre_id
+WHERE e.famille_id = ? GROUP BY em.evenement_id HAVING max(m.actif) = 0;
 
 -- Fois annulees ou modifiees des evenements lus (elles ne sont plus a
 -- leur date d'origine).
@@ -103,21 +113,33 @@ DELETE FROM evenements_exceptions WHERE evenement_id = ?;
 -- name: OublierRappelsEvenement :exec
 DELETE FROM evenements_rappels WHERE evenement_id = ? AND debut > ?;
 
--- Fuseau de la famille change : une journee entiere va de minuit a minuit,
--- elle garde sa date dans le nouveau fuseau.
--- name: EvenementsJournee :many
-SELECT id, debut, fin FROM evenements WHERE famille_id = ? AND journee = 1;
+-- Fuseau de la famille change : les journees entieres et les evenements qui
+-- reviennent sont a recaler (agenda/fuseau.go).
+-- name: EvenementsARecaler :many
+SELECT * FROM evenements WHERE famille_id = ? AND (journee = 1 OR repetition <> '');
 
--- name: DeplacerEvenementJournee :exec
-UPDATE evenements SET debut = ?, fin = ? WHERE id = ?;
+-- name: EvenementARecaler :one
+SELECT * FROM evenements WHERE id = ? AND famille_id = ?;
 
--- name: FoisJournee :many
-SELECT x.evenement_id, x.jour, x.nouveau_debut, x.nouveau_fin
-FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id
-WHERE e.famille_id = ? AND x.modifiee = 1 AND x.nouvelle_journee = 1;
+-- name: RecalerEvenement :exec
+UPDATE evenements SET debut = ?, fin = ?, repetition = ?, repetition_fin = ? WHERE id = ?;
 
 -- name: DeplacerFoisJournee :exec
 UPDATE evenements_exceptions SET nouveau_debut = ?, nouveau_fin = ? WHERE evenement_id = ? AND jour = ?;
+
+-- La date d'une fois change en deux temps (la cle attend, avec un " ~ "
+-- devant) : le 5 devient le 6 meme si le 6 devient le 7.
+-- name: DeplacerException :exec
+UPDATE evenements_exceptions SET jour = '~' || CAST(sqlc.arg(nouveau) AS TEXT) WHERE evenement_id = sqlc.arg(evenement_id) AND jour = sqlc.arg(jour);
+
+-- name: PoserExceptions :exec
+UPDATE evenements_exceptions SET jour = substr(jour, 2) WHERE evenement_id = ? AND substr(jour, 1, 1) = '~';
+
+-- name: DeplacerConducteurFois :exec
+UPDATE evenements_conducteurs SET jour = '~' || CAST(sqlc.arg(nouveau) AS TEXT) WHERE evenement_id = sqlc.arg(evenement_id) AND jour = sqlc.arg(jour);
+
+-- name: PoserConducteursFois :exec
+UPDATE evenements_conducteurs SET jour = substr(jour, 2) WHERE evenement_id = ? AND substr(jour, 1, 1) = '~';
 
 -- Rappel juste avant (15 min, 1 h, la veille a 18 h).
 

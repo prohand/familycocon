@@ -182,8 +182,17 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, "Il y a déjà 20 compteurs.")
 		return
 	}
-	id, err := m.a.Q.CreerCompteur(ctx, donnees.CreerCompteurParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genres[i].Cle, Unite: unite, Prix: prix, CreeLe: time.Now().Unix()})
-	if err != nil {
+	var id int64
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) (err error) {
+		// Double envoi : le même compteur, ajouté à l'instant, n'est pas répété.
+		maintenant := time.Now().Unix()
+		if id, err = q.CompteurIdentiqueRecent(ctx, donnees.CompteurIdentiqueRecentParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genres[i].Cle,
+			Unite: unite, Prix: prix, CreeLe: maintenant - 10}); err != nil || id > 0 {
+			return err
+		}
+		id, err = q.CreerCompteur(ctx, donnees.CreerCompteurParams{FamilleID: c.Famille.ID, Nom: nom, Genre: genres[i].Cle, Unite: unite, Prix: prix, CreeLe: maintenant})
+		return err
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

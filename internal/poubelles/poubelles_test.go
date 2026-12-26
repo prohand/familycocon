@@ -53,6 +53,17 @@ func TestCollectes(t *testing.T) {
 			t.Errorf("%s : %s, attendu %s", x.nom, got, x.veut)
 		}
 	}
+	// Alsace-Moselle : le 26 décembre est férié aussi ; jamais décalé sur un férié.
+	for _, ferie := range []string{"semaine", "lendemain"} {
+		p := donnees.Poubelle{Jour: 5, Rythme: semaine, Ferie: ferie}
+		if got := collectes(p, jour("2026-12-24"), jour("2026-12-31"), "alsace"); !slices.Equal(got, []string{"2026-12-27"}) {
+			t.Errorf("deux fériés de suite (%s) : %v", ferie, got)
+		}
+	}
+	// Mercredi 8 mai 2024, puis jeudi de l'Ascension : vendredi.
+	if got := collectes(donnees.Poubelle{Jour: 3, Rythme: semaine, Ferie: "semaine"}, jour("2024-05-06"), jour("2024-05-13"), "france"); !slices.Equal(got, []string{"2024-05-10"}) {
+		t.Errorf("8 mai puis Ascension : %v", got)
+	}
 	// Jours fériés coupés : rien ne bouge.
 	if got := collectes(donnees.Poubelle{Jour: 5, Rythme: semaine, Ferie: "lendemain"}, jour("2026-12-24"), jour("2026-12-31"), ""); !slices.Equal(got, []string{"2026-12-25"}) {
 		t.Errorf("sans jours fériés : %v", got)
@@ -143,5 +154,28 @@ func TestPoubelles(t *testing.T) {
 	}
 	if _, p := marie.Post("/poubelles/1/supprimer", nil); strings.Contains(p, `href="/poubelles/1"`) {
 		t.Error("suppression")
+	}
+}
+
+// Bac confié à un enfant à qui le module est caché : il ne recevrait rien,
+// les parents sont prévenus.
+func TestRappelModuleCache(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa")
+	ctx := t.Context()
+	marie.Get("/poubelles/nouveau")
+	f, _ := a.Q.FamilleParID(ctx, 1)
+	lieu, _ := time.LoadLocation(f.Fuseau)
+	ici := time.Now().In(lieu)
+	jourBac := string(rune('0' + numero(ici.AddDate(0, 0, 1))))
+	marie.Post("/poubelles", map[string]string{"nom": "Verre", "emoji": "🟢", "jour": jourBac, "rythme": semaine, "rappel": "19", "membre": "2"})
+	if code, _ := marie.Post("/famille/membres/2/modules", nil); code != 200 {
+		t.Fatalf("modules cachés : %d", code)
+	}
+	bacs, _ := a.Q.PoubellesARappeler(ctx)
+	_, l, err := (&Module{a: a}).aRappeler(ctx, bacs, time.Date(ici.Year(), ici.Month(), ici.Day(), 19, 0, 0, 0, lieu))
+	if err != nil || len(l[0]) != 1 || len(l[2]) != 0 {
+		t.Errorf("parents %v, Léa %v, %v", l[0], l[2], err)
 	}
 }

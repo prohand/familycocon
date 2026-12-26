@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"familycocon/internal/appli"
+	"familycocon/internal/donnees"
 	"familycocon/internal/essai"
 )
 
@@ -72,6 +73,28 @@ func TestGardeAlternee(t *testing.T) {
 	}
 	if _, p := marie.Post("/agenda/garde/2/supprimer", nil); strings.Contains(p, "🧳 chez") {
 		t.Error("retirée")
+	}
+}
+
+// Garde réglée il y a plus d'un an : son nom change encore, sans perdre les
+// semaines échangées ; une autre date aussi ancienne est refusée.
+func TestGardeAncienneRenommee(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa") // n° 2
+	cle := func(j int) string { return essai.Maintenant().AddDate(0, 0, j).Format("2006-01-02") }
+	if err := a.Q.NoterGarde(t.Context(), donnees.NoterGardeParams{MembreID: 2, FamilleID: 1, Debut: cle(-400), Depuis: cle(-400), Chez: "Papa"}); err != nil {
+		t.Fatal(err)
+	}
+	marie.Get("/agenda/absences")
+	if code, _ := marie.Post("/agenda/garde", map[string]string{"membre": "2", "debut": cle(-400), "chez": "Papa à Lyon"}); code != 200 {
+		t.Fatalf("même date, autre nom : %d", code)
+	}
+	if l, _ := a.Q.GardesFamille(t.Context(), 1); len(l) != 1 || l[0].Chez != "Papa à Lyon" || l[0].Depuis != cle(-400) {
+		t.Errorf("garde : %+v", l)
+	}
+	if code, _ := marie.Post("/agenda/garde", map[string]string{"membre": "2", "debut": cle(-399)}); code != 400 {
+		t.Errorf("autre date trop ancienne : %d", code)
 	}
 }
 

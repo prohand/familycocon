@@ -147,7 +147,8 @@ func lireRappelAvant(v string, s saisieTache) (string, string) {
 
 // rappelAvance : faut-il envoyer maintenant le rappel en avance d'une fois
 // d'aujourd'hui ou de demain ? Renvoie cette fois, sa clé d'envoi (une par
-// jour et heure prévus : reportée, elle est de nouveau rappelée), le texte et
+// jour, heure et avance choisis : reportée ou réglée autrement, elle est de
+// nouveau rappelée), le texte et
 // le jour visé (qui est absent ce jour-là ne compte pas dans le tour).
 func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage, cle, texte, leJour string, du bool) {
 	if t.RappelAvant == "" {
@@ -177,7 +178,7 @@ func rappelAvance(t donnees.Tache, maintenant time.Time, d derniere) (p passage,
 			prevu, texte = cible.Add(-time.Hour), "À "+cible.Format(formatHeure)
 		}
 		if aLHeure(t, prevu, maintenant) {
-			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure), texte, repetition.CleJour(jour), true
+			return p, "avant " + repetition.CleJour(jour) + " " + cible.Format(formatHeure) + " " + t.RappelAvant, texte, repetition.CleJour(jour), true
 		}
 	}
 	return p, "", "", "", false
@@ -247,7 +248,6 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 		m.a.Journal.Error("rappel d'une tâche", "tache", t.ID, "erreur", err)
 		return
 	}
-	var pour []int64 // vide : toute la famille
 	// Tour de rôle : avec les tours passés (« ⏭️ Passer au suivant »).
 	var s tours
 	if t.Tour != "" {
@@ -257,24 +257,36 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 		}
 	}
 	qui := assigneNumero(tache, p.Numero, jourFait(p, jour), appli.MembresParID(membres), s)
+	pour, ok := destinataires(t, qui, membres)
+	if !ok {
+		return
+	}
+	m.a.Rappeler(ctx, t.FamilleID, mod, texte, "/taches", pour)
+	m.a.Journal.Info("rappel d'une tâche envoyé", "tache", t.ID)
+}
+
+// destinataires : les membres à prévenir (vide : toute la famille) ; faux :
+// personne. qui : celui dont c'est le tour, ou nil.
+func destinataires(t donnees.TachesAvecRappelRow, qui *donnees.Membre, membres []donnees.Membre) (pour []int64, ok bool) {
 	switch {
 	case t.Privee == 1:
 		// Privée : son créateur seul.
 		if !t.CreePar.Valid {
-			return
+			return nil, false
 		}
 		pour = []int64{t.CreePar.Int64}
-	case qui != nil:
+	case qui != nil && !appli.ModulesCaches(*qui)[mod]:
 		pour = []int64{qui.ID}
-	case t.PourParents == 1:
-		// « Parents » : les parents.
+	case qui != nil || t.PourParents == 1:
+		// « Parents » : les parents. Aussi pour un enfant à qui les tâches sont
+		// cachées : il ne recevrait rien.
 		for _, mb := range membres {
 			if mb.Role == appli.RoleParent {
 				pour = append(pour, mb.ID)
 			}
 		}
 		if len(pour) == 0 {
-			return
+			return nil, false
 		}
 	case t.Cachee == 1:
 		// Pour « tout le monde » mais cachée aux enfants : les parents (et
@@ -285,9 +297,8 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 			}
 		}
 		if len(pour) == 0 {
-			return // surtout pas « toute la famille » (pour vide)
+			return nil, false // surtout pas « toute la famille » (pour vide)
 		}
 	}
-	m.a.Rappeler(ctx, t.FamilleID, mod, texte, "/taches", pour)
-	m.a.Journal.Info("rappel d'une tâche envoyé", "tache", t.ID)
+	return pour, true
 }

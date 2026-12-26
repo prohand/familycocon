@@ -13,7 +13,7 @@
   </fieldset>
   <label class="champ"><span>Raconte</span><textarea name="texte" rows="4" maxlength="{{.TexteMax}}" required{{if .Nouveau}} autofocus{{end}}>{{.X.Texte}}</textarea></label>
   <div class="rangee">
-    <label class="champ"><span>De qui ?</span><select name="membre"><option value="0">Toute la famille</option>{{range .Membres}}<option value="{{.ID}}"{{if and $x.MembreID.Valid (eq .ID $x.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+    <label class="champ"><span>De qui ?</span><select name="membre"><option value="0">Toute la famille</option>{{with .Ancien}}<option value="{{.}}" selected>Ancien membre</option>{{end}}{{range .Membres}}<option value="{{.ID}}"{{if and $x.MembreID.Valid (eq .ID $x.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
     <label class="champ"><span>Quel jour ?</span><input type="date" name="jour" value="{{.X.Jour}}" max="{{.Aujourdhui}}" required></label>
   </div>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>

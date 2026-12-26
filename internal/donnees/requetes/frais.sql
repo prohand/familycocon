@@ -18,6 +18,12 @@ SELECT count(*) FROM frais WHERE famille_id = ?;
 INSERT INTO frais (famille_id, membre_id, titre, jour, montant, secu, mutuelle, rappel, operation_id, cree_par, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- Le meme frais, pour la meme personne, note a l'instant (double envoi).
+-- name: FraisIdentiqueRecent :one
+SELECT count(*) FROM frais
+WHERE famille_id = sqlc.arg(famille_id) AND coalesce(membre_id, 0) = CAST(sqlc.arg(membre) AS INTEGER) AND titre = sqlc.arg(titre)
+  AND jour = sqlc.arg(jour) AND montant = sqlc.arg(montant) AND cree_par = sqlc.arg(cree_par) AND cree_le >= sqlc.arg(depuis);
+
 -- name: ModifierFrais :exec
 UPDATE frais SET membre_id = ?, titre = ?, jour = ?, montant = ?, secu = ?, mutuelle = ?, rappel = ? WHERE id = ? AND famille_id = ?;
 

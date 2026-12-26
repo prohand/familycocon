@@ -74,7 +74,7 @@ func ChargerStatique(racine fs.FS) (*Statique, error) {
 	}
 	// Le service worker et la page hors ligne citent les fichiers avec leur
 	// version, comme les pages : le cache ne garde pas une copie inutile.
-	for _, nom := range []string{"app.css", "img/logo.svg", policeCSS} {
+	for _, nom := range []string{"app.css", "img/logo.svg", "js/hors-ligne.js", policeCSS} {
 		if contenu, ok := bruts[nom]; ok {
 			ancien, nouveau := []byte(`"/statique/`+nom+`"`), []byte(`"/statique/`+nom+"?v="+empreinteCourte(contenu)+`"`)
 			for _, cible := range []string{"sw.js", "hors-ligne.html"} {

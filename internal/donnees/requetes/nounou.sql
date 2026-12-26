@@ -29,6 +29,10 @@ WHERE NOT EXISTS (SELECT 1 FROM nounous_heures h WHERE h.nounou_id = sqlc.arg(no
 -- name: NoterDepart :execrows
 UPDATE nounous_heures SET depart = ? WHERE id = ? AND nounou_id = ? AND depart = '';
 
+-- Depart touche par erreur dans la minute de l'arrivee : la ligne est rouverte.
+-- name: RouvrirHeures :execrows
+UPDATE nounous_heures SET depart = '' WHERE nounou_id = ? AND jour = ? AND arrivee = ? AND depart = arrivee;
+
 -- name: ModifierHeures :execrows
 UPDATE nounous_heures SET jour = ?, arrivee = ?, depart = ?, note = ? WHERE id = ? AND nounou_id = ?;
 

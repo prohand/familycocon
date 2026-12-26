@@ -43,6 +43,15 @@ func TestLire(t *testing.T) {
 		{"Litière chaque jour", "Litière", "", "", "jour", 0, false},
 		{"Loyer le 5 du mois", "Loyer", "", "", "lemois:5:2026-12-21", 0, false},
 		{"Filtre tous les 10 jours", "Filtre", "", "", "tous:10j:2026-12-21", 0, false},
+		// Un jour et une répétition : elle part de ce jour, dans les deux sens.
+		{"Déclarer les impôts le 15 mai chaque année", "Déclarer les impôts", "", "", "tous:12m:2027-05-15", 0, false},
+		{"Chaque année le 15 mai déclarer les impôts", "déclarer les impôts", "", "", "tous:12m:2027-05-15", 0, false},
+		{"Vidange tous les 6 mois le 3 mars 9h Tom", "Vidange", "", "09:00", "tous:6m:2027-03-03", 3, false},
+		{"Filtre demain tous les 10 jours", "Filtre", "", "", "tous:10j:2026-12-22", 0, false},
+		{"Payer le loyer le 5 chaque mois", "Payer le loyer", "", "", "lemois:5:2026-12-21", 0, false},
+		{"Payer le loyer chaque mois le 5", "Payer le loyer", "", "", "lemois:5:2026-12-21", 0, false},
+		{"Loyer le 40 chaque mois", "Loyer le 40", "", "", "mois", 0, false},
+		{"Truc le 15 mai chaque semaine", "Truc le 15 mai", "", "", "semaine", 0, false},
 		// Relecture du 22/12 : un vrai jour n'est jamais remplacé par aujourd'hui.
 		{"Dentiste mardi 29 décembre 14h", "Dentiste", "2026-12-29", "14:00", "", 0, false},
 		{"Dentiste le mardi 29/12 14h", "Dentiste", "2026-12-29", "14:00", "", 0, false},
@@ -88,6 +97,9 @@ func TestLire(t *testing.T) {
 		}
 	}
 	if s := Lire("Poubelles demain 18h Léa !!", lundi, membres, Options{}).Resume(lundi); s != "demain à 18:00 · pour Léa · importante" {
+		t.Errorf("résumé : %q", s)
+	}
+	if s := Lire("Impôts le 15 mai chaque année", lundi, membres, Options{}).Resume(lundi); s != "tous les 12 mois à partir du 15/05/2027" {
 		t.Errorf("résumé : %q", s)
 	}
 	if s := Lire("Marché samedi", lundi, membres, Options{}).Resume(lundi); s != "samedi 26/12" {

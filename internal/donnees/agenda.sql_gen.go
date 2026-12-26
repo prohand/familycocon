@@ -309,18 +309,35 @@ func (q *Queries) CreerEvenement(ctx context.Context, arg CreerEvenementParams) 
 	return i, err
 }
 
-const deplacerEvenementJournee = `-- name: DeplacerEvenementJournee :exec
-UPDATE evenements SET debut = ?, fin = ? WHERE id = ?
+const deplacerConducteurFois = `-- name: DeplacerConducteurFois :exec
+UPDATE evenements_conducteurs SET jour = '~' || CAST(?1 AS TEXT) WHERE evenement_id = ?2 AND jour = ?3
 `
 
-type DeplacerEvenementJourneeParams struct {
-	Debut int64
-	Fin   int64
-	ID    int64
+type DeplacerConducteurFoisParams struct {
+	Nouveau     string
+	EvenementID int64
+	Jour        string
 }
 
-func (q *Queries) DeplacerEvenementJournee(ctx context.Context, arg DeplacerEvenementJourneeParams) error {
-	_, err := q.db.ExecContext(ctx, deplacerEvenementJournee, arg.Debut, arg.Fin, arg.ID)
+func (q *Queries) DeplacerConducteurFois(ctx context.Context, arg DeplacerConducteurFoisParams) error {
+	_, err := q.db.ExecContext(ctx, deplacerConducteurFois, arg.Nouveau, arg.EvenementID, arg.Jour)
+	return err
+}
+
+const deplacerException = `-- name: DeplacerException :exec
+UPDATE evenements_exceptions SET jour = '~' || CAST(?1 AS TEXT) WHERE evenement_id = ?2 AND jour = ?3
+`
+
+type DeplacerExceptionParams struct {
+	Nouveau     string
+	EvenementID int64
+	Jour        string
+}
+
+// La date d'une fois change en deux temps (la cle attend, avec un " ~ "
+// devant) : le 5 devient le 6 meme si le 6 devient le 7.
+func (q *Queries) DeplacerException(ctx context.Context, arg DeplacerExceptionParams) error {
+	_, err := q.db.ExecContext(ctx, deplacerException, arg.Nouveau, arg.EvenementID, arg.Jour)
 	return err
 }
 
@@ -364,6 +381,39 @@ func (q *Queries) EffacerExceptions(ctx context.Context, evenementID int64) erro
 	return err
 }
 
+const evenementARecaler = `-- name: EvenementARecaler :one
+SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id, abonnement_id FROM evenements WHERE id = ? AND famille_id = ?
+`
+
+type EvenementARecalerParams struct {
+	ID        int64
+	FamilleID int64
+}
+
+func (q *Queries) EvenementARecaler(ctx context.Context, arg EvenementARecalerParams) (Evenement, error) {
+	row := q.db.QueryRowContext(ctx, evenementARecaler, arg.ID, arg.FamilleID)
+	var i Evenement
+	err := row.Scan(
+		&i.ID,
+		&i.FamilleID,
+		&i.Titre,
+		&i.Lieu,
+		&i.Note,
+		&i.Debut,
+		&i.Fin,
+		&i.Journee,
+		&i.Repetition,
+		&i.CreePar,
+		&i.CreeLe,
+		&i.RepetitionFin,
+		&i.Rappel,
+		&i.RappelAvant,
+		&i.ConducteurID,
+		&i.AbonnementID,
+	)
+	return i, err
+}
+
 const evenementParID = `-- name: EvenementParID :one
 SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id, abonnement_id FROM evenements WHERE id = ? AND famille_id = ?
 `
@@ -397,31 +447,73 @@ func (q *Queries) EvenementParID(ctx context.Context, arg EvenementParIDParams) 
 	return i, err
 }
 
-const evenementsJournee = `-- name: EvenementsJournee :many
-SELECT id, debut, fin FROM evenements WHERE famille_id = ? AND journee = 1
+const evenementsARecaler = `-- name: EvenementsARecaler :many
+SELECT id, famille_id, titre, lieu, note, debut, fin, journee, repetition, cree_par, cree_le, repetition_fin, rappel, rappel_avant, conducteur_id, abonnement_id FROM evenements WHERE famille_id = ? AND (journee = 1 OR repetition <> '')
 `
 
-type EvenementsJourneeRow struct {
-	ID    int64
-	Debut int64
-	Fin   int64
-}
-
-// Fuseau de la famille change : une journee entiere va de minuit a minuit,
-// elle garde sa date dans le nouveau fuseau.
-func (q *Queries) EvenementsJournee(ctx context.Context, familleID int64) ([]EvenementsJourneeRow, error) {
-	rows, err := q.db.QueryContext(ctx, evenementsJournee, familleID)
+// Fuseau de la famille change : les journees entieres et les evenements qui
+// reviennent sont a recaler (agenda/fuseau.go).
+func (q *Queries) EvenementsARecaler(ctx context.Context, familleID int64) ([]Evenement, error) {
+	rows, err := q.db.QueryContext(ctx, evenementsARecaler, familleID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []EvenementsJourneeRow{}
+	items := []Evenement{}
 	for rows.Next() {
-		var i EvenementsJourneeRow
-		if err := rows.Scan(&i.ID, &i.Debut, &i.Fin); err != nil {
+		var i Evenement
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.Titre,
+			&i.Lieu,
+			&i.Note,
+			&i.Debut,
+			&i.Fin,
+			&i.Journee,
+			&i.Repetition,
+			&i.CreePar,
+			&i.CreeLe,
+			&i.RepetitionFin,
+			&i.Rappel,
+			&i.RappelAvant,
+			&i.ConducteurID,
+			&i.AbonnementID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const evenementsDesPartis = `-- name: EvenementsDesPartis :many
+SELECT em.evenement_id FROM evenements_membres em
+JOIN evenements e ON e.id = em.evenement_id JOIN membres m ON m.id = em.membre_id
+WHERE e.famille_id = ? GROUP BY em.evenement_id HAVING max(m.actif) = 0
+`
+
+// Les evenements dont tous les participants ont quitte la famille : montres
+// dans l'agenda (" Ancien membre "), jamais rappeles.
+func (q *Queries) EvenementsDesPartis(ctx context.Context, familleID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, evenementsDesPartis, familleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var evenement_id int64
+		if err := rows.Scan(&evenement_id); err != nil {
+			return nil, err
+		}
+		items = append(items, evenement_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -672,47 +764,6 @@ func (q *Queries) FamillesRappelAvant(ctx context.Context) ([]FamillesRappelAvan
 	for rows.Next() {
 		var i FamillesRappelAvantRow
 		if err := rows.Scan(&i.ID, &i.Fuseau, &i.Modules); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const foisJournee = `-- name: FoisJournee :many
-SELECT x.evenement_id, x.jour, x.nouveau_debut, x.nouveau_fin
-FROM evenements_exceptions x JOIN evenements e ON e.id = x.evenement_id
-WHERE e.famille_id = ? AND x.modifiee = 1 AND x.nouvelle_journee = 1
-`
-
-type FoisJourneeRow struct {
-	EvenementID  int64
-	Jour         string
-	NouveauDebut int64
-	NouveauFin   int64
-}
-
-func (q *Queries) FoisJournee(ctx context.Context, familleID int64) ([]FoisJourneeRow, error) {
-	rows, err := q.db.QueryContext(ctx, foisJournee, familleID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []FoisJourneeRow{}
-	for rows.Next() {
-		var i FoisJourneeRow
-		if err := rows.Scan(
-			&i.EvenementID,
-			&i.Jour,
-			&i.NouveauDebut,
-			&i.NouveauFin,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1082,6 +1133,24 @@ func (q *Queries) ParticipantsDesEvenements(ctx context.Context, evenements []in
 	return items, nil
 }
 
+const poserConducteursFois = `-- name: PoserConducteursFois :exec
+UPDATE evenements_conducteurs SET jour = substr(jour, 2) WHERE evenement_id = ? AND substr(jour, 1, 1) = '~'
+`
+
+func (q *Queries) PoserConducteursFois(ctx context.Context, evenementID int64) error {
+	_, err := q.db.ExecContext(ctx, poserConducteursFois, evenementID)
+	return err
+}
+
+const poserExceptions = `-- name: PoserExceptions :exec
+UPDATE evenements_exceptions SET jour = substr(jour, 2) WHERE evenement_id = ? AND substr(jour, 1, 1) = '~'
+`
+
+func (q *Queries) PoserExceptions(ctx context.Context, evenementID int64) error {
+	_, err := q.db.ExecContext(ctx, poserExceptions, evenementID)
+	return err
+}
+
 const poserIcal = `-- name: PoserIcal :exec
 
 INSERT INTO agenda_ical (membre_id, famille_id, empreinte, cree_le) VALUES (?, ?, ?, ?)
@@ -1102,6 +1171,29 @@ func (q *Queries) PoserIcal(ctx context.Context, arg PoserIcalParams) error {
 		arg.FamilleID,
 		arg.Empreinte,
 		arg.CreeLe,
+	)
+	return err
+}
+
+const recalerEvenement = `-- name: RecalerEvenement :exec
+UPDATE evenements SET debut = ?, fin = ?, repetition = ?, repetition_fin = ? WHERE id = ?
+`
+
+type RecalerEvenementParams struct {
+	Debut         int64
+	Fin           int64
+	Repetition    string
+	RepetitionFin string
+	ID            int64
+}
+
+func (q *Queries) RecalerEvenement(ctx context.Context, arg RecalerEvenementParams) error {
+	_, err := q.db.ExecContext(ctx, recalerEvenement,
+		arg.Debut,
+		arg.Fin,
+		arg.Repetition,
+		arg.RepetitionFin,
+		arg.ID,
 	)
 	return err
 }
@@ -1188,10 +1280,18 @@ func (q *Queries) VacancesPeriode(ctx context.Context, arg VacancesPeriodeParams
 }
 
 const viderParticipants = `-- name: ViderParticipants :exec
-DELETE FROM evenements_membres WHERE evenement_id = ?
+DELETE FROM evenements_membres WHERE evenement_id = ?1
+  AND (CAST(?2 AS INTEGER) = 1 OR membre_id IN (SELECT m.id FROM membres m WHERE m.actif = 1))
 `
 
-func (q *Queries) ViderParticipants(ctx context.Context, evenementID int64) error {
-	_, err := q.db.ExecContext(ctx, viderParticipants, evenementID)
+type ViderParticipantsParams struct {
+	EvenementID int64
+	Partis      int64
+}
+
+// Les participants coches dans le formulaire ; un membre parti n'y est plus :
+// il reste, sinon l'evenement passerait pour " toute la famille ".
+func (q *Queries) ViderParticipants(ctx context.Context, arg ViderParticipantsParams) error {
+	_, err := q.db.ExecContext(ctx, viderParticipants, arg.EvenementID, arg.Partis)
 	return err
 }

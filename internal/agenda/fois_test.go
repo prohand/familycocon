@@ -4,6 +4,7 @@ package agenda
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -199,6 +200,36 @@ func TestModifierUneFoisSurPlusieursJours(t *testing.T) {
 	}
 	if v := vevent(soiree, cle(8)); !strings.Contains(v, "DTSTART:"+heure(8, 22, 0)) || !strings.Contains(v, "DTEND:"+heure(9, 1, 0)) {
 		t.Fatalf("soirée modifiée :\n%s", v)
+	}
+}
+
+// Une soirée qui passe minuit, ramenée plus tôt une fois : elle finit le soir
+// même, pas le lendemain.
+func TestFoisQuiPassaitMinuit(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	d0 := minuit(essai.Maintenant()).AddDate(0, 0, 1)
+	cle := func(j int) string { return d0.AddDate(0, 0, j).Format("2006-01-02") }
+	marie.Get("/agenda/nouveau")
+	marie.Post("/agenda", map[string]string{"titre": "Jeux", "date": cle(0), "date_fin": cle(1), "heure_debut": "22:00", "heure_fin": "01:00", "repetition": "semaine"})
+	marie.Post("/agenda", map[string]string{"titre": "Film", "date": cle(0), "heure_debut": "23:30", "repetition": "semaine"})
+	for _, x := range []struct{ id, debut, fin, voulu string }{
+		{"1", "19:00", "22:00", cle(7) + " 22:00"},
+		{"1", "21:00", "00:30", cle(8) + " 00:30"},
+		{"1", "", "", cle(7) + " 23:59"},
+		{"2", "20:00", "22:00", cle(7) + " 22:00"},
+	} {
+		if code, _ := marie.Post("/agenda/"+x.id+"/fois", map[string]string{"jour": cle(7), "titre": "Ce soir", "date": cle(7), "heure_debut": x.debut, "heure_fin": x.fin}); code != 200 {
+			t.Fatalf("%+v : %d", x, code)
+		}
+		n, _ := strconv.ParseInt(x.id, 10, 64)
+		l, err := a.Q.ExceptionsEvenement(t.Context(), n)
+		if err != nil || len(l) != 1 {
+			t.Fatalf("%+v : %v %v", x, l, err)
+		}
+		if fin := time.Unix(l[0].NouveauFin, 0).In(d0.Location()).Format("2006-01-02 15:04"); fin != x.voulu {
+			t.Errorf("%s-%s : finit le %s, attendu %s", x.debut, x.fin, fin, x.voulu)
+		}
 	}
 }
 

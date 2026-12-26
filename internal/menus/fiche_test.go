@@ -5,6 +5,7 @@ package menus
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"html"
 	"image"
 	"image/color"
@@ -17,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"familycocon/internal/courses"
 	"familycocon/internal/essai"
@@ -30,6 +32,8 @@ func TestAdapterLigne(t *testing.T) {
 	}{
 		{"200 g de farine", 4, 6, "300 g de farine"},
 		{"200g de farine", 4, 6, "300g de farine"},
+		{"1 500 g de farine", 4, 6, "2250 g de farine"},
+		{"1\u202f500\u202fg de farine", 4, 6, "2250\u00a0g de farine"},
 		{"1 kg de pommes de terre", 4, 6, "1,5 kg de pommes de terre"},
 		{"50 cl de crème", 4, 3, "37,5 cl de crème"},
 		{"3 œufs", 4, 6, "5 œufs"},
@@ -170,12 +174,13 @@ func TestLireRecette(t *testing.T) {
 	if len(l) != 5 || l[0] != "200 g de farine" || l[1] != "1/2 citron" || l[2] != "3 oignons" || !courses.SaisieValide(l[4]) {
 		t.Errorf("ingrédients : %q", l)
 	}
-	if veut := "### La pâte\n1. Mélanger \\*tout\\*.\n2. Laisser reposer.\n3. Cuire."; rec.Preparation != veut {
+	long := strings.Repeat("très ", 30) + "long"
+	if veut := "### La pâte\n1. Mélanger \\*tout\\*.\n2. Laisser reposer.\n3. Cuire.\n### Ingrédients à lire en entier\n- " + long; rec.Preparation != veut || rec.coupures() == "" {
 		t.Errorf("préparation : %q", rec.Preparation)
 	}
 	// Une section toute seule porte le nom du plat : pas de titre en double.
 	seule := []any{map[string]any{"@type": "HowToSection", "name": "Tarte", "itemListElement": []any{"Cuire."}}}
-	if p := preparation(seule); p != "1. Cuire." {
+	if p, _ := preparation(seule, preparationMax); p != "1. Cuire." {
 		t.Errorf("section seule : %q", p)
 	}
 	for _, x := range []string{"", "<html></html>", `<script type="application/ld+json">{"@type":"Recipe"}</script>`,
@@ -190,7 +195,8 @@ func TestLireRecette(t *testing.T) {
 	if err != nil || rec.Nom != "Crêpe" || rec.Personnes != 0 || rec.Preparation != "1. Mélanger.\n2. Cuire." {
 		t.Errorf("vieille page : %+v %v", rec, err)
 	}
-	for s, n := range map[string]int64{"PT45M": 45, "PT1H30M": 90, "P1DT2H": 1560, "PT0S": 0, "": 0, "45 min": 0, "PT90M": 90} {
+	for s, n := range map[string]int64{"PT45M": 45, "PT1H30M": 90, "P1DT2H": 1560, "PT0S": 0, "": 0, "45 min": 0, "PT90M": 90,
+		"P0Y0M0DT0H35M0S": 35, "PT5400S": 90, "PT1.5H": 90, "P1W": 10080, "P1H30M": 90, "P30M": 30, "PT": 0} {
 		if v := minutes(s); v != n {
 			t.Errorf("minutes(%q) = %d, attendu %d", s, v, n)
 		}
@@ -314,5 +320,86 @@ func TestPhotoRecette(t *testing.T) {
 	marie.Post("/menus/recettes/photo/retirer", map[string]string{"cle": cle})
 	if c, _ := marie.Get("/menus/recettes/photo?cle=" + url.QueryEscape(cle)); c != 404 {
 		t.Errorf("photo retirée encore servie : %d", c)
+	}
+}
+
+func TestNbPersonnes(t *testing.T) {
+	for _, x := range []struct {
+		v    any
+		veut int64
+	}{
+		{"1 gâteau (8 parts)", 8}, {"1 tarte de 8 parts", 8}, {"24 cookies (6 personnes)", 6}, {[]any{"1", "8 parts"}, 8}, {[]any{"12", "12 cookies"}, 0},
+		{"4 à 6 personnes", 4}, {"Pour 4 personnes", 4}, {"6 belles portions", 6}, {"Nombre de parts : 8", 8}, {"4", 4}, {4.0, 4}, {"Serves 4", 4}, {"12 cookies", 0}, {nil, 0},
+	} {
+		if n := nbPersonnes(x.v); n != x.veut {
+			t.Errorf("%v : %d, attendu %d", x.v, n, x.veut)
+		}
+	}
+}
+
+func TestSansNumero(t *testing.T) {
+	for s, veut := range map[string]string{
+		"10-15 minutes au four": "10-15 minutes au four", "2 - 3 minutes": "2 - 3 minutes", "1.5 l d'eau": "1.5 l d'eau", "180 : préchauffer": "180 : préchauffer",
+		"1. Mélanger": "Mélanger", "1.Mélanger": "Mélanger", "2) 200 g de farine": "200 g de farine", "3 - Cuire": "Cuire", "Étape 1 : mélanger": "mélanger", "étape 2 Cuire": "Cuire", "Cuire": "Cuire",
+	} {
+		if v := sansNumero(s); v != veut {
+			t.Errorf("%q : %q, attendu %q", s, v, veut)
+		}
+	}
+}
+
+// Une recette trop longue : rien n'est coupé sans le dire.
+func TestImportCoupe(t *testing.T) {
+	var ingr, etapes []any
+	for i := range 45 {
+		ingr = append(ingr, fmt.Sprintf("%d g de produit%d", i+1, i+1))
+	}
+	ingr[0] = "200 g de chocolat noir pâtissier fondu doucement au bain-marie puis tiédi, avec des noisettes concassées"
+	for range 60 {
+		etapes = append(etapes, "Mélanger longtemps. "+strings.Repeat("Encore un peu. ", 10))
+	}
+	rec := convertir(map[string]any{"name": "Gâteau", "recipeIngredient": ingr, "recipeInstructions": etapes}, "https://x.example/")
+	if n := len(lignes(rec.Ingredients)); n != 40 || len(rec.Entiers) != 6 || !rec.Suite {
+		t.Fatalf("%d ingrédients, %d en entier, suite %v", n, len(rec.Entiers), rec.Suite)
+	}
+	for _, x := range []string{"noisettes concassées", "45 g de produit45", "la suite est sur le site"} {
+		if !strings.Contains(rec.Preparation, x) {
+			t.Errorf("« %s » perdu", x)
+		}
+	}
+	if n := utf8.RuneCountInString(rec.Preparation); n > preparationMax {
+		t.Errorf("préparation de %d caractères", n)
+	}
+	// L'allergène de la partie coupée est encore trouvé, sur la fiche comme dans la semaine.
+	if l := avecEntiers(rec.Ingredients, rec.Preparation); strings.Contains(rec.Ingredients, "noisettes") || !strings.Contains(l, "avec des noisettes concassées") {
+		t.Errorf("ingrédients pour les allergies :\n%s", l)
+	}
+	if l := avecEntiers("lait", "1. Cuire.\n"+titreEntiers+"\n\n- petits\\-pois\n\nServir avec des noix"); l != "lait\npetits-pois" {
+		t.Errorf("note modifiée à la main : %q", l)
+	}
+}
+
+// Ingrédient raccourci à l'import : l'allergie est signalée partout.
+func TestAllergieIngredientCoupe(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	if _, err := a.DB.Exec("INSERT INTO allergies (membre_id, famille_id, texte) VALUES (1, 1, 'noisettes')"); err != nil {
+		t.Fatal(err)
+	}
+	jour := essai.Maintenant().Format("2006-01-02")
+	if _, err := a.DB.Exec(`INSERT INTO recettes (famille_id, cle, nom, ingredients, preparation, favori, vu_le) VALUES (1, ?, 'Fondant', '200 g de chocolat', ?, 1, 1)`,
+		courses.Cle("Fondant"), titreEntiers+"\n- 200 g de chocolat avec des noisettes"); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range []string{"/menus/recettes", "/menus/recettes/voir?cle=" + courses.Cle("Fondant")} {
+		if _, p := marie.Get(u); !strings.Contains(p, "fruits à coque") {
+			t.Errorf("%s : allergie absente", u)
+		}
+	}
+	if _, err := a.DB.Exec(`INSERT INTO repas (famille_id, jour, moment, nom, ingredients, cree_le) VALUES (1, ?, 'soir', 'Fondant', '200 g de chocolat', 1)`, jour); err != nil {
+		t.Fatal(err)
+	}
+	if _, p := marie.Get("/menus?date=" + jour); !strings.Contains(p, "fruits à coque") {
+		t.Error("semaine : allergie absente")
 	}
 }

@@ -192,3 +192,46 @@ func TestPartages(t *testing.T) {
 		t.Error("partage supprimé")
 	}
 }
+
+// Double envoi : un seul frais. La même séance pour deux enfants : deux
+// frais, chacun avec sa dépense au budget.
+func TestFraisDoubleEnvoi(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa")
+	essai.Enfant(t, srv, marie, "Tom")
+	marie.Get("/frais/nouveau")
+	for _, membre := range []string{"2", "2", "3"} {
+		marie.Post("/frais", map[string]string{"titre": "Dentiste", "montant": "30", "jour": essai.Maintenant().Format(formatJour), "secu": "1", "budget": "1", "membre": membre})
+	}
+	var n, lies, ops int
+	if err := a.DB.QueryRow("SELECT count(*), count(DISTINCT operation_id), (SELECT count(*) FROM operations) FROM frais").Scan(&n, &lies, &ops); err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 || lies != 2 || ops != 2 {
+		t.Errorf("%d frais, %d liés, %d opérations ; attendu 2, 2, 2", n, lies, ops)
+	}
+}
+
+// Le montant payé ne descend pas sous ce qui est déjà revenu.
+func TestFraisPasSousLeRembourse(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/frais/nouveau")
+	auj := essai.Maintenant().Format(formatJour)
+	x := map[string]string{"titre": "Orthodontiste", "montant": "600", "jour": auj, "mutuelle": "1"}
+	marie.Post("/frais", x)
+	marie.Post("/frais/1/retours", map[string]string{"source": "mutuelle", "montant": "400", "jour": auj})
+	x["montant"] = "60"
+	if code, p := marie.Post("/frais/1", x); code != http.StatusConflict || !strings.Contains(p, "déjà revenus") {
+		t.Errorf("60 € pour 400 € revenus : %d", code)
+	}
+	x["montant"] = "400"
+	if code, _ := marie.Post("/frais/1", x); code != 200 {
+		t.Errorf("400 € pour 400 € revenus : %d", code)
+	}
+	var m int
+	if err := a.DB.QueryRow("SELECT montant FROM frais").Scan(&m); err != nil || m != 40000 {
+		t.Errorf("montant %d (%v)", m, err)
+	}
+}

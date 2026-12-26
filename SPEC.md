@@ -1441,7 +1441,7 @@ police (gros changement, à faire seul).
 ## Courses sans réseau, glisser-déposer (11/12/2026)
 - **Cocher sans réseau** (app.js, bloc « Courses sans réseau ») : hors ligne,
   un produit touché se coche tout de suite (compteurs à jour) et l'action
-  attend dans une file (`localStorage` `fc-courses-file`, une action par
+  attend dans une file (`localStorage`, `fc-courses-file` jusqu'au 25/12/2026, une action par
   produit, la dernière compte, rangée avec le membre). Bande « Hors ligne :
   3 changements à envoyer ». Au retour du réseau (`online`) ou au prochain
   chargement : envoi dans l'ordre (`X-Jeton`), puis la liste est rechargée.
@@ -1449,8 +1449,8 @@ police (gros changement, à faire seul).
   pas « inverser » : renvoyer une action déjà faite ne change rien. Produit
   retiré entre-temps : action oubliée ; session terminée (401) : la file
   attend la reconnexion ; jeton refusé (403, page gardée d'une ancienne
-  session) : la page est rechargée une fois. En ligne, l'état envoyé est
-  celui de la case (`htmx:configRequest`), plus celui écrit dans la page.
+  session) : la page est rechargée une fois. Depuis le 25/12/2026, en ligne
+  aussi tout passe par la file (voir « Revue des bugs (25/12/2026) »).
 - **Copie hors ligne à jour** (sw.js) : la liste ouverte par un lien htmx
   (`HX-Boosted`) est aussi gardée ; app.js la relit quand l'appli passe en
   arrière-plan (`X-Hors-Ligne: garder`).
@@ -2411,3 +2411,58 @@ visible à l'échelle d'une famille.
 ## Tests plus rapides (23/12/2026)
 - Chaque test rejouait les 83 migrations : la CI dépassait sa limite de 15 minutes. Elles sont jouées une fois par paquet de
   tests, puis chaque test part d'une copie de cette base (`internal/essai/bases`). Les migrations gardent leurs propres tests (`internal/base`).
+
+## Revue des bugs (25/12/2026, v0.14.1)
+Relecture de tout le code : 58 bugs trouvés et corrigés, avec un test pour presque chacun.
+
+Le plus gênant d'abord :
+- **Documents recyclés** : un voyage, une activité ou un objet supprimé laissait ses documents ; SQLite redonnant
+  le numéro, ils réapparaissaient sur le suivant. Trois déclencheurs les effacent maintenant.
+- **Allergies** : listes sur plusieurs lignes, « sauf », « mais toujours à… », cœliaque, APLV, une centaine d'aliments
+  en plus, phrases sans le mot « allergie » (« ne supporte pas », « réaction à », « régime sans »). Dans le doute, l'alerte
+  est donnée (une de trop vaut mieux qu'une oubliée). Un ingrédient raccourci à la reprise d'une recette est relu en entier
+  dans la note de la préparation : l'alerte est partout (fiche, liste, idées, semaine).
+- **Compte bloqué** (adresse de l'appli changée, clé perdue) : `familycocon -reinitialiser-mfa IDENTIFIANT` retire la
+  double authentification d'un compte. Il faut l'accès au serveur ; rien n'est possible par le site.
+- **Covoiturage** : les vacances passées sont gardées 25 mois (le tour se recompte depuis le premier jour). Ajouter ou
+  enlever une famille fait repartir le tour d'aujourd'hui, sans changer les trajets passés.
+- **Fuseau horaire changé** : les fois déplacées, « certains jours », les fins de série et la corbeille suivent.
+- **Ancien membre** : ses événements restent dans l'agenda (« Ancien membre »), et l'agenda se modifie sans l'effacer.
+
+- **Courses au magasin** : un produit touché est noté dans le téléphone **avant** l'envoi et n'en sort qu'une fois reçu.
+  Réseau qui ne répond pas, page fermée, liste rechargée : rien ne se perd. Une entrée `fc-courses:…` de `localStorage` par
+  case touchée : deux onglets ne s'effacent rien. Une action après l'autre, un seul onglet à la fois (`navigator.locks` en
+  https, sinon un verrou dans `localStorage`) ; un envoi muet est refait après 10 s. La bande ne s'affiche que hors ligne ou après 3 s d'attente. Une case de plus de
+  12 h n'est plus envoyée (elle recocherait un produit remis) : un message le dit.
+- **Appareil partagé** : les copies hors ligne (courses, fiche urgence) sont effacées quand un autre membre se connecte, et
+  sur la page de connexion. Les cases en attente gardent le nom de leur auteur.
+- **Bouton « Retour »** : session finie ou page supprimée, on voit la connexion ou l'erreur, plus une page blanche. « Suivant »
+  depuis la page « Pas de réseau » montre la bonne page (`js/hors-ligne.js`).
+- **Voyages** : double envoi reconnu par la page (champ `vue`), pas par l'heure : deux billets identiques font deux lignes.
+
+Par module :
+- **Agenda, tâches** : tâche confiée à un enfant à qui le module est caché, les parents reçoivent le rappel ; date et répétition dans la même phrase, événement qui passait minuit, heure de rappel changée,
+  garde alternée renommée.
+- **Habitudes** : changer la règle ne réécrit plus les jours passés (`habitudes_avant`).
+- **Véhicules** : une reprise Fuelio refaite ne remet pas un plein corrigé ou supprimé (`fuelio_lignes`) ; case « J'ai
+  oublié de noter le plein d'avant », pour ne pas fausser la consommation.
+- **Budget, frais, compteurs** : arrondis, doubles envois et échéances.
+- **Courses, menus** : « 1,5 kg + 500 g » s'additionne ; un repas renvoyé n'ajoute que la différence ; « Semaine aux
+  courses » laisse ce qui est en réserve, et le dit ; « 7 Up » reste « 7 Up ». Une quantité a 40 caractères au plus.
+- **Reprise d'une recette** : personnes, durées et étapes mieux lues ; ce qui est coupé est recopié en bas et annoncé.
+- **Garanties, médicaments, papiers** : l'entretien d'un achat hors garantie reste en haut ; « Racheter » reste affiché
+  tant que la boîte est basse ; passeport rappelé 6 mois avant.
+- **École** : un enfant absent n'est plus montré ; celui qui est chez l'autre parent garde ses propres cours.
+- **Notes** : photos au bon endroit après la corbeille ; la recherche trouve « jean_dupont ».
+- **Fêtes** : la réponse d'un invité pendant la saisie d'un parent n'est plus écrasée ; pas de double réponse.
+- **Nounou** : départ touché par erreur, nuits du changement d'heure. **Contacts** : numéros et e-mails en trop gardés
+  dans les notes.
+- **Poubelles** : même règle pour l'enfant désigné ; un ramassage décalé ne tombe plus sur un autre jour férié.
+- **Souvenirs** : « Ancien membre » ; le 29 février ressort le 28 les années sans 29.
+- **Export complet** : cinq tables manquaient ; un test échoue maintenant si une nouvelle table est oubliée.
+
+À savoir :
+- Fuelio : une ligne corrigée ou supprimée **avant** cette version reviendra une fois, à la prochaine reprise.
+- Covoiturage commencé il y a plus de 3 mois : le tour peut changer une fois (« Le tour est décalé ? » le remet).
+- Migration 0084. Aucune dépendance ajoutée.
+- Tests : un essai commencé dans les 30 dernières secondes avant minuit (Paris) attend le jour suivant (`internal/essai`).

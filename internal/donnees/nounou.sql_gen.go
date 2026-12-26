@@ -283,6 +283,25 @@ func (q *Queries) RenommerNounou(ctx context.Context, arg RenommerNounouParams) 
 	return err
 }
 
+const rouvrirHeures = `-- name: RouvrirHeures :execrows
+UPDATE nounous_heures SET depart = '' WHERE nounou_id = ? AND jour = ? AND arrivee = ? AND depart = arrivee
+`
+
+type RouvrirHeuresParams struct {
+	NounouID int64
+	Jour     string
+	Arrivee  string
+}
+
+// Depart touche par erreur dans la minute de l'arrivee : la ligne est rouverte.
+func (q *Queries) RouvrirHeures(ctx context.Context, arg RouvrirHeuresParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, rouvrirHeures, arg.NounouID, arg.Jour, arg.Arrivee)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const supprimerHeures = `-- name: SupprimerHeures :execrows
 DELETE FROM nounous_heures WHERE id = ? AND nounou_id = ?
 `

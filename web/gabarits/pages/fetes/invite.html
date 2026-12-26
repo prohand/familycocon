@@ -3,9 +3,16 @@
 {{with .Donnees}}
 <section class="titre-page">
   <a class="retour" href="/fetes/{{.F.ID}}">‹ {{.F.Titre}}</a>
-  <h1>👧 {{.X.Nom}}</h1>
+  <h1>👧 {{.EnBase.Nom}}</h1>
 </section>
-<form class="carte bloc" method="post" action="/fetes/{{.F.ID}}/invites/{{.X.ID}}">
+{{if .Change}}{{with .EnBase}}
+<div class="carte bloc" role="alert"><b class="alerte">⚠️ Rien n'a été enregistré : la fiche a changé pendant votre saisie</b>
+  <p>Elle dit maintenant : {{.Nom}}, {{if eq .Reponse 0}}on attend sa réponse{{else if eq .Reponse 1}}✅ vient{{else}}❌ ne vient pas{{end}}{{with .Allergies}} · allergies : {{.}}{{end}}{{with .Tel}} · téléphone : {{.}}{{end}}{{with .Mot}} · « {{.}} »{{end}}.</p>
+  <p class="aide">Votre saisie est encore dans les cases : complétez-la, puis enregistrez.</p>
+</div>
+{{end}}{{end}}
+<form class="carte bloc" method="post" action="/fetes/{{.F.ID}}/invites/{{.EnBase.ID}}">
+  <input type="hidden" name="version" value="{{.Version}}">
   {{template "jeton" $c.CSRF}}
   <label class="champ"><span>Nom</span><input name="nom" value="{{.X.Nom}}" maxlength="{{.NomMax}}" autocomplete="off" required></label>
   <fieldset class="repetition"><legend>Vient ?</legend>
@@ -21,6 +28,6 @@
   <p class="aide">Allergies, téléphone et petit mot sont effacés un mois après la fête.</p>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>
-<form class="bloc" method="post" action="/fetes/{{.F.ID}}/invites/{{.X.ID}}/supprimer" hx-confirm="Enlever {{.X.Nom}} de la liste ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Enlever de la liste</button></form>
+<form class="bloc" method="post" action="/fetes/{{.F.ID}}/invites/{{.EnBase.ID}}/supprimer" hx-confirm="Enlever {{.EnBase.Nom}} de la liste ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Enlever de la liste</button></form>
 {{end}}
 {{end}}

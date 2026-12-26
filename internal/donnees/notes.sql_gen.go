@@ -318,7 +318,7 @@ SELECT CAST(count(*) AS INTEGER) AS toutes,
 FROM notes n
 WHERE n.famille_id = ?1 AND (n.auteur_id = ?2 OR (n.privee = 0 AND (CAST(?3 AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
   AND (?4 = 0 OR (?4 = -1 AND n.categorie_id IS NULL) OR n.categorie_id = ?4)
-  AND (?5 = '' OR instr(plier(n.titre), plier(?5)) > 0 OR instr(plier(n.texte), plier(?5)) > 0)
+  AND (?5 = '' OR instr(plier(n.titre), plier(?5)) > 0 OR instr(replace(plier(n.texte), '\', ''), replace(plier(?5), '\', '')) > 0)
 `
 
 type CompterNotesVoirParams struct {
@@ -748,7 +748,7 @@ WHERE n.famille_id = ?1 AND (n.auteur_id = ?2 OR (n.privee = 0 AND (CAST(?3 AS I
     OR (?4 = 'enfants' AND n.privee = 0 AND (NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1))
       OR EXISTS (SELECT 1 FROM membres e WHERE e.id = n.auteur_id AND e.role = 'enfant'))))
   AND (?5 = 0 OR (?5 = -1 AND n.categorie_id IS NULL) OR n.categorie_id = ?5)
-  AND (?6 = '' OR instr(plier(n.titre), plier(?6)) > 0 OR instr(plier(n.texte), plier(?6)) > 0)
+  AND (?6 = '' OR instr(plier(n.titre), plier(?6)) > 0 OR instr(replace(plier(n.texte), '\', ''), replace(plier(?6), '\', '')) > 0)
 ORDER BY n.epinglee DESC, n.modifie_le DESC LIMIT ?7
 `
 
@@ -783,7 +783,8 @@ type NotesVisiblesRow struct {
 // reservee aux parents (elle-meme ou sa categorie) est cachee aux enfants,
 // sauf a son auteur. parent : 1 pour un parent.
 // Liste : debut du texte seulement, nombre borne. motif ” : pas de
-// recherche ; sinon le texte cherche, tel quel (% et _ compris) ; filtre : ”, 'partagees' ou 'privees'.
+// recherche ; sinon le texte cherche, tel quel (% et _ compris), sans les " \ " que
+// l'editeur met devant un signe (jean\_dupont) ; filtre : ”, 'partagees' ou 'privees'.
 // Filtre : ” toutes, 'privees', 'partagees' ou 'enfants' (celles que les enfants voient) ; categorie : 0 toutes, -1 sans categorie, sinon son numero.
 func (q *Queries) NotesVisibles(ctx context.Context, arg NotesVisiblesParams) ([]NotesVisiblesRow, error) {
 	rows, err := q.db.QueryContext(ctx, notesVisibles,
@@ -959,6 +960,22 @@ UPDATE notes SET rappel_envoye = 1 WHERE id = ?
 
 func (q *Queries) RappelNoteEnvoye(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, rappelNoteEnvoye, id)
+	return err
+}
+
+const renumeroterNote = `-- name: RenumeroterNote :exec
+UPDATE notes SET texte = ?1 WHERE id = ?2 AND famille_id = ?3
+`
+
+type RenumeroterNoteParams struct {
+	Texte     string
+	ID        int64
+	FamilleID int64
+}
+
+// Note remise de la corbeille : ses photos ont pu changer de numero.
+func (q *Queries) RenumeroterNote(ctx context.Context, arg RenumeroterNoteParams) error {
+	_, err := q.db.ExecContext(ctx, renumeroterNote, arg.Texte, arg.ID, arg.FamilleID)
 	return err
 }
 

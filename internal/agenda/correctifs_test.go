@@ -3,8 +3,10 @@
 package agenda
 
 import (
+	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,6 +162,88 @@ func TestChangerFuseauJournee(t *testing.T) {
 	}
 	if d, f := time.Unix(debut, 0).In(ici), time.Unix(fin, 0).In(ici); d.Format("2006-01-02 15:04:05") != jour+" 00:00:00" || f.Format("2006-01-02 15:04:05") != jour+" 23:59:59" {
 		t.Fatalf("journée du %s devenue %v → %v", jour, d, f)
+	}
+}
+
+// Un événement à une heure précise garde son instant : s'il change de jour,
+// ses fois annulées, modifiées ou avec un autre conducteur suivent, sans se
+// marcher dessus ; et le retour au premier fuseau redonne l'état de départ.
+func TestChangerFuseauFois(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	ctx := context.Background()
+	martinique, err := time.LoadLocation("America/Martinique")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fuseau := func(f string) {
+		t.Helper()
+		marie.Get("/famille")
+		if code, _ := marie.Post("/famille/reglages", map[string]string{"nom": "Martin", "fuseau": f, "devise": "EUR"}); code != http.StatusOK {
+			t.Fatalf("réglages : %d", code)
+		}
+	}
+	fuseau("America/Martinique")
+	// 20 h en Martinique : 1 h le lendemain à Paris (2 h l'été).
+	for id, x := range map[int]struct{ jour, repetition, fin string }{
+		1: {"2026-12-28", "jour", "2027-01-10"},
+		2: {"2026-12-28", "jours:1,7", ""}, // lundi et dimanche
+		3: {"2026-12-31", "mois", "2027-06-30"},
+		4: {"2026-12-28", "", ""},
+	} {
+		d, _ := time.ParseInLocation("2006-01-02 15", x.jour+" 20", martinique)
+		if _, err := a.DB.Exec(`INSERT INTO evenements (id, famille_id, titre, debut, fin, repetition, repetition_fin, cree_le) VALUES (?, 1, 'E', ?, ?, ?, ?, 1)`,
+			id, d.Unix(), d.Unix()+3600, x.repetition, x.fin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Des jours qui se suivent (chacun prend la place du suivant), et la fin
+	// de février (l'événement du 31 y a lieu le 28).
+	if _, err := a.DB.Exec(`INSERT INTO evenements_exceptions (evenement_id, jour) VALUES (1, '2026-12-29'), (1, '2026-12-30'), (1, '2026-12-31'), (2, '2027-01-03'), (3, '2027-02-28');
+		INSERT INTO evenements_conducteurs (evenement_id, jour, conducteur_id) VALUES (1, '2026-12-30', 1), (1, '2026-12-31', NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	etat := func() string {
+		t.Helper()
+		var s string
+		if err := a.DB.QueryRow(`SELECT (SELECT group_concat(repetition || ' ' || repetition_fin, ' | ') FROM (SELECT * FROM evenements ORDER BY id)) || char(10) ||
+			(SELECT group_concat(evenement_id || ':' || jour, ' ') FROM (SELECT * FROM evenements_exceptions ORDER BY evenement_id, jour)) || char(10) ||
+			(SELECT group_concat(jour || ':' || COALESCE(conducteur_id, 0), ' ') FROM (SELECT * FROM evenements_conducteurs ORDER BY jour))`).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	instants := func(lieu *time.Location) (out []int64) {
+		t.Helper()
+		l, err := a.Q.EvenementsARecaler(ctx, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := &Module{a: a}
+		lf, err := m.lesFois(ctx, 1, lieu, time.Unix(1798000000, 0), time.Unix(1806000000, 0), l, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range lf {
+			out = append(out, f.evt.ID<<40+f.debut.Unix())
+		}
+		slices.Sort(out)
+		return out
+	}
+	avant, foisAvant := etat(), instants(martinique)
+	fuseau("Europe/Paris")
+	if e := etat(); e != "jour 2027-01-11 | jours:1,2  | mois 2027-07-01 |  \n"+
+		"1:2026-12-30 1:2026-12-31 1:2027-01-01 2:2027-01-04 3:2027-03-01\n2026-12-31:1 2027-01-01:0" {
+		t.Errorf("à Paris :\n%s", e)
+	}
+	paris, _ := time.LoadLocation("Europe/Paris")
+	// Les mêmes fois au même instant (la période s'arrête avant l'heure d'été).
+	if l := instants(paris); len(l) == 0 || !slices.Equal(l, foisAvant) {
+		t.Errorf("fois à Paris :\n%v\nen Martinique :\n%v", l, foisAvant)
+	}
+	fuseau("America/Martinique")
+	if e := etat(); e != avant {
+		t.Errorf("au retour :\n%s\n--- au départ :\n%s", e, avant)
 	}
 }
 

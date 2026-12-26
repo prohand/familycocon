@@ -3,6 +3,7 @@
 package notes
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -53,6 +54,39 @@ func garderMarques(texte string, photos []donnees.PhotoNote) string {
 		out = append(out, l)
 	}
 	return strings.Join(out, "\n")
+}
+
+// renumeroter : le texte avec les nouveaux numéros des photos (ancien →
+// nouveau), en une seule passe : un nouveau numéro peut être l'ancien d'une
+// autre photo. Un repère inconnu est retiré : son numéro peut être aujourd'hui
+// celui d'une photo d'une autre note.
+func renumeroter(texte string, nouveaux map[int64]int64) string {
+	lignes := strings.Split(texte, "\n")
+	out := lignes[:0]
+	for _, l := range lignes {
+		if id := marque(l); id > 0 {
+			n, ok := nouveaux[id]
+			if !ok {
+				continue
+			}
+			l = "[photo " + strconv.FormatInt(n, 10) + "]"
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
+
+// renumeroterPhotos : note remise de la corbeille.
+func renumeroterPhotos(ctx context.Context, q *donnees.Queries, famille, id int64, nouveaux map[string]map[int64]int64) error {
+	n, err := q.NoteParID(ctx, donnees.NoteParIDParams{ID: id, FamilleID: famille})
+	if err != nil {
+		return err
+	}
+	texte := renumeroter(n.Texte, nouveaux["photos_notes"])
+	if texte == n.Texte {
+		return nil
+	}
+	return q.RenumeroterNote(ctx, donnees.RenumeroterNoteParams{Texte: texte, ID: id, FamilleID: famille})
 }
 
 // enBas : les photos qui ne sont pas placées dans le texte (montrées en bas).

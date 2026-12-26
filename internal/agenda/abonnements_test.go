@@ -177,7 +177,7 @@ func TestAdressesInterdites(t *testing.T) {
 func TestAbonnementICS(t *testing.T) {
 	icsPermettreLocal = true
 	t.Cleanup(func() { icsPermettreLocal = false })
-	maintenant := time.Now()
+	maintenant := essai.Maintenant() // le jour à Paris, pas en UTC
 	contenu := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:" + maintenant.AddDate(0, 0, 2).UTC().Format("20060102T150405Z") +
 		"\r\nSUMMARY:Sortie au musée\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	var lectures atomic.Int64

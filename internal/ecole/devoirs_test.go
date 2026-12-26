@@ -109,3 +109,78 @@ func TestSac(t *testing.T) {
 		t.Errorf("à 18 h : %q", note())
 	}
 }
+
+// Un enfant absent, ou chez l'autre parent, n'est pas annoncé à l'école
+// (accueil, tableau, tuile, résumé du soir) ; son frère, si.
+func TestEcoleEnfantAbsent(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa") // n° 2
+	essai.Enfant(t, srv, marie, "Tom") // n° 3
+	auj := essai.Maintenant()
+	cle := func(j int) string { return auj.AddDate(0, 0, j).Format(formatJour) }
+	marie.Get("/ecole/nouveau?enfant=2")
+	for i, enfant := range []string{"2", "3"} {
+		for j := range 2 { // aujourd'hui et demain
+			marie.Post("/ecole", map[string]string{"enfant": enfant, "nom": "Cours", "jour": strconv.Itoa(repetition.NumeroJour(auj.AddDate(0, 0, j))),
+				"debut": "00:00", "fin": "23:59", "affaires": []string{"Maillot", "Flûte"}[i]})
+		}
+	}
+	f, _ := a.Q.FamilleParID(t.Context(), 1)
+	f.Feries = ""
+	l, _ := a.Q.MembresDeFamille(t.Context(), 1)
+	c := a.NouveauContexte(l[0], f, "", nil)
+	m := &Module{a: a}
+	demain := time.Date(auj.Year(), auj.Month(), auj.Day()+1, 0, 0, 0, 0, c.Lieu)
+	// vus : ce que disent l'accueil (ou le tableau), la tuile et le soir.
+	vus := func() (jour, tuile, soir string) {
+		t.Helper()
+		p, err := m.charger(t.Context(), c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		j, err := m.journee(t.Context(), c, p, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j != nil {
+			for _, e := range j.Lignes {
+				jour += e.Membre.Nom
+			}
+		}
+		s, err := m.demain(t.Context(), c, demain, demain.AddDate(0, 0, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return jour, m.resume(t.Context(), c).Info, strings.Join(s, " ")
+	}
+	if j, r, s := vus(); j != "LéaTom" || r != "2 enfants ont cours" || !strings.Contains(s, "Maillot") || !strings.Contains(s, "Flûte") {
+		t.Fatalf("tous là : %q %q %q", j, r, s)
+	}
+	essaiSans := func(cas string) {
+		t.Helper()
+		if j, r, s := vus(); j != "Tom" || !strings.HasPrefix(r, "Tom") || strings.Contains(s, "Léa") || !strings.Contains(s, "Tom") {
+			t.Errorf("%s : %q %q %q", cas, j, r, s)
+		}
+	}
+	if _, err := a.DB.Exec("INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_le) VALUES (1, 2, ?, ?, 'Voyage', 0)", cle(0), cle(3)); err != nil {
+		t.Fatal(err)
+	}
+	essaiSans("Léa absente")
+	a.DB.Exec("DELETE FROM absences")
+	// Garde : à la maison la semaine d'avant, chez l'autre depuis avant-hier.
+	if _, err := a.DB.Exec("INSERT INTO gardes (membre_id, famille_id, debut, depuis, chez) VALUES (2, 1, ?, ?, 'Papa')", cle(-9), cle(-9)); err != nil {
+		t.Fatal(err)
+	}
+	essaiSans("Léa chez son père")
+	// Elle va quand même à l'école : elle voit toujours ses cours.
+	p, _ := m.charger(t.Context(), c)
+	lea := a.NouveauContexte(l[1], f, "", nil)
+	if j, err := m.journee(t.Context(), lea, p, false); err != nil || j == nil || len(j.Lignes) != 1 || lea.Membre.Nom != "Léa" {
+		t.Errorf("Léa ne voit plus ses cours : %+v %v", j, err)
+	}
+	a.DB.Exec("INSERT INTO absences (famille_id, membre_id, du, au, motif, cree_le) VALUES (1, 3, ?, ?, 'Voyage', 0)", cle(0), cle(3))
+	if j, r, s := vus(); j != "" || strings.Contains(r, "Pas cours") || s != "" {
+		t.Errorf("personne : %q %q %q", j, r, s)
+	}
+}

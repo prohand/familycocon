@@ -149,7 +149,10 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 	return m.a.RendreBloc("medicaments/liste", "accueil-medicaments", c, &v)
 }
 
-// echeances : « Racheter », quelques jours avant la fin de la boîte.
+// echeances : « Racheter », quelques jours avant la fin de la boîte. Ce jour
+// est passé et la boîte n'est pas rachetée (ou le stock était déjà bas) : à
+// aujourd'hui. Pas pour les rappels du matin, qui demandent un seul jour :
+// ils le diraient chaque matin.
 func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin time.Time) ([]appli.Echeance, error) {
 	l, err := m.a.Q.MedicamentsFamille(ctx, f.ID)
 	if err != nil || len(l) == 0 {
@@ -174,6 +177,9 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 			continue
 		}
 		cle := repetition.CleJour(dernier.AddDate(0, 0, -joursAvantFin+1))
+		if aujourdhui := repetition.CleJour(auj); cle < aujourdhui && fin.After(debut.AddDate(0, 0, 1)) {
+			cle = aujourdhui
+		}
 		if cle < du || cle >= au {
 			continue
 		}

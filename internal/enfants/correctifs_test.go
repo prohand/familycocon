@@ -138,3 +138,42 @@ func TestDepartEnfant(t *testing.T) {
 		t.Fatalf("%d missions de Léa encore actives", n)
 	}
 }
+
+// Double envoi : un retrait qui vide le solde, une mission, une récompense.
+// Le second envoi répond comme le premier et n'ajoute rien.
+func TestDoubleEnvoiEnfants(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Enfant(t, srv, marie, "Léa") // n° 2
+	essai.Enfant(t, srv, marie, "Tom") // n° 3
+	marie.Get("/enfants")
+	marie.Post("/enfants/enfant/2/bonus", map[string]string{"etoiles": "3", "motif": "bravo"})
+	mission := map[string]string{"titre": "Ranger", "etoiles": "3", "enfant": "2", "repetition": "jour", "categorie": "menage"}
+	for _, x := range []struct {
+		url     string
+		champs  map[string]string
+		requete string
+		attendu int
+	}{
+		{"/enfants/enfant/2/bonus", map[string]string{"etoiles": "-3", "motif": "bagarre"}, "SELECT count(*) FROM etoiles_bonus WHERE etoiles < 0", 1},
+		{"/enfants/missions", mission, "SELECT count(*) FROM missions", 1},
+		{"/enfants/recompenses", map[string]string{"titre": "Cinéma", "prix": "20"}, "SELECT count(*) FROM recompenses", 1},
+	} {
+		for i := range 2 {
+			if code, _ := marie.Post(x.url, x.champs); code != 200 {
+				t.Errorf("%s, envoi %d : %d", x.url, i+1, code)
+			}
+		}
+		var n int
+		if err := a.DB.QueryRow(x.requete).Scan(&n); err != nil || n != x.attendu {
+			t.Errorf("%s : %d lignes, attendu %d (%v)", x.url, n, x.attendu, err)
+		}
+	}
+	// La même mission pour l'autre enfant n'est pas un double envoi.
+	mission["enfant"] = "3"
+	marie.Post("/enfants/missions", mission)
+	var n int
+	if err := a.DB.QueryRow("SELECT count(*) FROM missions WHERE enfant_id = 3").Scan(&n); err != nil || n != 1 {
+		t.Errorf("mission de Tom : %d (%v)", n, err)
+	}
+}

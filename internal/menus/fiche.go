@@ -85,7 +85,7 @@ func (m *Module) voirRecette(w http.ResponseWriter, r *http.Request, c *appli.Co
 	if rec.Source != "" {
 		v.Site = dehors.Hote(rec.Source)
 	}
-	v.Alertes = allergies.Chercher(m.allergiques(r.Context(), c), rec.Nom, rec.Ingredients)
+	v.Alertes = allergies.Chercher(m.allergiques(r.Context(), c), rec.Nom, avecEntiers(rec.Ingredients, rec.Preparation))
 	v.Jour, v.Moment = m.premierLibre(r, c)
 	m.a.Afficher(w, r, c, "menus/fiche", rec.Nom, mod, v)
 }

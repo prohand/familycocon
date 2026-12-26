@@ -3,6 +3,8 @@
 package suivi
 
 import (
+	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -97,5 +99,25 @@ func TestConsoTotale(t *testing.T) {
 	}
 	if c := consoTotale(nil); c != "" {
 		t.Fatalf("sans plein complet : %q", c)
+	}
+}
+
+// Plein oublié : le plein d'après repart de zéro ; s'il est partiel, il faut
+// attendre deux pleins complets pour calculer de nouveau.
+func TestConsommationsPleinOublie(t *testing.T) {
+	p := func(id, km, litres, oublie int64, libelle string) donnees.PleinsPeriodeObjetRow {
+		return donnees.PleinsPeriodeObjetRow{ID: id, Km: km, Litres: litres, Oublie: oublie, Libelle: libelle}
+	}
+	l := consommations([]donnees.PleinsPeriodeObjetRow{
+		p(1, 1000, 4000, 0, "Plein"), p(2, 1500, 3000, 0, "Plein"),
+		p(3, 2500, 3000, 1, "Plein"), p(4, 3000, 3500, 0, "Plein"),
+		p(5, 4000, 1000, 1, "Plein partiel"), p(6, 4200, 3000, 0, "Plein"), p(7, 4700, 4000, 0, "Plein"),
+	})
+	var ids []int64
+	for _, x := range l {
+		ids = append(ids, x.id)
+	}
+	if !slices.Equal(ids, []int64{2, 4, 7}) || math.Round(l[1].l100) != 7 || math.Round(l[2].l100) != 8 {
+		t.Errorf("consommations : %+v", l)
 	}
 }

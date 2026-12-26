@@ -84,7 +84,7 @@ func (m *Module) idees(ctx context.Context, c *appli.Contexte, personnes []aller
 	})
 	var out []idee
 	for _, x := range l[:min(len(l), ideesVues)] {
-		y := idee{Recette: x.Recette, Depuis: "jamais prévu", Alerte: allergies.Texte(allergies.Chercher(personnes, x.Nom, x.Ingredients))}
+		y := idee{Recette: x.Recette, Depuis: "jamais prévu", Alerte: allergies.Texte(allergies.Chercher(personnes, x.Nom, avecEntiers(x.Ingredients, x.Preparation)))}
 		if j, err := time.Parse("2006-01-02", x.jour); err == nil {
 			y.Depuis = ilYA(int(auj.Sub(j).Hours() / 24))
 		}

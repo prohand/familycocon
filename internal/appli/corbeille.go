@@ -59,8 +59,15 @@ type GenreCorbeille struct {
 	Douce bool
 	// Efface : objet « doux » parti de la corbeille pour de bon.
 	Efface func(ctx context.Context, q *donnees.Queries, famille, id int64) error
+	// Recaler : la famille a changé de fuseau horaire depuis la suppression
+	// (facultatif ; pas pour un genre « doux », resté dans sa table).
+	Recaler func(ctx context.Context, q *donnees.Queries, famille, id int64, avant, apres *time.Location) error
 	// Remis : dernière retouche après la remise (facultatif).
 	Remis func(ctx context.Context, q *donnees.Queries, famille, id int64) error
+	// Renumerote : des lignes ont pu changer de numéro à la remise (table →
+	// ancien numéro → nouveau) : pour un genre dont le texte en cite (les
+	// photos d'une note). Appelé avant Remis (facultatif).
+	Renumerote func(ctx context.Context, q *donnees.Queries, famille, id int64, nouveaux map[string]map[int64]int64) error
 }
 
 // PartieCorbeille : une table dont des lignes appartiennent à l'objet.
@@ -85,6 +92,9 @@ func (a *App) AjouterCorbeille(g GenreCorbeille) { a.corbeille[g.Cle] = g }
 
 // Ce qui est écrit dans corbeille.contenu.
 type contenuCorbeille struct {
+	// Fuseau de la famille à la suppression (vide : élément d'avant la revue
+	// du 25/12/2026, remis tel quel).
+	Fuseau    string          `json:"fuseau,omitempty"`
 	Tables    []lignesTable   `json:"tables"`
 	Citations []lienCorbeille `json:"citations,omitempty"`
 }
@@ -246,7 +256,7 @@ func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete
 	}
 
 	// 1. Lire l'objet et ses parties.
-	contenu := contenuCorbeille{}
+	contenu := contenuCorbeille{Fuseau: c.Famille.Fuseau}
 	pris := map[string]bool{g.Table: true} // tables dont les lignes partent aussi
 	ids := map[string][]int64{g.Table: {j.ID}}
 	lots := [][]map[string]any{objet}
@@ -486,6 +496,30 @@ func (a *App) remettre(ctx context.Context, q *donnees.Queries, k donnees.Corbei
 		}
 		if _, err := bd.ExecContext(ctx, `UPDATE "`+ci.Table+`" SET "`+ci.Colonne+`" = ? WHERE id = ? AND famille_id = ? AND "`+ci.Colonne+`" IS NULL`,
 			id, ci.ID, k.FamilleID); err != nil {
+			return 0, err
+		}
+	}
+	if g.Recaler != nil && contenu.Fuseau != "" {
+		f, err := q.FamilleParID(ctx, k.FamilleID)
+		if err != nil {
+			return 0, err
+		}
+		if f.Fuseau != contenu.Fuseau {
+			avant, err := time.LoadLocation(contenu.Fuseau)
+			if err != nil {
+				return 0, err
+			}
+			apres, err := time.LoadLocation(f.Fuseau)
+			if err != nil {
+				return 0, err
+			}
+			if err := g.Recaler(ctx, q, k.FamilleID, id, avant, apres); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if g.Renumerote != nil {
+		if err := g.Renumerote(ctx, q, k.FamilleID, id, nouveaux); err != nil {
 			return 0, err
 		}
 	}

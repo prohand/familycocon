@@ -207,7 +207,7 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, fin time.
 		return nil, err
 	}
 	var out []string
-	for _, o := range occ {
+	for _, o := range sansPartis(occ) {
 		pourMoi := len(o.Membres) == 0
 		var noms []string
 		for _, mb := range o.Membres {

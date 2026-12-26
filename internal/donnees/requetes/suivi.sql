@@ -7,10 +7,11 @@ SELECT * FROM echeances WHERE famille_id = ? AND module = ? AND objet_id = ? ORD
 SELECT * FROM echeances WHERE famille_id = ? AND module = ? AND jour >= sqlc.arg(du) AND jour < sqlc.arg(au) ORDER BY jour;
 
 -- La premiere echeance de chaque objet d'un module (alertes des listes) :
--- avec min(), SQLite prend le libelle de la meme ligne.
+-- avec min(), SQLite prend le libelle de la meme ligne. sauf : un libelle
+-- a ne pas compter (vide : tous comptent).
 -- name: PremieresEcheancesModule :many
 SELECT objet_id, libelle, CAST(min(jour) AS TEXT) AS jour FROM echeances
-WHERE famille_id = ? AND module = ? GROUP BY objet_id;
+WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND libelle <> sqlc.arg(sauf) GROUP BY objet_id;
 
 -- name: CompterEcheancesObjet :one
 SELECT count(*) FROM echeances WHERE famille_id = ? AND module = ? AND objet_id = ?;
@@ -21,6 +22,11 @@ SELECT * FROM echeances WHERE id = ? AND famille_id = ?;
 -- name: CreerEcheance :one
 INSERT INTO echeances (famille_id, module, objet_id, libelle, jour, repetition_mois, cree_le)
 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *;
+
+-- La meme echeance ajoutee a l'instant (double envoi).
+-- name: EcheanceIdentiqueRecente :one
+SELECT count(*) FROM echeances
+WHERE famille_id = ? AND module = ? AND objet_id = ? AND libelle = ? AND jour = ? AND repetition_mois = ? AND cree_le >= ?;
 
 -- name: SupprimerEcheance :exec
 DELETE FROM echeances WHERE id = ? AND famille_id = ?;
@@ -47,8 +53,8 @@ WHERE famille_id = ? AND module = ? AND objet_id = ? AND jour = ? AND libelle = 
   AND cree_par = ? AND cree_le >= ?;
 
 -- name: AjouterCarnet :one
-INSERT INTO carnet (famille_id, module, objet_id, jour, libelle, montant, km, litres, carburant, note, operation_id, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO carnet (famille_id, module, objet_id, jour, libelle, montant, km, litres, carburant, note, operation_id, cree_par, cree_le, oublie)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: LigneCarnetParID :one
 SELECT * FROM carnet WHERE id = ? AND famille_id = ?;
@@ -66,7 +72,7 @@ UPDATE echeances SET jour = sqlc.arg(nouveau) WHERE id = sqlc.arg(id) AND famill
 DELETE FROM echeances WHERE id = ? AND famille_id = ? AND jour = ?;
 
 -- name: ModifierCarnet :exec
-UPDATE carnet SET jour = ?, libelle = ?, montant = ?, km = ?, litres = ?, carburant = ?, note = ? WHERE id = ? AND famille_id = ?;
+UPDATE carnet SET jour = ?, libelle = ?, montant = ?, km = ?, litres = ?, carburant = ?, note = ?, oublie = ? WHERE id = ? AND famille_id = ?;
 
 -- name: ModifierEcheance :exec
 UPDATE echeances SET libelle = ?, jour = ?, repetition_mois = ? WHERE id = ? AND famille_id = ?;
@@ -116,6 +122,19 @@ UPDATE carnet SET libelle = sqlc.arg(nouveau)
 WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id) AND jour = sqlc.arg(jour)
   AND libelle = sqlc.arg(ancien) AND montant = sqlc.arg(montant) AND km = sqlc.arg(km) AND litres = sqlc.arg(litres);
 
+-- Reprise Fuelio d'avant la colonne oublie : la marque est ajoutee au plein deja la.
+-- name: MarquerPleinOublie :exec
+UPDATE carnet SET oublie = 1
+WHERE famille_id = ? AND module = ? AND objet_id = ? AND jour = ? AND libelle = ? AND montant = ? AND km = ? AND litres = ?;
+
+-- Lignes de Fuelio deja reprises pour ce vehicule (leur identifiant).
+-- name: FuelioLignes :many
+SELECT f.cle FROM fuelio_lignes f JOIN vehicules v ON v.id = f.vehicule_id WHERE f.vehicule_id = ? AND v.famille_id = ?;
+
+-- name: NoterFuelioLigne :exec
+INSERT OR IGNORE INTO fuelio_lignes (vehicule_id, cle)
+SELECT v.id, CAST(sqlc.arg(cle) AS TEXT) FROM vehicules v WHERE v.id = sqlc.arg(vehicule_id) AND v.famille_id = sqlc.arg(famille_id);
+
 -- Vehicules : les pleins (lignes avec des litres) a part de l'entretien.
 
 -- name: EntretienObjet :many
@@ -129,7 +148,7 @@ SELECT * FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.a
 
 -- Pleins d'une periode (du, au : AAAA-MM-JJ ; '0000' et '9999' : tout), dans l'ordre.
 -- name: PleinsPeriodeObjet :many
-SELECT id, jour, libelle, km, litres, montant FROM carnet
+SELECT id, jour, libelle, km, litres, montant, oublie FROM carnet
 WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
   AND litres > 0 AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au) ORDER BY jour, km, id;
 

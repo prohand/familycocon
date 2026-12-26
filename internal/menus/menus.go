@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -134,13 +135,17 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 	parID := appli.MembresParID(membres)
 	aujourdhui := repetition.CleJour(c.Maintenant())
 	personnes := m.allergiques(ctx, c)
+	var entiers map[string]string
+	if len(personnes) > 0 {
+		entiers = m.entiersParPlat(ctx, c.Famille.ID)
+	}
 	trouver := func(jour, moment string) Creneau {
 		cr := Creneau{Jour: jour, Moment: moment}
 		for i := range repas {
 			if repas[i].Jour == jour && repas[i].Moment == moment {
 				cr.Repas = &repas[i]
 				cr.NbIngr = len(lignes(repas[i].Ingredients))
-				if cr.Alerte = allergies.Texte(allergies.Chercher(personnes, repas[i].Nom, repas[i].Ingredients)); cr.Alerte != "" {
+				if cr.Alerte = allergies.Texte(allergies.Chercher(personnes, repas[i].Nom, avecEntiers(repas[i].Ingredients, entiers[courses.Cle(repas[i].Nom)]))); cr.Alerte != "" {
 					v.Allergies = true
 				}
 				// Un repas déjà passé n'a plus besoin de courses.
@@ -286,7 +291,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		f.Creneau.Repas = &rp
 		// À cocher : seulement les ingrédients pas encore envoyés aux courses.
 		f.Ingredients = rp.Ingredients
-		f.Alertes = allergies.Chercher(m.allergiques(ctx, c), rp.Nom, rp.Ingredients)
+		f.Alertes = m.alertesPlat(ctx, c, rp.Nom, rp.Ingredients)
 		// Déjà en réserve : montré, mais pas coché.
 		maison := reserves.Noms(ctx, m.a, c)
 		for _, l := range nouvelles(lignes(rp.Ingredients), rp.Envoyes) {
@@ -387,7 +392,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.Publier(c, mod, fmt.Sprintf("%s a prévu « %s » 🍽️", c.Membre.Nom, nom))
 	}
 	bilan := "Repas enregistré ✓"
-	if s := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), nom, rp.Ingredients)); s != "" {
+	if s := allergies.Texte(m.alertesPlat(ctx, c, nom, rp.Ingredients)); s != "" {
 		bilan += " ⚠️ Allergie : " + s
 	}
 	m.a.Flash(w, bilan)
@@ -414,7 +419,7 @@ func (m *Module) vider(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 // aucune ligne ne change (double clic, deux membres en même temps), rien
 // n'est ajouté. q : les requêtes d'une transaction (tout ou rien : liste
 // pleine, le repas n'est pas marqué).
-// choisis : les ingrédients à ajouter (nil : tous) ; liste : la liste de
+// choisis : les ingrédients à ajouter ; liste : la liste de
 // courses choisie (0 : la première).
 // Repas modifié après un envoi : seules les lignes nouvelles partent (les
 // autres sont déjà sur la liste, ou déjà achetées).
@@ -423,30 +428,83 @@ func ajouterAuxCourses(ctx context.Context, q *donnees.Queries, c *appli.Context
 	if err != nil || marques == 0 {
 		return 0, err
 	}
-	return courses.AjouterProduitsDans(ctx, q, c, liste, resteAEnvoyer(nouvelles(lignesChoisies(rp.Ingredients, choisis), rp.Envoyes), rp.Envoyes))
+	return courses.AjouterProduitsDans(ctx, q, c, liste, resteAEnvoyer(nouvelles(lignesChoisies(rp.Ingredients, choisis), rp.Envoyes), rp.Ingredients, rp.Envoyes))
+}
+
+// saufReserve : les ingrédients d'un repas à envoyer d'un geste, sans ceux
+// qui sont déjà en réserve (maison), comme les cases décochées de la page du
+// repas. laisses : leurs noms, pour le dire.
+func saufReserve(rp donnees.Repas, maison map[string]bool) (choisis, laisses []string) {
+	choisis = []string{}
+	for _, l := range nouvelles(lignes(rp.Ingredients), rp.Envoyes) {
+		if nom, _ := courses.Analyser(l); maison[courses.Cle(nom)] {
+			laisses = append(laisses, nom)
+		} else {
+			choisis = append(choisis, l)
+		}
+	}
+	return choisis, laisses
+}
+
+// laissesMax : noms écrits dans un message (il part dans un en-tête HTTP).
+const laissesMax = 15
+
+// bilanCourses : « 3 ingrédients ajoutés aux courses 🛒 1 laissé, déjà en
+// réserve : Lait ».
+func bilanCourses(n int, laisses []string) string {
+	s := appli.Pluriel(n, "ingrédient ajouté", "ingrédients ajoutés") + " aux courses 🛒"
+	var noms []string
+	for _, x := range laisses {
+		if !slices.ContainsFunc(noms, func(y string) bool { return courses.Cle(y) == courses.Cle(x) }) {
+			noms = append(noms, x)
+		}
+	}
+	if n := len(noms); n > 0 {
+		s += " " + appli.Pluriel(n, "laissé", "laissés") + ", déjà en réserve : " + strings.Join(noms[:min(n, laissesMax)], ", ")
+		if n > laissesMax {
+			s += fmt.Sprintf(" et %d de plus", n-laissesMax)
+		}
+	}
+	return s
 }
 
 // resteAEnvoyer : pour un produit déjà envoyé dont la quantité a changé,
 // seulement la différence (2 oignons envoyés, 3 maintenant : 1 de plus, pas
-// 3 ; moins qu'avant : rien).
-func resteAEnvoyer(lg []string, envoyes string) []string {
-	avant := map[string]string{}
-	for _, l := range lignes(envoyes) {
-		nom, qte := courses.Analyser(l)
-		avant[courses.Cle(nom)] = qte
-	}
+// 3 ; moins qu'avant : rien). Un produit écrit sur plusieurs lignes (beurre
+// de la pâte, beurre du moule) compte pour leur somme. lg : les lignes à
+// envoyer, parmi celles du repas (ingredients).
+func resteAEnvoyer(lg []string, ingredients, envoyes string) []string {
+	avant, apres, choisi := sommes(lignes(envoyes)), sommes(lignes(ingredients)), sommes(lg)
 	var out []string
+	fait := map[string]bool{}
 	for _, l := range lg {
-		nom, qte := courses.Analyser(l)
-		if q0, ok := avant[courses.Cle(nom)]; ok {
-			if d, ok := courses.Difference(q0, qte); ok {
-				if d == "" {
+		nom, _ := courses.Analyser(l)
+		cle := courses.Cle(nom)
+		if q0, ok := avant[cle]; ok {
+			if d, ok := courses.Difference(q0, apres[cle]); ok {
+				if d == "" || fait[cle] {
 					continue
+				}
+				fait[cle] = true
+				// Une partie seulement des lignes cochée : pas plus qu'elle.
+				if trop, ok := courses.Difference(choisi[cle], d); ok && trop != "" {
+					d = choisi[cle]
 				}
 				l = d + " " + nom
 			}
 		}
 		out = append(out, l)
+	}
+	return out
+}
+
+// sommes : la quantité de chaque produit (par clé), toutes lignes réunies.
+func sommes(lg []string) map[string]string {
+	out := map[string]string{}
+	for _, l := range lg {
+		nom, qte := courses.Analyser(l)
+		cle := courses.Cle(nom)
+		out[cle] = courses.Additionner(out[cle], qte)
 	}
 	return out
 }
@@ -500,9 +558,12 @@ func (m *Module) auxCourses(w http.ResponseWriter, r *http.Request, c *appli.Con
 	}
 	// Depuis la page du repas : seulement les ingrédients cochés (ceux qui
 	// ne sont pas déjà à la maison).
-	var choisis []string
+	// Bouton 🛒＋ de la semaine : tous, sauf ce qui est en réserve.
+	var choisis, laisses []string
 	if r.PostFormValue("choix") == "1" {
 		choisis = append([]string{}, r.PostForm["ingr"]...)
+	} else {
+		choisis, laisses = saufReserve(rp, reserves.Noms(ctx, m.a, c))
 	}
 	var n int
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) (err error) {
@@ -517,7 +578,7 @@ func (m *Module) auxCourses(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.Publier(c, "courses", fmt.Sprintf("%s a ajouté les ingrédients de « %s » aux courses 🛒", c.Membre.Nom, rp.Nom))
 	}
 	m.a.Publier(c, mod, "")
-	m.dire(w, r, appli.Pluriel(n, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒")
+	m.dire(w, r, bilanCourses(n, laisses))
 	m.renvoyer(w, r, c, j)
 }
 
@@ -532,9 +593,11 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 	liste := m.listeChoisie(w, r)
 	// Lecture et ajouts dans une seule transaction : toute la semaine, ou rien.
 	total := 0
+	var laisses []string
+	maison := reserves.Noms(ctx, m.a, c)
 	aujourdhui := repetition.CleJour(c.Maintenant())
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		total = 0
+		total, laisses = 0, nil
 		repas, err := q.RepasPeriode(ctx, donnees.RepasPeriodeParams{FamilleID: c.Famille.ID, Du: repetition.CleJour(lundi), Au: repetition.CleJour(lundi.AddDate(0, 0, 6))})
 		if err != nil {
 			return err
@@ -543,11 +606,13 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 			if rp.DansCourses == 1 || rp.Ingredients == "" || rp.Jour < aujourdhui {
 				continue
 			}
-			n, err := ajouterAuxCourses(ctx, q, c, rp, nil, liste)
+			choisis, l := saufReserve(rp, maison)
+			n, err := ajouterAuxCourses(ctx, q, c, rp, choisis, liste)
 			if err != nil {
 				return err
 			}
 			total += n
+			laisses = append(laisses, l...)
 		}
 		return nil
 	})
@@ -557,9 +622,11 @@ func (m *Module) semaineAuxCourses(w http.ResponseWriter, r *http.Request, c *ap
 	}
 	if total > 0 {
 		m.a.Publier(c, "courses", fmt.Sprintf("%s a ajouté les ingrédients de la semaine aux courses 🛒", c.Membre.Nom))
+	}
+	if total+len(laisses) > 0 {
 		m.a.Publier(c, mod, "")
 	}
-	m.dire(w, r, appli.Pluriel(total, "ingrédient ajouté", "ingrédients ajoutés")+" aux courses 🛒")
+	m.dire(w, r, bilanCourses(total, laisses))
 	m.renvoyer(w, r, c, ref)
 }
 

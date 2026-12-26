@@ -2247,37 +2247,76 @@ document.addEventListener("change", function (e) {
   });
 })();
 
-// Courses sans réseau (11/12/2026) : au magasin, un produit touché se coche
-// tout de suite à l'écran, même sans réseau. L'action (« pris » ou « plus
-// pris ») attend dans une file (localStorage), puis part au retour du
-// réseau (événement « online », ou au prochain chargement d'une page), dans
-// l'ordre, avec le jeton CSRF (X-Jeton). Le serveur reçoit l'état voulu, pas
-// « inverser » : renvoyer une action déjà faite ne change rien. Une bande
-// dit ce qui attend : « Hors ligne : 3 changements à envoyer ».
+// Courses sans réseau (11/12/2026, refait le 25/12/2026) : au magasin, un
+// produit touché se coche tout de suite à l'écran. L'action (« pris » ou
+// « plus pris ») est d'abord écrite dans une file (localStorage), puis
+// envoyée, et n'en sort qu'une fois reçue par le serveur : ni un réseau qui
+// ne répond pas, ni une page fermée, ni une liste rechargée entre-temps ne la
+// perdent. Le serveur reçoit l'état voulu, pas « inverser » : renvoyer une
+// action déjà faite ne change rien. Une bande dit ce qui attend, seulement
+// hors ligne ou si l'envoi traîne : « Hors ligne : 3 changements à envoyer ».
 (function () {
   "use strict";
-  var CLE = "fc-courses-file";
+  var ANCIENNE = "fc-courses-file"; // la file d'avant le 25/12/2026, en une seule liste
+  var CLE = "fc-courses:"; // début du nom de chaque entrée (voir lire)
   var RECHARGE = "fc-courses-recharge"; // page rechargée une fois (jeton périmé)
   var COCHER = /^\/courses\/produit\/\d+\/cocher$/;
   var LISTE = /^\/courses\/liste\/\d+$/;
+  var LENT = 3000; // attente avant de montrer la bande (ms)
+  var DELAI = 10000; // un envoi sans réponse est abandonné, puis refait (ms)
+  var VIEUX = 12 * 3600 * 1000; // plus vieux : jamais envoyé (voir oublierVieilles)
   var envoi = false; // un envoi de la file en cours
+  var encore = false; // demandé pendant un envoi : à refaire juste après
+  var fini = false; // le serveur a répondu « session terminée »
+  var secours = []; // la file, si localStorage est refusé
   var minuteur = null; // renvoi de la file programmé (voir programmer)
 
   function membre() { return document.body.getAttribute("data-membre") || ""; }
   function jeton() {
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
   }
-  // La file : [{ url, pris, membre }], la plus ancienne d'abord.
-  function lire() {
-    try { return JSON.parse(localStorage.getItem(CLE)) || []; } catch (_) { return []; }
-  }
-  function ecrire(file) {
+  // La file : { cle, url, pris, membre, le } (le : heure du toucher), la plus
+  // ancienne d'abord. Chaque toucher a sa propre entrée de localStorage : deux
+  // onglets qui écrivent au même instant ne s'effacent rien. Produit touché
+  // deux fois : seul le dernier compte.
+  function toutes() {
+    var l = secours.slice();
     try {
-      if (file.length) localStorage.setItem(CLE, JSON.stringify(file));
-      else localStorage.removeItem(CLE);
+      for (var i = 0; i < localStorage.length; i++) {
+        var cle = localStorage.key(i);
+        if (cle.indexOf(CLE) !== 0) continue;
+        try {
+          var a = JSON.parse(localStorage.getItem(cle));
+          if (a && a.url) { a.cle = cle; l.push(a); }
+        } catch (_) {}
+      }
     } catch (_) {}
-    bande();
+    return l.sort(function (a, b) { return a.le - b.le; });
   }
+  function lire() {
+    var l = toutes();
+    return l.filter(function (a, i) { return !l.slice(i + 1).some(function (b) { return b.url === a.url; }); });
+  }
+  function ajouter(a) {
+    a.cle = CLE + a.le + ":" + a.membre + ":" + a.url;
+    try { localStorage.setItem(a.cle, JSON.stringify(a)); } catch (_) { secours.push(a); }
+  }
+  // Faite ou abandonnée : cette action, et les plus anciennes du même produit.
+  function retirer(a) {
+    toutes().forEach(function (b) {
+      if (b.url !== a.url || b.le > a.le) return;
+      try { localStorage.removeItem(b.cle); } catch (_) {}
+      secours = secours.filter(function (c) { return c.cle !== b.cle; });
+    });
+  }
+  // File écrite par la version d'avant : reprise une fois.
+  try {
+    (JSON.parse(localStorage.getItem(ANCIENNE)) || []).forEach(function (a, i) {
+      ajouter({ url: a.url, pris: a.pris, membre: a.membre, le: a.le || Date.now() + i });
+    });
+    localStorage.removeItem(ANCIENNE);
+  } catch (_) {}
+  function age(a) { return Date.now() - a.le; }
   // Seulement les actions du membre connecté (appareil partagé).
   function miennes() {
     var m = membre();
@@ -2291,10 +2330,11 @@ document.addEventListener("change", function (e) {
 
   // Mise en file : une seule action par produit (la dernière compte).
   function garder(elt) {
-    var url = adresse(elt);
-    var file = lire().filter(function (a) { return a.url !== url; });
-    file.push({ url: url, pris: elt.checked ? "1" : "0", membre: membre() });
-    ecrire(file);
+    // Toujours après la dernière, même si l'horloge du téléphone a reculé.
+    var l = toutes(), le = Math.max(Date.now(), l.length ? l[l.length - 1].le + 1 : 0);
+    ajouter({ url: adresse(elt), pris: elt.checked ? "1" : "0", membre: membre(), le: le });
+    bande();
+    setTimeout(bande, LENT + 100);
     compter();
   }
 
@@ -2316,8 +2356,8 @@ document.addEventListener("change", function (e) {
     });
   }
 
-  // Page gardée par le service worker (plus ancienne que la file) : les
-  // cases suivent la file.
+  // Liste plus ancienne que la file (copie du service worker, rechargement
+  // pendant un envoi) : les cases suivent la file.
   function appliquer() {
     miennes().forEach(function (a) {
       var c = document.querySelector('input[hx-post="' + a.url + '"]');
@@ -2327,11 +2367,15 @@ document.addEventListener("change", function (e) {
   }
 
   // La bande en haut de la page (et le minuteur de renvoi, file non vide).
+  // Rien pour un envoi normal, qui dure moins d'une seconde.
   function bande() {
-    var n = miennes().length;
+    var l = miennes(), n = l.length;
     if (n) programmer();
     var b = document.getElementById("bande-hors-ligne");
-    if (!n) { if (b) b.remove(); return; }
+    if (!n || (navigator.onLine && !fini && !l.some(function (a) { return age(a) >= LENT; }))) {
+      if (b) b.remove();
+      return;
+    }
     if (!b) {
       b = document.createElement("div");
       b.id = "bande-hors-ligne";
@@ -2339,7 +2383,7 @@ document.addEventListener("change", function (e) {
       b.setAttribute("role", "status");
       (document.getElementById("contenu") || document.body).prepend(b);
     }
-    b.textContent = (navigator.onLine ? "En attente : " : "Hors ligne : ") + n +
+    b.textContent = (!navigator.onLine ? "Hors ligne : " : fini ? "Session terminée, reconnectez-vous : " : "En attente : ") + n +
       (n > 1 ? " changements à envoyer" : " changement à envoyer");
   }
 
@@ -2350,77 +2394,131 @@ document.addEventListener("change", function (e) {
     fetch(location.pathname, { credentials: "same-origin", headers: { "X-Hors-Ligne": "garder" } }).catch(function () {});
   }
 
-  // Envoi de la file, une action après l'autre.
+  // Une action de la veille n'est plus envoyée : le produit a pu être acheté
+  // puis remis sur la liste, il ne faut pas le recocher. On le dit.
+  function oublierVieilles() {
+    var vieilles = lire().filter(function (a) { return age(a) > VIEUX; });
+    if (!vieilles.length) return;
+    var n = miennes().length;
+    vieilles.forEach(retirer);
+    bande();
+    n -= miennes().length;
+    if (!n) return;
+    window.fcToast(n > 1 ? n + " cases cochées il y a longtemps n'ont pas pu être envoyées : vérifiez la liste."
+      : "Une case cochée il y a longtemps n'a pas pu être envoyée : vérifiez la liste.", true);
+    relire();
+  }
+  // Un peu plus tard : une liste qui vient d'arriver n'écoute « maj-courses »
+  // qu'une fois installée par htmx (quelques millisecondes après).
+  function relire() {
+    setTimeout(function () {
+      if (document.querySelector("#liste-courses[hx-get]")) htmx.trigger(document.body, "maj-courses");
+    }, 150);
+  }
+  // La liste renvoyée par le serveur remplace celle de l'écran, si c'est la
+  // même (pas de hx-get : un produit est en modification, on n'y touche pas).
+  function montrer(html) {
+    var l = document.getElementById("liste-courses"), u = l && l.getAttribute("hx-get");
+    if (u && html.indexOf('hx-get="' + u + '"') >= 0) htmx.swap(l, html, { swapStyle: "outerHTML" });
+  }
+
+  // Envoi de la file, une action après l'autre, par un seul onglet à la fois
+  // (sinon un ancien « pris » pourrait arriver après un « plus pris »).
   function rejouer() {
-    if (envoi || !navigator.onLine) return;
-    var a = miennes()[0];
-    if (!a) return;
+    if (envoi) { encore = true; return; }
+    if (!navigator.onLine || !miennes().length) return;
     envoi = true;
-    fetch(a.url, {
-      method: "POST", credentials: "same-origin",
+    encore = false;
+    verrou(vider).then(function () {
+      envoi = false;
+      if (encore) rejouer();
+    });
+  }
+  // navigator.locks n'existe qu'en https (sinon : verrouSimple). Un onglet
+  // endormi peut garder le verrou : au bout de 15 secondes, on s'en passe.
+  function verrou(f) {
+    if (!navigator.locks) return verrouSimple(f);
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 15000);
+    return navigator.locks.request("fc-courses", { signal: c.signal }, function () {
+      clearTimeout(t);
+      return f();
+    }).catch(f);
+  }
+  // Sans https : un mot dans localStorage, rafraîchi tant que l'onglet envoie,
+  // périmé après 5 secondes (onglet fermé). Relu un peu après avoir été
+  // écrit : si deux onglets l'écrivent ensemble, le dernier gagne.
+  function verrouSimple(f) {
+    var CLE2 = "fc-courses-verrou", moi = Math.random().toString(36).slice(2), fin = Date.now() + 15000;
+    function lu() { try { return JSON.parse(localStorage.getItem(CLE2)) || {}; } catch (_) { return {}; } }
+    function tenir() { try { localStorage.setItem(CLE2, JSON.stringify({ qui: moi, le: Date.now() })); return true; } catch (_) { return false; } }
+    return new Promise(function (ok) {
+      (function essayer() {
+        var v = lu();
+        if (v.qui && v.qui !== moi && Math.abs(Date.now() - v.le) < 5000 && Date.now() < fin) { setTimeout(essayer, 200); return; }
+        if (!tenir()) { ok(); return; }
+        setTimeout(function () { if (lu().qui === moi || Date.now() >= fin) ok(); else essayer(); }, 60);
+      })();
+    }).then(function () {
+      var r = setInterval(tenir, 1500);
+      return f().finally(function () {
+        clearInterval(r);
+        if (lu().qui === moi) localStorage.removeItem(CLE2);
+      });
+    });
+  }
+  function envoyer(a) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, DELAI);
+    return fetch(a.url, {
+      method: "POST", credentials: "same-origin", signal: c.signal,
       headers: { "X-Jeton": jeton(), "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
       body: "pris=" + a.pris
     }).then(function (rep) {
-      envoi = false;
+      return rep.text().then(function (html) { return { statut: rep.status, html: html, message: rep.headers.get("HX-Trigger") }; });
+    }).finally(function () { clearTimeout(t); });
+  }
+  function vider() {
+    oublierVieilles();
+    var a = miennes()[0];
+    if (!a) return Promise.resolve();
+    return envoyer(a).then(function (r) {
       // Session terminée : la file attend la reconnexion.
-      if (rep.status === 401) { bande(); return; }
+      fini = r.statut === 401;
+      if (fini) { bande(); return; }
       // Jeton refusé : page gardée d'une ancienne session. On recharge une
       // fois (page neuve, jeton neuf), puis l'action est abandonnée.
-      if (rep.status === 403 && !sessionStorage.getItem(RECHARGE)) {
+      if (r.statut === 403 && !sessionStorage.getItem(RECHARGE)) {
         sessionStorage.setItem(RECHARGE, "1");
         location.reload();
         return;
       }
-      // Serveur indisponible : on réessaiera.
-      if (rep.status >= 500) { bande(); return; }
+      // Serveur indisponible ou trop occupé : on réessaiera.
+      if (r.statut >= 500 || r.statut === 429) { bande(); return; }
       // Fait, ou refusé pour de bon (produit retiré entre-temps…) : suivante.
+      // Case retouchée pendant l'envoi : son nouvel état reste dans la file.
       sessionStorage.removeItem(RECHARGE);
-      ecrire(lire().filter(function (x) { return !(x.url === a.url && x.pris === a.pris && x.membre === a.membre); }));
-      if (miennes().length) { rejouer(); return; }
-      // File vide : la liste est rechargée (et sa copie hors ligne aussi).
-      // Un peu plus tard : une liste que htmx vient de remplacer n'écoute
-      // « maj-courses » qu'une fois installée (quelques millisecondes après).
-      setTimeout(function () {
-        if (document.querySelector("#liste-courses[hx-get]")) htmx.trigger(document.body, "maj-courses");
-      }, 150);
-      garderPage();
-    }, function () { envoi = false; bande(); });
+      retirer(a);
+      bande();
+      if (r.statut >= 400 && age(a) < 2 * DELAI) {
+        try { htmx.trigger(document.body, "fc-toast", JSON.parse(r.message)["fc-toast"]); } catch (_) {}
+      }
+      if (miennes().length) return vider();
+      if (r.statut < 300) montrer(r.html); else relire();
+      if (age(a) >= LENT) garderPage(); // la copie hors ligne aussi
+    }, bande);
   }
 
-  // Avant l'envoi par htmx : l'état voulu est celui de la case (et pas
-  // celui écrit dans la page, périmé après un changement hors ligne).
-  document.addEventListener("htmx:configRequest", function (e) {
-    var elt = e.detail && e.detail.elt;
-    if (adresse(elt)) e.detail.parameters.pris = elt.checked ? "1" : "0";
-  });
+  // Une case touchée : jamais envoyée par htmx, toujours par la file.
   document.addEventListener("htmx:beforeRequest", function (e) {
-    var elt = e.detail && e.detail.elt, url = adresse(elt);
-    if (!url) return;
-    if (navigator.onLine) {
-      // Envoi direct : il remplace une action plus ancienne en attente.
-      var file = lire(), reste = file.filter(function (a) { return a.url !== url; });
-      if (reste.length !== file.length) ecrire(reste);
-      return;
-    }
+    var elt = e.detail && e.detail.elt;
+    if (!adresse(elt)) return;
     e.preventDefault();
     garder(elt);
+    rejouer();
   });
-  // Réseau perdu sans que le navigateur le sache encore : l'envoi échoue,
-  // l'action est gardée (sans le message « Pas de réseau »).
-  document.addEventListener("htmx:sendError", function (e) {
-    if (!adresse(e.detail && e.detail.elt)) return;
-    e.stopPropagation();
-    garder(e.detail.elt);
-  }, true);
-  // Serveur indisponible (proxy en 502, redémarrage) : l'action est gardée
-  // aussi, et renvoyée plus tard (sinon la case cochée serait perdue).
-  document.addEventListener("htmx:responseError", function (e) {
-    var x = e.detail && e.detail.xhr;
-    if (!adresse(e.detail && e.detail.elt) || !x || x.status < 500) return;
-    e.stopPropagation();
-    garder(e.detail.elt);
-    bande();
-  }, true);
+  // La file a changé dans un autre onglet.
+  window.addEventListener("storage", function (e) {
+    if (!e.key || e.key.indexOf(CLE) === 0) { appliquer(); bande(); }
+  });
 
   // Quand renvoyer la file ? Le navigateur croit souvent avoir du réseau
   // alors qu'il passe mal (magasin) : l'événement « online » ne suffit pas.
@@ -2449,6 +2547,7 @@ document.addEventListener("change", function (e) {
   // Liste rechargée par htmx (un autre membre coche, retour du réseau) :
   // elle vient du serveur, qui n'a pas encore reçu la file ; les cases
   // suivent la file en attente.
+  document.addEventListener("htmx:afterSwap", appliquer); // dès l'insertion
   document.addEventListener("htmx:afterSettle", function () { appliquer(); bande(); });
 })();
 
@@ -2590,9 +2689,17 @@ document.addEventListener("change", function (e) {
   }
   // Avant la demande à htmx (événement annulable) : un seul chargement.
   document.addEventListener("htmx:historyCacheMiss", function (e) {
-    if (!avecImages(e.detail && e.detail.path)) return;
-    e.preventDefault();
-    location.reload();
+    if (avecImages(e.detail && e.detail.path)) {
+      e.preventDefault();
+      location.reload();
+      return;
+    }
+    // Page redemandée mais pas reçue (session finie : réponse vide ; page
+    // supprimée ; pas de réseau) : rechargée en entier. On voit alors la page
+    // de connexion, l'erreur ou la copie hors ligne, pas une page blanche.
+    var secours = function () { if (this.status !== 200) location.reload(); };
+    e.detail.xhr.addEventListener("load", secours);
+    e.detail.xhr.addEventListener("error", secours);
   });
   // Page reprise d'une copie gardée par htmx (si la copie est réactivée un
   // jour) : rechargée aussi.
@@ -2611,19 +2718,39 @@ document.addEventListener("change", function (e) {
   if (o && a && o.dataset.avance) a.value = o.dataset.avance;
 });
 
+// Appareil partagé : les copies hors ligne (liste de courses, fiche urgence)
+// sont celles d'un seul membre. Elles sont effacées dès qu'un autre se
+// connecte, et sur la page de connexion (session finie sans « Déconnexion »).
+// Les cases en attente restent : elles portent le nom de leur auteur, et ne
+// partent que s'il se reconnecte (voir « Courses sans réseau »).
+//
 // Fiche urgence gardée sans réseau même si personne ne l'a ouverte : une
 // fois par jour, à l'ouverture de l'appli, elle est relue en fond (le
 // service worker en garde la copie, voir sw.js). Une coupure de réseau le
 // jour où on en a besoin ne l'empêche plus de s'afficher.
 (function () {
-  if (!("serviceWorker" in navigator) || !navigator.serviceWorker.controller || !navigator.onLine) return;
-  if (!document.body || !document.body.dataset.membre) return; // pas connecté
+  var membre = document.body.getAttribute("data-membre");
   var cle = "fc-urgence-gardee", jour = 24 * 3600 * 1000;
+  var avant = null, pret = Promise.resolve();
+  try { avant = localStorage.getItem("fc-membre"); } catch (_) {}
+  // Première fois (rien de retenu) : pas depuis une page qui est peut-être
+  // elle-même la copie hors ligne, on l'effacerait sans réseau.
+  var copie = /^\/(courses(\/liste\/\d+)?|urgence)$/.test(location.pathname);
+  if (membre ? membre !== avant && (avant || !copie) : /^\/connexion(\/|$)/.test(location.pathname)) {
+    try {
+      localStorage.removeItem(cle);
+      if (membre) localStorage.setItem("fc-membre", membre);
+    } catch (_) {}
+    if (window.caches) pret = caches.delete("familycocon-pages").catch(function () {});
+  }
+  if (!membre || !("serviceWorker" in navigator) || !navigator.serviceWorker.controller || !navigator.onLine) return;
   try {
     if (Date.now() - Number(localStorage.getItem(cle) || 0) < jour) return;
     localStorage.setItem(cle, String(Date.now()));
   } catch (_) { return; }
-  fetch("/urgence", { credentials: "same-origin", headers: { "X-Hors-Ligne": "garder" } }).catch(function () {});
+  pret.then(function () {
+    return fetch("/urgence", { credentials: "same-origin", headers: { "X-Hors-Ligne": "garder" } });
+  }).catch(function () {});
 })();
 
 // Bouton « Imprimer » (data-imprimer) : la fiche urgence. Pas de script

@@ -178,6 +178,11 @@ func consommations(pleins []donnees.PleinsPeriodeObjetRow) []consoPlein {
 	var dernierKm, cumul int64
 	for _, x := range pleins {
 		partiel := strings.Contains(txt.Plier(x.Libelle), "partiel")
+		// Un plein oublié juste avant : ses litres manquent, la chaîne
+		// repart d'ici (rien n'est calculé pour ce plein).
+		if x.Oublie == 1 {
+			dernierKm, cumul = 0, 0
+		}
 		// Plein sans kilométrage (ou plein partiel noté avec un km trop bas) :
 		// ses litres comptent pour le prochain plein complet, sans couper la
 		// chaîne. Avant, ils étaient oubliés : consommation sous-estimée.

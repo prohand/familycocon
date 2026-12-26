@@ -147,3 +147,24 @@ SELECT x.* FROM evenements_conducteurs x JOIN evenements e ON e.id = x.evenement
 -- name: ExportSondagesVotes :many
 SELECT v.* FROM sondages_votes v JOIN sondages_choix c ON c.id = v.choix_id JOIN sondages s ON s.id = c.sondage_id
 WHERE s.famille_id = ?;
+
+-- Anciennes regles des habitudes (memes droits que les jours).
+-- name: ExportHabitudesAvant :many
+SELECT v.* FROM habitudes_avant v JOIN habitudes h ON h.id = v.habitude_id JOIN membres m ON m.id = h.membre_id
+WHERE h.famille_id = sqlc.arg(famille_id) AND (h.membre_id = sqlc.arg(membre_id) OR m.role = 'enfant');
+
+-- Tours passes : sans ceux des taches privees des autres membres.
+-- name: ExportToursPasses :many
+SELECT x.* FROM taches_tours_passes x JOIN taches t ON t.id = x.tache_id
+WHERE t.famille_id = sqlc.arg(famille_id) AND (t.privee = 0 OR t.cree_par = sqlc.arg(membre));
+
+-- Photos des notes et des lignes du carnet : comme les pieces jointes, sans
+-- le nom du fichier sur le serveur.
+-- name: ExportPhotosNotes :many
+SELECT p.id, p.note_id, p.taille, p.cree_par, p.cree_le FROM photos_notes p JOIN notes n ON n.id = p.note_id
+WHERE p.famille_id = sqlc.arg(famille_id) AND (n.privee = 0 OR n.auteur_id = sqlc.arg(membre));
+
+-- name: ExportPhotosCarnet :many
+SELECT p.id, p.carnet_id, p.taille, p.cree_par, p.cree_le FROM pieces p JOIN carnet c ON c.id = p.carnet_id
+WHERE p.famille_id = sqlc.arg(famille_id) AND NOT (c.module = 'projets' AND c.objet_id IN
+  (SELECT x.id FROM projets x WHERE x.famille_id = sqlc.arg(famille_id) AND x.perso_de NOT IN (0, sqlc.arg(membre))));

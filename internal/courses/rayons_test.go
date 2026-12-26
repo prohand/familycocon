@@ -15,6 +15,14 @@ func TestAnalyser(t *testing.T) {
 		{"  beurre   doux ", "Beurre doux", ""},
 		{"3", "3", ""},
 		{"1,5 kg de farine", "Farine", "1,5 kg"},
+		{"1 500 g de farine", "Farine", "1500 g"},
+		{"1\u00a0500 g de farine", "Farine", "1500 g"},
+		{"1\u202f500,5\u202fml d'eau", "Eau", "1500,5 ml"},
+		{"2 500 feuilles", "500 feuilles", "2"},
+		{"1 1/2 oignon", "Oignon", "1 1/2"},
+		{"½ citron", "Citron", "½"},
+		{"1½ kg de pommes", "Pommes", "1½ kg"},
+		{"2 kilos de pommes", "Pommes", "2 kilos"},
 	}
 	for _, c := range cas {
 		nom, qte := Analyser(c.saisie)

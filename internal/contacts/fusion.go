@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -193,6 +194,13 @@ func (m *Module) fusionner(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	g.Favori = max(g.Favori, ancien.Favori)
 	g.Pro = max(g.Pro, ancien.Pro)
 	g.Groupes = strings.Join(Groupes(g.Groupes+","+ancien.Groupes), ", ")
+	// Une fiche a 10 groupes au plus : refusé plutôt que d'en perdre.
+	for _, x := range Groupes(ancien.Groupes) {
+		if !slices.ContainsFunc(Groupes(g.Groupes), func(y string) bool { return strings.EqualFold(x, y) }) {
+			m.a.Echec(w, r, http.StatusBadRequest, "Les deux fiches réunies ont plus de 10 groupes : enlevez-en d'abord.")
+			return
+		}
+	}
 	if ancien.Notes != "" && !strings.Contains(g.Notes, ancien.Notes) {
 		g.Notes = strings.TrimSpace(g.Notes + "\n" + ancien.Notes)
 	}

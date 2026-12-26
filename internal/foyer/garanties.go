@@ -140,6 +140,13 @@ func (m *Module) listeGaranties(w http.ResponseWriter, r *http.Request, c *appli
 	v := vueListe{Titre: "Garanties", Emoji: "🧾", Module: modGaranties, Nouveau: "/garanties/nouvelle", TexteNouveau: "＋ Achat",
 		Vide: "Notez vos achats (lave-linge, téléphone…) : la fin de garantie sera rappelée, et vous saurez où est la facture.", TitreAnciens: "🏁 Garanties finies", Replier: true}
 	alertes := m.alertes(r.Context(), c, modGaranties)
+	// Pour les garanties finies : les échéances autres que « Fin de garantie »
+	// (jamais cochée, elle passerait avant l'entretien et le cacherait).
+	autres, err := m.s.AlertesSauf(r.Context(), c, modGaranties, libelleFinGarantie)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	trierGaranties(l)
 	for _, x := range l {
 		detail := etatGarantie(x, c.Maintenant())
@@ -150,9 +157,12 @@ func (m *Module) listeGaranties(w http.ResponseWriter, r *http.Request, c *appli
 		// Une garantie finie est repliée en bas, sauf si une autre échéance
 		// (entretien, détartrage…) attend : elle doit rester visible.
 		fin, ok := finGarantie(x)
-		if ok && finie(fin, c.Maintenant()) && (e.Alerte == "" || strings.HasPrefix(e.Alerte, "⏰ "+libelleFinGarantie+" ")) {
-			v.Anciens = append(v.Anciens, e)
-			continue
+		if ok && finie(fin, c.Maintenant()) {
+			if autres[x.ID] == "" {
+				v.Anciens = append(v.Anciens, e)
+				continue
+			}
+			e.Alerte = autres[x.ID]
 		}
 		v.Elements = append(v.Elements, e)
 	}

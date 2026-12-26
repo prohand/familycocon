@@ -67,7 +67,7 @@ func (m *Module) ingredientsRecette(w http.ResponseWriter, r *http.Request, c *a
 		}
 	}
 	m.a.Fragment(w, r, c, "menus/repas", "champ-ingredients", champIngredients{ingr, avant,
-		allergies.Chercher(m.allergiques(r.Context(), c), q.Get("nom"), ingr)})
+		m.alertesPlat(r.Context(), c, q.Get("nom"), ingr)})
 }
 
 // champIngredients : le texte du champ, ce qu'il contenait avant retouche, et
@@ -78,14 +78,10 @@ type champIngredients struct {
 }
 
 // lignesChoisies : les ingrédients cochés (« pas déjà à la maison »),
-// seulement parmi ceux du repas. coches nil : tous.
+// seulement parmi ceux du repas.
 func lignesChoisies(ingredients string, coches []string) []string {
-	tous := lignes(ingredients)
-	if coches == nil {
-		return tous
-	}
 	var out []string
-	for _, l := range tous {
+	for _, l := range lignes(ingredients) {
 		if slices.Contains(coches, l) {
 			out = append(out, l)
 		}
@@ -169,7 +165,7 @@ func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.C
 			continue
 		}
 		v.Lignes = append(v.Lignes, ligneRecette{Recette: x, NbIngr: len(lignes(x.Ingredients)), Duree: duree(x.Minutes),
-			Alerte: allergies.Texte(allergies.Chercher(personnes, x.Nom, x.Ingredients))})
+			Alerte: allergies.Texte(allergies.Chercher(personnes, x.Nom, avecEntiers(x.Ingredients, x.Preparation)))})
 	}
 	ranger(v.Lignes, !v.Preferees && q == "")
 	m.a.Afficher(w, r, c, "menus/recettes", "Recettes", mod, v)
@@ -409,7 +405,7 @@ func (m *Module) prevoirRecette(w http.ResponseWriter, r *http.Request, c *appli
 	}
 	m.a.PublierLien(c, mod, fmt.Sprintf("%s a prévu « %s » 🍽️", c.Membre.Nom, rec.Nom), "/menus?date="+jour, nil)
 	bilan := "« " + rec.Nom + " » prévu : " + quand + " ✓"
-	if s := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), rec.Nom, rec.Ingredients)); s != "" {
+	if s := allergies.Texte(allergies.Chercher(m.allergiques(ctx, c), rec.Nom, avecEntiers(rec.Ingredients, rec.Preparation))); s != "" {
 		bilan += " ⚠️ Allergie : " + s
 	}
 	m.a.Flash(w, bilan)

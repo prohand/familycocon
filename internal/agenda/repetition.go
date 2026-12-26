@@ -146,11 +146,17 @@ func rangDecale(d0 time.Time, k int, lieu *time.Location) time.Time {
 // coché (« Judo » créé le lundi 14, répété mardi et jeudi : mardi 15). Sans
 // aucune fois (répétition finie avant), la date choisie.
 func premiereFois(e donnees.Evenement, lieu *time.Location) time.Time {
-	d0 := time.Unix(e.Debut, 0).In(lieu)
-	if l := deplier(e, lieu, minuit(d0), minuit(d0).AddDate(0, 0, 8)); len(l) > 0 {
+	if l := premieresFois(e, lieu); len(l) > 0 {
 		return l[0][0]
 	}
-	return d0
+	return time.Unix(e.Debut, 0).In(lieu)
+}
+
+// premieresFois : les fois de la première semaine (vide : l'événement n'a
+// jamais lieu).
+func premieresFois(e donnees.Evenement, lieu *time.Location) [][2]time.Time {
+	j := minuit(time.Unix(e.Debut, 0).In(lieu))
+	return deplier(e, lieu, j, j.AddDate(0, 0, 8))
 }
 
 // occurrencesMax : au plus par événement et par période affichée (garde-fou).

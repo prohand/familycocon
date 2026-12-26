@@ -97,11 +97,19 @@ func (m *Module) noterGarde(w http.ResponseWriter, r *http.Request, c *appli.Con
 	maintenant := c.Maintenant()
 	debut, err := time.ParseInLocation("2006-01-02", r.PostFormValue("debut"), c.Lieu)
 	chez := strings.Join(strings.Fields(r.PostFormValue("chez")), " ")
+	l, err2 := m.a.Q.GardesFamille(ctx, c.Famille.ID)
+	if err2 != nil {
+		m.a.ErreurInterne(w, r, err2)
+		return
+	}
+	// Déjà réglée à cette date (il y a peut-être plus d'un an) : seul le nom
+	// change.
+	i := slices.IndexFunc(l, func(g donnees.Garde) bool { return g.MembreID == id && g.Debut == r.PostFormValue("debut") })
 	switch {
 	case mb == nil || mb.Role != appli.RoleEnfant:
 		m.a.Echec(w, r, http.StatusBadRequest, "Choisissez un enfant de la famille.")
 		return
-	case err != nil || debut.Before(maintenant.AddDate(-1, 0, 0)) || debut.After(maintenant.AddDate(1, 0, 0)):
+	case err != nil || i < 0 && (debut.Before(maintenant.AddDate(-1, 0, 0)) || debut.After(maintenant.AddDate(1, 0, 0))):
 		m.a.Echec(w, r, http.StatusBadRequest, "Date invalide (à moins d'un an d'aujourd'hui).")
 		return
 	case utf8.RuneCountInString(chez) > chezMax:
@@ -110,12 +118,8 @@ func (m *Module) noterGarde(w http.ResponseWriter, r *http.Request, c *appli.Con
 	}
 	p := donnees.NoterGardeParams{MembreID: id, FamilleID: c.Famille.ID, Debut: repetition.CleJour(debut), Depuis: repetition.CleJour(maintenant), Chez: chez}
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
-		l, err := q.GardesFamille(ctx, c.Famille.ID)
-		if err != nil {
-			return err
-		}
 		// Seul le nom change : les semaines échangées restent.
-		if i := slices.IndexFunc(l, func(g donnees.Garde) bool { return g.MembreID == id }); i >= 0 && l[i].Debut == p.Debut {
+		if i >= 0 {
 			p.Depuis = l[i].Depuis
 		} else if err := q.OublierEchanges(ctx, id); err != nil {
 			return err

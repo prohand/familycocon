@@ -202,6 +202,22 @@ func (q *Queries) EffacerEvenementsAbonnement(ctx context.Context, abonnementID 
 	return err
 }
 
+const effacerVacancesDepuis = `-- name: EffacerVacancesDepuis :exec
+DELETE FROM evenements WHERE abonnement_id = ?1 AND fin >= ?2
+`
+
+type EffacerVacancesDepuisParams struct {
+	AbonnementID sql.NullInt64
+	Depuis       int64
+}
+
+// Vacances : seulement celles que le fichier relu couvre. Les plus anciennes
+// restent : le tour d'un covoiturage se recompte depuis son premier jour.
+func (q *Queries) EffacerVacancesDepuis(ctx context.Context, arg EffacerVacancesDepuisParams) error {
+	_, err := q.db.ExecContext(ctx, effacerVacancesDepuis, arg.AbonnementID, arg.Depuis)
+	return err
+}
+
 const exportAbonnementsIcs = `-- name: ExportAbonnementsIcs :many
 SELECT id, nom, lu_le, erreur, nb, cree_le FROM agenda_abonnements WHERE famille_id = ? ORDER BY id
 `
@@ -244,6 +260,23 @@ func (q *Queries) ExportAbonnementsIcs(ctx context.Context, familleID int64) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const garderVacancesPassees = `-- name: GarderVacancesPassees :exec
+UPDATE evenements SET abonnement_id = ?1 WHERE abonnement_id = ?2 AND fin < ?3
+`
+
+type GarderVacancesPasseesParams struct {
+	Nouveau    sql.NullInt64
+	Ancien     sql.NullInt64
+	Maintenant int64
+}
+
+// Changement de zone : les vacances passees suivent (le nouveau fichier les
+// remplace s'il les contient).
+func (q *Queries) GarderVacancesPassees(ctx context.Context, arg GarderVacancesPasseesParams) error {
+	_, err := q.db.ExecContext(ctx, garderVacancesPassees, arg.Nouveau, arg.Ancien, arg.Maintenant)
+	return err
 }
 
 const noterEmpreinteIcs = `-- name: NoterEmpreinteIcs :exec

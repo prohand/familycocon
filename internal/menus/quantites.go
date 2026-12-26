@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"familycocon/internal/courses"
 )
 
 // Quantités d'une recette adaptées au nombre de personnes : « 200 g de
@@ -16,46 +18,14 @@ import (
 // personnesMax : nombre de personnes d'une recette ou d'un repas.
 const personnesMax = 50
 
-const motifNombre = `\d+[ \x{a0}]+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?[ \x{a0}]?[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?`
-
 var (
 	// Nombre en tête, ou deux (« 2 à 3 gousses », « 2-3 carottes »).
-	reQuantite = regexp.MustCompile(`^(` + motifNombre + `)(?:([ \x{a0}]*(?:à|ou|-|–)[ \x{a0}]*)(` + motifNombre + `))?`)
+	reQuantite = regexp.MustCompile(`^(` + courses.MotifNombre + `)(?:([ \x{a0}]*(?:à|ou|-|–)[ \x{a0}]*)(` + courses.MotifNombre + `))?`)
 	// Unité collée au nombre ou séparée : mot entier seulement (« g » mais
 	// pas « gousses »).
 	reUnite    = regexp.MustCompile(`(?i)^[ \x{a0}]*(kg|grammes?|gr|g|mg|litres?|l|dl|cl|ml)\.?(?:[ \x{a0}]|$)`)
-	fractions  = map[rune]float64{'½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1.0 / 3, '⅔': 2.0 / 3, '⅛': 0.125}
 	uniteCourt = map[string]string{"gramme": "g", "grammes": "g", "gr": "g", "litre": "l", "litres": "l"}
 )
-
-// nombre : « 1,5 », « 1/2 », « 1 1/2 », « ½ », « 1½ » → valeur.
-func nombre(s string) (float64, bool) {
-	s = strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))
-	total := 0.0
-	if r := []rune(s); len(r) > 0 && fractions[r[len(r)-1]] > 0 {
-		total, s = fractions[r[len(r)-1]], strings.TrimSpace(string(r[:len(r)-1]))
-		if s == "" {
-			return total, true
-		}
-	}
-	for _, mot := range strings.Fields(s) {
-		if haut, bas, ok := strings.Cut(mot, "/"); ok {
-			h, err1 := strconv.ParseFloat(haut, 64)
-			b, err2 := strconv.ParseFloat(bas, 64)
-			if err1 != nil || err2 != nil || b == 0 {
-				return 0, false
-			}
-			total += h / b
-			continue
-		}
-		n, err := strconv.ParseFloat(strings.Replace(mot, ",", ".", 1), 64)
-		if err != nil {
-			return 0, false
-		}
-		total += n
-	}
-	return total, total < 1e6
-}
 
 // arrondir : une quantité facile à lire et à acheter. Grammes et
 // millilitres : entiers (de 5 en 5 à partir de 100) ; autres unités : deux
@@ -90,6 +60,7 @@ func adapterLigne(ligne string, de, pour int64) string {
 	if de <= 0 || pour <= 0 || de == pour {
 		return ligne
 	}
+	ligne = strings.ReplaceAll(courses.Milliers(ligne), "\u202f", "\u00a0")
 	m := reQuantite.FindStringSubmatch(ligne)
 	if m == nil {
 		return ligne
@@ -104,13 +75,13 @@ func adapterLigne(ligne string, de, pour int64) string {
 		return ligne // « 7up », « 00 » collé à un mot : pas une quantité
 	}
 	facteur := float64(pour) / float64(de)
-	a, ok := nombre(m[1])
+	a, ok := courses.Nombre(m[1])
 	if !ok {
 		return ligne
 	}
 	out := arrondir(a*facteur, unite)
 	if m[3] != "" {
-		b, ok := nombre(m[3])
+		b, ok := courses.Nombre(m[3])
 		if !ok {
 			return ligne
 		}

@@ -11,8 +11,8 @@ import (
 )
 
 const ajouterCarnet = `-- name: AjouterCarnet :one
-INSERT INTO carnet (famille_id, module, objet_id, jour, libelle, montant, km, litres, carburant, note, operation_id, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant
+INSERT INTO carnet (famille_id, module, objet_id, jour, libelle, montant, km, litres, carburant, note, operation_id, cree_par, cree_le, oublie)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie
 `
 
 type AjouterCarnetParams struct {
@@ -29,6 +29,7 @@ type AjouterCarnetParams struct {
 	OperationID sql.NullInt64
 	CreePar     sql.NullInt64
 	CreeLe      int64
+	Oublie      int64
 }
 
 func (q *Queries) AjouterCarnet(ctx context.Context, arg AjouterCarnetParams) (Carnet, error) {
@@ -46,6 +47,7 @@ func (q *Queries) AjouterCarnet(ctx context.Context, arg AjouterCarnetParams) (C
 		arg.OperationID,
 		arg.CreePar,
 		arg.CreeLe,
+		arg.Oublie,
 	)
 	var i Carnet
 	err := row.Scan(
@@ -63,6 +65,7 @@ func (q *Queries) AjouterCarnet(ctx context.Context, arg AjouterCarnetParams) (C
 		&i.OperationID,
 		&i.Litres,
 		&i.Carburant,
+		&i.Oublie,
 	)
 	return i, err
 }
@@ -221,7 +224,7 @@ func (q *Queries) CarnetIdentiqueRecent(ctx context.Context, arg CarnetIdentique
 }
 
 const carnetObjet = `-- name: CarnetObjet :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? ORDER BY jour DESC, id DESC LIMIT 100
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? ORDER BY jour DESC, id DESC LIMIT 100
 `
 
 type CarnetObjetParams struct {
@@ -254,6 +257,7 @@ func (q *Queries) CarnetObjet(ctx context.Context, arg CarnetObjetParams) ([]Car
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -269,7 +273,7 @@ func (q *Queries) CarnetObjet(ctx context.Context, arg CarnetObjetParams) ([]Car
 }
 
 const carnetSansBudget = `-- name: CarnetSansBudget :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet
 WHERE famille_id = ? AND module = ? AND objet_id = ? AND montant > 0 AND operation_id IS NULL
 ORDER BY jour, id
 `
@@ -305,6 +309,7 @@ func (q *Queries) CarnetSansBudget(ctx context.Context, arg CarnetSansBudgetPara
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -503,6 +508,37 @@ func (q *Queries) DernierObjetPlein(ctx context.Context, arg DernierObjetPleinPa
 	return objet_id, err
 }
 
+const echeanceIdentiqueRecente = `-- name: EcheanceIdentiqueRecente :one
+SELECT count(*) FROM echeances
+WHERE famille_id = ? AND module = ? AND objet_id = ? AND libelle = ? AND jour = ? AND repetition_mois = ? AND cree_le >= ?
+`
+
+type EcheanceIdentiqueRecenteParams struct {
+	FamilleID      int64
+	Module         string
+	ObjetID        int64
+	Libelle        string
+	Jour           string
+	RepetitionMois int64
+	CreeLe         int64
+}
+
+// La meme echeance ajoutee a l'instant (double envoi).
+func (q *Queries) EcheanceIdentiqueRecente(ctx context.Context, arg EcheanceIdentiqueRecenteParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, echeanceIdentiqueRecente,
+		arg.FamilleID,
+		arg.Module,
+		arg.ObjetID,
+		arg.Libelle,
+		arg.Jour,
+		arg.RepetitionMois,
+		arg.CreeLe,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const echeanceParID = `-- name: EcheanceParID :one
 SELECT id, famille_id, module, objet_id, libelle, jour, repetition_mois, cree_le FROM echeances WHERE id = ? AND famille_id = ?
 `
@@ -622,7 +658,7 @@ func (q *Queries) EcheancesPeriode(ctx context.Context, arg EcheancesPeriodePara
 
 const entretienObjet = `-- name: EntretienObjet :many
 
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
   AND litres = 0 ORDER BY jour DESC, id DESC LIMIT 100
 `
 
@@ -657,10 +693,44 @@ func (q *Queries) EntretienObjet(ctx context.Context, arg EntretienObjetParams) 
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const fuelioLignes = `-- name: FuelioLignes :many
+SELECT f.cle FROM fuelio_lignes f JOIN vehicules v ON v.id = f.vehicule_id WHERE f.vehicule_id = ? AND v.famille_id = ?
+`
+
+type FuelioLignesParams struct {
+	VehiculeID int64
+	FamilleID  int64
+}
+
+// Lignes de Fuelio deja reprises pour ce vehicule (leur identifiant).
+func (q *Queries) FuelioLignes(ctx context.Context, arg FuelioLignesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, fuelioLignes, arg.VehiculeID, arg.FamilleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var cle string
+		if err := rows.Scan(&cle); err != nil {
+			return nil, err
+		}
+		items = append(items, cle)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -752,7 +822,7 @@ func (q *Queries) LierCarnetOperation(ctx context.Context, arg LierCarnetOperati
 }
 
 const ligneCarnetParID = `-- name: LigneCarnetParID :one
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE id = ? AND famille_id = ?
 `
 
 type LigneCarnetParIDParams struct {
@@ -778,12 +848,44 @@ func (q *Queries) LigneCarnetParID(ctx context.Context, arg LigneCarnetParIDPara
 		&i.OperationID,
 		&i.Litres,
 		&i.Carburant,
+		&i.Oublie,
 	)
 	return i, err
 }
 
+const marquerPleinOublie = `-- name: MarquerPleinOublie :exec
+UPDATE carnet SET oublie = 1
+WHERE famille_id = ? AND module = ? AND objet_id = ? AND jour = ? AND libelle = ? AND montant = ? AND km = ? AND litres = ?
+`
+
+type MarquerPleinOublieParams struct {
+	FamilleID int64
+	Module    string
+	ObjetID   int64
+	Jour      string
+	Libelle   string
+	Montant   int64
+	Km        int64
+	Litres    int64
+}
+
+// Reprise Fuelio d'avant la colonne oublie : la marque est ajoutee au plein deja la.
+func (q *Queries) MarquerPleinOublie(ctx context.Context, arg MarquerPleinOublieParams) error {
+	_, err := q.db.ExecContext(ctx, marquerPleinOublie,
+		arg.FamilleID,
+		arg.Module,
+		arg.ObjetID,
+		arg.Jour,
+		arg.Libelle,
+		arg.Montant,
+		arg.Km,
+		arg.Litres,
+	)
+	return err
+}
+
 const modifierCarnet = `-- name: ModifierCarnet :exec
-UPDATE carnet SET jour = ?, libelle = ?, montant = ?, km = ?, litres = ?, carburant = ?, note = ? WHERE id = ? AND famille_id = ?
+UPDATE carnet SET jour = ?, libelle = ?, montant = ?, km = ?, litres = ?, carburant = ?, note = ?, oublie = ? WHERE id = ? AND famille_id = ?
 `
 
 type ModifierCarnetParams struct {
@@ -794,6 +896,7 @@ type ModifierCarnetParams struct {
 	Litres    int64
 	Carburant string
 	Note      string
+	Oublie    int64
 	ID        int64
 	FamilleID int64
 }
@@ -807,6 +910,7 @@ func (q *Queries) ModifierCarnet(ctx context.Context, arg ModifierCarnetParams) 
 		arg.Litres,
 		arg.Carburant,
 		arg.Note,
+		arg.Oublie,
 		arg.ID,
 		arg.FamilleID,
 	)
@@ -833,6 +937,22 @@ func (q *Queries) ModifierEcheance(ctx context.Context, arg ModifierEcheancePara
 		arg.ID,
 		arg.FamilleID,
 	)
+	return err
+}
+
+const noterFuelioLigne = `-- name: NoterFuelioLigne :exec
+INSERT OR IGNORE INTO fuelio_lignes (vehicule_id, cle)
+SELECT v.id, CAST(?1 AS TEXT) FROM vehicules v WHERE v.id = ?2 AND v.famille_id = ?3
+`
+
+type NoterFuelioLigneParams struct {
+	Cle        string
+	VehiculeID int64
+	FamilleID  int64
+}
+
+func (q *Queries) NoterFuelioLigne(ctx context.Context, arg NoterFuelioLigneParams) error {
+	_, err := q.db.ExecContext(ctx, noterFuelioLigne, arg.Cle, arg.VehiculeID, arg.FamilleID)
 	return err
 }
 
@@ -978,7 +1098,7 @@ func (q *Queries) PiecesObjet(ctx context.Context, arg PiecesObjetParams) ([]Pie
 }
 
 const pleinsListeObjet = `-- name: PleinsListeObjet :many
-SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
+SELECT id, famille_id, module, objet_id, jour, libelle, montant, km, note, cree_par, cree_le, operation_id, litres, carburant, oublie FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
   AND litres > 0 ORDER BY jour DESC, km DESC, id DESC LIMIT ?5 OFFSET ?4
 `
 
@@ -1021,6 +1141,7 @@ func (q *Queries) PleinsListeObjet(ctx context.Context, arg PleinsListeObjetPara
 			&i.OperationID,
 			&i.Litres,
 			&i.Carburant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -1036,7 +1157,7 @@ func (q *Queries) PleinsListeObjet(ctx context.Context, arg PleinsListeObjetPara
 }
 
 const pleinsPeriodeObjet = `-- name: PleinsPeriodeObjet :many
-SELECT id, jour, libelle, km, litres, montant FROM carnet
+SELECT id, jour, libelle, km, litres, montant, oublie FROM carnet
 WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
   AND litres > 0 AND jour >= ?4 AND jour <= ?5 ORDER BY jour, km, id
 `
@@ -1056,6 +1177,7 @@ type PleinsPeriodeObjetRow struct {
 	Km      int64
 	Litres  int64
 	Montant int64
+	Oublie  int64
 }
 
 // Pleins d'une periode (du, au : AAAA-MM-JJ ; '0000' et '9999' : tout), dans l'ordre.
@@ -1081,6 +1203,7 @@ func (q *Queries) PleinsPeriodeObjet(ctx context.Context, arg PleinsPeriodeObjet
 			&i.Km,
 			&i.Litres,
 			&i.Montant,
+			&i.Oublie,
 		); err != nil {
 			return nil, err
 		}
@@ -1116,12 +1239,13 @@ func (q *Queries) PremierJourObjet(ctx context.Context, arg PremierJourObjetPara
 
 const premieresEcheancesModule = `-- name: PremieresEcheancesModule :many
 SELECT objet_id, libelle, CAST(min(jour) AS TEXT) AS jour FROM echeances
-WHERE famille_id = ? AND module = ? GROUP BY objet_id
+WHERE famille_id = ?1 AND module = ?2 AND libelle <> ?3 GROUP BY objet_id
 `
 
 type PremieresEcheancesModuleParams struct {
 	FamilleID int64
 	Module    string
+	Sauf      string
 }
 
 type PremieresEcheancesModuleRow struct {
@@ -1131,9 +1255,10 @@ type PremieresEcheancesModuleRow struct {
 }
 
 // La premiere echeance de chaque objet d'un module (alertes des listes) :
-// avec min(), SQLite prend le libelle de la meme ligne.
+// avec min(), SQLite prend le libelle de la meme ligne. sauf : un libelle
+// a ne pas compter (vide : tous comptent).
 func (q *Queries) PremieresEcheancesModule(ctx context.Context, arg PremieresEcheancesModuleParams) ([]PremieresEcheancesModuleRow, error) {
-	rows, err := q.db.QueryContext(ctx, premieresEcheancesModule, arg.FamilleID, arg.Module)
+	rows, err := q.db.QueryContext(ctx, premieresEcheancesModule, arg.FamilleID, arg.Module, arg.Sauf)
 	if err != nil {
 		return nil, err
 	}

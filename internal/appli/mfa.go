@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -185,8 +186,21 @@ func (a *App) routesMFA() {
 
 func (a *App) afficherVerification(w http.ResponseWriter, r *http.Request, statut int, m donnees.Membre, erreur string) {
 	totp, passkeys, _ := a.secondFacteur(r.Context(), m)
-	a.afficherAnonyme(w, r, statut, "comptes/verification", "Vérification",
-		formConnexion{Prenom: m.Nom, Erreur: erreur, TOTP: totp, Passkeys: passkeys})
+	d := formConnexion{Prenom: m.Nom, Identifiant: m.Identifiant.String, Erreur: erreur, TOTP: totp}
+	if passkeys {
+		d.Passkeys = a.passkeyIci(r.Context(), m.ID)
+		d.PasskeyAilleurs = !d.Passkeys
+	}
+	a.afficherAnonyme(w, r, statut, "comptes/verification", "Vérification", d)
+}
+
+// passkeyIci : ce membre a-t-il une passkey utilisable à l'adresse actuelle ?
+// Une passkey est liée à un domaine : après un changement de FC_URL_PUBLIQUE,
+// les anciennes ne servent plus. Le second facteur reste demandé quand même.
+func (a *App) passkeyIci(ctx context.Context, membre int64) bool {
+	domaine, _, possible := a.domaineWebAuthn()
+	cles, err := a.Q.PasskeysMembre(ctx, membre)
+	return err != nil || possible && slices.ContainsFunc(cles, func(p donnees.Passkey) bool { return p.Domaine == domaine })
 }
 
 func (a *App) pageVerification(w http.ResponseWriter, r *http.Request) {
@@ -728,6 +742,20 @@ func (a *App) supprimerPasskey(w http.ResponseWriter, r *http.Request, c *Contex
 	a.Rediriger(w, r, "/moi/securite")
 }
 
+// ReinitialiserSecurite retire la double authentification, les codes de
+// secours et les passkeys d'un membre, et ferme ses accès (sessions,
+// notifications, lien de l'agenda). Le mot de passe ne change pas. Sert
+// aussi à la commande -reinitialiser-mfa (cmd/familycocon).
+func ReinitialiserSecurite(ctx context.Context, q *donnees.Queries, membre int64) error {
+	for _, f := range []func(context.Context, int64) error{q.DesactiverTOTP, q.EffacerCodesSecours, q.SupprimerPasskeysMembre, q.SupprimerSessionsMembre,
+		q.SupprimerAbonnementsPushMembre, q.SupprimerIcal} {
+		if err := f(ctx, membre); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // reinitialiserSecurite : un parent retire la double authentification et
 // les passkeys d'un membre (téléphone perdu), et le déconnecte partout.
 func (a *App) reinitialiserSecurite(w http.ResponseWriter, r *http.Request, c *Contexte) {
@@ -746,15 +774,7 @@ func (a *App) reinitialiserSecurite(w http.ResponseWriter, r *http.Request, c *C
 	if !a.motDePasseSiDefini(w, r, c) {
 		return
 	}
-	err = a.Transaction(ctx, func(q *donnees.Queries) error {
-		for _, f := range []func(context.Context, int64) error{q.DesactiverTOTP, q.EffacerCodesSecours, q.SupprimerPasskeysMembre, q.SupprimerSessionsMembre,
-			q.SupprimerAbonnementsPushMembre, q.SupprimerIcal} {
-			if err := f(ctx, m.ID); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	err = a.Transaction(ctx, func(q *donnees.Queries) error { return ReinitialiserSecurite(ctx, q, m.ID) })
 	if err != nil {
 		a.ErreurInterne(w, r, err)
 		return

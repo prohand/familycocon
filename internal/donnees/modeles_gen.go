@@ -142,6 +142,7 @@ type Carnet struct {
 	OperationID sql.NullInt64
 	Litres      int64
 	Carburant   string
+	Oublie      int64
 }
 
 type Carte struct {
@@ -490,6 +491,11 @@ type FraisRetour struct {
 	OperationID sql.NullInt64
 }
 
+type FuelioLigne struct {
+	VehiculeID int64
+	Cle        string
+}
+
 type Garantie struct {
 	ID           int64
 	FamilleID    int64
@@ -529,6 +535,13 @@ type Habitude struct {
 	Rappel     string
 	RappeleLe  string
 	CreeLe     int64
+}
+
+type HabitudesAvant struct {
+	HabitudeID int64
+	JusquAu    string
+	Repetition string
+	Cible      int64
 }
 
 type HabitudesJour struct {

@@ -29,16 +29,17 @@ import (
 // 20 s et 2 Mo au plus.
 
 const (
-	abonnementsMax   = 10                     // par famille
-	icsTailleMax     = 2 << 20                // 2 Mo
-	icsDelai         = 20 * time.Second       // téléchargement complet
-	icsRelecture     = 6 * time.Hour          // relecture normale
-	icsReessai       = time.Hour              // après une erreur
-	icsMoisAvant     = 3                      // événements gardés : 3 mois en arrière…
-	icsMoisApres     = 18                     // … 18 mois en avant
-	icsParMinute     = 5                      // relectures au plus par minute (tâche de fond)
-	icsNomMax        = 60                     // nom de l'abonnement
-	icsAgentUtilisat = "FamilyCocon (agenda)" // en-tête User-Agent
+	abonnementsMax    = 10                     // par famille
+	icsTailleMax      = 2 << 20                // 2 Mo
+	icsDelai          = 20 * time.Second       // téléchargement complet
+	icsRelecture      = 6 * time.Hour          // relecture normale
+	icsReessai        = time.Hour              // après une erreur
+	icsMoisAvant      = 3                      // événements gardés : 3 mois en arrière…
+	icsMoisApres      = 18                     // … 18 mois en avant
+	vacancesMoisAvant = 25                     // vacances : deux ans et un mois (tour des covoiturages)
+	icsParMinute      = 5                      // relectures au plus par minute (tâche de fond)
+	icsNomMax         = 60                     // nom de l'abonnement
+	icsAgentUtilisat  = "FamilyCocon (agenda)" // en-tête User-Agent
 )
 
 // icsPermettreLocal : les tests lisent un serveur sur 127.0.0.1.
@@ -88,7 +89,12 @@ func (m *Module) relire(ctx context.Context, ab donnees.AgendaAbonnement, lieu *
 		return echec(err)
 	}
 	ici := maintenant.In(lieu)
-	evts, err := lireICS(strings.NewReader(string(corps)), lieu, ici.AddDate(0, -icsMoisAvant, 0), ici.AddDate(0, icsMoisApres, 0))
+	avant := icsMoisAvant
+	if ab.Genre == genreVacances {
+		avant = vacancesMoisAvant
+	}
+	limite := ici.AddDate(0, -avant, 0)
+	evts, err := lireICS(strings.NewReader(string(corps)), lieu, limite, ici.AddDate(0, icsMoisApres, 0))
 	if err != nil {
 		return echec(errors.New("fichier illisible"))
 	}
@@ -102,7 +108,7 @@ func (m *Module) relire(ctx context.Context, ab donnees.AgendaAbonnement, lieu *
 		if err := q.NoterEmpreinteIcs(ctx, donnees.NoterEmpreinteIcsParams{Empreinte: empreinte, ID: ab.ID}); err != nil {
 			return err
 		}
-		if err := q.EffacerEvenementsAbonnement(ctx, sql.NullInt64{Int64: ab.ID, Valid: true}); err != nil {
+		if err := effacerAvantRelecture(ctx, q, ab, evts, limite, maintenant); err != nil {
 			return err
 		}
 		for _, e := range evts {
@@ -127,6 +133,25 @@ func (m *Module) relire(ctx context.Context, ab donnees.AgendaAbonnement, lieu *
 	// Les pages ouvertes de l'agenda se mettent à jour.
 	m.a.Direct.PublierPour(ab.FamilleID, appli.Message{Module: mod}, nil)
 	return nil
+}
+
+// effacerAvantRelecture : tous les événements d'un agenda ordinaire. Pour les
+// vacances, seulement ceux que le fichier relu couvre : les plus anciens
+// restent (le tour d'un covoiturage ne compte pas les jours de vacances et se
+// recompte depuis son premier jour), même si le fichier officiel ne les a plus.
+func effacerAvantRelecture(ctx context.Context, q *donnees.Queries, ab donnees.AgendaAbonnement, evts []evtExterne, limite, maintenant time.Time) error {
+	id := sql.NullInt64{Int64: ab.ID, Valid: true}
+	if ab.Genre != genreVacances {
+		return q.EffacerEvenementsAbonnement(ctx, id)
+	}
+	depuis := maintenant
+	if len(evts) > 0 && evts[0].Debut.Before(depuis) {
+		depuis = evts[0].Debut // rangés par date
+	}
+	if depuis.Before(limite) {
+		depuis = limite
+	}
+	return q.EffacerVacancesDepuis(ctx, donnees.EffacerVacancesDepuisParams{AbonnementID: id, Depuis: depuis.Unix()})
 }
 
 // empreinteICS : ce qui sera écrit en base, en court. « v1 » : à changer si

@@ -179,3 +179,62 @@ func TestReponse(t *testing.T) {
 		t.Errorf("fête passée : %d", code)
 	}
 }
+
+// L'invité répond par le lien pendant que le parent a sa fiche ouverte.
+func TestReponsePendantLaSaisie(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/fetes/nouvelle")
+	marie.Post("/fetes", map[string]string{"titre": "8 ans", "jour": essai.Maintenant().AddDate(0, 0, 10).Format(formatJour)})
+	marie.Post("/fetes/1/invites", map[string]string{"noms": "Tom"})
+	marie.Post("/fetes/1/lien", map[string]string{"ouvrir": "1"})
+	f, _ := a.Q.FeteParID(t.Context(), donnees.FeteParIDParams{ID: 1, FamilleID: 1})
+	fiche := func() donnees.FeteInvite {
+		l, _ := a.Q.InvitesFete(t.Context(), 1)
+		return l[0]
+	}
+	_, p := marie.Get("/fetes/1/invites/1")
+	saisie := map[string]string{"nom": "Tom Martin", "reponse": "0", "version": essai.Trouver(t, p, `name="version" value="(\w+)"`)}
+	inv := essai.NouveauNavigateur(t, srv)
+	inv.Get("/fete/" + f.Jeton)
+	inv.Post("/fete/"+f.Jeton, map[string]string{"nom": "Tom", "reponse": "1", "allergies": "arachides", "tel": "0611223344"})
+	code, p := marie.Post("/fetes/1/invites/1", saisie)
+	if x := fiche(); code != http.StatusConflict || x.Reponse != vient || x.Allergies != "arachides" || x.Tel == "" {
+		t.Fatalf("réponse écrasée (code %d) : %+v", code, x)
+	}
+	if !strings.Contains(p, "a changé pendant votre saisie") || !strings.Contains(p, "arachides") || !strings.Contains(p, `value="Tom Martin"`) {
+		t.Errorf("message ou saisie du parent absents :\n%s", p)
+	}
+	// Le parent a vu la réponse : il complète et enregistre.
+	saisie["version"], saisie["reponse"], saisie["allergies"] = essai.Trouver(t, p, `name="version" value="(\w+)"`), "1", "arachides"
+	if code, _ = marie.Post("/fetes/1/invites/1", saisie); code != http.StatusOK || fiche().Nom != "Tom Martin" {
+		t.Errorf("second envoi : %d %+v", code, fiche())
+	}
+}
+
+// La même réponse envoyée deux fois : une seule ligne ; une autre réponse au
+// même nom est toujours ajoutée.
+func TestReponseEnvoyeeDeuxFois(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/fetes/nouvelle")
+	marie.Post("/fetes", map[string]string{"titre": "8 ans", "jour": essai.Maintenant().AddDate(0, 0, 10).Format(formatJour)})
+	marie.Post("/fetes/1/lien", map[string]string{"ouvrir": "1"})
+	f, _ := a.Q.FeteParID(t.Context(), donnees.FeteParIDParams{ID: 1, FamilleID: 1})
+	inv := essai.NouveauNavigateur(t, srv)
+	inv.Get("/fete/" + f.Jeton)
+	x := map[string]string{"nom": "Zoé", "reponse": "1", "mot": "Merci"}
+	for i := range 2 {
+		if _, p := inv.Post("/fete/"+f.Jeton, x); !strings.Contains(p, "à bientôt") {
+			t.Errorf("envoi %d : pas de merci", i+1)
+		}
+	}
+	if n, _ := a.Q.CompterInvites(t.Context(), 1); n != 1 {
+		t.Errorf("envoi répété : %d lignes, 1 attendue", n)
+	}
+	x["allergies"] = "œufs"
+	inv.Post("/fete/"+f.Jeton, x)
+	if n, _ := a.Q.CompterInvites(t.Context(), 1); n != 2 {
+		t.Errorf("autre réponse : %d lignes, 2 attendues", n)
+	}
+}

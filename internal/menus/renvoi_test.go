@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"familycocon/internal/appli"
 	"familycocon/internal/essai"
+	"familycocon/internal/reserves"
 )
 
 // jourAVenir : un jour futur (les repas passés ne partent plus aux courses).
@@ -108,5 +110,50 @@ func TestAutrePlatApresEnvoi(t *testing.T) {
 	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Ratatouille", "ingredients": "Courgettes\nTomates"})
 	if _, page := marie.Get("/menus/" + jour + "/soir"); !strings.Contains(page, `name="ingr" value="Tomates"`) {
 		t.Fatalf("tomates de la ratatouille non proposées :\n%s", page)
+	}
+}
+
+func TestResteAEnvoyer(t *testing.T) {
+	for _, x := range []struct{ choisis, repas, envoyes, veut string }{
+		{"1,5 kg de farine", "1,5 kg de farine", "1 kg de farine", "0,5 kg Farine"},
+		{"1 kg de farine", "1 kg de farine", "500 g de farine", "500 g Farine"},
+		{"120 g de beurre", "120 g de beurre", "100 g de beurre\n50 g de beurre", ""},
+		{"180 g de beurre", "180 g de beurre", "100 g de beurre\n50 g de beurre", "30 g Beurre"},
+		{"80 g de beurre", "100 g de beurre\n80 g de beurre", "100 g de beurre\n50 g de beurre", "30 g Beurre"},
+		{"20 g de beurre", "100 g de beurre\n20 g de beurre\n30 g de beurre", "100 g de beurre", "20 g Beurre"},
+		{"1 kg d'œufs", "1 kg d'œufs", "2 œufs", "1 kg d'œufs"},
+		{"100 g de sel\n50 g de sel", "100 g de sel\n50 g de sel", "", "100 g de sel|50 g de sel"},
+	} {
+		if v := strings.Join(resteAEnvoyer(lignes(x.choisis), x.repas, x.envoyes), "|"); v != x.veut {
+			t.Errorf("%q après %q : %q, attendu %q", x.repas, x.envoyes, v, x.veut)
+		}
+	}
+}
+
+// Envoi d'un geste (la semaine, ou un repas) : ce qui est en réserve reste à
+// la maison, et le message le dit.
+func TestEnvoiSaufReserves(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, func(a *appli.App) { brancher(a); reserves.Brancher(a) })
+	marie := essai.Famille(t, srv)
+	jour := jourAVenir()
+	marie.Get("/reserves/nouveau")
+	marie.Post("/reserves", map[string]string{"nom": "Lasagnes", "lieu": "congelateur", "nombre": "2"})
+	marie.Post("/menus/"+jour+"/midi", map[string]string{"nom": "Lasagnes", "ingredients": "2 lasagnes\nSalade"})
+	marie.Post("/menus/"+jour+"/soir", map[string]string{"nom": "Gratin", "ingredients": "Lasagnes\nCrème"})
+	_, p := marie.Post("/menus/"+jour+"/midi/courses", nil)
+	if !strings.Contains(p, "1 ingrédient ajouté aux courses 🛒 1 laissé, déjà en réserve : Lasagnes") {
+		t.Errorf("message du repas :\n%s", p)
+	}
+	_, p = marie.Post("/menus/semaine/courses", map[string]string{"date": jour})
+	if !strings.Contains(p, "1 laissé, déjà en réserve : Lasagnes") {
+		t.Errorf("message de la semaine :\n%s", p)
+	}
+	var noms string
+	if err := a.DB.QueryRow(`SELECT group_concat(nom) FROM (SELECT nom FROM produits ORDER BY nom)`).Scan(&noms); err != nil || noms != "Crème,Salade" {
+		t.Fatalf("aux courses : %q %v", noms, err)
+	}
+	// Un même nom n'est dit qu'une fois.
+	if s := bilanCourses(0, strings.Split(strings.Repeat("a ", 20)+"b", " ")); !strings.HasSuffix(s, "2 laissés, déjà en réserve : a, b") {
+		t.Errorf("doublons : %q", s)
 	}
 }

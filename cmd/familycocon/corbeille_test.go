@@ -353,3 +353,97 @@ func TestCorbeilleDuree(t *testing.T) {
 		t.Error("effacer pour de bon")
 	}
 }
+
+// Les documents d'un objet supprimé ne passent pas au suivant, à qui SQLite
+// redonne le même numéro.
+func TestDocumentsPasRecycles(t *testing.T) {
+	b := nouveauBanc(t)
+	b.sql(`UPDATE familles SET modules = ?`, tousModules+",voyages,activites,inventaire")
+	for _, x := range []struct {
+		module string
+		champs map[string]string
+	}{
+		{"voyages", map[string]string{"nom": "Rome", "du": "2026-12-28", "au": "2026-12-30", "voyageur": "1"}},
+		{"activites", map[string]string{"nom": "Judo"}},
+		{"inventaire", map[string]string{"nom": "Montre", "piece": "Salon"}},
+	} {
+		creer := func() string {
+			b.marie.Get("/" + x.module)
+			b.marie.Post("/"+x.module, x.champs)
+			return b.un(`SELECT max(id) FROM ` + x.module)
+		}
+		id := creer()
+		if code, _ := b.marie.PostFichiers("/joints/"+x.module+"/"+id, nil, essai.Fichier{Champ: "fichier", Nom: "ancien-billet.pdf", Contenu: []byte("%PDF-1.4\n%%EOF")}); code != 200 {
+			t.Fatalf("%s, document : %d", x.module, code)
+		}
+		if _, page := b.marie.Get("/" + x.module + "/" + id); !strings.Contains(page, "ancien-billet.pdf") {
+			t.Fatalf("%s : document absent de sa fiche", x.module)
+		}
+		b.marie.Post("/"+x.module+"/"+id+"/supprimer", nil)
+		if suivant := creer(); suivant != id {
+			t.Fatalf("%s : numéro %s pas repris (%s)", x.module, id, suivant)
+		}
+		if _, page := b.marie.Get("/" + x.module + "/" + id); strings.Contains(page, "ancien-billet.pdf") {
+			t.Errorf("%s : le nouveau montre le document de l'ancien", x.module)
+		}
+		b.a.EffacerJointsOrphelins(context.Background())
+		if n := b.un(`SELECT count(*) FROM pieces_jointes`); n != "0" {
+			t.Errorf("%s : %s document(s) après le ménage", x.module, n)
+		}
+	}
+}
+
+// Un événement jeté, puis la famille change de fuseau : il revient à sa date.
+func TestCorbeilleChangementDeFuseau(t *testing.T) {
+	b := nouveauBanc(t)
+	paris, _ := time.LoadLocation("Europe/Paris")
+	ici, err := time.LoadLocation("America/Martinique")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jour := time.Date(2027, 1, 4, 0, 0, 0, 0, paris)
+	creer := func() {
+		// 1 : journée entière ; 2 : chaque mardi à 1 h, sauf le 12 janvier.
+		b.sql(`INSERT INTO evenements (id, famille_id, titre, debut, fin, journee, cree_le) VALUES (1, 1, 'Vacances', ?, ?, 1, 1)`, jour.Unix(), jour.AddDate(0, 0, 1).Unix()-1)
+		mardi := jour.AddDate(0, 0, 1).Add(time.Hour)
+		b.sql(`INSERT INTO evenements (id, famille_id, titre, debut, fin, repetition, cree_le) VALUES (2, 1, 'Garde de nuit', ?, ?, 'semaine', 1)`, mardi.Unix(), mardi.Add(time.Hour).Unix())
+		b.sql(`INSERT INTO evenements_exceptions (evenement_id, jour) VALUES (2, '2027-01-12')`)
+	}
+	fuseau := func(f string) {
+		b.marie.Get("/famille")
+		if code, _ := b.marie.Post("/famille/reglages", map[string]string{"nom": "Martin", "fuseau": f, "devise": "EUR"}); code != 200 {
+			t.Fatalf("réglages : %d", code)
+		}
+	}
+	date := func() string {
+		var d int64
+		if err := b.a.DB.QueryRow(`SELECT debut FROM evenements WHERE id = 1`).Scan(&d); err != nil {
+			t.Fatal(err)
+		}
+		return time.Unix(d, 0).In(ici).Format("2006-01-02 15:04")
+	}
+	creer()
+	b.jeter(b.marie, "/agenda/1")
+	b.jeter(b.marie, "/agenda/2")
+	fuseau("America/Martinique")
+	b.action(b.marie, "remettre")
+	b.action(b.marie, "remettre")
+	if d := date(); d != "2027-01-04 00:00" {
+		t.Errorf("journée du 4 janvier remise le %s", d)
+	}
+	if j := b.un(`SELECT jour FROM evenements_exceptions WHERE evenement_id = 2`); j != "2027-01-11" {
+		t.Errorf("fois annulée le %s, attendu le 11", j)
+	}
+
+	// Jeté par une version d'avant (fuseau pas noté) : remis tel quel.
+	b.sql(`DELETE FROM evenements`)
+	fuseau("Europe/Paris")
+	creer()
+	b.jeter(b.marie, "/agenda/1")
+	b.sql(`UPDATE corbeille SET contenu = json_remove(contenu, '$.fuseau')`)
+	fuseau("America/Martinique")
+	b.action(b.marie, "remettre")
+	if d := date(); d != "2027-01-03 19:00" {
+		t.Errorf("ancien élément remis le %s", d)
+	}
+}

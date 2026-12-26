@@ -429,6 +429,38 @@ func (q *Queries) FraisFamille(ctx context.Context, familleID int64) ([]FraisFam
 	return items, nil
 }
 
+const fraisIdentiqueRecent = `-- name: FraisIdentiqueRecent :one
+SELECT count(*) FROM frais
+WHERE famille_id = ?1 AND coalesce(membre_id, 0) = CAST(?2 AS INTEGER) AND titre = ?3
+  AND jour = ?4 AND montant = ?5 AND cree_par = ?6 AND cree_le >= ?7
+`
+
+type FraisIdentiqueRecentParams struct {
+	FamilleID int64
+	Membre    int64
+	Titre     string
+	Jour      string
+	Montant   int64
+	CreePar   sql.NullInt64
+	Depuis    int64
+}
+
+// Le meme frais, pour la meme personne, note a l'instant (double envoi).
+func (q *Queries) FraisIdentiqueRecent(ctx context.Context, arg FraisIdentiqueRecentParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, fraisIdentiqueRecent,
+		arg.FamilleID,
+		arg.Membre,
+		arg.Titre,
+		arg.Jour,
+		arg.Montant,
+		arg.CreePar,
+		arg.Depuis,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const fraisParID = `-- name: FraisParID :one
 SELECT id, famille_id, membre_id, titre, jour, montant, secu, mutuelle, clos, rappel, operation_id, cree_par, cree_le FROM frais WHERE id = ? AND famille_id = ?
 `

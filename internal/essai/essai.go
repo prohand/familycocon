@@ -40,6 +40,11 @@ func Maintenant() time.Time {
 // une base temporaire, et son serveur HTTP de test.
 func NouvelleApp(t *testing.T, brancher func(a *appli.App)) (*appli.App, *httptest.Server) {
 	t.Helper()
+	// Un essai commencé juste avant minuit (heure de Paris) changerait de jour
+	// en route : il attend le jour suivant, une demi-minute au plus.
+	if h := Maintenant(); h.Hour() == 23 && h.Minute() == 59 && h.Second() >= 30 {
+		time.Sleep(time.Duration(61-h.Second()) * time.Second)
+	}
 	cfg, err := config.LireDepuis(func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)

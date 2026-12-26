@@ -344,7 +344,13 @@ func quand(jour string, c *appli.Contexte) (texte string, retard, proche bool) {
 // retard ou proche (« ⏰ Vaccin : dans 3 jours »). Une seule requête pour
 // toute une liste.
 func (s *Suivi) Alertes(ctx context.Context, c *appli.Contexte, module string) (map[int64]string, error) {
-	l, err := s.a.Q.PremieresEcheancesModule(ctx, donnees.PremieresEcheancesModuleParams{FamilleID: c.Famille.ID, Module: module})
+	return s.AlertesSauf(ctx, c, module, "")
+}
+
+// AlertesSauf : comme Alertes, sans compter les échéances de ce libellé
+// (garantie finie : son entretien compte, plus sa « Fin de garantie »).
+func (s *Suivi) AlertesSauf(ctx context.Context, c *appli.Contexte, module, sauf string) (map[int64]string, error) {
+	l, err := s.a.Q.PremieresEcheancesModule(ctx, donnees.PremieresEcheancesModuleParams{FamilleID: c.Famille.ID, Module: module, Sauf: sauf})
 	if err != nil {
 		return nil, err
 	}
@@ -418,8 +424,17 @@ func (s *Suivi) ajouterEcheance(w http.ResponseWriter, r *http.Request, c *appli
 		s.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Trop d'échéances ici (%d au plus) : supprimez-en d'abord.", EcheancesMax))
 		return
 	}
-	if _, err := s.a.Q.CreerEcheance(r.Context(), donnees.CreerEcheanceParams{
-		FamilleID: c.Famille.ID, Module: o.Module, ObjetID: objet, Libelle: libelle, Jour: jour, RepetitionMois: mois, CreeLe: time.Now().Unix(),
+	if err := s.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		// Double envoi : la même échéance, ajoutée à l'instant, n'est pas répétée.
+		maintenant := time.Now().Unix()
+		if deja, err := q.EcheanceIdentiqueRecente(r.Context(), donnees.EcheanceIdentiqueRecenteParams{FamilleID: c.Famille.ID, Module: o.Module,
+			ObjetID: objet, Libelle: libelle, Jour: jour, RepetitionMois: mois, CreeLe: maintenant - 10}); err != nil || deja > 0 {
+			return err
+		}
+		_, err := q.CreerEcheance(r.Context(), donnees.CreerEcheanceParams{
+			FamilleID: c.Famille.ID, Module: o.Module, ObjetID: objet, Libelle: libelle, Jour: jour, RepetitionMois: mois, CreeLe: maintenant,
+		})
+		return err
 	}); err != nil {
 		s.a.ErreurInterne(w, r, err)
 		return
@@ -447,6 +462,8 @@ type saisieCarnet struct {
 	jour, libelle, note string
 	carburant           string // plein seulement
 	montant, km, litres int64
+	oublie              int64  // 1 : le plein d'avant n'a pas été noté
+	avecOublie          bool   // le formulaire propose la case (sinon : inchangé)
 	budget              bool   // ajouter aussi au budget
 	budgetPerso         bool   // … au budget perso du parent (sinon au compte commun)
 	nom                 string // nom de l'objet (libellé de la dépense au budget)
@@ -469,7 +486,11 @@ func lireCarnetComplet(r *http.Request, c *appli.Contexte) (saisieCarnet, string
 	}
 	if x.litres > 0 {
 		x.carburant = carburantValide(r.PostFormValue("carburant"))
+		if r.PostFormValue("oublie") == "1" {
+			x.oublie = 1
+		}
 	}
+	x.avecOublie = r.PostFormValue("avec_oublie") == "1"
 	// « budget » : « 1 » (compte commun) ou « perso » (budget perso, privé).
 	x.budget = r.PostFormValue("budget") == "1" || r.PostFormValue("budget") == "perso"
 	x.budgetPerso = r.PostFormValue("budget") == "perso"
@@ -535,7 +556,7 @@ func (s *Suivi) ecrireCarnet(ctx context.Context, q *donnees.Queries, c *appli.C
 	}
 	l, err := q.AjouterCarnet(ctx, donnees.AjouterCarnetParams{
 		FamilleID: c.Famille.ID, Module: o.Module, ObjetID: objet, Jour: x.jour, Libelle: x.libelle, Montant: x.montant, Km: x.km,
-		Litres: x.litres, Carburant: x.carburant, Note: x.note, OperationID: op, CreePar: memberID(c), CreeLe: time.Now().Unix(),
+		Litres: x.litres, Carburant: x.carburant, Note: x.note, OperationID: op, CreePar: memberID(c), CreeLe: time.Now().Unix(), Oublie: x.oublie,
 	})
 	return l.ID, err
 }
@@ -815,6 +836,9 @@ func (s *Suivi) modifierCarnet(w http.ResponseWriter, r *http.Request, c *appli.
 	if !c.EstParent() {
 		x.montant = l.Montant // un enfant corrige la ligne sans voir ni effacer son coût
 	}
+	if !x.avecOublie && x.litres > 0 {
+		x.oublie = l.Oublie // formulaire sans la case : la marque reste
+	}
 	suit := s.operationSuit(ctx, c, l)
 	// Pas encore au budget et un coût ajouté : il y va si l'objet est réglé
 	// pour (véhicule « Compte commun » ou « Mon budget perso »).
@@ -824,7 +848,7 @@ func (s *Suivi) modifierCarnet(w http.ResponseWriter, r *http.Request, c *appli.
 	auto = auto && !l.OperationID.Valid && l.Montant == 0 && x.montant > 0
 	err = s.a.Transaction(ctx, func(q *donnees.Queries) error {
 		if err := q.ModifierCarnet(ctx, donnees.ModifierCarnetParams{Jour: x.jour, Libelle: x.libelle, Montant: x.montant, Km: x.km,
-			Litres: x.litres, Carburant: x.carburant, Note: x.note, ID: l.ID, FamilleID: c.Famille.ID}); err != nil {
+			Litres: x.litres, Carburant: x.carburant, Note: x.note, Oublie: x.oublie, ID: l.ID, FamilleID: c.Famille.ID}); err != nil {
 			return err
 		}
 		if auto {

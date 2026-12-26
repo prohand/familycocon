@@ -67,6 +67,7 @@ type App struct {
 	partages        []Partage
 	recherches      map[string]RechercheFunc
 	departs         []DepartFunc
+	fuseaux         []FuseauFunc
 	corbeille       map[string]GenreCorbeille // genres d'objets de la corbeille (AjouterCorbeille)
 	apres           sync.Map                  // transaction → ce qui suit sa réussite (voir ApresTransaction)
 	minutes         []MinuteFunc              // tâches de chaque minute (AjouterMinute)
@@ -82,6 +83,13 @@ type DepartFunc func(ctx context.Context, q *donnees.Queries, famille, membre in
 
 // AjouterDepart : le module efface ce qui était privé au membre qui part.
 func (a *App) AjouterDepart(f DepartFunc) { a.departs = append(a.departs, f) }
+
+// FuseauFunc : ce qu'un module recale quand la famille change de fuseau
+// horaire, dans la même transaction.
+type FuseauFunc func(ctx context.Context, q *donnees.Queries, famille int64, avant, apres *time.Location) error
+
+// AjouterFuseau : le module recale ses dates au changement de fuseau.
+func (a *App) AjouterFuseau(f FuseauFunc) { a.fuseaux = append(a.fuseaux, f) }
 
 // Nouvelle prépare l'application (sans encore charger les gabarits : les
 // modules peuvent d'abord ajouter leurs fonctions avec AjouterFonctions).
