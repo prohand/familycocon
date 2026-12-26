@@ -38,11 +38,12 @@ var Fuseaux = []string{
 const dureeInvitation = 7 * 24 * time.Hour
 
 type donneesFamille struct {
-	Membres   []donnees.Membre
-	Fuseaux   []string
-	Devises   []string
-	Catalogue []ModuleDef
-	Profils   []Profil
+	Membres       []donnees.Membre
+	Fuseaux       []string
+	HeuresRappels []int64
+	Devises       []string
+	Catalogue     []ModuleDef
+	Profils       []Profil
 	// ModulesEnfants : pour chaque enfant, les modules qu'un parent peut
 	// lui ouvrir ou lui cacher (ceux de la famille, sauf ceux des parents).
 	ModulesEnfants map[int64][]moduleEnfant
@@ -79,6 +80,7 @@ func (a *App) afficherFamille(w http.ResponseWriter, r *http.Request, c *Context
 	inv, _ := a.Q.InvitationsEnCours(r.Context(), donnees.InvitationsEnCoursParams{FamilleID: c.Famille.ID, ExpireLe: time.Now().Unix()})
 	d.Invitations = len(inv)
 	d.Fuseaux, d.Devises, d.Catalogue, d.Profils = Fuseaux, Devises, Catalogue, Profils
+	d.HeuresRappels = HeuresRappels
 	d.ModulesEnfants = map[int64][]moduleEnfant{}
 	for _, m := range d.Membres {
 		if m.Role == RoleEnfant {
@@ -174,9 +176,18 @@ func (a *App) reglagesFamille(w http.ResponseWriter, r *http.Request, c *Context
 		a.Echec(w, r, http.StatusBadRequest, "Monnaie inconnue.")
 		return
 	}
+	heure := c.Famille.HeureRappels
+	if s := r.PostFormValue("rappels"); s != "" {
+		h, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || !slices.Contains(HeuresRappels, h) {
+			a.Echec(w, r, http.StatusBadRequest, "Heure des rappels inconnue.")
+			return
+		}
+		heure = h
+	}
 	ctx := r.Context()
 	err := a.Transaction(ctx, func(q *donnees.Queries) error {
-		if err := q.ModifierFamille(ctx, donnees.ModifierFamilleParams{Nom: nom, Fuseau: fuseau, Devise: devise, ID: c.Famille.ID}); err != nil {
+		if err := q.ModifierFamille(ctx, donnees.ModifierFamilleParams{Nom: nom, Fuseau: fuseau, Devise: devise, HeureRappels: heure, ID: c.Famille.ID}); err != nil {
 			return err
 		}
 		if fuseau == c.Famille.Fuseau {

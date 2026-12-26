@@ -30,6 +30,7 @@ sql:
           cadeaux: Cadeau
           compteurs_relefe: CompteurReleve
           reserf: Reserve
+          reserves_sorty: SortieReserve
           voyages_resa: VoyageResa
           voyages_valise: VoyageAffaire
           voyages_membre: Voyageur

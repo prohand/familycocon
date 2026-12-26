@@ -13,7 +13,7 @@ import (
 )
 
 // Rappel juste avant un événement (colonne evenements.rappel_avant) : en
-// plus du rappel du matin (« Me le rappeler », à 9 h le jour même et 7 jours
+// plus du rappel du matin (« Me le rappeler », à 9 h ou à l'heure choisie, le jour même et 7 jours
 // avant), une notification 15 min avant, 1 h avant ou la veille à 18 h
 // (heure de la famille). Événement sur toute la journée : la veille à 18 h
 // seulement.

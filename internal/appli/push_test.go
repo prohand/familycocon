@@ -542,3 +542,37 @@ func TestHeuresCalmes(t *testing.T) {
 		t.Fatalf("pendant les heures calmes : %v", envois)
 	}
 }
+
+// L'heure des rappels choisie par la famille est suivie ; une heure hors de
+// la liste est refusée ; un ancien formulaire (sans l'heure) ne la change pas.
+func TestHeureDesRappels(t *testing.T) {
+	a, _, marie := familleTest(t)
+	marie.get("/famille")
+	reglages := func(h string) int {
+		v := map[string]string{"nom": "Martin", "fuseau": "Europe/Paris", "devise": "EUR"}
+		if h != "" {
+			v["rappels"] = h
+		}
+		code, _ := marie.post("/famille/reglages", v)
+		return code
+	}
+	for _, h := range []string{"5", "19", "x"} {
+		if code := reglages(h); code != http.StatusBadRequest {
+			t.Errorf("%s : %d", h, code)
+		}
+	}
+	reglages("7")
+	reglages("")
+	f, err := a.Q.FamilleParID(context.Background(), 1)
+	if err != nil || f.HeureRappels != 7 {
+		t.Fatalf("heure : %d %v", f.HeureRappels, err)
+	}
+	if _, p := marie.get("/famille"); !strings.Contains(p, `<option value="7" selected>7 h</option>`) {
+		t.Error("choix montré")
+	}
+	for h, veut := range map[int]bool{6: false, 7: true, 19: true, 20: false} {
+		if heureDeRappel(f, h) != veut {
+			t.Errorf("%d h", h)
+		}
+	}
+}

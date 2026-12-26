@@ -430,14 +430,15 @@ type EvenementsRappel struct {
 }
 
 type Famille struct {
-	ID      int64
-	Nom     string
-	Fuseau  string
-	Devise  string
-	Modules string
-	CreeLe  int64
-	Feries  string
-	TriLe   string
+	ID           int64
+	Nom          string
+	Fuseau       string
+	Devise       string
+	Modules      string
+	CreeLe       int64
+	Feries       string
+	TriLe        string
+	HeureRappels int64
 }
 
 type Fete struct {
@@ -1005,6 +1006,9 @@ type Reserve struct {
 	Detail    string
 	Limite    string
 	CreeLe    int64
+	OuvertLe  string
+	CongeleLe string
+	Seuil     int64
 }
 
 type ReservesMemoire struct {
@@ -1014,6 +1018,7 @@ type ReservesMemoire struct {
 	Lieu      string
 	Detail    string
 	VuLe      int64
+	Seuil     int64
 }
 
 type SanteMesure struct {
@@ -1081,6 +1086,16 @@ type SortiePoubelle struct {
 	PoubelleID int64
 	Jour       string
 	MembreID   sql.NullInt64
+}
+
+type SortieReserve struct {
+	ID        int64
+	FamilleID int64
+	Nom       string
+	Jour      string
+	Jete      int64
+	Nombre    int64
+	Valeur    int64
 }
 
 type Souvenir struct {

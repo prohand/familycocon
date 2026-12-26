@@ -21,6 +21,7 @@ import (
 	"familycocon/internal/courses"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
+	"familycocon/internal/reserves"
 	"familycocon/internal/texte"
 )
 
@@ -43,6 +44,7 @@ func (m *Module) brancherRecettes() {
 	a.Route("POST /menus/recettes/modifier", mod, appli.Membre, m.modifierRecette)
 	a.Route("POST /menus/recettes/prevoir", mod, appli.Membre, m.prevoirRecette)
 	a.Route("GET /menus/recettes/voir", mod, appli.Membre, m.voirRecette)
+	a.Route("GET /menus/recettes/cuisiner", mod, appli.Membre, m.cuisiner)
 	a.Route("POST /menus/recettes/favori", mod, appli.Membre, m.preferer)
 	a.Route("GET /menus/recettes/photo", mod, appli.Membre, m.voirPhoto)
 	a.Route("POST /menus/recettes/photo", mod, appli.Membre, m.ajouterPhoto)
@@ -133,6 +135,9 @@ type ligneRecette struct {
 	Duree  string
 	Alerte string // « Léa : arachide »
 	Titre  string // titre de groupe au-dessus de la ligne (« ❤️ Préférées », « B »)
+	// Avec ?maison=1 : ce qui est en réserve (à finir d'abord), et le reste.
+	Vite, Maison, Manque string
+	NbVite, NbManque     int
 }
 
 // lettresDes : en dessous de ce nombre de recettes, pas de titre par lettre.
@@ -145,6 +150,8 @@ type vueRecettes struct {
 	Recherche  string
 	NbPreferes int
 	Total      int
+	Maison     bool // « Avec ce qu'on a »
+	Reserves   bool // le module Réserves est là
 }
 
 func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -157,6 +164,15 @@ func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.C
 	if v.Recherche = strings.TrimSpace(r.URL.Query().Get("q")); utf8.RuneCountInString(v.Recherche) > 60 {
 		v.Recherche = string([]rune(v.Recherche)[:60])
 	}
+	stock, err := reserves.Encore(r.Context(), m.a, c)
+	if err != nil {
+		m.a.Journal.Warn("menus : réserves illisibles", "erreur", err) // la liste marche sans
+	}
+	v.Reserves = len(stock) > 0
+	v.Maison = c.Voit("reserves") && r.URL.Query().Get("maison") == "1"
+	if v.Maison {
+		v.Preferees = false
+	}
 	q := texte.Plier(v.Recherche)
 	personnes := m.allergiques(r.Context(), c)
 	for _, x := range l {
@@ -164,8 +180,22 @@ func (m *Module) pageRecettes(w http.ResponseWriter, r *http.Request, c *appli.C
 		if v.Preferees && x.Favori == 0 || q != "" && !strings.Contains(texte.Plier(x.Nom+"\n"+x.Ingredients), q) {
 			continue
 		}
-		v.Lignes = append(v.Lignes, ligneRecette{Recette: x, NbIngr: len(lignes(x.Ingredients)), Duree: duree(x.Minutes),
-			Alerte: allergies.Texte(allergies.Chercher(personnes, x.Nom, avecEntiers(x.Ingredients, x.Preparation)))})
+		y := ligneRecette{Recette: x, NbIngr: len(lignes(x.Ingredients)), Duree: duree(x.Minutes)}
+		if v.Maison {
+			vite, maison, manque := avecStock(x.Ingredients, stock)
+			if len(vite)+len(maison) == 0 {
+				continue
+			}
+			y.Vite, y.Maison, y.Manque = enListe(vite), enListe(maison), enListe(manque)
+			y.NbVite, y.NbManque = len(vite), len(manque)
+		}
+		y.Alerte = allergies.Texte(allergies.Chercher(personnes, x.Nom, avecEntiers(x.Ingredients, x.Preparation)))
+		v.Lignes = append(v.Lignes, y)
+	}
+	if v.Maison {
+		rangerMaison(v.Lignes)
+		m.a.Afficher(w, r, c, "menus/recettes", "Recettes", mod, v)
+		return
 	}
 	ranger(v.Lignes, !v.Preferees && q == "")
 	m.a.Afficher(w, r, c, "menus/recettes", "Recettes", mod, v)

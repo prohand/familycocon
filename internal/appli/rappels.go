@@ -186,18 +186,25 @@ func (a *App) blocAVenir(ctx context.Context, c *Contexte) (template.HTML, error
 	return a.RendreBloc("accueil", "a-venir", c, d)
 }
 
-// heureRappels : l'heure des rappels, dans le fuseau de chaque famille.
-const heureRappels = 9
+// HeuresRappels : les heures proposées pour les rappels (Ma famille ›
+// Réglages), dans le fuseau de la famille. 9 h si rien n'est choisi. La
+// dernière laisse encore du temps avant finRattrapage.
+var HeuresRappels = []int64{6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18}
+
+// heureDeRappel : est-ce le moment des rappels pour cette famille ?
+func heureDeRappel(f donnees.Famille, heure int) bool {
+	return heure >= int(f.HeureRappels) && heure < finRattrapage
+}
 
 // finRattrapage : après cette heure, un rappel manqué n'est plus envoyé
 // (pas de notification tard le soir).
 const finRattrapage = 20
 
 // rappelsQuotidiens : au démarrage puis à chaque heure pile, les familles
-// pour qui il est 9 h passées (dans leur fuseau) et qui n'ont pas encore eu
+// pour qui l'heure choisie (9 h au départ) est passée et qui n'ont pas encore eu
 // leurs rappels du jour reçoivent une notification pour ce qui tombe
 // aujourd'hui et dans 7 jours. Le jour envoyé est noté en base : un serveur
-// arrêté à 9 h rattrape à son retour, et rien n'est envoyé deux fois.
+// arrêté à cette heure rattrape à son retour, et rien n'est envoyé deux fois.
 //
 // Le résumé de la semaine (le dimanche à 18 h, semaine.go) et celui du soir
 // (19 h, soir.go) suivent le même rythme.
@@ -230,9 +237,9 @@ func (a *App) EnvoyerRappels(ctx context.Context, maintenant time.Time) int {
 	return a.envoyerRappelsA(ctx, maintenant, false)
 }
 
-// envoyerRappelsA : si seule9h, seulement aux familles pour qui il est 9 h
-// passées et qui n'ont pas encore eu leurs rappels du jour.
-func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h bool) int {
+// envoyerRappelsA : si aLHeure, seulement aux familles dont l'heure est
+// passée et qui n'ont pas encore eu leurs rappels du jour.
+func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, aLHeure bool) int {
 	defer a.rattraper("rappels")
 	if a.Push == nil {
 		return 0
@@ -244,11 +251,11 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 	}
 	n := 0
 	for _, f := range familles {
-		var ancienJour []byte                                   // jour des derniers rappels, avant celui-ci (seule9h)
+		var ancienJour []byte                                   // jour des derniers rappels, avant celui-ci (aLHeure)
 		local := maintenant.Add(time.Minute).In(lieuFamille(f)) // minuteur un peu en avance : arrondi
 		auj := minuitDe(local)
-		if seule9h {
-			if local.Hour() < heureRappels || local.Hour() >= finRattrapage {
+		if aLHeure {
+			if !heureDeRappel(f, local.Hour()) {
 				continue
 			}
 			jour := auj.Format("2006-01-02")
@@ -303,7 +310,7 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, seule9h
 				// lignes de modules cachés). Le jour n'est pas gardé : un
 				// prochain tour réessaie.
 				a.Journal.Error("rappels : membres", "erreur", err)
-				if seule9h {
+				if aLHeure {
 					if len(ancienJour) == 0 {
 						ancienJour = []byte("aucun")
 					}

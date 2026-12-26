@@ -43,6 +43,9 @@ type Config struct {
 	// JetonMetriques ouvre GET /metrics (Prometheus) ; vide : page absente.
 	// Jamais écrit au journal.
 	JetonMetriques string
+	// OpenFoodFacts : le nom d'un code-barres inconnu est demandé à Open Food
+	// Facts (le numéro seulement). Coupé par défaut.
+	OpenFoodFacts bool
 	// Copie de chaque sauvegarde automatique hors de la maison (stockage
 	// compatible S3), chiffrée avec CleSauvegarde. nil : pas d'envoi.
 	S3            *S3
@@ -158,6 +161,14 @@ func LireDepuis(env func(string) string) (*Config, error) {
 		errs = append(errs, errors.New("FC_SESSION_MAX_JOURS : nombre entre FC_DUREE_SESSION_JOURS et 3650"))
 	}
 	c.SessionMax = time.Duration(jm) * 24 * time.Hour
+
+	switch val("FC_OPENFOODFACTS", "non") {
+	case "oui":
+		c.OpenFoodFacts = true
+	case "non":
+	default:
+		errs = append(errs, errors.New("FC_OPENFOODFACTS : oui ou non"))
+	}
 
 	// Trop court, il se devinerait : /metrics n'a pas d'autre protection.
 	if n := len(c.JetonMetriques); n > 0 && (n < 24 || strings.ContainsAny(c.JetonMetriques, " \t")) {

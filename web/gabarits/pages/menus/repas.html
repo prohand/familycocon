@@ -21,6 +21,7 @@
 <details class="carte bloc recette">
   <summary><b>📝 Préparation</b></summary>
   <div class="contenu-note">{{riche .Preparation}}</div>
+  <p class="centre-petit"><a class="bouton" href="/menus/recettes/cuisiner?cle={{.Recette}}{{with .Creneau.Repas}}{{if .Personnes}}&amp;pour={{.Personnes}}{{end}}{{end}}">👩‍🍳 Cuisiner pas à pas</a></p>
 </details>
 {{end}}
 {{if and .Courses .Lignes .Creneau.Repas (eq .Creneau.Repas.DansCourses 0)}}

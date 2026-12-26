@@ -58,7 +58,11 @@ sur le téléphone de chacun.
 - **Devoirs et sac de demain** : pour quel jour, à cocher ; « Piscine → maillot, bonnet » rappelé la veille à 18 h.
 - **Sondages** : « On mange quoi samedi ? », chacun vote d'un toucher.
 - **Réserves** : ce qu'il reste au congélateur et dans les placards, avec la date limite ; « Fini » l'ajoute aux courses,
-  « Ranger » y met les courses faites ; scan du code-barres.
+  « Ranger » y met les courses faites ; scan du code-barres ;
+  - « À finir » en haut, produit ouvert ou congelé, « Racheter quand il n'en reste que… » ;
+  - « Jeté » et bilan sur 12 mois (nombre et valeur) ;
+  - recettes « Avec ce qu'on a », et cuisine pas à pas, écran allumé ;
+  - nom d'un code-barres inconnu par Open Food Facts, en option (`FC_OPENFOODFACTS`).
 - **Compteurs** (eau, électricité, gaz) : un relevé par mois, une courbe, une alerte si la consommation grimpe (fuite), le coût estimé.
 - **Prêts** : ce qui est prêté ou emprunté, avec un rappel le jour du retour.
 - **Poubelles** : le jour de chaque bac, rappel la veille au soir, jours fériés compris.
@@ -133,7 +137,8 @@ sur le téléphone de chacun.
   épargne avec une barre qui avance (versements, somme à mettre de côté chaque mois).
 - **Corbeille** : une note, une tâche, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
   (Moi → Corbeille).
-- **Rappels** : bloc « À venir » sur l'accueil (30 jours) et notification chaque matin à 9 h
+- **Rappels** : bloc « À venir » sur l'accueil (30 jours) et notification chaque jour à 9 h, ou à l'heure choisie
+  (Ma famille → Réglages)
   (anniversaires, échéances, étapes de projet : aujourd'hui et dans 7 jours) ;
   résumé du soir au choix : le programme de demain en une seule notification.
 - **Personnalisation** :
@@ -223,6 +228,7 @@ Variables d'environnement, dans le fichier `.env` (modèle : [`.env.exemple`](.e
 | `FC_NIVEAU_LOGS` / `FC_FORMAT_LOGS` | `info` / `json` | Journal (`debug`, `info`, `warn`, `error` ; `json` ou `texte`). En `info` : démarrage, connexions, sauvegardes, accès refusés et erreurs ; chaque requête n'apparaît qu'en `debug`. |
 | `FC_CONTACT_PUSH` | `mailto:admin@<domaine>` | Contact transmis aux services de notification. |
 | `FC_METRICS_JETON` | (vide) | Ouvre `GET /metrics` (Prometheus) à qui présente ce jeton. 24 caractères au moins (`openssl rand -hex 32`). Vide : la page n'existe pas. |
+| `FC_OPENFOODFACTS` | `non` | `oui` : le nom d'un code-barres jamais scanné est demandé à [Open Food Facts](https://fr.openfoodfacts.org) (données libres, ODbL). Seul le numéro du code-barres sort, envoyé par le serveur. |
 | `TZ` | `UTC` | Fuseau du serveur (heure des sauvegardes et des logs), ex. `Europe/Paris`. |
 | `GOMEMLIMIT` | `48MiB` | Mémoire visée par le ramasse-miettes de Go. |
 

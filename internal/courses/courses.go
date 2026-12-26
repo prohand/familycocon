@@ -504,11 +504,21 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		m.a.Echec(w, r, http.StatusBadRequest, "Écrivez un produit.")
 		return
 	}
+	// « pain, lait et 6 œufs » : tapé ou dicté dans le champ d'ajout. Les
+	// habituels (un nom déjà connu) ne sont pas coupés.
+	saisies := []string{saisie}
+	if r.PostFormValue("plusieurs") == "1" {
+		saisies = m.decouper(r.Context(), c, saisie)
+	}
 	var p donnees.Produit
 	var deja bool
 	err = m.a.Transaction(r.Context(), func(q *donnees.Queries) (err error) {
-		p, deja, err = ajouterProduit(r.Context(), q, c, liste.ID, saisie, r.PostFormValue("rayon"))
-		return err
+		for _, s := range saisies {
+			if p, deja, err = ajouterProduit(r.Context(), q, c, liste.ID, s, r.PostFormValue("rayon")); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if errors.Is(err, errSaisie) {
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Nom du produit (%d caractères au plus) ou quantité (%d) trop long.", longueurMax, quantiteMax))
@@ -522,7 +532,10 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if deja {
+	if n := len(saisies); n > 1 {
+		m.a.Publier(c, "courses", fmt.Sprintf("%s a ajouté %s aux courses 🛒", c.Membre.Nom, appli.Pluriel(n, "produit", "produits")))
+		appli.Notifier(w, appli.Pluriel(n, "produit ajouté", "produits ajoutés"), false)
+	} else if deja {
 		// Déjà sur la liste : pas de seconde ligne, ni de notification.
 		m.a.Publier(c, "courses", "")
 		texte := "« " + p.Nom + " » est déjà sur la liste"

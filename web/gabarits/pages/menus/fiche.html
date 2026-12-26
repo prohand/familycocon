@@ -28,6 +28,7 @@
   {{if .Lignes}}<ul class="ingredients-recette">{{range .Lignes}}<li>{{.}}</li>{{end}}</ul>
   {{else}}<p class="aide">Aucun ingrédient noté.</p>{{end}}
   {{if .Adapte}}<p class="aide">Quantités adaptées et arrondies (recette pour {{.R.Personnes}}).</p>{{end}}
+  {{if .R.Preparation}}<p class="centre-petit"><a class="bouton" href="/menus/recettes/cuisiner?cle={{.R.Cle}}{{if .Pour}}&amp;pour={{.Pour}}{{end}}">👩‍🍳 Cuisiner pas à pas</a></p>{{end}}
 </section>
 
 {{if .R.Preparation}}

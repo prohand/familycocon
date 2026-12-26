@@ -5,6 +5,7 @@
 <section class="titre-page">
   <a class="retour" href="/reserves">‹ Réserves</a>
   <h1>🧊 {{if .Nouveau}}Nouveau produit{{else}}{{$x.Nom}}{{end}}</h1>
+  {{if $x.CongeleLe}}<p>❄️ {{.Etat}}</p>{{end}}
 </section>
 <form class="carte bloc" method="post" action="/reserves{{if not .Nouveau}}/{{$x.ID}}{{end}}">
   {{template "jeton" $c.CSRF}}
@@ -15,6 +16,7 @@
     <input type="file" accept="image/*" capture="environment" data-photo hidden>
     <input type="hidden" name="code">
     <small class="aide" data-format-lu></small>
+    {{if .Internet}}<small class="aide">Code inconnu : cherché sur <a href="https://fr.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (données libres, ODbL).</small>{{end}}
   </p>
   {{- end}}
   <label class="champ"><span>Quoi ?</span><input name="nom" value="{{$x.Nom}}" maxlength="{{.NomMax}}" placeholder="Steaks hachés" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>
@@ -29,11 +31,34 @@
     <label class="champ"><span>Détail <small class="aide">(facultatif)</small></span><input name="detail" value="{{$x.Detail}}" maxlength="{{.DetailMax}}" placeholder="500 g, pour 4…" autocomplete="off"></label>
   </div>
   <label class="champ"><span>Date limite <small class="aide">(facultatif)</small></span><input type="date" name="limite" value="{{$x.Limite}}"></label>
+  {{- if .Courses}}
+  <label class="champ"><span>🛒 Racheter quand il n'en reste que… <small class="aide">(facultatif)</small></span><input type="number" name="seuil" value="{{if $x.Seuil}}{{$x.Seuil}}{{end}}" min="0" max="{{.SeuilMax}}" inputmode="numeric" placeholder="1"></label>
+  {{- else}}<input type="hidden" name="seuil" value="{{$x.Seuil}}">
+  {{- end}}
   <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button>
     {{- if .Nouveau}} <button class="bouton secondaire" name="encore" value="1">Enregistrer et ajouter le suivant</button>{{end}}</div>
 </form>
 {{if not .Nouveau}}
+<section class="carte bloc">
+  <h2>📂 {{if $x.OuvertLe}}{{.Etat}}{{else}}Je viens de l'ouvrir{{end}}</h2>
+  {{- if not $x.OuvertLe}}
+  <form method="post" action="/reserves/{{$x.ID}}/ouvrir">
+    {{template "jeton" $c.CSRF}}
+    <fieldset class="repetition"><legend>À finir dans <small class="aide">(regardez l'étiquette)</small></legend>
+      <div class="pilules-choix">
+        {{- range .JoursOuvert}}
+        <label><input type="radio" name="jours" value="{{.}}"><span>{{pluriel . "jour" "jours"}}</span></label>
+        {{- end}}
+        <label><input type="radio" name="jours" value="0" checked><span>Pas de date</span></label>
+      </div></fieldset>
+    <button class="bouton petit">Ouvert</button>
+    {{if gt $x.Nombre 1}}<p class="aide">Un seul est ouvert : les autres gardent leur date.</p>{{end}}
+  </form>
+  {{- end}}
+</section>
 <div class="boutons bloc">
+  {{if ne $x.Lieu "congelateur"}}<form method="post" action="/reserves/{{$x.ID}}/congeler">{{template "jeton" $c.CSRF}}<button class="bouton secondaire" title="La date limite est retirée">❄️ Congeler</button></form>{{end}}
+  <form method="post" action="/reserves/{{$x.ID}}/jeter">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">🗑️ Jeté{{if gt $x.Nombre 1}} (un seul){{end}}</button></form>
   <form method="post" action="/reserves/{{$x.ID}}/fini">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">{{if .Courses}}🛒 Fini, à racheter{{else}}Fini{{end}}</button></form>
   <form method="post" action="/reserves/{{$x.ID}}/supprimer" hx-confirm="Retirer « {{$x.Nom}} » des réserves, sans l'ajouter aux courses ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Retirer</button></form>
 </div>

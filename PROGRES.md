@@ -95,6 +95,7 @@
 | Revue des bugs du 25/12/2026 : 58 bugs corrigés (v0.14.1, SPEC « Revue des bugs (25/12/2026) ») | **fait** (make verif, tests -race ; essai Chromium : 53 contrôles sur les courses sans réseau et l'appareil partagé, 130 pages sans erreur) |
 | Budget plus simple et pages sur toute la largeur d'un grand écran (SPEC « Budget plus simple », « Grand écran ») | **fait** (make verif, tests -race ; essai Chromium : toutes les pages de 320 à 2560 px sans débordement, clair et sombre) |
 | Grand écran : trous entre les cartes, champs trop larges, accueil en colonnes, courbes, barre du bas plus fine (SPEC « Grand écran ») | **fait** (make verif, tests -race ; essai Chromium : 105 pages à 390, 1000, 1200, 1280, 1920 et 2560 px, sans débordement ni carte l'une sur l'autre ; thème sombre : 6 pages) |
+| Cuisiner ce qu'on a, moins jeter : à finir, ouvert, congelé, jeté et bilan, racheter avant la fin, recettes avec les réserves, pas à pas, plusieurs courses d'un coup, Open Food Facts en option, heure des rappels au choix (v0.16.0, SPEC « Cuisiner ce qu'on a, moins jeter ») | **fait** (make verif, tests -race ; essai Chromium à 320, 360, 390 et 1920 px, thème clair ; Open Food Facts interrogé pour de vrai) |
 
 ## Mesures
 
@@ -128,6 +129,7 @@
 | 25/12/2026 | revue des bugs (v0.14.1) | 26,6 Mo (amd64, `-s -w`), contre 26,4 mesurés au même moment pour la version d'avant (+0,2 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment (5 démarrages chacune, de 48 à 50) | 51 Mio après 100 pages de connexion ; base neuve migrée de 83 à 84 sans erreur |
 | 26/12/2026 | budget plus simple, grand écran | 26,6 Mo (amd64, `-s -w`), +0,02 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 47 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 48 à 49 et de 46 à 48) | 49 Mio après 100 pages de connexion, contre 48 ; pas de migration |
 | 26/12/2026 | grand écran, corrections | 26,6 Mo (amd64, `-s -w`), +8 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 48 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 48 à 51 et de 47 à 49) | non remesurée : seuls les pages, le style et le script changent |
+| 26/12/2026 | cuisiner ce qu'on a, moins jeter, Open Food Facts en option | 26,7 Mo (amd64, `-s -w`), +0,1 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, contre 47 pour la version d'avant mesurée au même moment (3 démarrages chacune) | non remesurée ; migrations 0085 et 0086 passées sur une base d'essai |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
@@ -146,6 +148,8 @@ Notes :
 
 ## Non vérifié ici
 
+- Réserves et pas à pas (26/12/2026) : code-barres d'un produit inconnu pas scanné avec un vrai téléphone, dictée au micro du
+  clavier et écran qui reste allumé pas essayés sur un vrai téléphone.
 - Courses sans réseau (v0.14.1) : essayé dans Chromium seulement, pas sur un vrai iPhone ni avec Firefox.
 - Lien de la baby-sitter (7e lot) : le bouton « Envoyer » (menu de partage du téléphone) demande
   HTTPS et un vrai téléphone ; « Copier » marche partout. Pareil pour les liens d'une fête et du covoiturage (8e lot).

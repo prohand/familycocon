@@ -1,0 +1,32 @@
+{{define "contenu"}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/menus/recettes/voir?cle={{.R.Cle}}{{if .Pour}}&amp;pour={{.Pour}}{{end}}">‹ Quitter</a>
+  <h1>👩‍🍳 {{.R.Nom}}</h1>
+</section>
+{{template "alertes-allergie" .Alertes}}
+{{/* Une étape à la fois, écran allumé. Tout est calculé par le serveur. */}}
+<section class="carte cuisine" data-ecran-allume>
+  <p class="cuisine-ou">{{if .Etape}}Étape {{.Etape}} sur {{.Total}}{{else}}🧺 À sortir{{if .Pour}} pour {{pluriel .Pour "personne" "personnes"}}{{end}}{{end}}</p>
+  <progress class="progres" max="{{.Total}}" value="{{.Etape}}" aria-label="Avancement">{{.Etape}} / {{.Total}}</progress>
+  {{if .Etape}}
+  <div class="cuisine-texte contenu-note">{{riche .Texte}}</div>
+  {{else}}
+  <div class="cuisine-texte">
+    {{range .Lignes}}<label class="case-a-cocher"><input type="checkbox"> <span>{{.}}</span></label>{{end}}
+  </div>
+  {{end}}
+  <nav class="cuisine-gestes" aria-label="Étapes">
+    {{with .Avant}}<a class="bouton secondaire" href="{{.}}">‹ Avant</a>{{end}}
+    {{if .Apres}}<a class="bouton" href="{{.Apres}}">{{if .Etape}}Suite ›{{else}}C'est parti ›{{end}}</a>
+    {{else}}<a class="bouton" href="/menus/recettes/voir?cle={{.R.Cle}}">🍽️ C'est prêt !</a>{{end}}
+  </nav>
+</section>
+{{if and .Etape .Lignes}}
+<details class="carte bloc recette">
+  <summary><b>🧺 Ingrédients</b></summary>
+  <ul class="ingredients-recette">{{range .Lignes}}<li>{{.}}</li>{{end}}</ul>
+</details>
+{{end}}
+{{end}}
+{{end}}

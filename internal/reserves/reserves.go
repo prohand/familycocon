@@ -9,6 +9,7 @@ package reserves
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
@@ -24,7 +25,10 @@ import (
 )
 
 // Module : le module Réserves.
-type Module struct{ a *appli.App }
+type Module struct {
+	a   *appli.App
+	off *openFoodFacts // nil : option coupée (FC_OPENFOODFACTS)
+}
 
 const mod = "reserves"
 
@@ -35,6 +39,7 @@ const (
 	detailMax   = 40
 	nombreMax   = 999
 	joursAlerte = 3 // « à manger vite »
+	seuilMax    = 99
 )
 
 const formatJour = "2006-01-02"
@@ -56,6 +61,9 @@ func lieuConnu(cle string) bool {
 // Brancher ajoute les routes du module.
 func Brancher(a *appli.App) {
 	m := &Module{a: a}
+	if a.Config.OpenFoodFacts {
+		m.off = nouvelOpenFoodFacts()
+	}
 	a.Route("GET /reserves", mod, appli.Membre, m.page)
 	a.Route("GET /reserves/contenu", mod, appli.Membre, m.contenu)
 	a.Route("GET /reserves/ranger", mod, appli.Membre, m.pageRanger)
@@ -69,6 +77,10 @@ func Brancher(a *appli.App) {
 	a.Route("POST /reserves/{id}/nombre", mod, appli.Membre, m.nombre)
 	a.Route("POST /reserves/{id}/fini", mod, appli.Membre, m.fini)
 	a.Route("POST /reserves/{id}/supprimer", mod, appli.Membre, m.supprimer)
+	a.Route("GET /reserves/bilan", mod, appli.Membre, m.pageBilan)
+	a.Route("POST /reserves/{id}/jeter", mod, appli.Membre, m.jeter)
+	a.Route("POST /reserves/{id}/ouvrir", mod, appli.Membre, m.ouvrir)
+	a.Route("POST /reserves/{id}/congeler", mod, appli.Membre, m.congeler)
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
 	a.AjouterRecherche(mod, m.chercher)
@@ -80,6 +92,13 @@ type ligne struct {
 	donnees.Reserve
 	Quand  string // « À manger demain », « Jusqu'au 12/03 », « Date dépassée (12/03) »
 	Presse bool   // date passée ou dans les 3 jours
+	Etat   string // « Ouvert le 24/12 », « Congelé le 12/12 »
+	Ou     string // l'endroit, dans « À finir » (« 🥛 Frigo »)
+}
+
+// Infos : ce qui est écrit sous le nom, à part la date limite.
+func (l ligne) Infos() string {
+	return strings.Join(slices.DeleteFunc([]string{l.Ou, l.Detail, l.Etat}, func(s string) bool { return s == "" }), " · ")
 }
 
 type groupe struct {
@@ -89,15 +108,17 @@ type groupe struct {
 
 type vue struct {
 	Lieux   []lieu
-	Lieu    string // filtre (vide : tout)
+	Lieu    string  // filtre (vide : tout)
+	AFinir  []ligne // date passée ou proche : en haut, plus dans leur endroit
 	Groupes []groupe
 	Total   int
 	Courses bool // « Fini » ajoute aux courses
+	Menus   bool // lien « Que cuisiner avec ? »
 }
 
 // enLigne : avec la date limite écrite en clair.
 func enLigne(x donnees.Reserve, maintenant time.Time) ligne {
-	l := ligne{Reserve: x}
+	l := ligne{Reserve: x, Etat: etat(x, maintenant)}
 	j, err := time.ParseInLocation(formatJour, x.Limite, maintenant.Location())
 	if err != nil {
 		return l
@@ -119,7 +140,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*
 	if err != nil {
 		return nil, err
 	}
-	v := &vue{Lieux: lieux, Total: len(l), Courses: c.Voit("courses")}
+	v := &vue{Lieux: lieux, Total: len(l), Courses: c.Voit("courses"), Menus: c.Voit("menus")}
 	if f := r.FormValue("lieu"); lieuConnu(f) {
 		v.Lieu = f
 	}
@@ -130,14 +151,21 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*
 		}
 		g := groupe{lieu: x}
 		for _, y := range l {
-			if y.Lieu == x.Cle {
-				g.Lignes = append(g.Lignes, enLigne(y, maintenant))
+			if y.Lieu != x.Cle {
+				continue
+			}
+			if z := enLigne(y, maintenant); z.Presse {
+				z.Ou = x.Emoji + " " + x.Nom
+				v.AFinir = append(v.AFinir, z)
+			} else {
+				g.Lignes = append(g.Lignes, z)
 			}
 		}
 		if len(g.Lignes) > 0 {
 			v.Groupes = append(v.Groupes, g)
 		}
 	}
+	slices.SortStableFunc(v.AFinir, func(a, b ligne) int { return strings.Compare(a.Limite, b.Limite) })
 	return v, nil
 }
 
@@ -169,11 +197,15 @@ type formReserve struct {
 	R                            donnees.Reserve
 	Lieux                        []lieu
 	NomMax, DetailMax, NombreMax int
+	SeuilMax                     int
 	Courses                      bool
+	Etat                         string // « Ouvert le 24/12 »
+	JoursOuvert                  []int  // « à finir dans » : choix proposés
+	Internet                     bool   // code-barres inconnu cherché sur Open Food Facts
 }
 
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	f := formReserve{Nouveau: r.PathValue("id") == "", Lieux: lieux, NomMax: nomMax, DetailMax: detailMax, NombreMax: nombreMax, Courses: c.Voit("courses")}
+	f := formReserve{Nouveau: r.PathValue("id") == "", Lieux: lieux, NomMax: nomMax, DetailMax: detailMax, NombreMax: nombreMax, SeuilMax: seuilMax, Courses: c.Voit("courses"), JoursOuvert: joursOuvert, Internet: m.off != nil}
 	titre := "Nouvelle réserve"
 	if f.Nouveau {
 		f.R = donnees.Reserve{Lieu: lieux[0].Cle, Nombre: 1}
@@ -185,7 +217,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		if !ok {
 			return
 		}
-		f.R, titre = x, x.Nom
+		f.R, titre, f.Etat = x, x.Nom, etat(x, c.Maintenant())
 	}
 	m.a.Afficher(w, r, c, "reserves/formulaire", titre, mod, f)
 }
@@ -209,6 +241,13 @@ func lire(r *http.Request) (x donnees.Reserve, msg string) {
 	x.Nombre = 1
 	if s := strings.TrimSpace(r.PostFormValue("nombre")); s != "" {
 		x.Nombre, _ = strconv.ParseInt(s, 10, 64) // illisible : 0, refusé plus bas
+	}
+	if s := strings.TrimSpace(r.PostFormValue("seuil")); s != "" {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n < 0 || n > seuilMax {
+			return x, "« Racheter quand il n'en reste que… » : un nombre de 0 à 99."
+		}
+		x.Seuil = n
 	}
 	switch n := utf8.RuneCountInString(x.Nom); {
 	case n < 1 || n > nomMax:
@@ -251,8 +290,13 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	}
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		if err := q.CreerReserve(ctx, donnees.CreerReserveParams{FamilleID: c.Famille.ID, Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre,
-			Detail: x.Detail, Limite: x.Limite, CreeLe: time.Now().Unix()}); err != nil {
+			Detail: x.Detail, Limite: x.Limite, Seuil: x.Seuil, CreeLe: time.Now().Unix()}); err != nil {
 			return err
+		}
+		if x.Seuil > 0 {
+			if err := retenir(ctx, q, c, cleNom(x.Nom), x); err != nil {
+				return err
+			}
 		}
 		// Code-barres scanné : son nom est retenu pour la prochaine fois.
 		if code, ok := lireCode(r.PostFormValue("code")); ok {
@@ -285,8 +329,16 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if err := m.a.Q.ModifierReserve(r.Context(), donnees.ModifierReserveParams{Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre, Detail: x.Detail,
-		Limite: x.Limite, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
+	x.ID, x.OuvertLe, x.CongeleLe = ancien.ID, ancien.OuvertLe, ancien.CongeleLe
+	if x.Lieu != "congelateur" {
+		x.CongeleLe = "" // sorti du congélateur
+	}
+	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		if err := ecrire(r.Context(), q, c, x); err != nil || x.Seuil == ancien.Seuil {
+			return err
+		}
+		return retenir(r.Context(), q, c, cleNom(x.Nom), x)
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -306,11 +358,23 @@ func (m *Module) nombre(w http.ResponseWriter, r *http.Request, c *appli.Context
 	if r.PostFormValue("sens") == "moins" {
 		delta = -1
 	}
-	if _, err := m.a.Q.CompterReserveAutrement(r.Context(), donnees.CompterReserveAutrementParams{Delta: delta, ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
-		m.a.ErreurInterne(w, r, err)
+	ctx, rachete := r.Context(), false
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		n, err := q.CompterReserveAutrement(ctx, donnees.CompterReserveAutrementParams{Delta: delta, ID: x.ID, FamilleID: c.Famille.ID})
+		if err != nil || n == 0 || delta > 0 {
+			return err
+		}
+		rachete, err = racheter(ctx, q, c, x)
+		return err
+	}); err != nil {
+		m.echec(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
+	if rachete {
+		m.a.Publier(c, "courses", "")
+		appli.Notifier(w, "Bientôt fini : "+x.Nom+" ajouté aux courses 🛒", false)
+	}
 	m.contenu(w, r, c)
 }
 
@@ -322,22 +386,21 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	if !ok {
 		return
 	}
-	texte, ajoute, retires := x.Nom+" retiré", false, int64(0)
+	texte, ajoute, retires, sortie := x.Nom+" retiré", false, int64(0), int64(0)
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		var err error
 		retires, err = q.SupprimerReserve(ctx, donnees.SupprimerReserveParams{ID: x.ID, FamilleID: c.Famille.ID})
-		if err != nil || retires == 0 || !c.Voit("courses") {
+		if err != nil || retires == 0 {
 			return err // 0 : quelqu'un vient de le retirer, pas deux fois aux courses
+		}
+		if sortie, err = noterSortie(ctx, q, c, x, x.Nombre, false); err != nil || !c.Voit("courses") {
+			return err
 		}
 		ajoute = true
 		return courses.AjouterNom(ctx, q, c, x.Nom)
 	})
-	if errors.Is(err, courses.ErrListePleine) {
-		m.a.Echec(w, r, http.StatusBadRequest, "La liste de courses est pleine : rangez les produits pris, puis recommencez.")
-		return
-	}
 	if err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.echec(w, r, err)
 		return
 	}
 	if ajoute {
@@ -351,17 +414,47 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		return
 	}
 	if retires > 0 { // sinon l'autre a déjà son « Annuler » : pas de doublon
-		m.a.NotifierAnnulable(w, c, mod, texte, m.remettre(x))
+		m.a.NotifierAnnulable(w, c, mod, texte, m.remettre(x, sortie))
 	}
 	m.contenu(w, r, c)
 }
 
 // remettre : « Annuler » après « Fini » (les courses gardent le produit :
 // quelqu'un a pu le cocher ou le changer entre-temps).
-func (m *Module) remettre(x donnees.Reserve) func(ctx context.Context) error {
+// La sortie n'est plus comptée dans le bilan.
+func (m *Module) remettre(x donnees.Reserve, sortie int64) func(ctx context.Context) error {
 	return func(ctx context.Context) error {
-		return m.a.Q.CreerReserve(ctx, donnees.CreerReserveParams{FamilleID: x.FamilleID, Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre,
-			Detail: x.Detail, Limite: x.Limite, CreeLe: x.CreeLe})
+		return m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			if err := q.OublierSortie(ctx, donnees.OublierSortieParams{ID: sortie, FamilleID: x.FamilleID}); err != nil {
+				return err
+			}
+			return q.CreerReserve(ctx, copie(x))
+		})
+	}
+}
+
+// copie : de quoi recréer ce produit à l'identique.
+func copie(x donnees.Reserve) donnees.CreerReserveParams {
+	return donnees.CreerReserveParams{FamilleID: x.FamilleID, Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre, Detail: x.Detail,
+		Limite: x.Limite, OuvertLe: x.OuvertLe, CongeleLe: x.CongeleLe, Seuil: x.Seuil, CreeLe: x.CreeLe}
+}
+
+func ecrire(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x donnees.Reserve) error {
+	return q.ModifierReserve(ctx, donnees.ModifierReserveParams{Nom: x.Nom, Lieu: x.Lieu, Nombre: x.Nombre, Detail: x.Detail, Limite: x.Limite,
+		OuvertLe: x.OuvertLe, CongeleLe: x.CongeleLe, Seuil: x.Seuil, ID: x.ID, FamilleID: c.Famille.ID})
+}
+
+// echec : répond à une erreur, avec un message clair si c'est une liste pleine.
+func (m *Module) echec(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, sql.ErrNoRows): // un autre membre vient de le retirer
+		m.a.Echec(w, r, http.StatusNotFound, "Ce produit n'est plus dans les réserves.")
+	case errors.Is(err, courses.ErrListePleine):
+		m.a.Echec(w, r, http.StatusBadRequest, "La liste de courses est pleine : rangez les produits pris, puis recommencez.")
+	case errors.Is(err, errPlein):
+		m.a.Echec(w, r, http.StatusBadRequest, "Il y a déjà 500 produits en réserve : retirez-en d'abord.")
+	default:
+		m.a.ErreurInterne(w, r, err)
 	}
 }
 
