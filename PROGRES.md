@@ -94,6 +94,7 @@
 | Garanties, recettes, tâches, souvenirs, abonnements : listes mieux classées (v0.14.0, SPEC « Listes mieux classées ») | **fait** (tests ; essai Chromium) |
 | Revue des bugs du 25/12/2026 : 58 bugs corrigés (v0.14.1, SPEC « Revue des bugs (25/12/2026) ») | **fait** (make verif, tests -race ; essai Chromium : 53 contrôles sur les courses sans réseau et l'appareil partagé, 130 pages sans erreur) |
 | Budget plus simple et pages sur toute la largeur d'un grand écran (SPEC « Budget plus simple », « Grand écran ») | **fait** (make verif, tests -race ; essai Chromium : toutes les pages de 320 à 2560 px sans débordement, clair et sombre) |
+| Grand écran : trous entre les cartes, champs trop larges, accueil en colonnes, courbes, barre du bas plus fine (SPEC « Grand écran ») | **fait** (make verif, tests -race ; essai Chromium : 105 pages à 390, 1000, 1200, 1280, 1920 et 2560 px, sans débordement ni carte l'une sur l'autre ; thème sombre : 6 pages) |
 
 ## Mesures
 
@@ -126,6 +127,7 @@
 | 22/12/2026 | 8e lot (tri, fêtes, activités, covoiturage, inventaire, souvenirs) | 26,3 Mo (amd64, `-s -w`), contre 25,8 (+0,5 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 45 Mio (RSS) au démarrage, contre 43 pour la version d'avant mesurée au même moment (moyenne de 5 démarrages chacune, de 43 à 47 et de 41 à 44) | 58 à 61 Mio après l'essai Chromium (avec l'envoi d'une photo) et 300 pages différentes ; base d'essai migrée de 82 à 83 sans erreur |
 | 25/12/2026 | revue des bugs (v0.14.1) | 26,6 Mo (amd64, `-s -w`), contre 26,4 mesurés au même moment pour la version d'avant (+0,2 Mo, aucune dépendance ajoutée) | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, comme la version d'avant mesurée au même moment (5 démarrages chacune, de 48 à 50) | 51 Mio après 100 pages de connexion ; base neuve migrée de 83 à 84 sans erreur |
 | 26/12/2026 | budget plus simple, grand écran | 26,6 Mo (amd64, `-s -w`), +0,02 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 47 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 48 à 49 et de 46 à 48) | 49 Mio après 100 pages de connexion, contre 48 ; pas de migration |
+| 26/12/2026 | grand écran, corrections | 26,6 Mo (amd64, `-s -w`), +8 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 48 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 48 à 51 et de 47 à 49) | non remesurée : seuls les pages, le style et le script changent |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

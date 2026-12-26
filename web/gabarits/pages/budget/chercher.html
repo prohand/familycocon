@@ -30,6 +30,7 @@
   {{if .Nombre}}<p class="export-csv"><a class="bouton secondaire petit" href="{{.ExportURL}}" download hx-boost="false">⬇️ CSV</a></p>{{end}}
 </section>
 {{- range .Jours}}
+<section class="bloc jour-op">
 <h3 class="jour-histo">{{.Titre}}</h3>
 <div class="carte operations">
   {{- range .Ops}}
@@ -40,6 +41,7 @@
   </a>
   {{- end}}
 </div>
+</section>
 {{- else}}
 <div class="carte vide bloc"><span class="emoji">🔎</span>Rien trouvé{{with .Q}} pour « {{.}} »{{end}} sur cette période.{{if ne .Periode "tout"}} Essayez « Tout ».{{end}}</div>
 {{- end}}

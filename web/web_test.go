@@ -64,6 +64,8 @@ func TestNavigateurGardeFous(t *testing.T) {
 		{"statique/js/app.js", "htmx:beforeHistorySave\", eteindre", "caméra du scanner éteinte quand on quitte la page"},
 		{"statique/js/app.js", "geste.d !== d", "rayon : seul un toucher change la mémoire (pas un rechargement)"},
 		{"statique/js/app.js", `document.addEventListener("htmx:afterSettle", function () { appliquer(); bande(); });`, "courses : cases suivant la file après un rechargement"},
+		{"statique/js/app.js", `window.matchMedia("screen and (min-width: 1200px)")`, "colonnes serrées : grand écran seulement, même largeur que app.css"},
+		{"gabarits/base.html", `"attributesToSettle":["class","width","height"]`, "htmx ne remet pas l'attribut style (refusé par la CSP, et il déferait les colonnes serrées)"},
 		{"gabarits/pages/courses/liste.html", `data-maj-prudent=".edition-produit"`, "liste : pas de rechargement pendant une modification"},
 	}
 	for _, c := range cas {

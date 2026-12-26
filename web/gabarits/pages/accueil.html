@@ -28,9 +28,15 @@
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj from:body delay:1s, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
 {{if .Donnees.Modules}}
 <div class="tuiles{{if .Donnees.Compact}} compactes{{end}}">
-  {{- if .Donnees.JourHaut}}{{range .Donnees.Blocs}}
+  {{- /* .blocs-accueil : sans effet sur téléphone ; sur grand écran, les blocs
+       vont en colonnes, à part des tuiles (app.css, « Grand écran »). */}}
+  {{- if and .Donnees.JourHaut .Donnees.Blocs}}
+  <div class="blocs-accueil en-haut">
+  {{- range .Donnees.Blocs}}
   <div class="bloc-accueil en-haut">{{.}}</div>
-  {{- end}}{{end}}
+  {{- end}}
+  </div>
+  {{- end}}
   {{- range .Donnees.Tuiles}}
   <a class="tuile {{.Cle}}" href="{{.URL}}">
     {{- if .Badge}}<span class="badge">{{.Badge}}</span>{{end}}
@@ -38,9 +44,13 @@
     <span><span class="nom">{{.Nom}}</span>{{if .Info}}<br><span class="info">{{.Info}}</span>{{end}}</span>
   </a>
   {{- end}}
-  {{- if not .Donnees.JourHaut}}{{range .Donnees.Blocs}}
+  {{- if and .Donnees.Blocs (not .Donnees.JourHaut)}}
+  <div class="blocs-accueil">
+  {{- range .Donnees.Blocs}}
   <div class="bloc-accueil">{{.}}</div>
-  {{- end}}{{end}}
+  {{- end}}
+  </div>
+  {{- end}}
 </div>
 {{- with .Donnees.Petites}}
 {{/* Modules encore vides : petites tuiles, en bas (l'accueil reste court). */}}

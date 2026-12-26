@@ -2967,3 +2967,76 @@ window.addEventListener("afterprint", function () {
     garde = null;
   });
 })();
+
+/* Grand écran, « Colonnes serrées » : app.css met les cartes côte à côte dans
+   une grille, mais chaque rangée y prend la hauteur de sa plus grande carte :
+   il restait de grands trous. Ici, chaque carte va dans la colonne la moins
+   haute, juste sous la précédente. La grille est découpée en rangées de 4 px,
+   et une carte en occupe autant qu'il faut. Sans ce script : les trous, rien
+   de plus. Une carte ouverte ou rechargée garde sa colonne. */
+(function () {
+  "use strict";
+  if (!window.ResizeObserver) return;
+  var RANGEE = 4;
+  var grand = window.matchMedia("screen and (min-width: 1200px)"); // comme app.css
+  var GRILLES = "main.conteneur, main.conteneur > div[id], main.conteneur > form:not(.carte), #liste-courses, .urgence, .blocs-accueil";
+  var memoire = {}; // colonnes choisies, par grille de la page
+  var garnies = new WeakSet(); // grilles déjà serrées
+  var suivies = new WeakSet(); // cartes dont on suit la hauteur
+
+  function serrer(g, cle) {
+    var s = getComputedStyle(g);
+    var nb = grand.matches && s.display === "grid" ? s.gridTemplateColumns.split(" ").length : 1;
+    if (nb < 2 && !garnies.has(g)) return;
+    var i, enfants = Array.prototype.slice.call(g.children);
+    enfants.forEach(function (e) { e.style.gridRow = e.style.gridColumn = ""; });
+    if (nb < 2) { g.style.gridAutoRows = ""; garnies.delete(g); return; }
+
+    // Tout mesurer d'abord, tout écrire ensuite (un seul calcul de la page).
+    var cartes = enfants.map(function (e) {
+      var c = getComputedStyle(e);
+      if (c.display === "none" || c.position === "absolute" || c.position === "fixed") return null;
+      return { el: e, large: c.gridColumnEnd === "-1",
+        rangees: Math.max(1, Math.ceil((e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom)) / RANGEE)) };
+    }).filter(Boolean);
+    var avant = memoire[cle];
+    if (!avant || avant.nb !== nb || avant.colonnes.length !== cartes.length) avant = null;
+    var bas = [], colonnes = [];
+    for (i = 0; i < nb; i++) bas.push(1);
+    cartes.forEach(function (x, n) {
+      var c = 0;
+      if (x.large) {
+        x.debut = Math.max.apply(null, bas);
+        for (i = 0; i < nb; i++) bas[i] = x.debut + x.rangees;
+      } else {
+        // À peu près égales (8 px) : la plus à gauche, dans l'ordre de lecture.
+        if (avant) c = avant.colonnes[n];
+        else for (i = 1; i < nb; i++) if (bas[i] < bas[c] - 2) c = i;
+        x.debut = bas[c];
+        bas[c] += x.rangees;
+      }
+      x.colonne = c;
+      colonnes.push(c);
+    });
+    memoire[cle] = { nb: nb, colonnes: colonnes };
+    garnies.add(g);
+    g.style.gridAutoRows = RANGEE + "px";
+    cartes.forEach(function (x) {
+      x.el.style.gridRow = x.debut + " / span " + x.rangees;
+      if (!x.large) x.el.style.gridColumn = String(x.colonne + 1);
+      if (!suivies.has(x.el)) { suivies.add(x.el); hauteurs.observe(x.el); }
+    });
+  }
+  // Les grilles du dedans d'abord : leur hauteur compte pour celle du dehors.
+  function tout() {
+    var l = Array.prototype.slice.call(document.querySelectorAll(GRILLES));
+    for (var i = l.length - 1; i >= 0; i--) serrer(l[i], i + (l[i].id || l[i].className));
+  }
+  var hauteurs = new ResizeObserver(tout);
+  document.addEventListener("DOMContentLoaded", tout);
+  window.addEventListener("resize", tout);
+  document.addEventListener("htmx:afterSwap", function (e) {
+    if (e.detail.target === document.body) memoire = {}; // autre page
+    tout();
+  });
+})();
