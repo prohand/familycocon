@@ -741,9 +741,10 @@ func Ecrire(ctx context.Context, q *donnees.Queries, c *appli.Contexte, e Ecritu
 	if !ok {
 		return o, false, errors.New("budget : catégorie inconnue " + e.Categorie)
 	}
+	qui := sql.NullInt64{Int64: c.Membre.ID, Valid: true} // comme Ajouter
 	deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, PersoDe: e.Compte, Sens: cat.Sens,
 		Montant: e.Montant, Categorie: cat.Cle, Libelle: e.Libelle, Jour: e.Jour,
-		CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix() - 10})
+		MembreID: qui, CreePar: qui, CreeLe: time.Now().Unix() - 10})
 	if err != nil || deja > 0 {
 		return o, false, err
 	}
@@ -804,12 +805,13 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		}
 	} else {
 		// Double envoi (double clic, réseau lent) : la même opération, écrite
-		// par la même personne dans les 10 dernières secondes, n'est pas répétée.
+		// par la même personne dans les 10 dernières secondes, n'est pas répétée
+		// (le même montant pour quelqu'un d'autre, « Qui ? », en est une autre).
 		// Vérifié et écrit d'un bloc : deux envois au même instant n'en font qu'un.
 		if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 			deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{
 				FamilleID: c.Famille.ID, PersoDe: compte, Sens: s.sens, Montant: s.montant, Categorie: s.categorie, Libelle: s.libelle,
-				Jour: s.jour, CreePar: auteur, CreeLe: time.Now().Unix() - 10,
+				Jour: s.jour, MembreID: s.membre, CreePar: auteur, CreeLe: time.Now().Unix() - 10,
 			})
 			if err != nil || deja > 0 {
 				return err

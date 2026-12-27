@@ -24,21 +24,25 @@ const (
 	fenetreRappel = 15 * time.Minute
 )
 
-// aRappeler : l'heure de prise qui vient de passer aujourd'hui (la dernière,
-// si plusieurs), pas encore rappelée. ici : à l'heure de la famille.
-func aRappeler(x donnees.Medicament, ici time.Time) (heure string, ok bool) {
-	jour := repetition.CleJour(ici)
-	for _, h := range prevues(x, jour) {
-		t, err := time.Parse("15:04", h)
-		if err != nil {
-			continue
-		}
-		cible := time.Date(ici.Year(), ici.Month(), ici.Day(), t.Hour(), t.Minute(), 0, 0, ici.Location())
-		if !ici.Before(cible) && ici.Sub(cible) <= fenetreRappel && x.CreeLe <= cible.Unix() && x.Rappele < jour+" "+h {
-			heure, ok = h, true
+// aRappeler : la prise qui vient de passer (la dernière, si plusieurs), pas
+// encore rappelée. ici : à l'heure de la famille. La veille compte aussi :
+// serveur arrêté à 23 h 50, reparti juste après minuit.
+func aRappeler(x donnees.Medicament, ici time.Time) (jour, heure string, ok bool) {
+	for _, n := range []int{-1, 0} {
+		j := time.Date(ici.Year(), ici.Month(), ici.Day()+n, 0, 0, 0, 0, ici.Location())
+		cle := repetition.CleJour(j)
+		for _, h := range prevues(x, cle) {
+			t, err := time.Parse("15:04", h)
+			if err != nil {
+				continue
+			}
+			cible := time.Date(j.Year(), j.Month(), j.Day(), t.Hour(), t.Minute(), 0, 0, ici.Location())
+			if !ici.Before(cible) && ici.Sub(cible) <= fenetreRappel && x.CreeLe <= cible.Unix() && x.Rappele < cle+" "+h {
+				jour, heure, ok = cle, h, true
+			}
 		}
 	}
-	return heure, ok
+	return jour, heure, ok
 }
 
 // envoyerRappels : chaque minute, les prises arrivées à leur heure et pas
@@ -61,11 +65,10 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 		}
 		ici := maintenant.In(lieu)
 		md := donnees.Medicament{ID: x.ID, Heures: x.Heures, TousLes: x.TousLes, Du: x.Du, Au: x.Au, CreeLe: x.CreeLe, Rappele: x.Rappele}
-		heure, ok := aRappeler(md, ici)
+		jour, heure, ok := aRappeler(md, ici)
 		if !ok {
 			continue
 		}
-		jour := repetition.CleJour(ici)
 		if n, err := m.a.Q.PriseNotee(ctx, donnees.PriseNoteeParams{MedicamentID: x.ID, Jour: jour, Heure: heure}); err != nil || n > 0 {
 			continue // déjà prise
 		}

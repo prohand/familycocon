@@ -402,10 +402,15 @@ func (a *App) changerPin(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		return
 	}
 	// Nouveau code : ses sessions ouvertes sont fermées (code connu d'un
-	// autre, appareil perdu…), comme après un changement de mot de passe.
+	// autre, appareil perdu…) et ses appareils ne reçoivent plus de
+	// notifications, comme après un changement de mot de passe. Un appareil où
+	// il se reconnecte se réabonne tout seul (app.js, « rattacher »).
 	ctx := r.Context()
 	err = a.Transaction(ctx, func(q *donnees.Queries) error {
 		if err := q.ModifierPin(ctx, donnees.ModifierPinParams{Pin: sql.NullString{String: pin, Valid: true}, ID: m.ID, FamilleID: c.Famille.ID}); err != nil {
+			return err
+		}
+		if err := q.SupprimerAbonnementsPushMembre(ctx, m.ID); err != nil {
 			return err
 		}
 		return q.SupprimerSessionsMembre(ctx, m.ID)
@@ -416,7 +421,7 @@ func (a *App) changerPin(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	}
 	a.Direct.FermerMembre(c.Famille.ID, m.ID)
 	a.Limiteur.Effacer("pin|" + strconv.FormatInt(m.ID, 10)) // un nouveau code lève le verrou
-	a.Flash(w, "Nouveau code de "+m.Nom+" enregistré ✓")
+	a.Flash(w, "Nouveau code de "+m.Nom+" enregistré ✓ Ses appareils sont déconnectés, sans notifications jusqu'à sa prochaine connexion.")
 	a.Rediriger(w, r, "/famille")
 }
 

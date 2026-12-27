@@ -570,7 +570,7 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		return m.a.Jeter(ctx, q, c, appli.Jete{Genre: modContacts, ID: ct.ID, Titre: ct.Nom})
 	}); err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.a.EchecJeter(w, r, err)
 		return
 	}
 	m.a.Publier(c, modContacts, "")

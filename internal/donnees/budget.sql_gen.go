@@ -398,7 +398,7 @@ func (q *Queries) ModifierOperationCarnet(ctx context.Context, arg ModifierOpera
 const operationIdentiqueRecente = `-- name: OperationIdentiqueRecente :one
 SELECT count(*) FROM operations
 WHERE famille_id = ? AND perso_de = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ? AND jour = ?
-  AND cree_par = ? AND recurrence_id IS NULL AND cree_le >= ?
+  AND membre_id IS ? AND cree_par = ? AND recurrence_id IS NULL AND cree_le >= ?
 `
 
 type OperationIdentiqueRecenteParams struct {
@@ -409,11 +409,13 @@ type OperationIdentiqueRecenteParams struct {
 	Categorie string
 	Libelle   string
 	Jour      string
+	MembreID  sql.NullInt64
 	CreePar   sql.NullInt64
 	CreeLe    int64
 }
 
-// Meme operation ecrite a l'instant par la meme personne (double envoi).
+// Meme operation ecrite a l'instant par la meme personne (double envoi). Le
+// meme montant pour quelqu'un d'autre (Qui ?) est une autre operation.
 func (q *Queries) OperationIdentiqueRecente(ctx context.Context, arg OperationIdentiqueRecenteParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, operationIdentiqueRecente,
 		arg.FamilleID,
@@ -423,6 +425,7 @@ func (q *Queries) OperationIdentiqueRecente(ctx context.Context, arg OperationId
 		arg.Categorie,
 		arg.Libelle,
 		arg.Jour,
+		arg.MembreID,
 		arg.CreePar,
 		arg.CreeLe,
 	)

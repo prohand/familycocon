@@ -213,3 +213,19 @@ func (q *Queries) SupprimerAbonnementsPushMembre(ctx context.Context, membreID i
 	_, err := q.db.ExecContext(ctx, supprimerAbonnementsPushMembre, membreID)
 	return err
 }
+
+const supprimerAutresAbonnementsPush = `-- name: SupprimerAutresAbonnementsPush :exec
+DELETE FROM abonnements_push WHERE membre_id = ? AND adresse <> ?
+`
+
+type SupprimerAutresAbonnementsPushParams struct {
+	MembreID int64
+	Adresse  string
+}
+
+// Mot de passe change : seul l'appareil qui le change garde les siennes
+// (adresse vide ou inconnue : aucun).
+func (q *Queries) SupprimerAutresAbonnementsPush(ctx context.Context, arg SupprimerAutresAbonnementsPushParams) error {
+	_, err := q.db.ExecContext(ctx, supprimerAutresAbonnementsPush, arg.MembreID, arg.Adresse)
+	return err
+}

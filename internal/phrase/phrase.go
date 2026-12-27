@@ -81,8 +81,8 @@ const (
 // Expressions comprises, sur le texte sans majuscules ni accents.
 var (
 	reHeure     = regexp.MustCompile(`^(?:(a|vers|pour|avant) )?([01]?\d|2[0-3])(?:h([0-5]\d)?|:([0-5]\d))$`)
-	reMidi      = regexp.MustCompile(`^(?:a )?midi$`)
-	reProche    = regexp.MustCompile(`^(?:pour )?(aujourd'hui|demain|apres-demain|apres demain|ce|cet)(?: ` + unMoment + `)?$`)
+	reMidi      = regexp.MustCompile(`^(?:(?:a|pour|avant) )?midi$`)
+	reProche    = regexp.MustCompile(`^(?:pour |avant )?(aujourd'hui|demain|apres-demain|apres demain|ce|cet)(?: ` + unMoment + `)?$`)
 	reNumerique = regexp.MustCompile(`^(?:pour |avant )?(?:le )?(?:` + unJour + ` )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?$`)
 	reDate      = regexp.MustCompile(`^(?:pour |avant )?(?:le )?(?:` + unJour + ` )?(1er|\d{1,2}) ` + unMois + `(?: (\d{4}))?$`)
 	reLe        = regexp.MustCompile(`^(?:pour |avant )?(?:le |le ` + unJour + ` |` + unJour + ` )(1er|\d{1,2})$`)
@@ -182,7 +182,7 @@ func (t *Comprise) lireExpression(s string, maintenant time.Time) bool {
 		}
 		return moment(date(auj), m[2])
 	}
-	switch strings.TrimPrefix(s, "pour ") {
+	switch strings.TrimPrefix(strings.TrimPrefix(s, "pour "), "avant ") {
 	case "ce week-end", "ce weekend", "ce week end":
 		if n := repetition.NumeroJour(auj); n < 6 {
 			return date(auj.AddDate(0, 0, 6-n))
@@ -525,16 +525,18 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	return t
 }
 
-// dependDe : « le cours de demain » : demain fait partie du titre.
+// dependDe : « le cours de demain », « appeler avant demain le plombier » :
+// demain fait partie du titre.
 func dependDe(mot string) bool {
-	return mot == "de" || mot == "d'" || mot == "pour" || mot == "a"
+	return mot == "de" || mot == "d'" || mot == "pour" || mot == "a" || mot == "avant"
 }
 
 // lieA : x (un jour, une heure) est la fin de quelque chose commencé avant :
-// « du 12 au 19 », « lundi et mardi », « de 14h à 16h ».
+// « du 12 au 19 », « lundi et mardi », « de 14h à 16h ». « avant » compris avec
+// le jour (« avant vendredi ») est déjà lu ; seul, il ne doit pas rester là.
 func lieA(avant, x string) bool {
 	switch avant {
-	case "au", "du", "a", "et", "ou", "depuis", "jusqu'au", "jusqu'a":
+	case "au", "du", "a", "et", "ou", "depuis", "jusqu'au", "jusqu'a", "avant":
 		return true
 	case "de":
 		return reFinMoment.MatchString(x)

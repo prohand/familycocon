@@ -283,7 +283,7 @@ func PlaceRecurrence(ctx context.Context, a *appli.App, famille int64) (string, 
 func CreerUneFois(ctx context.Context, q *donnees.Queries, p donnees.CreerRecurrenceParams) (rec donnees.Recurrence, cree bool, err error) {
 	deja, err := q.RecurrenceIdentiqueRecente(ctx, donnees.RecurrenceIdentiqueRecenteParams{FamilleID: p.FamilleID, PersoDe: p.PersoDe,
 		Virement: p.Virement, Sens: p.Sens, Montant: p.Montant, Categorie: p.Categorie, Libelle: p.Libelle, Frequence: p.Frequence,
-		Debut: p.Debut, CreePar: p.CreePar, CreeLe: p.CreeLe - 10})
+		Debut: p.Debut, MembreID: p.MembreID, CreePar: p.CreePar, CreeLe: p.CreeLe - 10})
 	if err != nil || deja > 0 {
 		return rec, false, err
 	}

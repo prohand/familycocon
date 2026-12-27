@@ -11,6 +11,13 @@
 {{with .Donnees}}
 {{$v := .}}
 <div id="maj" hx-get="/medicaments" hx-trigger="maj-medicaments from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+  {{- if .Veille}}
+  <section class="carte bloc">
+    <h2>Hier, pas coché</h2>
+    <p class="aide">Cochez ce qui a déjà été pris.</p>
+    {{- range .Veille}}{{template "ligne-prise" dict "P" . "J" $c.CSRF "Jour" $v.JourVeille "Accueil" false}}{{end}}
+  </section>
+  {{- end}}
   {{- if .Prises}}
   <section class="carte bloc">
     <h2>{{.Titre}}</h2>

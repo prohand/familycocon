@@ -160,6 +160,9 @@ type vue struct {
 	Lignes     []ligne
 	Termines   []ligne
 	DeLAccueil bool
+	// Après minuit, jusqu'à 4 h : les prises de la veille pas cochées.
+	JourVeille string
+	Veille     []prise
 }
 
 // quand : le rythme d'un médicament, en clair.
@@ -296,6 +299,17 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	// Seulement celles pas cochées : une prise déjà donnée ne doit pas se
+	// présenter comme à donner.
+	if maintenant := c.Maintenant(); maintenant.Hour() < finVeille {
+		v.JourVeille = repetition.CleJour(maintenant.AddDate(0, 0, -1))
+		l, err := m.prisesDuJour(r.Context(), c, v, v.JourVeille)
+		if err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
+		v.Veille = slices.DeleteFunc(l, func(p prise) bool { return p.Faite })
+	}
 	m.a.Afficher(w, r, c, "medicaments/liste", "Médicaments", mod, v)
 }
 
@@ -333,8 +347,8 @@ func (m *Module) imprimer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 
 // ---------- Prises ----------
 
-// finVeille : jusqu'à cette heure, une prise de la veille peut encore être
-// cochée (page restée ouverte).
+// finVeille : jusqu'à cette heure, une prise de la veille est encore montrée
+// si elle n'est pas cochée, et peut l'être.
 const finVeille = 4
 
 // prise : coche (fait=1) ou décoche une prise d'aujourd'hui. Sans heure,

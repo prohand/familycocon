@@ -327,14 +327,20 @@ func (a *App) mdpMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 				return err
 			}
 		}
-		// Les autres appareils sont déconnectés ; celui-ci reste connecté.
+		// Les autres appareils sont déconnectés et ne reçoivent plus de
+		// notifications (téléphone perdu) ; celui-ci reste comme il est. Son
+		// abonnement est écrit dans le formulaire par app.js.
+		if err := q.SupprimerAutresAbonnementsPush(r.Context(), donnees.SupprimerAutresAbonnementsPushParams{MembreID: c.Membre.ID,
+			Adresse: r.PostFormValue("appareil")}); err != nil {
+			return err
+		}
 		return q.SupprimerAutresSessions(r.Context(), donnees.SupprimerAutresSessionsParams{MembreID: c.Membre.ID, Empreinte: c.jeton})
 	}); err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}
 	a.Journal.Info("mot de passe changé", "membre", c.Membre.ID, "passkeys_retirees", passkeys, "lien_agenda_coupe", lien)
-	texte := "Mot de passe changé ✓ (autres appareils déconnectés"
+	texte := "Mot de passe changé ✓ (autres appareils déconnectés, sans notifications"
 	if passkeys {
 		texte += ", passkeys retirées"
 	}

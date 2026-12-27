@@ -658,7 +658,7 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		}
 		return m.a.Jeter(ctx, q, c, j)
 	}); err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.a.EchecJeter(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")

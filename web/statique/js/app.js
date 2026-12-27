@@ -1040,9 +1040,11 @@ if ("serviceWorker" in navigator) {
   // connectée (une fois par session), pour qu'un enfant ne reçoive pas les
   // notifications d'un parent sur la tablette familiale.
   function rattacher() {
-    var membre = document.body.getAttribute("data-membre");
-    if (!membre || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
-    var cle = "fc-push-membre";
+    var membre = document.body.getAttribute("data-membre"), cle = "fc-push-membre";
+    // Page de connexion : le serveur a pu oublier cet appareil (nouveau code
+    // PIN, mot de passe changé) ; il se redéclare à la prochaine connexion.
+    if (!membre) { try { sessionStorage.removeItem(cle); } catch (_) {} return; }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
     try { if (sessionStorage.getItem(cle) === membre) return; } catch (_) { return; }
     navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (ab) {
       if (!ab) return;
@@ -1091,6 +1093,9 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (ab) {
       b.setAttribute("data-push", ab ? "desactiver" : "activer");
       b.textContent = ab ? "🔕 Couper sur cet appareil" : "🔔 Activer sur cet appareil";
+      // « Changer le mot de passe » : cet appareil-ci garde ses notifications.
+      var ici = document.querySelector('form[action="/moi/mdp"] input[name="appareil"]');
+      if (ici) ici.value = ab ? ab.endpoint : "";
       if (Notification.permission === "denied") etat("Notifications bloquées dans les réglages du navigateur.");
     });
   }

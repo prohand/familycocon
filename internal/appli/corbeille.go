@@ -237,6 +237,7 @@ func (p PartieCorbeille) condition(cols map[string]colonneTable, famille, id int
 
 // Jeter met l'objet à la corbeille et le supprime, avec ce qui lui
 // appartient, dans la transaction de q. Le module a déjà vérifié les droits.
+// sql.ErrNoRows : quelqu'un vient de le supprimer (voir EchecJeter).
 func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete) error {
 	g, ok := a.corbeille[j.Genre]
 	if !ok {
@@ -360,6 +361,16 @@ func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete
 		return err
 	}
 	return a.viderEnTrop(ctx, q, famille, moi)
+}
+
+// EchecJeter répond quand Jeter a échoué : l'objet vient d'être supprimé par
+// quelqu'un d'autre (ou un double toucher), ou une vraie erreur.
+func (a *App) EchecJeter(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, sql.ErrNoRows) {
+		a.Echec(w, r, http.StatusNotFound, "Déjà supprimé.")
+		return
+	}
+	a.ErreurInterne(w, r, err)
 }
 
 // jeterDouce : l'objet reste dans sa table, caché ; la corbeille ne garde

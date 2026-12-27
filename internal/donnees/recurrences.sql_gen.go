@@ -569,7 +569,7 @@ func (q *Queries) PrixRecurrence(ctx context.Context, arg PrixRecurrenceParams) 
 const recurrenceIdentiqueRecente = `-- name: RecurrenceIdentiqueRecente :one
 SELECT count(*) FROM recurrences
 WHERE famille_id = ? AND perso_de = ? AND virement = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ?
-  AND frequence = ? AND debut = ? AND cree_par = ? AND cree_le >= ?
+  AND frequence = ? AND debut = ? AND membre_id IS ? AND cree_par = ? AND cree_le >= ?
 `
 
 type RecurrenceIdentiqueRecenteParams struct {
@@ -582,6 +582,7 @@ type RecurrenceIdentiqueRecenteParams struct {
 	Libelle   string
 	Frequence string
 	Debut     string
+	MembreID  sql.NullInt64
 	CreePar   sql.NullInt64
 	CreeLe    int64
 }
@@ -599,6 +600,7 @@ func (q *Queries) RecurrenceIdentiqueRecente(ctx context.Context, arg Recurrence
 		arg.Libelle,
 		arg.Frequence,
 		arg.Debut,
+		arg.MembreID,
 		arg.CreePar,
 		arg.CreeLe,
 	)

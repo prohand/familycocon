@@ -19,7 +19,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 -- name: RecurrenceIdentiqueRecente :one
 SELECT count(*) FROM recurrences
 WHERE famille_id = ? AND perso_de = ? AND virement = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ?
-  AND frequence = ? AND debut = ? AND cree_par = ? AND cree_le >= ?;
+  AND frequence = ? AND debut = ? AND membre_id IS ? AND cree_par = ? AND cree_le >= ?;
 
 -- Seulement si " faites " n'a pas bouge depuis la lecture (une occurrence
 -- ecrite entre-temps ne doit pas etre ecrite une seconde fois).

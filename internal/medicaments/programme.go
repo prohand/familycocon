@@ -16,6 +16,26 @@ import (
 // retardMax : au-delà, une prise pas cochée n'est plus « à donner ».
 const retardMax = 2 * time.Hour
 
+// prisesDuJour : les prises prévues ce jour passé (la veille), cochées ou
+// non. Un traitement terminé hier soir y est encore.
+func (m *Module) prisesDuJour(ctx context.Context, c *appli.Contexte, v *vue, jour string) ([]prise, error) {
+	faites, err := m.a.Q.PrisesDepuis(ctx, donnees.PrisesDepuisParams{FamilleID: c.Famille.ID, Depuis: jour})
+	if err != nil {
+		return nil, err
+	}
+	var out []prise
+	for _, x := range slices.Concat(v.Lignes, v.Termines) {
+		for _, h := range prevues(x.Medicament, jour) {
+			fait := slices.ContainsFunc(faites, func(p donnees.MedicamentPrise) bool {
+				return p.MedicamentID == x.ID && p.Jour == jour && p.Heure == h
+			})
+			out = append(out, prise{Medicament: x.Medicament, Membre: x.Membre, Heure: h, Faite: fait, Retard: !fait})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b prise) int { return strings.Compare(a.Heure, b.Heure) })
+	return out, nil
+}
+
 // programme : les médicaments des enfants, pour la page de la baby-sitter.
 // Une prise déjà cochée est montrée « déjà donné », et un médicament
 // « si besoin » dit sa dernière prise : surtout pas de double dose.
@@ -60,18 +80,12 @@ func (m *Module) programme(ctx context.Context, c *appli.Contexte, debut, fin ti
 	// Après minuit, la soirée n'est pas finie : les prises de la veille restent.
 	if auj.Hour() < finVeille {
 		hier := auj.AddDate(0, 0, -1)
-		cle := repetition.CleJour(hier)
-		faites, err := m.a.Q.PrisesDepuis(ctx, donnees.PrisesDepuisParams{FamilleID: c.Famille.ID, Depuis: cle})
+		l, err := m.prisesDuJour(ctx, c, v, repetition.CleJour(hier))
 		if err != nil {
 			return nil, err
 		}
-		for _, x := range slices.Concat(v.Lignes, v.Termines) { // terminé hier soir compris
-			for _, h := range prevues(x.Medicament, cle) {
-				fait := slices.ContainsFunc(faites, func(p donnees.MedicamentPrise) bool {
-					return p.MedicamentID == x.ID && p.Jour == cle && p.Heure == h
-				})
-				ajouter(hier, prise{Medicament: x.Medicament, Membre: x.Membre, Heure: h, Faite: fait})
-			}
+		for _, p := range l {
+			ajouter(hier, p)
 		}
 	}
 	for _, p := range v.Prises {
