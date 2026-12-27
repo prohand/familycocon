@@ -105,7 +105,7 @@
     </label>
     {{- range .Modules}}
     <label class="interrupteur">
-      <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}</span>
+      <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}{{if or (eq .Cle "taches") (eq .Cle "notes")}} <small class="aide">(avec leurs rappels à une heure choisie)</small>{{end}}</span>
       <input type="checkbox" name="push_{{.Cle}}" value="1"{{if contient $.Donnees.Push .Cle}} checked{{end}}>
       <span class="glissiere"></span>
     </label>

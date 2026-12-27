@@ -98,6 +98,7 @@
 | Cuisiner ce qu'on a, moins jeter : à finir, ouvert, congelé, jeté et bilan, racheter avant la fin, recettes avec les réserves, pas à pas, plusieurs courses d'un coup, Open Food Facts en option, heure des rappels au choix (v0.16.0, SPEC « Cuisiner ce qu'on a, moins jeter ») | **fait** (make verif, tests -race ; essai Chromium à 320, 360, 390 et 1920 px, thème clair ; Open Food Facts interrogé pour de vrai) |
 | Abonnements plus clairs (30 prochains jours, communs et perso, images, prix qui changent, rappel plus tôt), page rechargée après une mise à jour (v0.16.1, SPEC « Abonnements plus clairs ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 2560 px, clair et sombre ; mise à jour jouée avec deux versions) |
 | Audit de sécurité du 26/12/2026 : envois sans connexion, images et fichiers piégés, blocage de compte, Nginx, fail2ban (SPEC « Audit de sécurité (26/12/2026) ») | **fait** (tests ; essai Chromium derrière un vrai Nginx) |
+| Rappels : urgence haute pour réveiller le téléphone, tâche créée dans la minute du rappel, journal quand personne ne le reçoit (SPEC « Rappels qui n'arrivaient pas à l'heure ») | **fait** (tests ; pas essayé sur un vrai téléphone) |
 
 ## Mesures
 

@@ -383,6 +383,11 @@ func TestRappelDu(t *testing.T) {
 	if _, du := rappelDu(r, a(0, 18, 6), derniere{}); du {
 		t.Error("rappel pour une tâche créée après l'heure")
 	}
+	// Créée pendant la minute choisie (18:00:40 pour 18:00) : il part.
+	r = donnees.Tache{Rappel: "18:00", DateRappel: "2026-11-23", CreeLe: a(0, 18, 0).Unix() + 40}
+	if _, du := rappelDu(r, a(0, 18, 1), derniere{}); !du {
+		t.Error("rappel perdu pour une tâche créée dans la même minute")
+	}
 }
 
 // Tâches privées, « parents seulement » (tâche ou catégorie) et filtre « Voir ».

@@ -101,9 +101,10 @@ func heureLe(t donnees.Tache, p passage, jour time.Time) (time.Time, bool) {
 }
 
 // aLHeure : l'instant prévu vient-il de passer ? Pas avant l'heure, pas trop
-// tard, pas pour une tâche créée après.
+// tard, pas pour une tâche créée après (créée à 18:00:40 pour 18:00 : c'est
+// encore la bonne minute).
 func aLHeure(t donnees.Tache, prevu, maintenant time.Time) bool {
-	return !maintenant.Before(prevu) && maintenant.Sub(prevu) <= fenetreRappel && t.CreeLe <= prevu.Unix()
+	return !maintenant.Before(prevu) && maintenant.Sub(prevu) <= fenetreRappel && t.CreeLe < prevu.Unix()+60
 }
 
 // rappelDu : faut-il rappeler la tâche à cet instant (heure de la famille) ?
@@ -262,7 +263,7 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 		return
 	}
 	m.a.Rappeler(ctx, t.FamilleID, mod, texte, "/taches", pour)
-	m.a.Journal.Info("rappel d'une tâche envoyé", "tache", t.ID)
+	m.a.Journal.Info("rappel d'une tâche : à l'heure, remis aux notifications", "tache", t.ID)
 }
 
 // destinataires : les membres à prévenir (vide : toute la famille) ; faux :

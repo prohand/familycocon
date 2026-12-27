@@ -2563,3 +2563,12 @@ autre famille. Corrigé, avec un test par point de l'appli (`audit_test.go` dans
   note, une tâche ou un projet avec ses fichiers (refusé avant au-delà de 1 Mo). **fail2ban** : double authentification et passkeys ajoutées.
 - Aucune migration, aucune dépendance ajoutée.
 - Pas vérifié : l'intérieur de PDF.js et de Tesseract, la restauration d'une base piégée.
+
+## Rappels qui n'arrivaient pas à l'heure (27/12/2026)
+- **Téléphone en veille** : les rappels à une heure choisie et celui du matin partent en urgence haute (`Urgency: high`). Avant, seuls les
+  modules des enfants l'avaient : Android pouvait garder un rappel jusqu'au réveil du téléphone. L'activité et les résumés (semaine, soir)
+  restent en urgence normale (batterie).
+- **Tâche créée pendant la minute de son rappel** (18:00:40 pour 18:00) : le rappel part, il était perdu.
+- **Journal** : « rappel reçu par personne » quand aucun appareil n'est abonné chez les membres visés, ou que la notification est décochée.
+  Sans le texte du rappel.
+- Inchangé : chaque semaine, quinzaine ou mois, le rappel part le premier jour (lundi, le 1er). « Certains jours » pour un autre jour.

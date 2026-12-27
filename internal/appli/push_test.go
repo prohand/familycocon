@@ -3,6 +3,7 @@
 package appli
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdh"
 	"crypto/rand"
@@ -10,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -315,6 +317,66 @@ func TestGroupeNotification(t *testing.T) {
 	}
 	if g := (annonce{module: "courses", texte: "x"}).groupe(); g != "courses" {
 		t.Error(g)
+	}
+}
+
+// Un rappel à une heure choisie réveille le téléphone ; l'activité et les
+// résumés attendent.
+func TestRappelUrgent(t *testing.T) {
+	for _, x := range []struct {
+		nom     string
+		an      annonce
+		urgente bool
+	}{
+		{"rappel d'une tâche", annonce{module: "taches", toujours: true}, true},
+		{"rappel de l'agenda", annonce{module: moduleRappels, origine: "agenda", toujours: true}, true},
+		{"rappels du matin", annonce{module: moduleRappels}, true},
+		{"mission d'un enfant", annonce{module: "enfants"}, true},
+		{"activité", annonce{module: "taches"}, false},
+		{"je pars faire les courses", annonce{module: "courses", toujours: true, voulu: true}, false},
+		{"résumé de la semaine", annonce{module: moduleSemaine, toujours: true}, false},
+		{"résumé du soir", annonce{module: moduleSoir, toujours: true}, false},
+	} {
+		if x.an.urgente() != x.urgente {
+			t.Errorf("%s : urgente = %v", x.nom, !x.urgente)
+		}
+	}
+}
+
+// Le journal dit pourquoi un rappel n'arrive à personne : aucun téléphone,
+// ou « Tâches » décoché. Coché : il part, en urgence.
+func TestRappelRecuParPersonne(t *testing.T) {
+	a, _, marie := familleTest(t)
+	var journal bytes.Buffer
+	a.Journal = slog.New(slog.NewTextHandler(&journal, nil))
+	var urgents []bool
+	p := &Pousseur{a: a, envoyer: func(_ context.Context, _ *webpush.Abonnement, _ []byte, o webpush.Options) error {
+		urgents = append(urgents, o.Urgent)
+		return nil
+	}}
+	famille := contexteDe(t, a, "marie").Famille.ID
+	rappel := annonce{famille: famille, module: "taches", texte: "⏰ Poubelles", toujours: true}
+	p.diffuser(t.Context(), rappel)
+	if s := journal.String(); !strings.Contains(s, "rappel reçu par personne") || !strings.Contains(s, "appareils_decoches=0") || strings.Contains(s, "Poubelles") {
+		t.Fatalf("sans téléphone : %s", s)
+	}
+	marie.get("/moi")
+	req, _ := http.NewRequest("POST", marie.srv.URL+"/push/abonnement", strings.NewReader(abonnementFactice(t, "marie")))
+	req.Header.Set("X-Jeton", marie.jeton)
+	if rep, err := marie.c.Do(req); err != nil || rep.StatusCode != http.StatusNoContent {
+		t.Fatal("abonnement")
+	}
+	marie.post("/moi/notifications", map[string]string{"push_rappels": "1"})
+	journal.Reset()
+	p.diffuser(t.Context(), rappel)
+	if s := journal.String(); !strings.Contains(s, "appareils_decoches=1") || len(urgents) != 0 {
+		t.Fatalf("« Tâches » décoché : %s", s)
+	}
+	marie.post("/moi/notifications", map[string]string{"push_taches": "1"})
+	journal.Reset()
+	p.diffuser(t.Context(), rappel)
+	if len(urgents) != 1 || !urgents[0] || strings.Contains(journal.String(), "par personne") {
+		t.Fatalf("« Tâches » coché : %v %s", urgents, journal.String())
 	}
 }
 
