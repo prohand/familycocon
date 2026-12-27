@@ -27,6 +27,8 @@ type donneesMoi struct {
 	TOTP        bool        // double authentification active
 	NbPasskeys  int64
 	LienAgenda  bool // lien d'abonnement à l'agenda actif
+	// Partie « Notifications » déjà ouverte (lien d'une tâche, voir RappelsCoupes).
+	OuvrirNotifs bool
 	// Résumés des parties repliées.
 	BarreTexte string // « Accueil, Agenda, Courses, Moi »
 	NbPush     int    // notifications choisies
@@ -53,6 +55,7 @@ func (a *App) pageMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 		}
 	}
 	d.Appareils, _ = a.Q.CompterAbonnements(r.Context(), c.Membre.ID)
+	d.OuvrirNotifs = r.URL.Query().Get("ouvrir") == "notifications"
 	d.TOTP = c.Membre.Totp != ""
 	d.NbPasskeys, _ = a.Q.CompterPasskeys(r.Context(), c.Membre.ID)
 	_, err := a.Q.IcalMembre(r.Context(), c.Membre.ID)

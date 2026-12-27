@@ -45,6 +45,7 @@
   <fieldset class="rappel-tache">
     <legend>⏰ Rappel <small>(facultatif : une notification si elle n'est pas faite)</small></legend>
     <label class="champ"><span>À</span><input type="time" name="rappel" value="{{.Tache.Rappel}}"></label>
+    {{if .RappelsCoupes}}<p class="aide alerte">🔕 {{.RappelsCoupes}} <a href="/moi?ouvrir=notifications#notifications">Régler</a></p>{{end}}
     {{$avant := .Tache.RappelAvant}}
     <label class="champ"><span>Et en avance</span>
       <select name="rappel_avant">

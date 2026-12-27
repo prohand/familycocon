@@ -104,6 +104,20 @@ func (a *App) cleVAPID(ctx context.Context) (*ecdsa.PrivateKey, error) {
 	return x509.ParseECPrivateKey(brut)
 }
 
+// RappelsCoupes : pourquoi ce membre ne recevra pas les rappels du module
+// (phrase à montrer là où il choisit l'heure ; vide : il les recevra).
+func (a *App) RappelsCoupes(ctx context.Context, c *Contexte, module string) string {
+	if n, err := a.Q.CompterAbonnements(ctx, c.Membre.ID); err != nil {
+		return "" // pas de quoi empêcher d'ouvrir la page
+	} else if n == 0 {
+		return "Notifications non activées : vous ne recevrez pas ce rappel."
+	}
+	if m, ok := ModuleParCle(module); ok && !contient(strings.Split(c.Membre.PushModules, ","), module) {
+		return "Notifications « " + m.Nom + " » décochées : vous ne recevrez pas ce rappel."
+	}
+	return ""
+}
+
 // Annoncer met une notification dans la file (sans attendre).
 func (p *Pousseur) Annoncer(famille, auteur int64, module, texte string) {
 	p.annoncer(annonce{famille: famille, auteur: auteur, module: module, texte: texte})
@@ -152,6 +166,18 @@ func (an annonce) groupe() string {
 	return "r" + hex.EncodeToString(h[:12])
 }
 
+// aHeureDite : un rappel à une heure choisie ou celui du matin, pas de
+// l'activité ni un résumé (la semaine, le soir).
+func (an annonce) aHeureDite() bool {
+	return an.module == moduleRappels ||
+		(an.toujours && !an.voulu && an.module != moduleSemaine && an.module != moduleSoir)
+}
+
+// urgente : à montrer tout de suite, même si le téléphone est en veille.
+// Sinon Android peut attendre qu'on le rallume : un rappel de 18 h arriverait
+// à 20 h. L'activité et les résumés peuvent attendre (batterie).
+func (an annonce) urgente() bool { return an.module == "enfants" || an.aHeureDite() }
+
 // corpsNotification : ce que lit le téléphone. Un texte trop long est coupé :
 // au-delà de 3000 octets, rien ne partirait (voir internal/webpush).
 func corpsNotification(texte, url, groupe string) []byte {
@@ -195,7 +221,7 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	// « Je pars faire les courses » (appel voulu) est de l'activité : il se
 	// tait aussi. Les résumés de la semaine et du soir (rien
 	// d'urgent) aussi.
-	calmePermis := (!an.toujours || an.voulu || an.module == moduleSemaine || an.module == moduleSoir) && an.module != moduleRappels
+	calmePermis := !an.aHeureDite()
 	var heure time.Time // heure de la famille, lue au premier besoin
 	calme := func(debut, fin string) bool {
 		if !calmePermis || debut == "" || fin == "" {
@@ -215,18 +241,24 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	// ne retarde pas les autres appareils ni les annonces suivantes.
 	var groupe sync.WaitGroup
 	places := make(chan struct{}, envoisSimultanes)
+	nonChoisi, envoyes := 0, 0 // appareils (pour le journal)
 	for _, ab := range abos {
 		// Un rappel du matin ne s'affiche nulle part ailleurs : il part même si
 		// le membre a une page ouverte (un onglet oublié sur l'ordinateur).
 		enLigne := an.module != moduleRappels && !an.toujours && p.a.Direct.EnLigne(an.famille, ab.MembreID)
 		choisi := an.voulu || contient(strings.Split(ab.PushModules, ","), an.module)
-		if !choisi || enLigne ||
+		if enLigne ||
 			(an.parents && ab.Role != RoleParent) || (an.sansParents && ab.Role == RoleParent) ||
 			(ab.Role != RoleParent && cache(ab.ModulesCaches, an.module, an.origine)) || // module caché à cet enfant
 			(len(an.pour) > 0 && !slices.Contains(an.pour, ab.MembreID)) || slices.Contains(an.sauf, ab.MembreID) ||
 			calme(ab.CalmeDebut, ab.CalmeFin) {
 			continue
 		}
+		if !choisi {
+			nonChoisi++
+			continue
+		}
+		envoyes++
 		places <- struct{}{}
 		groupe.Add(1)
 		go func() {
@@ -236,7 +268,7 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 			envoi, annuler := context.WithTimeout(ctx, 20*time.Second)
 			defer annuler()
 			err := p.envoyer(envoi, &webpush.Abonnement{Adresse: ab.Adresse, P256dh: ab.P256dh, Auth: ab.Auth}, corps,
-				webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: groupeNotif, Urgent: an.module == "enfants"})
+				webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: groupeNotif, Urgent: an.urgente()})
 			switch {
 			case errors.Is(err, webpush.ErrExpire), errors.Is(err, webpush.ErrAbonnement):
 				_ = p.a.Q.SupprimerAbonnement(ctx, ab.ID)
@@ -250,6 +282,11 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 		}()
 	}
 	groupe.Wait()
+	// Un rappel que personne ne reçoit : écrit au journal, avec la raison.
+	if an.aHeureDite() && envoyes == 0 {
+		p.a.Journal.Info("rappel reçu par personne : aucun appareil abonné chez les membres visés, ou notification décochée (Moi › Notifications)",
+			"module", an.module, "famille", an.famille, "appareils_decoches", nonChoisi)
+	}
 }
 
 // EnHeuresCalmes : t (heure de la famille) est-il dans la plage « debut »
