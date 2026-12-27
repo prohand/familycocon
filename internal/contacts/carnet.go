@@ -62,6 +62,9 @@ type vuePage struct {
 	PeutGerer bool // parent : import / export
 }
 
+// Couleur : celle de son rond (1 à 8), toujours la même pour un contact.
+func (l Ligne) Couleur() int64 { return l.ID%8 + 1 }
+
 func ligne(ct donnees.Contact) Ligne {
 	l := Ligne{Contact: ct, Tel: LienTel(premierTel(ct))}
 	switch {

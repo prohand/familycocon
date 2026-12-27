@@ -2914,6 +2914,25 @@ window.addEventListener("afterprint", function () {
   });
 })();
 
+// Petits menus (« ⋯ », « ✅ Toutes ▾ ») : un seul ouvert à la fois, fermé
+// quand on touche ailleurs, qu'on choisit, ou avec Échap.
+(function () {
+  "use strict";
+  function fermer(sauf) {
+    document.querySelectorAll("details.menu-choix[open]").forEach(function (d) { if (d !== sauf) d.open = false; });
+  }
+  document.addEventListener("click", function (e) {
+    var d = e.target.closest && e.target.closest("details.menu-choix");
+    fermer(d && !e.target.closest(".choix") ? d : null);
+  });
+  document.addEventListener("keydown", function (e) {
+    var d = e.key === "Escape" && document.querySelector("details.menu-choix[open]");
+    if (!d) return;
+    d.open = false;
+    d.querySelector("summary").focus();
+  });
+})();
+
 // Minuteur (/taches/minuteur, data-minuteur) : tout se passe ici, le serveur
 // n'en sait rien. L'heure de fin est gardée par l'appareil (localStorage) :
 // on peut changer de page dans l'appli, il sonne quand même.
@@ -3076,9 +3095,9 @@ window.addEventListener("afterprint", function () {
     var cartes = enfants.map(function (e) {
       var c = getComputedStyle(e);
       if (c.display === "none" || c.position === "absolute" || c.position === "fixed") return null;
-      return { el: e, large: c.gridColumnEnd === "-1",
+      return { el: e, large: c.gridColumnEnd === "-1", ordre: +c.order,
         rangees: Math.max(1, Math.ceil((e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom)) / RANGEE)) };
-    }).filter(Boolean);
+    }).filter(Boolean).sort(function (a, b) { return a.ordre - b.ordre; }); // « order » de app.css
     var avant = memoire[cle];
     if (!avant || avant.nb !== nb || avant.colonnes.length !== cartes.length) avant = null;
     var bas = [], colonnes = [];

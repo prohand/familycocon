@@ -111,6 +111,9 @@ type donneesAccueil struct {
 	// Petites tuiles : modules encore vides, en bas (sans résumé).
 	Petites []tuile
 	Blocs   []template.HTML
+	// RangConseils : le bloc sous lequel vont les conseils (le 2e : après
+	// « Aujourd'hui » et le vote en cours).
+	RangConseils int
 	// Compte à mot de passe sans double authentification ni passkey : un
 	// conseil s'affiche pour le protéger.
 	ConseilSecurite bool
@@ -181,6 +184,7 @@ func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 			d.Blocs = append(d.Blocs, h)
 		}
 	}
+	d.RangConseils = max(0, min(1, len(d.Blocs)-1))
 	a.Afficher(w, r, c, "accueil", "Accueil", "accueil", d)
 }
 

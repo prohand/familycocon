@@ -44,9 +44,13 @@
 {{end}}
 {{end}}
 
+{{/* Bloc de l'accueil : une ligne par sondage où il reste à voter ; un
+     toucher ouvre les réponses, sur place. */}}
 {{define "accueil-sondages"}}
-<details class="bloc-pliable" data-bloc="sondages"{{if $.C.Replie "sondages"}} data-etat="0"{{else}} data-etat="1" open{{end}}>
-<summary class="section-titre"><h2>À vous de voter <small class="nb-replie">{{len .Donnees}}</small></h2><a href="/sondages">Sondages ›</a></summary>
-{{- range .Donnees}}{{template "carte-sondage" dict "C" $.C "Donnees" .}}{{end}}
+{{- range .Donnees}}
+<details class="votez" data-garder-ouvert="vote-{{.ID}}">
+  <summary><span class="emoji">🗳️</span><span class="quoi">{{.Question}}<small>Vous n'avez pas encore voté</small></span><b class="si-ferme">Voter ›</b><b class="si-ouvert">Fermer ▴</b></summary>
+  {{template "carte-sondage" dict "C" $.C "Donnees" .}}
 </details>
+{{- end}}
 {{end}}

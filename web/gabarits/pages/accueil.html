@@ -4,24 +4,8 @@
   <p>{{.Donnees.Date}}</p>
 </section>
 
-{{if .Donnees.ConseilSecurite}}
-<a class="carte conseil-securite" href="/moi/securite">
-  <span class="grand-emoji">🔐</span>
-  <span class="quoi"><b>Protégez votre compte</b>
-    <small>Ajoutez une passkey (empreinte, visage) ou la double authentification : 1 minute.</small></span>
-  <span class="fleche-droite">›</span>
-</a>
-{{end}}
-
-{{if .Donnees.Tri}}
-<section class="carte conseil-securite">
-  <span class="grand-emoji">🧹</span>
-  <span class="quoi"><b>{{pluriel .Donnees.Tri "module" "modules"}} que personne n'utilise</b>
-    <small>Les masquer rend l'accueil plus clair. Rien n'est effacé.</small>
-    <span class="boutons"><a class="bouton petit" href="/famille/tri">Faire le tri</a></span></span>
-  <form method="post" action="/famille/tri/plus-tard">{{template "jeton" .C.CSRF}}<button class="crayon" aria-label="Plus tard">✕</button></form>
-</section>
-{{end}}
+{{/* Conseils : sous les blocs du jour ; ici s'il n'y en a pas en haut. */}}
+{{if not (and .Donnees.JourHaut .Donnees.Blocs)}}{{template "conseils-accueil" .}}{{end}}
 
 {{/* Tuiles et blocs rechargés quand un autre membre change quelque chose
      (événement « maj » envoyé par app.js à chaque message temps réel). */}}
@@ -32,8 +16,9 @@
        vont en colonnes, à part des tuiles (app.css, « Grand écran »). */}}
   {{- if and .Donnees.JourHaut .Donnees.Blocs}}
   <div class="blocs-accueil en-haut">
-  {{- range .Donnees.Blocs}}
-  <div class="bloc-accueil en-haut">{{.}}</div>
+  {{- range $i, $b := .Donnees.Blocs}}
+  <div class="bloc-accueil en-haut">{{$b}}</div>
+  {{- if eq $i $.Donnees.RangConseils}}{{template "conseils-accueil" $}}{{end}}
   {{- end}}
   </div>
   {{- end}}
@@ -68,6 +53,21 @@
 {{end}}
 </div>
 {{end}}
+
+{{/* Protéger son compte, trier les modules : discret, la journée passe d'abord. */}}
+{{define "conseils-accueil"}}
+{{- if or .Donnees.ConseilSecurite .Donnees.Tri}}
+<div class="conseils-accueil">
+{{- if .Donnees.ConseilSecurite}}
+<a class="conseil-ligne" href="/moi/securite" title="Une passkey (empreinte, visage) ou la double authentification : 1 minute"><span class="emoji">🔐</span><span class="quoi">Protégez votre compte</span><span class="fleche-droite">›</span></a>
+{{- end}}
+{{- if .Donnees.Tri}}
+<div class="conseil-ligne"><span class="emoji">🧹</span><a class="quoi" href="/famille/tri">{{pluriel .Donnees.Tri "module" "modules"}} que personne n'utilise : faire le tri</a>
+  <form method="post" action="/famille/tri/plus-tard">{{template "jeton" .C.CSRF}}<button class="crayon" aria-label="Plus tard">✕</button></form></div>
+{{- end}}
+</div>
+{{- end}}
+{{- end}}
 
 {{/* Bloc « À venir » : anniversaires, échéances (rappels). */}}
 {{define "a-venir"}}

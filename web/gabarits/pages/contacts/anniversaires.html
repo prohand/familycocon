@@ -1,10 +1,12 @@
 {{define "contenu"}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "🎂"}} Anniversaires</h1>
+  <div class="titre-ligne">
+    <h1>{{emoji "🎂"}} Anniversaires</h1>
+    <a class="bouton" href="/contacts/nouveau?anniv=1" aria-label="Ajouter un anniversaire">＋ Ajouter</a>
+  </div>
   <p>Les prochaines dates, membres et proches</p>
 </section>
-<div class="boutons"><a class="bouton" href="/contacts/nouveau?anniv=1">＋ Anniversaire</a></div>
 {{/* Bloc rechargé tout seul quand un autre membre change quelque chose (voir Vue.Adresse). */}}
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-contacts from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
 {{range .Donnees}}

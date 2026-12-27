@@ -2599,5 +2599,26 @@ Un test par bug (`revue_1227_test.go` dans chaque module). Ce qui change dans le
   parenthèses. **Photos** : fond blanc sous une image transparente (noir avant).
 - **Dates** : « 1er décembre » partout.
 - Aucune migration, aucune dépendance ajoutée.
-- **Laissé tel quel** (rare, ou choix à faire) : après un nouveau code PIN, les téléphones déjà abonnés gardent les notifications ; un rappel de
-  médicament entre 23 h 45 et minuit est perdu si le serveur est arrêté à ce moment ; la page Médicaments des parents change de jour à minuit.
+
+## Pages plus claires, appareil perdu (27/12/2026)
+Demande de l'utilisateur : appliquer les sept idées d'affichage proposées, et couper les notifications des anciens téléphones.
+- **Accueil** : la journée d'abord (« Aujourd'hui »), puis le vote en cours sur une ligne qui s'ouvre sur place, puis le conseil de sécurité
+  et le tri des modules, une ligne chacun. En colonnes (grand écran), ces conseils passent avant les blocs.
+- **Agenda** : jours passés de la semaine en cours repliés sur téléphone (comme Menus) ; « ✅ Toutes ▾ » choisit les tâches montrées ;
+  « Aujourd'hui » seulement quand on est ailleurs.
+- **Tâches** : Filtrer, Modèles et Aide sur une rangée ; les gestes d'une tâche sur une ligne.
+- **Contacts** : une seule carte, les lettres dedans, un rond de couleur par contact (toujours la même), un vrai bouton d'appel.
+- **Réserves** : « − n ＋ » à côté du nom ; « Fini », « Jeté » et « Modifier » dans « ⋯ ». Au dernier, « Fini » remplace le « − ».
+- **Couleur du module** en haut de sa page : classe `page-<module>` sur l'en-tête et sur `<main>`, mêmes variables que les tuiles
+  (`--mod`, `--mod-t`). Un nouveau module n'a qu'une ligne à ajouter dans `app.css`. Lisible partout (4,5:1 au moins, clair et sombre).
+- **Bouton d'ajout** en haut à droite du titre partout. Exceptions : Budget (deux boutons, dépense et revenu) et École (selon l'enfant montré).
+- `details.menu-choix` : petit menu sous un bouton, fermé par `app.js` quand on touche ailleurs ou avec Échap.
+- **Appareil perdu** : un nouveau code PIN coupe toutes les notifications de l'enfant ; un mot de passe changé, celles du membre sauf sur
+  l'appareil qui fait le changement. Un appareil où l'on se reconnecte se réabonne tout seul.
+- **Médicaments** : jusqu'à 4 h, « Hier, pas coché » montre aux parents les prises du soir oubliées. Un rappel de 23 h 45 à minuit part
+  encore si le serveur redémarre juste après minuit (15 minutes au plus).
+- **Pleins au même kilométrage** : le même jour, un seul arrêt ; un autre jour, compteur pas relevé, les litres vont au plein suivant.
+- **Deux suppressions au même moment** : « Déjà supprimé », plus d'erreur. **Budget** : deux dépenses identiques de deux personnes restent deux.
+- **Réponse d'un invité** (fêtes) : dans « Ce qui s'est passé », pour les parents. **Ajout rapide** : « Dossier avant demain » donne « Dossier ».
+- Aucune migration, aucune dépendance ajoutée.
+- **Laissé tel quel** : un relevé de compteur par jour, donc l'ancien et le nouveau compteur notés le même jour s'écrasent (il faudrait une migration).

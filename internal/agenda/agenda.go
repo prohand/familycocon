@@ -136,7 +136,7 @@ func Brancher(a *appli.App) {
 	a.AjouterEcheances(mod, m.echeances)
 	a.AjouterSemaine(mod, 1, m.semaine)
 	a.AjouterRecherche(mod, m.chercher)
-	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocAccueil})
+	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: -1, Rendre: m.blocAccueil})
 	a.AjouterTableau(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocTableau})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🗓️", Texte: "Un événement", URL: "/agenda/nouveau"})
 	a.AjouterPartage(appli.Partage{Module: mod, Emoji: "🗓️", Texte: "À l'agenda", URL: "/agenda/nouveau"})
@@ -347,6 +347,7 @@ type Jour struct {
 	Cle         string // 2026-11-22
 	Titre       string // « Lundi 16 »
 	Aujourdhui  bool
+	Passe       bool // jour passé de la semaine en cours (replié sur téléphone)
 	DansMois    bool
 	Occurrences []Occurrence
 	Plus        int                 // vue mois : événements non montrés
@@ -368,6 +369,8 @@ type vueAgenda struct {
 	Ref        string // date de référence de la période affichée
 	Taches     string // tous | moi | non : tâches montrées sous les événements
 	AvecTaches bool   // le module Tâches est activé (le filtre est proposé)
+	Passes     string // « Lundi 21 au samedi 26 : passés » (semaine en cours)
+	Ailleurs   bool   // une autre période ou un autre jour : lien « Aujourd'hui »
 }
 
 // filtreTaches : réglage « tâches dans l'agenda », gardé par le navigateur.
@@ -453,6 +456,8 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 		return nil, err
 	}
 	parID := appli.MembresParID(membres)
+	// La semaine en cours ? (Pas de repli dans la vue du mois.)
+	enCours := v.Vue == "semaine" && !aujourdhui.Before(debut) && aujourdhui.Before(fin)
 	choisi := q.Get("jour")
 	if choisi == "" {
 		choisi = v.Aujourdhui
@@ -462,7 +467,14 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 		jour := Jour{Date: j, Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: j.Equal(aujourdhui),
 			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle],
 			Ferie: Ferie(j, c.Famille.Feries), Vacances: vacances[cle], Absents: absents(absences.Du(cle), parID)}
+		jour.Passe = enCours && j.Before(aujourdhui)
 		v.Jours = append(v.Jours, jour)
+	}
+	if n := int(aujourdhui.Weekday()+6) % 7; enCours && n > 0 { // n : jours passés depuis lundi
+		v.Passes = v.Jours[0].Titre + " : passé"
+		if n > 1 {
+			v.Passes = v.Jours[0].Titre + " au " + appli.Minuscule(v.Jours[n-1].Titre) + " : passés"
+		}
 	}
 	if v.Vue == "mois" {
 		for i := range v.Jours {
@@ -476,6 +488,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 			}
 		}
 	}
+	v.Ailleurs = !enCours && (v.Choisi == nil || !v.Choisi.Aujourdhui)
 	return v, nil
 }
 

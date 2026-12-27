@@ -97,7 +97,7 @@ type vueMenus struct {
 	Liste         int64           // la dernière choisie sur cet appareil
 	Idees         []idee          // « Pas mangé depuis longtemps »
 	Allergies     bool            // un plat de la semaine pose problème
-	Passes        string          // « Lundi, mardi : passés » : jours repliés (semaine en cours)
+	Passes        string          // « Lundi au samedi : passés » : jours repliés (semaine en cours)
 }
 
 func lignes(s string) []string {
@@ -188,11 +188,13 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 			return nil, err
 		}
 	}
-	if len(passes) > 0 {
-		v.Passes = strings.ToUpper(passes[0][:1]) + strings.Join(passes, ", ")[1:] + " : passé"
-		if len(passes) > 1 {
-			v.Passes += "s"
-		}
+	switch n := len(passes); {
+	case n == 1:
+		v.Passes = "Lundi : passé"
+	case n == 2:
+		v.Passes = "Lundi et mardi : passés"
+	case n > 2:
+		v.Passes = "Lundi au " + passes[n-1] + " : passés"
 	}
 	return v, nil
 }
