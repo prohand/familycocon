@@ -716,6 +716,10 @@ func (m *Module) modifierRecurrence(w http.ResponseWriter, r *http.Request, c *a
 			m.a.Echec(w, r, http.StatusBadRequest, "Un abonnement est une dépense : choisissez une catégorie de dépense.")
 			return
 		}
+		if libelle == "" { // son nom dans la page Abonnements
+			m.a.Echec(w, r, http.StatusBadRequest, "Un abonnement a un nom : remplissez le libellé.")
+			return
+		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -743,7 +747,7 @@ func (m *Module) modifierRecurrence(w http.ResponseWriter, r *http.Request, c *a
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Publier(c, mod, "")
+	m.publierRecurrence(c)
 	m.a.Flash(w, "Enregistré ✓ (pour les prochaines fois)")
 	m.a.Rediriger(w, r, "/budget/recurrences")
 }
@@ -790,13 +794,20 @@ func (m *Module) confirmerRecurrence(w http.ResponseWriter, r *http.Request, c *
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Publier(c, mod, "")
+	m.publierRecurrence(c)
 	if passer {
 		m.a.Flash(w, "Pas cette fois : rien n'est ajouté ✓")
 	} else {
 		m.a.Flash(w, "Ajouté au budget ✓")
 	}
 	m.a.Rediriger(w, r, "/budget")
+}
+
+// publierRecurrence : une récurrence peut être un abonnement ; la page
+// Abonnements ouverte ailleurs se met à jour aussi.
+func (m *Module) publierRecurrence(c *appli.Contexte) {
+	m.a.Publier(c, mod, "")
+	m.a.Publier(c, "abonnements", "")
 }
 
 // arreterRecurrence : plus d'occurrence après aujourd'hui (l'historique reste).
@@ -814,7 +825,7 @@ func (m *Module) arreterRecurrence(w http.ResponseWriter, r *http.Request, c *ap
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Publier(c, mod, "")
+	m.publierRecurrence(c)
 	m.a.Flash(w, "Arrêtée : elle ne reviendra plus")
 	m.a.Rediriger(w, r, "/budget/recurrences")
 }
@@ -845,7 +856,7 @@ func (m *Module) supprimerRecurrence(w http.ResponseWriter, r *http.Request, c *
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	m.a.Publier(c, mod, "")
+	m.publierRecurrence(c)
 	if avecPassees {
 		m.a.Flash(w, "Supprimée, avec "+appli.Pluriel(n, "opération ajoutée", "opérations ajoutées"))
 	} else {

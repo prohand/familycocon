@@ -2575,3 +2575,29 @@ autre famille. Corrigé, avec un test par point de l'appli (`audit_test.go` dans
   (`RappelsCoupes`), avec un lien qui ouvre **Moi › Notifications**. Il ne regarde que son compte, pas celui de l'autre membre choisi, et ne
   sait pas quel appareil est abonné.
 - Inchangé : chaque semaine, quinzaine ou mois, le rappel part le premier jour (lundi, le 1er). « Certains jours » pour un autre jour.
+
+## Revue des bugs (27/12/2026)
+Un test par bug (`revue_1227_test.go` dans chaque module). Ce qui change dans les règles :
+- **Baby-sitter** : après minuit, les médicaments de la veille restent affichés jusqu'à 4 h (cochés ou non).
+- **Covoiturage** : « tour décalé » avant le premier jour garde ce premier jour. Un trajet passé n'est plus annoncé sur la tuile.
+- **Code de secours** : son propre champ, replié. Celui de l'application n'ouvre que le pavé numérique.
+- **Ajout rapide, jamais à moitié** : « du 24/12 au 31/12 », « lundi et mercredi », « de 14h à 16h » ne sont pas compris ; le titre reste
+  entier au lieu de perdre un morceau. « 14 h » et « 14 h 30 » (avec des espaces) sont compris.
+- **« Tous les N jours »** avec un départ avant 2024 : compté juste (décalé d'un jour avant). Une tâche déjà cochée peut revenir une fois.
+- **Rappel créé pendant sa minute** : il part, aussi dans l'agenda et les habitudes. **Poubelles** : modifier le nom ne renvoie pas le rappel
+  du soir ; changer l'heure ou la personne, si.
+- **Courses sans réseau** : la case envoyée dit aussi quand le produit a été écrit (`ne`). SQLite redonne le numéro du dernier produit
+  supprimé : un autre produit pouvait être coché.
+- **Courses, saisie** : « 500g de farine », « un kilo de pommes », « du pain » seul ; 200 produits au lieu de 40 ; « 7 Up » déjà connu reste un nom.
+- **Réserves** : le seuil de rachat vaut pour tous les lots du même produit. Un lot congelé ne reçoit plus un lot frais.
+- **Menus** : enregistrer un repas sans toucher ses ingrédients ne ramène pas l'ancienne version de la recette.
+- **Kilomètres** entre deux dates : le relevé d'avant sert de départ, celui d'après ne compte pas.
+- **Appareil des enfants** : la confiance est prolongée à chaque connexion (elle finissait 400 jours après la première).
+- **Alerte de sauvegarde** : une fois par famille. **`-sauvegarde`** : refusé si le dossier n'a pas de base (il en créait une vide).
+- **`FC_URL_PUBLIQUE`** : « :443 » et « :80 » retirés (passkeys refusées). **`FC_CONTACT_PUSH`** : « mailto: » ajouté s'il manque.
+- **Notes** : le texte entre « < » et « > » n'est plus perdu au collage, ni les listes imbriquées collées en un mot ; un lien peut contenir des
+  parenthèses. **Photos** : fond blanc sous une image transparente (noir avant).
+- **Dates** : « 1er décembre » partout.
+- Aucune migration, aucune dépendance ajoutée.
+- **Laissé tel quel** (rare, ou choix à faire) : après un nouveau code PIN, les téléphones déjà abonnés gardent les notifications ; un rappel de
+  médicament entre 23 h 45 et minuit est perdu si le serveur est arrêté à ce moment ; la page Médicaments des parents change de jour à minuit.

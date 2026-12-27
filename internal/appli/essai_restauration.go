@@ -8,6 +8,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"familycocon/internal/base"
@@ -106,17 +108,27 @@ func (a *App) essayer(ctx context.Context, essai, chemin, nomDistant string) err
 // cleAlerte : l'alerte à envoyer aux parents (ligne de la table serveur).
 const cleAlerte = "alerte-sauvegarde"
 
+// cleAlerteRecue : les familles qui ont déjà reçu cette alerte (« ,1,3, »).
+const cleAlerteRecue = "alerte-sauvegarde-recue"
+
 // prevenirParents : retient une alerte pour les parents. Les sauvegardes se
 // font la nuit : elle part le matin, à l'heure des rappels.
 func (a *App) prevenirParents(ctx context.Context, texte string) {
+	a.noterAlerteRecue(ctx, ",") // nouvelle alerte : personne ne l'a encore reçue
 	if err := a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cleAlerte, Valeur: []byte(texte)}); err != nil {
 		a.Journal.Warn("sauvegarde : alerte non notée", "erreur", err)
 	}
 }
 
+func (a *App) noterAlerteRecue(ctx context.Context, familles string) {
+	if err := a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cleAlerteRecue, Valeur: []byte(familles)}); err != nil {
+		a.Journal.Warn("sauvegarde : alerte reçue non notée", "erreur", err)
+	}
+}
+
 // envoyerAlerte : envoie l'alerte retenue, sur un serveur d'une seule famille
 // (ailleurs, les sauvegardes regardent l'administrateur : journal). Appelée à
-// chaque heure ; une seule fois par alerte.
+// chaque heure ; une seule fois par alerte et par famille, chacune à son heure.
 func (a *App) envoyerAlerte(ctx context.Context, maintenant time.Time) {
 	if a.Push == nil || a.Config.Inscriptions != config.InscriptionPremiere {
 		return
@@ -130,11 +142,23 @@ func (a *App) envoyerAlerte(ctx context.Context, maintenant time.Time) {
 		a.Journal.Error("sauvegarde : familles", "erreur", err)
 		return
 	}
+	recue, _ := a.Q.LireServeur(ctx, cleAlerteRecue) // absente : aucune famille
+	recues, reste := string(recue), false
 	for _, f := range familles {
-		if !heureDeRappel(f, maintenant.Add(time.Minute).In(lieuFamille(f)).Hour()) {
-			return
+		id := "," + strconv.FormatInt(f.ID, 10) + ","
+		if strings.Contains(recues, id) {
+			continue
 		}
+		if !heureDeRappel(f, maintenant.Add(time.Minute).In(lieuFamille(f)).Hour()) {
+			reste = true
+			continue
+		}
+		recues = strings.TrimSuffix(recues, ",") + id
+		a.noterAlerteRecue(ctx, recues)
 		a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: string(texte), url: "/famille", parents: true, toujours: true})
+	}
+	if reste {
+		return // la suite à une prochaine heure
 	}
 	if err := a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cleAlerte, Valeur: []byte{}}); err != nil {
 		a.Journal.Warn("sauvegarde : alerte non effacée", "erreur", err)

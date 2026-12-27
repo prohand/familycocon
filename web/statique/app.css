@@ -868,7 +868,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bloc > p.aide, .aide { color: var(--texte-doux); font-weight: 600; font-size: var(--t-moyen); margin: 2px 0 12px; }
 .champ { display: block; margin: 12px 0; }
 .champ > span, .champ > label > span { display: block; font-weight: 800; font-size: var(--t-moyen); margin-bottom: 6px; }
-.champ input, .champ select, .champ textarea {
+/* Aussi deux champs hors d'un .champ : l'élément ajouté à une liste (notes),
+   la pièce d'un achat repris (inventaire). */
+.champ input, .champ select, .champ textarea, .ajout-element input, .case-a-cocher .quoi > input {
   width: 100%;
   padding: 12px 14px;
   border-radius: var(--rayon-petit);
@@ -886,7 +888,7 @@ input[type=date], input[type=time], input[type=datetime-local], input[type=month
   min-width: 0; max-width: 100%; min-height: 48px; text-align: left; line-height: 1.3; }
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value,
 input[type=datetime-local]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.3em; }
-.champ input:focus, .champ select:focus, .champ textarea:focus {
+.champ input:focus, .champ select:focus, .champ textarea:focus, .ajout-element input:focus, .case-a-cocher .quoi > input:focus {
   border-color: var(--corail);
   box-shadow: 0 0 0 4px var(--corail-doux);
 }
@@ -1140,6 +1142,8 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
 .edition-produit { padding: 6px 8px 14px; border-radius: var(--rayon-petit); background: var(--fond); margin: 6px 0; }
 .edition-produit .champ input, .edition-produit .champ select { background: var(--carte); }
 .champ.etroit { flex: 0 1 120px; }
+/* Dans un bloc en petit texte : 16 px quand même, sinon l'iPhone zoome. */
+.champ.etroit input, .case-a-cocher .quoi > input { font-size: var(--t-normal); }
 .centre { text-align: center; margin-top: 22px; }
 .reglages-liste > summary { cursor: pointer; font-weight: 800; }
 .reglages-liste form { margin-top: 12px; }
@@ -1907,7 +1911,7 @@ form:has(input[name=visibilite][value="privee"]:checked) :is(.pour-qui, .tour-me
 /* Suivi : boutons d'une échéance (fait, reporter, modifier), case budget. */
 .actions-echeance { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .actions-echeance details[open] { flex-basis: 100%; }
-.case-a-cocher input { width: 22px; height: 22px; accent-color: var(--corail); }
+.case-a-cocher input:is([type=checkbox], [type=radio]) { width: 22px; height: 22px; accent-color: var(--corail); }
 details.corriger > summary { font-size: var(--t-petit); padding-left: 64px; }
 
 /* Notes : liste à cocher. */

@@ -311,7 +311,7 @@ func (m *Module) vueEnfant(ctx context.Context, c *appli.Contexte, enfant donnee
 	}
 	for k := 0; k < 4; k++ {
 		d := lundi.AddDate(0, 0, -7*k)
-		s := semaine{Titre: fmt.Sprintf("Semaine du %d %s", d.Day(), appli.MoisFR(d.Month()))}
+		s := semaine{Titre: fmt.Sprintf("Semaine du %s %s", appli.QuantiemeFR(d), appli.MoisFR(d.Month()))}
 		if k == 0 {
 			s.Titre = "Cette semaine"
 		}

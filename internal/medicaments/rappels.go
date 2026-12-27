@@ -166,9 +166,10 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 	du, au := repetition.CleJour(debut), repetition.CleJour(fin)
 	var out []appli.Echeance
 	for _, x := range l {
-		n := 0
+		n, heures := 0, prevues(x, repetition.CleJour(auj))
 		for _, p := range prises {
-			if p.MedicamentID == x.ID {
+			// Heure retirée du traitement : ne compte pas (comme la page).
+			if p.MedicamentID == x.ID && slices.Contains(heures, p.Heure) {
 				n++
 			}
 		}

@@ -360,7 +360,7 @@ func (a *App) modifierMembre(w http.ResponseWriter, r *http.Request, c *Contexte
 	if err != nil {
 		couleur = m.Couleur
 	}
-	naissance, err := lireNaissance(r.PostFormValue("naissance"))
+	naissance, err := lireNaissance(c, r.PostFormValue("naissance"))
 	if err != nil {
 		a.Echec(w, r, http.StatusBadRequest, err.Error())
 		return

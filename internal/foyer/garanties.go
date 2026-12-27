@@ -63,9 +63,19 @@ func (m *Module) brancherGaranties() {
 		if err != nil || len(l) == 0 {
 			return appli.Resume{Info: "Aucun appareil", Vide: true}
 		}
+		// Garantie finie : comme dans la liste, seules ses autres échéances
+		// comptent (« Fin de garantie » jamais cochée restait ici sans fin).
 		alertes := m.alertes(ctx, c, modGaranties)
+		autres, err := m.s.AlertesSauf(ctx, c, modGaranties, libelleFinGarantie)
+		if err != nil {
+			a.Journal.Error("foyer : échéances", "module", modGaranties, "erreur", err)
+		}
 		for _, x := range l {
-			if al := alertes[x.ID]; al != "" {
+			al := alertes[x.ID]
+			if fin, ok := finGarantie(x); ok && finie(fin, c.Maintenant()) {
+				al = autres[x.ID]
+			}
+			if al != "" {
 				return appli.Resume{Info: al, Badge: 1}
 			}
 		}

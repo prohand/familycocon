@@ -37,7 +37,7 @@
         {{template "choix-couleur" dict "Nom" "couleur" "Choisie" .Couleur}}
         <button class="bouton petit">Enregistrer</button>
       </form>
-      {{if eq .Role "enfant"}}
+      {{if and (eq .Role "enfant") (not .Mdp.Valid)}}
       <form method="post" action="/famille/membres/{{.ID}}/pin" class="rangee">
         {{template "jeton" $c.CSRF}}
         <label class="champ"><span>Nouveau code PIN</span>

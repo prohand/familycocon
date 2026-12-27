@@ -399,7 +399,7 @@ func (s *Suivi) ChargerChiffres(ctx context.Context, c *appli.Contexte, b *Bloc,
 	if err != nil {
 		return err
 	}
-	kms, err := s.a.Q.KmMoisObjet(ctx, donnees.KmMoisObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID})
+	kms, err := s.a.Q.KmMoisObjet(ctx, donnees.KmMoisObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID, Du: v.Du, Au: v.Au})
 	if err != nil {
 		return err
 	}
@@ -448,11 +448,12 @@ func (s *Suivi) ChargerChiffres(ctx context.Context, c *appli.Contexte, b *Bloc,
 
 	// Kilomètres par mois : le compteur le plus haut du mois, moins le plus
 	// haut noté avant (un mois sans relevé compte 0, le suivant rattrape).
+	// Ce qui est noté avant la période ne sert que de point de départ.
 	parcourus := map[string]float64{}
 	var precedent int64
 	total := 0.0
 	for _, k := range kms {
-		if precedent > 0 && k.Km > precedent && vu[groupe(k.Mois)] {
+		if precedent > 0 && k.Km > precedent && k.Dedans == 1 {
 			parcourus[groupe(k.Mois)] += float64(k.Km - precedent)
 			total += float64(k.Km - precedent)
 		}

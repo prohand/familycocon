@@ -136,6 +136,13 @@ func (m *Module) imprimer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	for _, p := range v.Pieces { // « 2025-11-02 » → « 02/11/2025 »
+		for i, x := range p.Objets {
+			if d, err := time.Parse(formatJour, x.Achat); err == nil {
+				p.Objets[i].Achat = d.Format("02/01/2006")
+			}
+		}
+	}
 	v.Jour = appli.Minuscule(appli.DateLongue(c.Maintenant())) + " " + strconv.Itoa(c.Maintenant().Year())
 	m.a.Afficher(w, r, c, "inventaire/imprimer", "Inventaire de la maison", mod, v)
 }

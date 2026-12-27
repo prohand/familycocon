@@ -94,7 +94,7 @@ func (a *App) profilMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	if err != nil {
 		couleur = c.Membre.Couleur
 	}
-	naissance, err := lireNaissance(r.PostFormValue("naissance"))
+	naissance, err := lireNaissance(c, r.PostFormValue("naissance"))
 	if err != nil {
 		a.Echec(w, r, http.StatusBadRequest, err.Error())
 		return
@@ -345,13 +345,14 @@ func (a *App) mdpMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	a.Rediriger(w, r, "/moi")
 }
 
-// lireNaissance : date de naissance d'un membre (« » si vide).
-func lireNaissance(s string) (string, error) {
+// lireNaissance : date de naissance d'un membre (« » si vide), au plus tard
+// aujourd'hui dans le fuseau de la famille.
+func lireNaissance(c *Contexte, s string) (string, error) {
 	if s == "" {
 		return "", nil
 	}
 	t, err := time.Parse("2006-01-02", s)
-	if err != nil || t.After(time.Now()) || t.Year() < 1900 {
+	if err != nil || s > c.Maintenant().Format("2006-01-02") || t.Year() < 1900 {
 		return "", errors.New("Date de naissance invalide.")
 	}
 	return s, nil

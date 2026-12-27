@@ -358,7 +358,7 @@ func (r Regle) Suivant(t time.Time) time.Time {
 // jour t, comptés sur les dates (un changement d'heure ne décale rien).
 func joursDepuisOrigine(t time.Time) int64 {
 	d := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
-	return int64(d.Sub(origineQuinzaines).Hours()/24 + 0.5)
+	return int64(d.Sub(origineQuinzaines) / (24 * time.Hour)) // toujours des jours entiers (UTC)
 }
 
 // Numero : le rang de l'occurrence du jour t (0, 1, 2…), qui sert au tour

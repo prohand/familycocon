@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -106,8 +107,13 @@ func correspond(ct donnees.Contact, q string) bool {
 	}
 	tout := strings.Join([]string{ct.Nom, ct.Telephone, ct.TelFixe, ct.TelTravail, ct.Email, ct.Adresse,
 		ct.Societe, ct.Metier, ct.Groupes}, " ")
-	return texte.Contient(tout, q) ||
-		(LienTel(q) != "" && len(LienTel(q)) >= 4 && strings.Contains(LienTel(ct.Telephone+ct.TelFixe+ct.TelTravail), LienTel(q)))
+	if texte.Contient(tout, q) {
+		return true
+	}
+	// Un numéro à la fois : collés, le « + » du deuxième se perdrait.
+	numero := LienTel(q)
+	return len(numero) >= 4 && slices.ContainsFunc([]string{ct.Telephone, ct.TelFixe, ct.TelTravail},
+		func(t string) bool { return strings.Contains(LienTel(t), numero) })
 }
 
 func (m *Module) pageContacts(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -422,7 +428,7 @@ type saisie struct {
 	perdu                                                        bool // import : un numéro ou un e-mail n'a pas trouvé de place
 }
 
-func lire(r *http.Request) (saisie, string) {
+func lire(r *http.Request, c *appli.Contexte) (saisie, string) {
 	v := func(champ string) string { return strings.TrimSpace(r.PostFormValue(champ)) }
 	s := saisie{
 		nom: v("nom"), relation: r.PostFormValue("relation"), tel: v("telephone"), fixe: v("tel_fixe"), travail: v("tel_travail"),
@@ -465,7 +471,7 @@ func lire(r *http.Request) (saisie, string) {
 		if r.PostFormValue("sans_annee") == "1" {
 			s.naissance = "0000" + d[4:]
 		} else {
-			if t.After(time.Now()) || t.Year() < 1900 {
+			if d > c.Maintenant().Format("2006-01-02") || t.Year() < 1900 {
 				return s, "Date de naissance invalide."
 			}
 			s.naissance = d
@@ -479,7 +485,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusNotFound, "Module désactivé.")
 		return
 	}
-	s, msg := lire(r)
+	s, msg := lire(r, c)
 	if !carnetActif(c) {
 		s.pro = 1 // seul Prestataires est activé : un contact « pro »
 	}
@@ -530,7 +536,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusNotFound, "Contact introuvable.")
 		return
 	}
-	s, msg := lire(r)
+	s, msg := lire(r, c)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return

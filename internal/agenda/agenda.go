@@ -404,9 +404,9 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 		fin = debut.AddDate(0, 0, 7)
 		dimanche := fin.AddDate(0, 0, -1)
 		if debut.Month() == dimanche.Month() {
-			v.Titre = fmt.Sprintf("Du %d au %d %s", debut.Day(), dimanche.Day(), appli.MoisFR(dimanche.Month()))
+			v.Titre = fmt.Sprintf("Du %s au %s %s", appli.QuantiemeFR(debut), appli.QuantiemeFR(dimanche), appli.MoisFR(dimanche.Month()))
 		} else {
-			v.Titre = fmt.Sprintf("Du %d %s au %d %s", debut.Day(), appli.MoisFR(debut.Month()), dimanche.Day(), appli.MoisFR(dimanche.Month()))
+			v.Titre = fmt.Sprintf("Du %s %s au %s %s", appli.QuantiemeFR(debut), appli.MoisFR(debut.Month()), appli.QuantiemeFR(dimanche), appli.MoisFR(dimanche.Month()))
 		}
 		v.Precedent = repetition.CleJour(debut.AddDate(0, 0, -7))
 		v.Suivant = repetition.CleJour(fin)
@@ -648,8 +648,8 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 					if fm.debut.Before(auj) && d.Before(auj) {
 						continue
 					}
-				} else if d.Before(auj) {
-					continue
+				} else if _, ok := foisDu(e, c.Lieu, x.Jour); !ok || d.Before(auj) {
+					continue // passée, ou n'est plus une fois de l'événement
 				}
 				f.Annulees = append(f.Annulees, ja)
 			}

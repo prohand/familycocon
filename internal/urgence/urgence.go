@@ -123,8 +123,8 @@ func (m *Module) lire(ctx context.Context, c *appli.Contexte) (*vueUrgence, erro
 		return nil, err
 	}
 	if f.ModifieLe > 0 {
-		d := appli.DateLongue(c.Heure(f.ModifieLe))  // « Vendredi 11 décembre »
-		v.ModifieLe = strings.ToLower(d[:1]) + d[1:] // « le vendredi 11 décembre »
+		// « le vendredi 11 décembre », avec l'année si elle est passée.
+		v.ModifieLe = appli.Minuscule(appli.DateLongueAn(c.Heure(f.ModifieLe), c.Maintenant()))
 		for _, mb := range membres {
 			if f.ModifiePar.Valid && mb.ID == f.ModifiePar.Int64 {
 				v.ModifiePar = mb.Nom

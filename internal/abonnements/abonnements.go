@@ -190,7 +190,7 @@ func (m *Module) lignes(ctx context.Context, c *appli.Contexte) ([]Ligne, error)
 			ParAn: budget.ParAn(x.Montant, x.Frequence),
 			Lien:  contacts.SiteSur(x.Site), NouveauDes: budget.DateNouveau(x.NouveauLe, c.Maintenant())}
 		if j, ok := budget.Prochaine(recurrence(x)); ok {
-			li.Prochain = strconv.Itoa(j.Day()) + " " + appli.MoisFR(j.Month())
+			li.Prochain = appli.QuantiemeFR(j) + " " + appli.MoisFR(j.Month())
 			if j.Year() != c.Maintenant().Year() {
 				li.Prochain += " " + strconv.Itoa(j.Year())
 			}
@@ -199,7 +199,7 @@ func (m *Module) lignes(ctx context.Context, c *appli.Contexte) ([]Ligne, error)
 		}
 		if x.EngagementFin >= auj && !li.Resilie {
 			fin, _ := time.Parse("2006-01-02", x.EngagementFin)
-			li.Engagement = "Engagé jusqu'au " + strconv.Itoa(fin.Day()) + " " + appli.MoisFR(fin.Month()) + " " + strconv.Itoa(fin.Year())
+			li.Engagement = "Engagé jusqu'au " + appli.QuantiemeFR(fin) + " " + appli.MoisFR(fin.Month()) + " " + strconv.Itoa(fin.Year())
 			li.Bientot = x.EngagementFin <= repetition.CleJour(c.Maintenant().AddDate(0, 0, 60))
 		}
 		out = append(out, li)

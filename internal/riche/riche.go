@@ -474,6 +474,8 @@ func miseEnForme(s string, html, dansLien bool) string {
 				if k := chercher(reste[j+2:], ')'); k > 0 {
 					u := reste[j+2 : j+2+k]
 					if adresseOK(u) && !dansLien {
+						k = finAdresse(reste[j+2:], k)
+						u = reste[j+2 : j+2+k]
 						if html {
 							b.WriteString(lien(u, miseEnForme(reste[1:j], true, true)))
 						} else {
@@ -490,6 +492,27 @@ func miseEnForme(s string, html, dansLien bool) string {
 		i += n
 	}
 	return b.String()
+}
+
+// finAdresse : où finit l'adresse d'un lien « [texte](adresse) ». k : la
+// première « ) » ; une adresse peut en contenir (« …/Mercure_(planète) ») :
+// on prend celle qui ferme vraiment. Rien ne la ferme : k.
+func finAdresse(s string, k int) int {
+	ouvertes := 0
+	for i := 0; i < min(len(s), 2048); i++ {
+		switch s[i] {
+		case ' ', '\t', '"', '\'', '<', '>': // refusés par adresseOK
+			return k
+		case '(':
+			ouvertes++
+		case ')':
+			if ouvertes == 0 {
+				return i
+			}
+			ouvertes--
+		}
+	}
+	return k
 }
 
 // fermeture : où se ferme le signe ouvert (cherché à partir de debut, les

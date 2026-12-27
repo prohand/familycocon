@@ -408,12 +408,22 @@ func raccourci(s string, n int) string {
 // errCorbeillePleine : la famille a déjà le maximum d'objets de ce genre.
 var errCorbeillePleine = errors.New("corbeille : maximum atteint")
 
+// errCorbeilleParti : l'élément vient d'être remis ou effacé.
+var errCorbeilleParti = errors.New("corbeille : élément parti")
+
 // remettre réinsère ce que la corbeille a gardé ; renvoie le numéro de
 // l'objet remis (l'ancien, s'il était libre).
 func (a *App) remettre(ctx context.Context, q *donnees.Queries, k donnees.Corbeille) (int64, error) {
 	g, ok := a.corbeille[k.Genre]
 	if !ok {
 		return 0, fmt.Errorf("corbeille : genre inconnu %q", k.Genre)
+	}
+	// Relu dans la transaction : un autre « Remettre » (deux touchers, deux
+	// parents) a pu passer juste avant, l'objet reviendrait en double.
+	if _, err := q.CorbeilleParID(ctx, donnees.CorbeilleParIDParams{ID: k.ID, FamilleID: k.FamilleID, SupprimeLe: k.SupprimeLe}); errors.Is(err, sql.ErrNoRows) {
+		return 0, errCorbeilleParti
+	} else if err != nil {
+		return 0, err
 	}
 	if g.Douce {
 		return a.remettreDouce(ctx, q, g, k)
@@ -765,6 +775,9 @@ func (a *App) corbeilleRemettre(w http.ResponseWriter, r *http.Request, c *Conte
 	})
 	if errors.Is(err, errCorbeillePleine) {
 		a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Il y en a déjà %d : supprimez-en un d'abord.", g.Max))
+		return
+	} else if errors.Is(err, errCorbeilleParti) {
+		a.Echec(w, r, http.StatusNotFound, "Cet élément n'est plus dans la corbeille.")
 		return
 	} else if err != nil {
 		a.ErreurInterne(w, r, err)

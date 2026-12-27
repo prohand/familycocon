@@ -125,7 +125,7 @@
   <div class="boutons"><button class="bouton secondaire">Enregistrer pour cette fois</button></div>
 </form>
 {{end}}
-{{if and .Jour .Modifiable}}
+{{if and .Fois .Modifiable}}
 <form class="bloc" method="post" action="/agenda/{{.Evt.ID}}/sauter" hx-confirm="Annuler « {{.Evt.Titre}} » le {{.JourTitre}} seulement ?">
   {{template "jeton" $c.CSRF}}<input type="hidden" name="jour" value="{{.Jour}}">
   <button class="bouton secondaire">🚫 Annuler cette fois seulement ({{.JourTitre}})</button>

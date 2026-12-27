@@ -41,13 +41,13 @@ func (a *App) pagePartager(w http.ResponseWriter, r *http.Request, c *Contexte) 
 	q := r.URL.Query()
 	d := donneesPartager{Titre: couper(strings.TrimSpace(q.Get("titre")), 80)}
 	// Le lien partagé (page web) va à la fin du texte.
-	morceaux := []string{}
-	for _, x := range []string{q.Get("texte"), q.Get("lien")} {
-		if x = strings.TrimSpace(x); x != "" && !strings.Contains(strings.Join(morceaux, "\n"), x) {
-			morceaux = append(morceaux, x)
-		}
+	// Texte trop long : c'est lui qu'on coupe, pas le lien.
+	lien := strings.TrimSpace(q.Get("lien"))
+	d.Texte = couper(strings.TrimSpace(q.Get("texte")), partageMax)
+	if !strings.Contains(d.Texte, lien) {
+		d.Texte = couper(d.Texte, max(0, partageMax-utf8.RuneCountInString(lien)-1))
+		d.Texte = couper(strings.TrimSpace(d.Texte+"\n"+lien), partageMax)
 	}
-	d.Texte = couper(strings.Join(morceaux, "\n"), partageMax)
 	if d.Titre == "" && d.Texte == "" {
 		a.Rediriger(w, r, "/ajouter")
 		return

@@ -391,7 +391,12 @@ window.fcReduirePhoto = function (fichier, cote) {
     var c = document.createElement("canvas");
     c.width = Math.round(img.width * r);
     c.height = Math.round(img.height * r);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    var x = c.getContext("2d");
+    // Le JPEG n'a pas de transparence : sans fond blanc, elle devient noire
+    // (capture ou logo en PNG illisible).
+    x.fillStyle = "#fff";
+    x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(img, 0, 0, c.width, c.height);
     return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.85); });
   });
 };
@@ -823,6 +828,8 @@ document.addEventListener("change", function (e) {
     var c = document.createElement("canvas");
     c.width = Math.round(l * k); c.height = Math.round(h * k);
     var x = c.getContext("2d", { willReadFrequently: true });
+    x.fillStyle = "#fff"; // image transparente (PNG) : fond blanc, pas noir
+    x.fillRect(0, 0, c.width, c.height);
     x.drawImage(source, 0, 0, c.width, c.height);
     return x.getImageData(0, 0, c.width, c.height);
   }
@@ -1335,6 +1342,29 @@ if ("serviceWorker" in navigator) {
     }
     return enLigne(c);
   }
+  // Le texte d'une ligne de liste ; les listes du dedans vont dans « listes »
+  // (écrites après, une ligne par élément), les paragraphes sont séparés.
+  function ligneListe(n, listes) {
+    var s = "";
+    n.childNodes.forEach(function (c) {
+      var bloc = c.nodeType === 1 && BLOCS.test(c.tagName);
+      if (bloc && s && !/\s$/.test(s)) s += " ";
+      if (bloc && /^[UO]L$/.test(c.tagName)) listes.push(c);
+      else if (bloc) s += ligneListe(c, listes) + " ";
+      else s += inl(c);
+    });
+    return s;
+  }
+  // Une note n'a qu'un niveau de liste : celles du dedans suivent leur ligne.
+  function liste(n, out) {
+    var k = parseInt(n.getAttribute("start"), 10) || 1;
+    Array.prototype.forEach.call(n.children, function (li) {
+      if (/^[UO]L$/.test(li.tagName)) { liste(li, out); return; }
+      var dedans = [], l = ligneListe(li, dedans).trim();
+      if (l || !dedans.length) out.push((n.tagName === "UL" ? "- " : (k++) + ". ") + l);
+      dedans.forEach(function (d) { liste(d, out); });
+    });
+  }
   // Les lignes d'un élément qui contient des blocs (l'éditeur, une div…).
   function blocs(racine, out) {
     var ligne = null;
@@ -1357,10 +1387,7 @@ if ("serviceWorker" in navigator) {
       if (/^H[1-6]$/.test(t)) { finir(); out.push("###".slice(0, Math.min(3, +t[1])) + " " + enLigne(n).trim()); return; }
       if (t === "UL" || t === "OL") {
         finir();
-        var k = parseInt(n.getAttribute("start"), 10) || 1;
-        Array.prototype.forEach.call(n.children, function (li) {
-          out.push((t === "UL" ? "- " : (k++) + ". ") + enLigne(li).trim());
-        });
+        liste(n, out);
         return;
       }
       if (t === "BLOCKQUOTE") {
@@ -1436,6 +1463,8 @@ if ("serviceWorker" in navigator) {
       // Gras, italique… donnés par le style : des balises autour du contenu.
       var ici = dst;
       st.ajout.forEach(function (t) { if (t !== tag) { var x = document.createElement(t); ici.appendChild(x); ici = x; } });
+      // Tableau : une espace entre deux cases de texte (« Lundi Pâtes »).
+      if (/^T[DH]$/.test(n.tagName) && n.previousElementSibling && !n.querySelector("p, div, ul, ol, h1, h2, h3")) dst.appendChild(document.createTextNode(" "));
       if (!tag) { nettoyer(n, ici); return; }
       var e = document.createElement(tag);
       if (tag === "a") {
@@ -2320,7 +2349,8 @@ document.addEventListener("change", function (e) {
   function jeton() {
     try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) { return ""; }
   }
-  // La file : { cle, url, pris, membre, le } (le : heure du toucher), la plus
+  // La file : { cle, url, ne, pris, membre, le } (ne : heure où le produit a
+  // été écrit, son numéro peut resservir ; le : heure du toucher), la plus
   // ancienne d'abord. Chaque toucher a sa propre entrée de localStorage : deux
   // onglets qui écrivent au même instant ne s'effacent rien. Produit touché
   // deux fois : seul le dernier compte.
@@ -2377,7 +2407,7 @@ document.addEventListener("change", function (e) {
   function garder(elt) {
     // Toujours après la dernière, même si l'horloge du téléphone a reculé.
     var l = toutes(), le = Math.max(Date.now(), l.length ? l[l.length - 1].le + 1 : 0);
-    ajouter({ url: adresse(elt), pris: elt.checked ? "1" : "0", membre: membre(), le: le });
+    ajouter({ url: adresse(elt), ne: elt.getAttribute("data-ne"), pris: elt.checked ? "1" : "0", membre: membre(), le: le });
     bande();
     setTimeout(bande, LENT + 100);
     compter();
@@ -2406,7 +2436,7 @@ document.addEventListener("change", function (e) {
   function appliquer() {
     miennes().forEach(function (a) {
       var c = document.querySelector('input[hx-post="' + a.url + '"]');
-      if (c) c.checked = a.pris === "1";
+      if (c && (!a.ne || a.ne === c.getAttribute("data-ne"))) c.checked = a.pris === "1";
     });
     if (miennes().length) compter();
   }
@@ -2516,7 +2546,7 @@ document.addEventListener("change", function (e) {
     return fetch(a.url, {
       method: "POST", credentials: "same-origin", signal: c.signal,
       headers: { "X-Jeton": jeton(), "HX-Request": "true", "Content-Type": "application/x-www-form-urlencoded" },
-      body: "pris=" + a.pris
+      body: "pris=" + a.pris + (a.ne ? "&ne=" + a.ne : "")
     }).then(function (rep) {
       return rep.text().then(function (html) { return { statut: rep.status, html: html, message: rep.headers.get("HX-Trigger") }; });
     }).finally(function () { clearTimeout(t); });

@@ -76,6 +76,7 @@ var connus = []allergene{
 		sauf: []string{"lait de coco", "crème de coco", "lait d'amande", "lait de riz", "lait d'avoine", "lait de soja", "crème de soja", "crème de riz", "crème d'avoine", "yaourt au soja",
 			"yaourt de soja", "beurre de cacahuète", "beurre de cacahouète", "beurre de cacao", "beurre d'amande", "beurre d'arachide", "crème de marron", "crème de sésame",
 			"purée de sésame", "purée d'amande", "purée de noisette", "purée de tomate", "purée de cacahuète", "beurre de cacahuette", "beurre de cacahouette",
+			"sucre glace",
 		},
 		sans: []string{"lait"}},
 	{nom: "fruits à coque", noms: []string{"fruit à coque", "fruit sec", "noix"},

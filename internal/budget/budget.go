@@ -299,14 +299,14 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, compte int64, ref t
 			continue
 		}
 		d, _ := time.ParseInLocation("2006-01-02", o.Jour, c.Lieu)
-		titre := strings.ToUpper(appli.JourFR(d)[:1]) + appli.JourFR(d)[1:] + " " + strconv.Itoa(d.Day())
+		titre := strings.ToUpper(appli.JourFR(d)[:1]) + appli.JourFR(d)[1:] + " " + appli.QuantiemeFR(d)
 		if len(v.Jours) == 0 || v.Jours[len(v.Jours)-1].Titre != titre {
 			v.Jours = append(v.Jours, jourOps{Titre: titre})
 		}
 		v.Jours[len(v.Jours)-1].Ops = append(v.Jours[len(v.Jours)-1].Ops, l)
 		v.NbOps++
 		if len(v.Recentes) < maxRecentes {
-			l.Mois = strconv.Itoa(d.Day()) + " " + nom // « 24 décembre »
+			l.Mois = appli.QuantiemeFR(d) + " " + nom // « 24 décembre »
 			v.Recentes = append(v.Recentes, l)
 		}
 	}

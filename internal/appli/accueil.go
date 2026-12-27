@@ -289,7 +289,7 @@ func JourProche(j, maintenant time.Time) string {
 // DateLongue : « Dimanche 22 novembre ».
 func DateLongue(t time.Time) string {
 	j := JourFR(t)
-	return string(j[0]-32) + j[1:] + " " + strconv.Itoa(t.Day()) + " " + MoisFR(t.Month())
+	return string(j[0]-32) + j[1:] + " " + QuantiemeFR(t) + " " + MoisFR(t.Month())
 }
 
 // DateLongueAn : comme DateLongue, avec l'année si ce n'est pas celle en

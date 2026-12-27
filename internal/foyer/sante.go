@@ -290,8 +290,23 @@ func (m *Module) ajouterMesure(w http.ResponseWriter, r *http.Request, c *appli.
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("%d mesures au plus : supprimez les plus anciennes.", mesuresMax))
 		return
 	}
-	if _, err := m.a.Q.AjouterMesure(ctx, donnees.AjouterMesureParams{FamilleID: c.Famille.ID, MembreID: x.ID, Jour: jour,
-		TailleMm: taille, PoidsG: poids, CreeLe: time.Now().Unix()}); err != nil {
+	// Double envoi : la même mesure, notée il y a quelques secondes, n'est pas
+	// répétée. Vérifié et écrit d'un bloc.
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		l, err := q.MesuresMembre(ctx, donnees.MesuresMembreParams{FamilleID: c.Famille.ID, MembreID: x.ID})
+		if err != nil {
+			return err
+		}
+		maintenant := time.Now().Unix()
+		for _, y := range l {
+			if y.Jour == jour && y.TailleMm == taille && y.PoidsG == poids && y.CreeLe >= maintenant-10 {
+				return nil
+			}
+		}
+		_, err = q.AjouterMesure(ctx, donnees.AjouterMesureParams{FamilleID: c.Famille.ID, MembreID: x.ID, Jour: jour,
+			TailleMm: taille, PoidsG: poids, CreeLe: maintenant})
+		return err
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

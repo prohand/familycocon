@@ -433,6 +433,13 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		mots = append(mots[:i:i], mots[i+n:]...)
 		plies = append(plies[:i:i], plies[i+n:]...)
 	}
+	// « 14 h », « 14 h 30 » : l'heure écrite avec des espaces, un seul mot.
+	for i := 0; i+1 < len(mots); i++ {
+		if n := heureEspacee(plies[i:]); n > 0 {
+			mots[i], plies[i] = strings.Join(mots[i:i+n], " "), strings.Join(plies[i:i+n], "")
+			retirer(i+1, n-1)
+		}
+	}
 	// « !! » et « @Léa », n'importe où.
 	for i := 0; i < len(mots) && len(mots) > 1; {
 		if mots[i] == "!!" && !options.Agenda {
@@ -453,9 +460,13 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	// doit jamais prendre tout le texte (il faut un titre).
 	aLaFin := func() bool {
 		for n := min(motsExpression, len(mots)-1); n >= 1; n-- {
-			// « … du 12/7 au 19/7 » : jamais la fin seule.
 			avant, x := plies[len(plies)-n-1], strings.Join(plies[len(plies)-n:], " ")
-			if avant == "au" || avant == "du" || avant == "jusqu'au" || (avant == "de" && reFinMoment.MatchString(x)) {
+			// « … du 12/7 au jeudi 19/7 », « lundi et mardi » : jamais la fin
+			// seule, ni un morceau de cette fin (« 19/7 »).
+			if lieA(avant, x) {
+				if copie := t; copie.lireExpression(x, maintenant) {
+					return false
+				}
 				continue
 			}
 			if t.lireExpression(x, maintenant) {
@@ -467,7 +478,7 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	}
 	auDebut := func() bool {
 		for n := min(motsExpression, len(mots)-1); n >= 1; n-- {
-			if t.lireExpression(strings.Join(plies[:n], " "), maintenant) {
+			if !suivi(plies[n:]) && t.lireExpression(strings.Join(plies[:n], " "), maintenant) {
 				retirer(0, n)
 				return true
 			}
@@ -504,7 +515,7 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	for n := 2; n >= 1; n-- {
 		for i := 1; i+n < len(mots); i++ {
 			x := strings.Join(plies[i:i+n], " ")
-			if milieu[x] && !dependDe(plies[i-1]) && t.lireExpression(x, maintenant) {
+			if milieu[x] && !dependDe(plies[i-1]) && !suivi(plies[i+n:]) && t.lireExpression(x, maintenant) {
 				retirer(i, n)
 			}
 		}
@@ -517,6 +528,34 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 // dependDe : « le cours de demain » : demain fait partie du titre.
 func dependDe(mot string) bool {
 	return mot == "de" || mot == "d'" || mot == "pour" || mot == "a"
+}
+
+// lieA : x (un jour, une heure) est la fin de quelque chose commencé avant :
+// « du 12 au 19 », « lundi et mardi », « de 14h à 16h ».
+func lieA(avant, x string) bool {
+	switch avant {
+	case "au", "du", "a", "et", "ou", "depuis", "jusqu'au", "jusqu'a":
+		return true
+	case "de":
+		return reFinMoment.MatchString(x)
+	}
+	return strings.HasPrefix(x, "a ") && reHeure.MatchString(avant)
+}
+
+// heureEspacee : le nombre de mots d'une heure écrite « 14 h » (2), « 14 h 30 »
+// ou « 14 h30 » ; 0 si ce n'en est pas une.
+func heureEspacee(mots []string) int {
+	for n := min(3, len(mots)); n > 1; n-- {
+		if strings.HasPrefix(mots[1], "h") && reHeure.MatchString(strings.Join(mots[:n], "")) {
+			return n
+		}
+	}
+	return 0
+}
+
+// suivi : un autre jour vient juste après (« demain et jeudi »).
+func suivi(apres []string) bool {
+	return len(apres) > 1 && (apres[0] == "et" || apres[0] == "ou") && reReste.MatchString(apres[1])
 }
 
 // completer : ce qui n'est pas écrit. « soir » sans heure : 19 h ; « midi » :
