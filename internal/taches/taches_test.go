@@ -293,6 +293,34 @@ func TestRappelTaches(t *testing.T) {
 	}
 }
 
+// Sans téléphone abonné, ou « Tâches » décoché : le formulaire le dit, avec un
+// lien qui ouvre le réglage.
+func TestAvisNotificationsCoupees(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	const lien = `href="/moi?ouvrir=notifications#notifications"`
+	if _, p := marie.Get("/taches/nouvelle"); !strings.Contains(p, "Notifications non activées") || !strings.Contains(p, lien) {
+		t.Fatal("aucun appareil : pas d'avis")
+	}
+	if _, p := marie.Get("/moi?ouvrir=notifications"); !strings.Contains(p, `id="notifications" open>`) {
+		t.Fatal("réglage pas ouvert")
+	}
+	if _, p := marie.Get("/moi"); !strings.Contains(p, `id="notifications">`) {
+		t.Fatal("réglage ouvert sans raison")
+	}
+	if err := a.Q.Abonner(t.Context(), donnees.AbonnerParams{MembreID: 1, Adresse: "https://fcm.googleapis.com/fcm/send/x", P256dh: []byte{1}, Auth: []byte{1}, CreeLe: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, p := marie.Get("/taches/nouvelle"); strings.Contains(p, lien) {
+		t.Fatal("avis alors que tout est activé")
+	}
+	marie.Get("/moi")
+	marie.Post("/moi/notifications", map[string]string{"push_rappels": "1"})
+	if _, p := marie.Get("/taches/nouvelle"); !strings.Contains(p, "Notifications « Tâches » décochées") {
+		t.Fatal("« Tâches » décoché : pas d'avis")
+	}
+}
+
 // Tâche confiée à un enfant à qui les tâches sont cachées : il ne recevrait
 // rien, les parents sont prévenus.
 func TestRappelTachesCachees(t *testing.T) {

@@ -2571,4 +2571,7 @@ autre famille. Corrigé, avec un test par point de l'appli (`audit_test.go` dans
 - **Tâche créée pendant la minute de son rappel** (18:00:40 pour 18:00) : le rappel part, il était perdu.
 - **Journal** : « rappel reçu par personne » quand aucun appareil n'est abonné chez les membres visés, ou que la notification est décochée.
   Sans le texte du rappel.
+- **Avis sous l'heure du rappel d'une tâche** quand celui qui remplit la fiche n'a aucun appareil abonné, ou a décoché « Tâches »
+  (`RappelsCoupes`), avec un lien qui ouvre **Moi › Notifications**. Il ne regarde que son compte, pas celui de l'autre membre choisi, et ne
+  sait pas quel appareil est abonné.
 - Inchangé : chaque semaine, quinzaine ou mois, le rappel part le premier jour (lundi, le 1er). « Certains jours » pour un autre jour.

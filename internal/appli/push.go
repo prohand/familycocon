@@ -104,6 +104,20 @@ func (a *App) cleVAPID(ctx context.Context) (*ecdsa.PrivateKey, error) {
 	return x509.ParseECPrivateKey(brut)
 }
 
+// RappelsCoupes : pourquoi ce membre ne recevra pas les rappels du module
+// (phrase à montrer là où il choisit l'heure ; vide : il les recevra).
+func (a *App) RappelsCoupes(ctx context.Context, c *Contexte, module string) string {
+	if n, err := a.Q.CompterAbonnements(ctx, c.Membre.ID); err != nil {
+		return "" // pas de quoi empêcher d'ouvrir la page
+	} else if n == 0 {
+		return "Notifications non activées : vous ne recevrez pas ce rappel."
+	}
+	if m, ok := ModuleParCle(module); ok && !contient(strings.Split(c.Membre.PushModules, ","), module) {
+		return "Notifications « " + m.Nom + " » décochées : vous ne recevrez pas ce rappel."
+	}
+	return ""
+}
+
 // Annoncer met une notification dans la file (sans attendre).
 func (p *Pousseur) Annoncer(famille, auteur int64, module, texte string) {
 	p.annoncer(annonce{famille: famille, auteur: auteur, module: module, texte: texte})

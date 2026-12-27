@@ -898,6 +898,7 @@ type formTache struct {
 	Etapes                 string // sous-tâches, une par ligne
 	APartir                string // premier jour d'une règle datée
 	Copiable               bool   // « Dupliquer » et « Garder comme modèle »
+	RappelsCoupes          string // « Notifications non activées… » (vide : ce membre les recevra)
 	Origine                string // « modèle « Valise » », « copie de… » (nouvelle tâche)
 }
 
@@ -959,6 +960,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	f.RappelsCoupes = m.a.RappelsCoupes(r.Context(), c, mod)
 	titre := "Nouvelle tâche"
 	if !f.Nouvelle {
 		titre = "Modifier la tâche"
