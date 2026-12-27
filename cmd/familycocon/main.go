@@ -219,6 +219,10 @@ func verifierSante(cfg *config.Config) int {
 // sauvegarder copie la base à chaud, puis vérifie la copie. Cible « - » :
 // la copie est écrite sur la sortie standard (docker exec … > fichier.db).
 func sauvegarder(cfg *config.Config, cible string) error {
+	// Ouvrir créerait une base vide au mauvais endroit, copiée sans rien dire.
+	if _, err := os.Stat(filepath.Join(cfg.Donnees, base.NomFichier)); err != nil {
+		return err
+	}
 	flux := cible == "-"
 	if flux {
 		cible = filepath.Join(cfg.Donnees, "sauvegardes", fmt.Sprintf(".flux-%d.db", time.Now().UnixNano()))

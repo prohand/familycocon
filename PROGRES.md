@@ -99,6 +99,8 @@
 | Abonnements plus clairs (30 prochains jours, communs et perso, images, prix qui changent, rappel plus tôt), page rechargée après une mise à jour (v0.16.1, SPEC « Abonnements plus clairs ») | **fait** (make verif, tests -race ; essai Chromium de 320 à 2560 px, clair et sombre ; mise à jour jouée avec deux versions) |
 | Audit de sécurité du 26/12/2026 : envois sans connexion, images et fichiers piégés, blocage de compte, Nginx, fail2ban (SPEC « Audit de sécurité (26/12/2026) ») | **fait** (tests ; essai Chromium derrière un vrai Nginx) |
 | Rappels : urgence haute pour réveiller le téléphone, tâche créée dans la minute du rappel, journal quand personne ne le reçoit, avis sur la fiche si les notifications sont coupées (v0.16.3, SPEC « Rappels qui n'arrivaient pas à l'heure ») | **fait** (tests ; pas essayé sur un vrai téléphone) |
+| Revue des bugs du 27/12/2026 : une soixantaine de bugs corrigés, un test par bug ou presque (SPEC « Revue des bugs (27/12/2026) ») | **fait** (make verif, tests -race ; essai Chromium : 365 pages à 390 px clair et 1400 px sombre, 209 pages d'un enfant à 320 px sombre, sans erreur ; case cochée sans réseau, code de secours. Pas essayé sur un vrai téléphone) |
+| Pages plus claires (accueil, agenda, tâches, contacts, réserves, couleur du module, bouton d'ajout en haut), notifications coupées sur un appareil perdu, derniers bugs rares (v0.17.0, SPEC « Pages plus claires, appareil perdu ») | **fait** (make verif, tests -race ; essai Chromium : 365 pages à 390 px clair et 1400 px sombre, 209 pages d'un enfant à 320 px, contrastes de 38 modules, texte agrandi. Pas essayé sur un vrai téléphone) |
 
 ## Mesures
 
@@ -133,6 +135,8 @@
 | 26/12/2026 | budget plus simple, grand écran | 26,6 Mo (amd64, `-s -w`), +0,02 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 47 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 48 à 49 et de 46 à 48) | 49 Mio après 100 pages de connexion, contre 48 ; pas de migration |
 | 26/12/2026 | grand écran, corrections | 26,6 Mo (amd64, `-s -w`), +8 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 49 Mio (RSS) au démarrage, base neuve, contre 48 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 48 à 51 et de 47 à 49) | non remesurée : seuls les pages, le style et le script changent |
 | 26/12/2026 | cuisiner ce qu'on a, moins jeter, Open Food Facts en option | 26,7 Mo (amd64, `-s -w`), +0,1 Mo, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 48 Mio (RSS) au démarrage, base neuve, contre 47 pour la version d'avant mesurée au même moment (3 démarrages chacune) | non remesurée ; migrations 0085 et 0086 passées sur une base d'essai |
+| 27/12/2026 | revue des bugs du 27/12 | 26,8 Mo (amd64, `-s -w`), +24 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 50 Mio (RSS) au démarrage, base neuve, contre 51 pour la version d'avant mesurée au même moment (3 démarrages chacune, de 50 à 51 et de 51 à 53) | non remesurée |
+| 27/12/2026 | pages plus claires, appareil perdu | 26,9 Mo (amd64, `-s -w`), +16 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, base neuve, contre 51 pour la version d'avant mesurée au même moment (3 démarrages chacune) | non remesurée |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

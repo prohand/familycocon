@@ -12,9 +12,12 @@ SELECT count(*) FROM poubelles WHERE famille_id = ?;
 -- name: CreerPoubelle :exec
 INSERT INTO poubelles (famille_id, nom, emoji, jour, rythme, depuis, ferie, rappel, membre_id, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- Autre heure ou autre personne : le rappel peut encore partir ce soir.
 -- name: ModifierPoubelle :exec
-UPDATE poubelles SET nom = ?, emoji = ?, jour = ?, rythme = ?, depuis = ?, ferie = ?, rappel = ?, membre_id = ?, rappele = ''
-WHERE id = ? AND famille_id = ?;
+UPDATE poubelles SET nom = sqlc.arg(nom), emoji = sqlc.arg(emoji), jour = sqlc.arg(jour), rythme = sqlc.arg(rythme), depuis = sqlc.arg(depuis),
+  ferie = sqlc.arg(ferie), rappele = CASE WHEN rappel = sqlc.arg(rappel) AND membre_id IS sqlc.arg(membre_id) THEN rappele ELSE '' END,
+  rappel = sqlc.arg(rappel), membre_id = sqlc.arg(membre_id)
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
 
 -- name: SupprimerPoubelle :exec
 DELETE FROM poubelles WHERE id = ? AND famille_id = ?;

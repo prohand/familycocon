@@ -579,6 +579,10 @@ func TestHeuresCalmes(t *testing.T) {
 		t.Fatal("abonnement")
 	}
 	// Plage invalide refusée ; plage autour de maintenant (heure de Paris).
+	// Une seule des deux heures : refusé, pas « retirées » en gardant l'autre.
+	if code, _ := thomas.post("/moi/calme", map[string]string{"actives": "1", "de": "", "a": "07:00"}); code != http.StatusBadRequest {
+		t.Errorf("une seule heure : %d", code)
+	}
 	if code, _ := thomas.post("/moi/calme", map[string]string{"actives": "1", "de": "22:00", "a": "22:00"}); code != http.StatusBadRequest {
 		t.Fatalf("plage vide acceptée : %d", code)
 	}

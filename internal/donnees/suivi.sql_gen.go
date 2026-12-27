@@ -766,25 +766,36 @@ func (q *Queries) KmCarnetObjet(ctx context.Context, arg KmCarnetObjetParams) (K
 }
 
 const kmMoisObjet = `-- name: KmMoisObjet :many
-SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois, CAST(max(km) AS INTEGER) AS km
-FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
-  AND km > 0 GROUP BY mois ORDER BY mois
+SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois, CAST(jour >= ?1 AS INTEGER) AS dedans, CAST(max(km) AS INTEGER) AS km
+FROM carnet WHERE famille_id = ?2 AND module = ?3 AND objet_id = ?4
+  AND km > 0 AND jour <= ?5 GROUP BY mois, dedans ORDER BY mois, dedans
 `
 
 type KmMoisObjetParams struct {
+	Du        string
 	FamilleID int64
 	Module    string
 	ObjetID   int64
+	Au        string
 }
 
 type KmMoisObjetRow struct {
-	Mois string
-	Km   int64
+	Mois   string
+	Dedans int64
+	Km     int64
 }
 
-// Kilometrage le plus haut note chaque mois (tout le carnet).
+// Kilometrage le plus haut note chaque mois, jusqu'a " au ". Le mois ou
+// commence la periode est en deux lignes : avant " du " (dedans = 0, le
+// point de depart) et depuis (dedans = 1).
 func (q *Queries) KmMoisObjet(ctx context.Context, arg KmMoisObjetParams) ([]KmMoisObjetRow, error) {
-	rows, err := q.db.QueryContext(ctx, kmMoisObjet, arg.FamilleID, arg.Module, arg.ObjetID)
+	rows, err := q.db.QueryContext(ctx, kmMoisObjet,
+		arg.Du,
+		arg.FamilleID,
+		arg.Module,
+		arg.ObjetID,
+		arg.Au,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -792,7 +803,7 @@ func (q *Queries) KmMoisObjet(ctx context.Context, arg KmMoisObjetParams) ([]KmM
 	items := []KmMoisObjetRow{}
 	for rows.Next() {
 		var i KmMoisObjetRow
-		if err := rows.Scan(&i.Mois, &i.Km); err != nil {
+		if err := rows.Scan(&i.Mois, &i.Dedans, &i.Km); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

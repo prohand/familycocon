@@ -160,11 +160,13 @@ SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois,
 FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
   AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au) GROUP BY mois ORDER BY mois;
 
--- Kilometrage le plus haut note chaque mois (tout le carnet).
+-- Kilometrage le plus haut note chaque mois, jusqu'a " au ". Le mois ou
+-- commence la periode est en deux lignes : avant " du " (dedans = 0, le
+-- point de depart) et depuis (dedans = 1).
 -- name: KmMoisObjet :many
-SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois, CAST(max(km) AS INTEGER) AS km
+SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois, CAST(jour >= sqlc.arg(du) AS INTEGER) AS dedans, CAST(max(km) AS INTEGER) AS km
 FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
-  AND km > 0 GROUP BY mois ORDER BY mois;
+  AND km > 0 AND jour <= sqlc.arg(au) GROUP BY mois, dedans ORDER BY mois, dedans;
 
 -- Nombre de lignes et depenses de l'annee, pleins et entretien a part.
 -- name: TotauxPleinsEntretien :one

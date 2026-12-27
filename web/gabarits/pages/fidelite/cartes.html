@@ -1,10 +1,12 @@
 {{define "contenu"}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "🪪"}} Cartes de fidélité</h1>
+  <div class="titre-ligne">
+    <h1>{{emoji "🪪"}} Cartes de fidélité</h1>
+    <a class="bouton" href="/fidelite/nouvelle">＋ Carte</a>
+  </div>
   <p>Touchez une carte pour la montrer en caisse</p>
 </section>
-<div class="boutons"><a class="bouton" href="/fidelite/nouvelle">＋ Carte</a></div>
 <link rel="stylesheet" href="/fidelite/enseignes.css">
 {{/* Bloc rechargé tout seul quand un autre membre change quelque chose (voir Vue.Adresse). */}}
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-fidelite from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">

@@ -2575,3 +2575,50 @@ autre famille. Corrigé, avec un test par point de l'appli (`audit_test.go` dans
   (`RappelsCoupes`), avec un lien qui ouvre **Moi › Notifications**. Il ne regarde que son compte, pas celui de l'autre membre choisi, et ne
   sait pas quel appareil est abonné.
 - Inchangé : chaque semaine, quinzaine ou mois, le rappel part le premier jour (lundi, le 1er). « Certains jours » pour un autre jour.
+
+## Revue des bugs (27/12/2026)
+Un test par bug (`revue_1227_test.go` dans chaque module). Ce qui change dans les règles :
+- **Baby-sitter** : après minuit, les médicaments de la veille restent affichés jusqu'à 4 h (cochés ou non).
+- **Covoiturage** : « tour décalé » avant le premier jour garde ce premier jour. Un trajet passé n'est plus annoncé sur la tuile.
+- **Code de secours** : son propre champ, replié. Celui de l'application n'ouvre que le pavé numérique.
+- **Ajout rapide, jamais à moitié** : « du 24/12 au 31/12 », « lundi et mercredi », « de 14h à 16h » ne sont pas compris ; le titre reste
+  entier au lieu de perdre un morceau. « 14 h » et « 14 h 30 » (avec des espaces) sont compris.
+- **« Tous les N jours »** avec un départ avant 2024 : compté juste (décalé d'un jour avant). Une tâche déjà cochée peut revenir une fois.
+- **Rappel créé pendant sa minute** : il part, aussi dans l'agenda et les habitudes. **Poubelles** : modifier le nom ne renvoie pas le rappel
+  du soir ; changer l'heure ou la personne, si.
+- **Courses sans réseau** : la case envoyée dit aussi quand le produit a été écrit (`ne`). SQLite redonne le numéro du dernier produit
+  supprimé : un autre produit pouvait être coché.
+- **Courses, saisie** : « 500g de farine », « un kilo de pommes », « du pain » seul ; 200 produits au lieu de 40 ; « 7 Up » déjà connu reste un nom.
+- **Réserves** : le seuil de rachat vaut pour tous les lots du même produit. Un lot congelé ne reçoit plus un lot frais.
+- **Menus** : enregistrer un repas sans toucher ses ingrédients ne ramène pas l'ancienne version de la recette.
+- **Kilomètres** entre deux dates : le relevé d'avant sert de départ, celui d'après ne compte pas.
+- **Appareil des enfants** : la confiance est prolongée à chaque connexion (elle finissait 400 jours après la première).
+- **Alerte de sauvegarde** : une fois par famille. **`-sauvegarde`** : refusé si le dossier n'a pas de base (il en créait une vide).
+- **`FC_URL_PUBLIQUE`** : « :443 » et « :80 » retirés (passkeys refusées). **`FC_CONTACT_PUSH`** : « mailto: » ajouté s'il manque.
+- **Notes** : le texte entre « < » et « > » n'est plus perdu au collage, ni les listes imbriquées collées en un mot ; un lien peut contenir des
+  parenthèses. **Photos** : fond blanc sous une image transparente (noir avant).
+- **Dates** : « 1er décembre » partout.
+- Aucune migration, aucune dépendance ajoutée.
+
+## Pages plus claires, appareil perdu (27/12/2026)
+Demande de l'utilisateur : appliquer les sept idées d'affichage proposées, et couper les notifications des anciens téléphones.
+- **Accueil** : la journée d'abord (« Aujourd'hui »), puis le vote en cours sur une ligne qui s'ouvre sur place, puis le conseil de sécurité
+  et le tri des modules, une ligne chacun. En colonnes (grand écran), ces conseils passent avant les blocs.
+- **Agenda** : jours passés de la semaine en cours repliés sur téléphone (comme Menus) ; « ✅ Toutes ▾ » choisit les tâches montrées ;
+  « Aujourd'hui » seulement quand on est ailleurs.
+- **Tâches** : Filtrer, Modèles et Aide sur une rangée ; les gestes d'une tâche sur une ligne.
+- **Contacts** : une seule carte, les lettres dedans, un rond de couleur par contact (toujours la même), un vrai bouton d'appel.
+- **Réserves** : « − n ＋ » à côté du nom ; « Fini », « Jeté » et « Modifier » dans « ⋯ ». Au dernier, « Fini » remplace le « − ».
+- **Couleur du module** en haut de sa page : classe `page-<module>` sur l'en-tête et sur `<main>`, mêmes variables que les tuiles
+  (`--mod`, `--mod-t`). Un nouveau module n'a qu'une ligne à ajouter dans `app.css`. Lisible partout (4,5:1 au moins, clair et sombre).
+- **Bouton d'ajout** en haut à droite du titre partout. Exceptions : Budget (deux boutons, dépense et revenu) et École (selon l'enfant montré).
+- `details.menu-choix` : petit menu sous un bouton, fermé par `app.js` quand on touche ailleurs ou avec Échap.
+- **Appareil perdu** : un nouveau code PIN coupe toutes les notifications de l'enfant ; un mot de passe changé, celles du membre sauf sur
+  l'appareil qui fait le changement. Un appareil où l'on se reconnecte se réabonne tout seul.
+- **Médicaments** : jusqu'à 4 h, « Hier, pas coché » montre aux parents les prises du soir oubliées. Un rappel de 23 h 45 à minuit part
+  encore si le serveur redémarre juste après minuit (15 minutes au plus).
+- **Pleins au même kilométrage** : le même jour, un seul arrêt ; un autre jour, compteur pas relevé, les litres vont au plein suivant.
+- **Deux suppressions au même moment** : « Déjà supprimé », plus d'erreur. **Budget** : deux dépenses identiques de deux personnes restent deux.
+- **Réponse d'un invité** (fêtes) : dans « Ce qui s'est passé », pour les parents. **Ajout rapide** : « Dossier avant demain » donne « Dossier ».
+- Aucune migration, aucune dépendance ajoutée.
+- **Laissé tel quel** : un relevé de compteur par jour, donc l'ancien et le nouveau compteur notés le même jour s'écrasent (il faudrait une migration).

@@ -90,14 +90,14 @@ func TexteRepetition(e donnees.Evenement, lieu *time.Location) string {
 		}
 		t = "Chaque " + strings.Join(l, ", ")
 	case "mois":
-		t = "Chaque mois, le " + strconv.Itoa(d0.Day())
+		t = "Chaque mois, le " + appli.QuantiemeFR(d0)
 	case "2mois", "trimestre", "semestre":
 		t = map[string]string{"2mois": "Tous les 2 mois", "trimestre": "Tous les 3 mois", "semestre": "Tous les 6 mois"}[r.Type] +
-			", le " + strconv.Itoa(d0.Day())
+			", le " + appli.QuantiemeFR(d0)
 	case "mois-rang":
 		t = "Chaque " + rangs[rang(d0)] + " " + appli.JourFR(d0) + " du mois"
 	case "an":
-		t = "Chaque année, le " + strconv.Itoa(d0.Day()) + " " + appli.MoisFR(d0.Month())
+		t = "Chaque année, le " + appli.QuantiemeFR(d0) + " " + appli.MoisFR(d0.Month())
 	default:
 		for _, c := range Choix {
 			if c.Cle == r.Type {
@@ -106,7 +106,7 @@ func TexteRepetition(e donnees.Evenement, lieu *time.Location) string {
 		}
 	}
 	if f, err := time.Parse("2006-01-02", e.RepetitionFin); err == nil {
-		t += ", jusqu'au " + strconv.Itoa(f.Day()) + " " + appli.MoisFR(f.Month()) + " " + strconv.Itoa(f.Year())
+		t += ", jusqu'au " + appli.QuantiemeFR(f) + " " + appli.MoisFR(f.Month()) + " " + strconv.Itoa(f.Year())
 	}
 	return t
 }

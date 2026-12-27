@@ -364,7 +364,7 @@ func (m *Module) supprimerVehicule(w http.ResponseWriter, r *http.Request, c *ap
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		return m.a.Jeter(ctx, q, c, appli.Jete{Genre: modVehicules, ID: x.ID, Titre: x.Nom})
 	}); err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.a.EchecJeter(w, r, err)
 		return
 	}
 	m.a.Publier(c, modVehicules, "")

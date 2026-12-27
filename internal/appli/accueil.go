@@ -111,6 +111,9 @@ type donneesAccueil struct {
 	// Petites tuiles : modules encore vides, en bas (sans résumé).
 	Petites []tuile
 	Blocs   []template.HTML
+	// RangConseils : le bloc sous lequel vont les conseils (le 2e : après
+	// « Aujourd'hui » et le vote en cours).
+	RangConseils int
 	// Compte à mot de passe sans double authentification ni passkey : un
 	// conseil s'affiche pour le protéger.
 	ConseilSecurite bool
@@ -181,6 +184,7 @@ func (a *App) pageAccueil(w http.ResponseWriter, r *http.Request, c *Contexte) {
 			d.Blocs = append(d.Blocs, h)
 		}
 	}
+	d.RangConseils = max(0, min(1, len(d.Blocs)-1))
 	a.Afficher(w, r, c, "accueil", "Accueil", "accueil", d)
 }
 
@@ -289,7 +293,7 @@ func JourProche(j, maintenant time.Time) string {
 // DateLongue : « Dimanche 22 novembre ».
 func DateLongue(t time.Time) string {
 	j := JourFR(t)
-	return string(j[0]-32) + j[1:] + " " + strconv.Itoa(t.Day()) + " " + MoisFR(t.Month())
+	return string(j[0]-32) + j[1:] + " " + QuantiemeFR(t) + " " + MoisFR(t.Month())
 }
 
 // DateLongueAn : comme DateLongue, avec l'année si ce n'est pas celle en

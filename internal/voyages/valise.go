@@ -69,8 +69,9 @@ func (m *Module) valise(ctx context.Context, voyage int64, voyageurs []*donnees.
 	return out, nil
 }
 
-// remplirValise : une ou plusieurs affaires (une par ligne), ou une liste
-// toute prête. Ce qui y est déjà n'est pas ajouté deux fois.
+// remplirValise : une ou plusieurs affaires (une par ligne), une liste toute
+// prête, ou les deux (même formulaire : le texte écrit n'est pas perdu). Ce
+// qui y est déjà n'est pas ajouté deux fois.
 func (m *Module) remplirValise(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
 	v, ok := m.voyage(w, r, c)
@@ -95,28 +96,28 @@ func (m *Module) remplirValise(w http.ResponseWriter, r *http.Request, c *appli.
 		pour = sql.NullInt64{Int64: id, Valid: true}
 	}
 	var lignes []string
-	if cle := r.PostFormValue("modele"); cle != "" {
+	for _, l := range strings.Split(r.PostFormValue("texte"), "\n") {
+		if l = strings.Join(strings.Fields(l), " "); l == "" {
+			continue
+		}
+		if utf8.RuneCountInString(l) > affaireMax {
+			m.a.Echec(w, r, http.StatusBadRequest, "Une affaire est trop longue (60 caractères).")
+			return
+		}
+		lignes = append(lignes, l)
+	}
+	cle := r.PostFormValue("modele")
+	if len(lignes) == 0 && cle == "" || len(lignes) > lignesMax {
+		m.a.Echec(w, r, http.StatusBadRequest, "Écrivez entre 1 et 40 affaires, une par ligne.")
+		return
+	}
+	if cle != "" {
 		i := slices.IndexFunc(modeles, func(x modele) bool { return x.Cle == cle })
 		if i < 0 {
 			m.a.Echec(w, r, http.StatusBadRequest, "Liste inconnue.")
 			return
 		}
-		lignes = modeles[i].Affaires
-	} else {
-		for _, l := range strings.Split(r.PostFormValue("texte"), "\n") {
-			if l = strings.Join(strings.Fields(l), " "); l == "" {
-				continue
-			}
-			if utf8.RuneCountInString(l) > affaireMax {
-				m.a.Echec(w, r, http.StatusBadRequest, "Une affaire est trop longue (60 caractères).")
-				return
-			}
-			lignes = append(lignes, l)
-		}
-	}
-	if len(lignes) == 0 || len(lignes) > lignesMax {
-		m.a.Echec(w, r, http.StatusBadRequest, "Écrivez entre 1 et 40 affaires, une par ligne.")
-		return
+		lignes = append(lignes, modeles[i].Affaires...)
 	}
 	affaires := make([]donnees.CreerAffaireParams, len(lignes))
 	for i, t := range lignes {

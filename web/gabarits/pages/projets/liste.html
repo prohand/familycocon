@@ -2,11 +2,13 @@
 {{with .Donnees}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "🎯"}} Projets</h1>
+  <div class="titre-ligne">
+    <h1>{{emoji "🎯"}} Projets</h1>
+    <a class="bouton" href="/projets/nouveau">＋ Projet</a>
+  </div>
   <p>Vacances, travaux, fêtes… on avance ensemble</p>
 </section>
 <div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-projets from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
-<div class="boutons"><a class="bouton" href="/projets/nouveau">＋ Projet</a></div>
 {{if .EnCours}}
 <div class="liste-projets bloc">
   {{- range .EnCours}}

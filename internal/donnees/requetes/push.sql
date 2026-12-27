@@ -40,6 +40,11 @@ UPDATE membres SET push_modules = ? WHERE id = ?;
 -- name: SupprimerAbonnementsPushMembre :exec
 DELETE FROM abonnements_push WHERE membre_id = ?;
 
+-- Mot de passe change : seul l'appareil qui le change garde les siennes
+-- (adresse vide ou inconnue : aucun).
+-- name: SupprimerAutresAbonnementsPush :exec
+DELETE FROM abonnements_push WHERE membre_id = ? AND adresse <> ?;
+
 -- Les appareils abonnes (ou reabonnes) le plus recemment sont gardes :
 -- tri sur la date, pas sur l'id (un reabonnement garde son ancien id).
 -- name: GarderDerniersAbonnements :exec

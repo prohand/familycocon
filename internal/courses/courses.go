@@ -377,6 +377,12 @@ func ajouterProduit(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 		return donnees.Produit{}, false, errSaisie
 	}
 	nom, quantite := Analyser(saisie)
+	// « 7 Up » est le nom d'un produit connu, pas 7 fois « Up ».
+	if quantite != "" && !strings.Contains(quantite, " ") {
+		if x, err := q.ProduitConnu(ctx, donnees.ProduitConnuParams{FamilleID: c.Famille.ID, Cle: Cle(saisie)}); err == nil {
+			nom, quantite = x.Nom, ""
+		}
+	}
 	return ajouterNom(ctx, q, c, liste, nom, quantite, rayonChoisi)
 }
 
@@ -555,7 +561,9 @@ func (m *Module) ajouter(w http.ResponseWriter, r *http.Request, c *appli.Contex
 
 func (m *Module) cocher(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	p, err := m.produit(r, c)
-	if err != nil {
+	// « ne » : quand le produit coché a été écrit. Coché sans réseau, envoyé
+	// plus tard : retiré entre-temps, son numéro a pu servir à un autre.
+	if ne := r.PostFormValue("ne"); err != nil || (ne != "" && ne != strconv.FormatInt(p.CreeLe, 10)) {
 		m.a.Echec(w, r, http.StatusNotFound, "Produit introuvable (déjà retiré ?).")
 		return
 	}

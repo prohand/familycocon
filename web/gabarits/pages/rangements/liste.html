@@ -14,7 +14,7 @@
   <input type="search" name="q" value="{{.Q}}" placeholder="🔍 Perceuse, guirlandes…" aria-label="Chercher un objet ou un endroit" autocomplete="off">
 </form>
 {{end}}
-<div id="maj" hx-get="/rangements?q={{.Q}}&amp;lieu={{.Lieu}}" hx-trigger="maj-rangements from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+<div id="maj" hx-get="/rangements?q={{urlquery .Q}}&amp;lieu={{urlquery .Lieu}}" hx-trigger="maj-rangements from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
   {{- if .Q}}<p class="aide">{{if .Trouves}}{{pluriel .Trouves "objet trouvé" "objets trouvés"}}{{else}}Rien trouvé pour « {{.Q}} ».{{end}} <a href="/rangements">Tout voir</a></p>
   {{- else if .Lieu}}{{if not .Trouves}}<div class="carte vide bloc"><span class="emoji">🗄️</span>Plus rien ici.</div>{{end}}
   {{- else if not .Total}}<div class="carte vide bloc"><span class="emoji">🗄️</span>« Perceuse → garage, étagère 2 ». Pratique aussi pour les cartons d'un déménagement : un endroit par carton.</div>{{end}}

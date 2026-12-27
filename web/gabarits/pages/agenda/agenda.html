@@ -2,14 +2,28 @@
 {{with .Donnees}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "🗓️"}} Agenda</h1>
+  <div class="titre-ligne">
+    <h1>{{emoji "🗓️"}} Agenda</h1>
+    <a class="bouton" href="/agenda/nouveau">＋ Événement</a>
+  </div>
 </section>
 <div class="barre-actions">
   <nav class="pilules" aria-label="Vue">
     <a class="pilule{{if eq .Vue "semaine"}} active{{end}}" href="/agenda?vue=semaine">Semaine</a>
     <a class="pilule{{if eq .Vue "mois"}} active{{end}}" href="/agenda?vue=mois">Mois</a>
   </nav>
-  <a class="bouton" href="/agenda/nouveau">＋ Événement</a>
+  {{if .AvecTaches}}
+  {{/* Tâches et rappels sous les événements : un petit menu. */}}
+  <details class="menu-choix">
+    <summary class="pilule" aria-label="Tâches montrées dans l'agenda : {{if eq .Taches "moi"}}les miennes{{else if eq .Taches "non"}}masquées{{else}}toutes{{end}}">✅ {{if eq .Taches "moi"}}Miennes{{else if eq .Taches "non"}}Masquées{{else}}Toutes{{end}} ▾</summary>
+    <div class="choix">
+      <span class="aide">Tâches dans l'agenda</span>
+      <a href="/agenda?vue={{.Vue}}&amp;date={{.Ref}}&amp;taches=tous"{{if eq .Taches "tous"}} aria-current="true"{{end}}>Toutes</a>
+      <a href="/agenda?vue={{.Vue}}&amp;date={{.Ref}}&amp;taches=moi"{{if eq .Taches "moi"}} aria-current="true"{{end}}>Les miennes</a>
+      <a href="/agenda?vue={{.Vue}}&amp;date={{.Ref}}&amp;taches=non"{{if eq .Taches "non"}} aria-current="true"{{end}}>Masquées</a>
+    </div>
+  </details>
+  {{end}}
 </div>
 {{/* Ajout rapide : le jour, l'heure et la personne sont compris. */}}
 <form class="ajout ajout-tache" method="post" action="/agenda/rapide" hx-post="/agenda/rapide" hx-swap="none">
@@ -39,22 +53,21 @@
     <h2>{{.Titre}}</h2>
     <a class="fleche" href="/agenda?vue={{.Vue}}&amp;date={{.Suivant}}" aria-label="Période suivante">›</a>
   </div>
-  <p class="centre-petit"><a class="lien-discret" href="/agenda?vue={{.Vue}}">Aujourd'hui</a></p>
-  {{if .AvecTaches}}
-  <nav class="pilules petites" aria-label="Tâches et rappels dans l'agenda">
-    <span class="aide">✅ Tâches :</span>
-    <a class="pilule{{if eq .Taches "tous"}} active{{end}}" href="/agenda?vue={{.Vue}}&amp;date={{.Ref}}&amp;taches=tous">Toutes</a>
-    <a class="pilule{{if eq .Taches "moi"}} active{{end}}" href="/agenda?vue={{.Vue}}&amp;date={{.Ref}}&amp;taches=moi">Les miennes</a>
-    <a class="pilule{{if eq .Taches "non"}} active{{end}}" href="/agenda?vue={{.Vue}}&amp;date={{.Ref}}&amp;taches=non">Masquées</a>
-  </nav>
-  {{end}}
+  {{if .Ailleurs}}<p class="centre-petit"><a class="lien-discret" href="/agenda?vue={{.Vue}}">Aujourd'hui</a></p>{{end}}
 
   {{if eq .Vue "semaine"}}
+  {{- /* Jours passés de la semaine en cours : repliés sur téléphone, comme
+         dans Menus (CSS : .jours-passes:not([open]) + .semaine). */}}
+  {{with .Passes}}
+  <details class="jours-passes" data-garder-ouvert="agenda-passes">
+    <summary><span class="si-ferme">{{.}} ▸</span><span class="si-ouvert">▾ Masquer les jours passés</span></summary>
+  </details>
+  {{end}}
   <div class="semaine">
     {{- range .Jours}}
     {{/* Jour sans rien : une ligne fine (« rien de prévu »). */}}
     {{- $vide := and (not .Occurrences) (not .Elements)}}
-    <section class="carte jour-semaine{{if .Aujourdhui}} aujourdhui{{end}}{{if $vide}} vide{{end}}">
+    <section class="carte jour-semaine{{if .Aujourdhui}} aujourdhui{{end}}{{if .Passe}} passe{{end}}{{if $vide}} vide{{end}}">
       <div class="jour-entete">
         <h3>{{.Titre}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}{{template "mentions-jour" .}}</h3>
         {{if $vide}}<span class="rien-jour">rien de prévu</span>{{end}}

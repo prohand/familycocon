@@ -24,10 +24,18 @@ func MembresParID(membres []donnees.Membre) map[int64]*donnees.Membre {
 	return parID
 }
 
+// QuantiemeFR : le jour du mois comme on le dit : « 1er », « 2 »… « 31 ».
+func QuantiemeFR(t time.Time) string {
+	if t.Day() == 1 {
+		return "1er"
+	}
+	return strconv.Itoa(t.Day())
+}
+
 // TitreJour : « Lundi 16 ».
 func TitreJour(t time.Time) string {
 	j := JourFR(t)
-	return string(j[0]-32) + j[1:] + " " + strconv.Itoa(t.Day())
+	return string(j[0]-32) + j[1:] + " " + QuantiemeFR(t)
 }
 
 // PeutModifier : un parent modifie tout ; les autres, ce qu'ils ont créé.
@@ -76,7 +84,7 @@ func Periode(du, au string, maintenant time.Time) string {
 	if err1 != nil || err2 != nil {
 		return ""
 	}
-	fin := strconv.Itoa(f.Day()) + " " + MoisFR(f.Month())
+	fin := QuantiemeFR(f) + " " + MoisFR(f.Month())
 	if f.Year() != maintenant.Year() {
 		fin += " " + strconv.Itoa(f.Year())
 	}
@@ -84,9 +92,9 @@ func Periode(du, au string, maintenant time.Time) string {
 	case du == au:
 		return DateLongueAn(d, maintenant)
 	case d.Month() == f.Month() && d.Year() == f.Year():
-		return "Du " + strconv.Itoa(d.Day()) + " au " + fin
+		return "Du " + QuantiemeFR(d) + " au " + fin
 	}
-	return "Du " + strconv.Itoa(d.Day()) + " " + MoisFR(d.Month()) + " au " + fin
+	return "Du " + QuantiemeFR(d) + " " + MoisFR(d.Month()) + " au " + fin
 }
 
 // Enumerer : « Léa », « Léa et Paul », « Léa, Paul et Tom ».

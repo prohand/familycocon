@@ -248,3 +248,29 @@ func (n *Navigateur) PostFichiers(chemin string, champs map[string]string, fichi
 	}
 	return n.lire(n.C.Do(req))
 }
+
+// SupprimerEnsemble : dix demandes de suppression au même instant (deux
+// parents, double toucher). Chacune répond « fait » ou « déjà supprimé »,
+// jamais une erreur du serveur. La base est retenue le temps que toutes
+// arrivent : elles lisent l'objet avant que la première ne l'efface.
+func (n *Navigateur) SupprimerEnsemble(a *appli.App, chemin string) {
+	n.t.Helper()
+	base, err := a.DB.Conn(n.t.Context())
+	if err != nil {
+		n.t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	codes := make([]int, 10)
+	for i := range codes {
+		wg.Go(func() { codes[i], _ = n.Post(chemin, nil) })
+	}
+	time.Sleep(200 * time.Millisecond)
+	_ = base.Close()
+	wg.Wait()
+	for _, c := range codes {
+		if c != http.StatusOK && c != http.StatusNotFound {
+			n.t.Errorf("%s, dix fois à la fois : %v", chemin, codes)
+			return
+		}
+	}
+}

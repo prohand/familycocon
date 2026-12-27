@@ -14,16 +14,19 @@ import (
 // Plusieurs produits d'un coup, tapés ou dictés au micro du clavier :
 // « du pain, 1,5 kg de pommes et des œufs ».
 
-const plusieursMax = 40 // produits par saisie
+const plusieursMax = 200 // produits par saisie (le champ fait 400 caractères)
 
 // reArticle : « du pain » → « pain » (on parle ainsi quand on dicte).
 var reArticle = regexp.MustCompile(`(?i)^(?:et )?(?:du |des |de la |de l['’]|un |une )?\s*`)
 
-// decouper : les produits de la saisie. Un seul s'il n'y a pas de virgule,
-// ou si c'est le nom d'un produit déjà connu (« Thon, à l'huile »).
+// reUn : « un kilo de pommes » → « 1 kilo de pommes ».
+var reUn = regexp.MustCompile(`(?i)^(?:et )?une? (\S+) `)
+
+// decouper : les produits de la saisie. Un seul s'il n'y a pas de virgule
+// (« du pain » : « pain »), ou si c'est le nom d'un produit déjà connu (« Thon, à l'huile »).
 func (m *Module) decouper(ctx context.Context, c *appli.Contexte, saisie string) []string {
 	l := separer(saisie)
-	if len(l) < 2 {
+	if len(l) == 0 || l[0] == saisie {
 		return []string{saisie}
 	}
 	nom, _ := Analyser(saisie)
@@ -38,7 +41,11 @@ func (m *Module) decouper(ctx context.Context, c *appli.Contexte, saisie string)
 func separer(saisie string) []string {
 	var out []string
 	garder := func(s string) {
-		s = strings.TrimSpace(reArticle.ReplaceAllString(strings.TrimSpace(s), ""))
+		s = strings.TrimSpace(s)
+		if m := reUn.FindStringSubmatch(s); m != nil && unites[strings.ToLower(m[1])] {
+			s = "1 " + m[1] + " " + s[len(m[0]):]
+		}
+		s = strings.TrimSpace(reArticle.ReplaceAllString(s, ""))
 		if s != "" && len(out) < plusieursMax {
 			out = append(out, s)
 		}

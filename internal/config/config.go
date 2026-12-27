@@ -105,6 +105,11 @@ func LireDepuis(env func(string) string) (*Config, error) {
 		errs = append(errs, errors.New("FC_URL_PUBLIQUE : l'adresse du site seulement, sans chemin (ex. https://famille.exemple.fr, pas …/cocon)"))
 		u = &url.URL{Scheme: u.Scheme, Host: u.Host}
 	}
+	// Port par défaut écrit (« …:443 ») : retiré, comme dans le navigateur,
+	// sinon l'origine des passkeys ne correspond pas.
+	if p := u.Port(); (u.Scheme == "https" && p == "443") || (u.Scheme == "http" && p == "80") {
+		u.Host = strings.TrimSuffix(u.Host, ":"+p)
+	}
 	c.URLPublique = u
 	// Le chemin de la base entre dans une adresse SQLite (« file:…?… ») et
 	// dans VACUUM INTO '…' : ces caractères le casseraient.
@@ -180,6 +185,8 @@ func LireDepuis(env func(string) string) (*Config, error) {
 
 	if c.ContactPush == "" {
 		c.ContactPush = "mailto:admin@" + u.Hostname()
+	} else if strings.Contains(c.ContactPush, "@") && !strings.Contains(c.ContactPush, ":") {
+		c.ContactPush = "mailto:" + c.ContactPush // adresse donnée sans « mailto: »
 	}
 	return c, errors.Join(errs...)
 }

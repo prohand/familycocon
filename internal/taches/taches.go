@@ -1298,7 +1298,7 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		j.PriveDe = t.CreePar.Int64
 	}
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error { return m.a.Jeter(ctx, q, c, j) }); err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.a.EchecJeter(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")

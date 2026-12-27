@@ -295,7 +295,7 @@ func (m *Module) rappel(w http.ResponseWriter, r *http.Request, c *appli.Context
 	if quand == 0 {
 		m.a.Flash(w, "Rappel retiré")
 	} else {
-		m.a.Flash(w, "Rappel le "+quandRappel(time.Unix(quand, 0).In(c.Lieu), c.Maintenant())+" ⏰")
+		m.a.Flash(w, "Rappel "+quandRappel(time.Unix(quand, 0).In(c.Lieu), c.Maintenant())+" ⏰")
 	}
 	m.a.Rediriger(w, r, "/notes/"+strconv.FormatInt(n.ID, 10))
 }
@@ -313,7 +313,7 @@ func quandRappel(t, maintenant time.Time) string {
 	case j.Equal(a.AddDate(0, 0, 1)):
 		return "demain à " + h
 	}
-	return appli.JourFR(t) + " " + t.Format("02/01") + " à " + h
+	return appli.JourFR(t) + " " + appli.DateCourte(t, maintenant) + " à " + h
 }
 
 // envoyerRappels : chaque minute, les rappels arrivés à leur heure.

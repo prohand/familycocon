@@ -7,11 +7,19 @@
     <a class="bouton secondaire petit vers-minuteur" href="/taches/minuteur" aria-label="Minuteur" title="Minuteur">⏱️</a>
     <a class="bouton" href="/taches/nouvelle{{if gt .Categorie 0}}?cat={{.Categorie}}{{end}}">＋ Tâche</a>
   </div>
-  <p>Qui fait quoi à la maison · <a href="/taches/modeles">📋 Modèles</a></p>
 </section>
+{{/* Ajout rapide (une fois ; pour le membre et dans la catégorie filtrés). */}}
+<form class="ajout ajout-tache" method="post" action="/taches/rapide"
+      hx-post="/taches/rapide" hx-target="#taches" hx-swap="outerHTML" data-vider>
+  {{template "jeton" $.C.CSRF}}
+  <input type="hidden" name="pour" value="{{.Pour}}"><input type="hidden" name="cat" value="{{.Cat}}"><input type="hidden" name="voir" value="{{.Voir}}">
+  <input name="titre" placeholder="Ajouter une tâche{{with .NomPour}} pour {{.}}{{end}}…" aria-label="Tâche à ajouter (une fois)" maxlength="140" autocomplete="off" required>
+  <button class="bouton">Ajouter</button>
+</form>
+<div class="outils-taches">
 {{/* Filtres repliés : ouverts quand un filtre vient d'être choisi ; le
      résumé dit ceux qui sont actifs (le membre gardé par l'appareil aussi). */}}
-<details class="filtres-taches bloc"{{if .FiltresOuverts}} open{{end}}>
+<details class="filtres-taches"{{if .FiltresOuverts}} open{{end}}>
   <summary><span class="bouton secondaire petit">🔎 Filtrer{{with .NbFiltres}} <b class="nb-filtres">{{.}}</b>{{end}}</span>{{with .Resume}} <small>{{.}}</small>{{end}}</summary>
   <nav class="pilules petites voir" aria-label="Pour qui">
     <span class="aide">Pour :</span>
@@ -42,21 +50,16 @@
   </nav>
   {{if .Resume}}<p class="centre-petit"><a href="{{.Adresse 0 "" ""}}">✕ Retirer les filtres</a></p>{{end}}
 </details>
-{{/* Ajout rapide (une fois ; pour le membre et dans la catégorie filtrés). */}}
-<form class="ajout ajout-tache" method="post" action="/taches/rapide"
-      hx-post="/taches/rapide" hx-target="#taches" hx-swap="outerHTML" data-vider>
-  {{template "jeton" $.C.CSRF}}
-  <input type="hidden" name="pour" value="{{.Pour}}"><input type="hidden" name="cat" value="{{.Cat}}"><input type="hidden" name="voir" value="{{.Voir}}">
-  <input name="titre" placeholder="Ajouter une tâche{{with .NomPour}} pour {{.}}{{end}}…" aria-label="Tâche à ajouter (une fois)" maxlength="140" autocomplete="off" required>
-  <button class="bouton">Ajouter</button>
-</form>
-<details class="astuce-taches"><summary>💡 Écrivez aussi le jour et l'heure</summary>
+<a class="bouton secondaire petit" href="/taches/modeles">📋 Modèles</a>
+<details class="astuce-taches"><summary><span class="bouton secondaire petit">💡 Aide</span></summary>
+  <p>Écrivez aussi le jour et l'heure :</p>
   <ul>
     <li>« Poubelles <b>demain 18h Léa</b> » : le jour, l'heure du rappel, et pour qui (à la fin, ou « @Léa »)</li>
     <li>« Piscine <b>tous les mercredis</b> », « Loyer <b>le 5 du mois</b> », « Filtre <b>tous les 10 jours</b> »</li>
     <li>« Dentiste <b>le 24 janvier</b> », « Impôts <b>dans 3 semaines !!</b> » (« !! » : importante)</li>
   </ul>
 </details>
+</div>
 {{template "taches" $}}
 {{end}}
 {{end}}
@@ -157,6 +160,7 @@
     </details>
     {{- end}}
     {{- with $l.Joints}}<span class="joints-tache">{{range .}}<a href="{{.Adresse "/taches"}}"{{if not .Visible}} download{{end}}>📎 {{.Nom}}</a>{{end}}</span>{{end}}
+    {{- if or $l.PeutPasser $l.Reports $l.ReportDate $l.NbCommentaires (not $l.Faite)}}<span class="gestes-tache">
     {{- if $l.PeutPasser}}<button class="passer-tour" hx-post="/taches/{{$l.ID}}/passer" hx-vals='{"de": "{{$l.Assigne.ID}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" hx-confirm="Passer le tour à {{$l.Suivant.Nom}} pour cette fois ?" aria-label="Passer le tour à {{$l.Suivant.Nom}}">⏭️ <span class="passer-mot">Passer à </span>{{$l.Suivant.Nom}}</button>{{end}}
     {{- if or $l.Reports $l.ReportDate}}
     <details class="reporter-tache"><summary>{{if $l.AVenir}}📅 Déplacer{{else}}⏩ Reporter{{end}}</summary>
@@ -174,7 +178,7 @@
       {{- end}}
     </details>
     {{- end}}
-    {{- if or $l.NbCommentaires (not $l.Faite)}}<a class="lien-commentaires" href="/taches/{{$l.ID}}/commentaires" aria-label="Commentaires de {{$l.Titre}}{{if $l.NbCommentaires}} : {{$l.NbCommentaires}}{{end}}">💬{{if $l.NbCommentaires}} {{$l.NbCommentaires}}{{end}}</a>{{end}}</span>
+    {{- if or $l.NbCommentaires (not $l.Faite)}}<a class="lien-commentaires" href="/taches/{{$l.ID}}/commentaires" aria-label="Commentaires de {{$l.Titre}}{{if $l.NbCommentaires}} : {{$l.NbCommentaires}}{{end}}">💬{{if $l.NbCommentaires}} {{$l.NbCommentaires}}{{end}}</a>{{end}}</span>{{end}}</span>
   {{if and (not $l.Assigne) (eq $l.PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" $l.Assigne}}{{end}}
   {{if $l.Modifiable}}<a class="crayon" href="/taches/{{$l.ID}}/modifier" aria-label="Modifier {{$l.Titre}}">✏️</a>{{end}}
 </div>

@@ -316,7 +316,7 @@ func (a *App) heuresCalmes(w http.ResponseWriter, r *http.Request, c *Contexte) 
 	}
 	_, errD := time.Parse("15:04", de)
 	_, errA := time.Parse("15:04", jusqua)
-	if de != "" && (errD != nil || errA != nil || de == jusqua) {
+	if (de != "" || jusqua != "") && (errD != nil || errA != nil || de == jusqua) {
 		a.Echec(w, r, http.StatusBadRequest, "Heures calmes : deux heures différentes (par exemple de 21:00 à 07:00).")
 		return
 	}

@@ -184,7 +184,7 @@ func (m *Module) virer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		// Double envoi (double clic, réseau lent) : le même virement, écrit
 		// par la même personne dans les 10 dernières secondes, n'est pas répété.
 		deja, err := q.OperationIdentiqueRecente(ctx, donnees.OperationIdentiqueRecenteParams{FamilleID: c.Famille.ID, PersoDe: c.Membre.ID,
-			Sens: "depense", Montant: montant, Categorie: "virement", Libelle: libelle, Jour: jour, CreePar: auteur, CreeLe: time.Now().Unix() - 10})
+			Sens: "depense", Montant: montant, Categorie: "virement", Libelle: libelle, Jour: jour, MembreID: auteur, CreePar: auteur, CreeLe: time.Now().Unix() - 10})
 		if err != nil || deja > 0 {
 			return err
 		}

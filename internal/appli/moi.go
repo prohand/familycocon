@@ -94,7 +94,7 @@ func (a *App) profilMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	if err != nil {
 		couleur = c.Membre.Couleur
 	}
-	naissance, err := lireNaissance(r.PostFormValue("naissance"))
+	naissance, err := lireNaissance(c, r.PostFormValue("naissance"))
 	if err != nil {
 		a.Echec(w, r, http.StatusBadRequest, err.Error())
 		return
@@ -166,7 +166,7 @@ func (a *App) pageMonAccueil(w http.ResponseWriter, r *http.Request, c *Contexte
 }
 
 // BlocsRepliables : les blocs de l'accueil qu'on peut replier.
-var BlocsRepliables = []string{"a-venir", "ecole", "agenda", "taches", "habitudes", "sondages", "medicaments"}
+var BlocsRepliables = []string{"a-venir", "ecole", "agenda", "taches", "habitudes", "medicaments"}
 
 // blocReplie : POST /moi/accueil/replie (« bloc », « replie » = 1 ou 0),
 // envoyé par app.js quand on replie ou déplie un bloc de l'accueil.
@@ -327,14 +327,20 @@ func (a *App) mdpMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 				return err
 			}
 		}
-		// Les autres appareils sont déconnectés ; celui-ci reste connecté.
+		// Les autres appareils sont déconnectés et ne reçoivent plus de
+		// notifications (téléphone perdu) ; celui-ci reste comme il est. Son
+		// abonnement est écrit dans le formulaire par app.js.
+		if err := q.SupprimerAutresAbonnementsPush(r.Context(), donnees.SupprimerAutresAbonnementsPushParams{MembreID: c.Membre.ID,
+			Adresse: r.PostFormValue("appareil")}); err != nil {
+			return err
+		}
 		return q.SupprimerAutresSessions(r.Context(), donnees.SupprimerAutresSessionsParams{MembreID: c.Membre.ID, Empreinte: c.jeton})
 	}); err != nil {
 		a.ErreurInterne(w, r, err)
 		return
 	}
 	a.Journal.Info("mot de passe changé", "membre", c.Membre.ID, "passkeys_retirees", passkeys, "lien_agenda_coupe", lien)
-	texte := "Mot de passe changé ✓ (autres appareils déconnectés"
+	texte := "Mot de passe changé ✓ (autres appareils déconnectés, sans notifications"
 	if passkeys {
 		texte += ", passkeys retirées"
 	}
@@ -345,13 +351,14 @@ func (a *App) mdpMoi(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	a.Rediriger(w, r, "/moi")
 }
 
-// lireNaissance : date de naissance d'un membre (« » si vide).
-func lireNaissance(s string) (string, error) {
+// lireNaissance : date de naissance d'un membre (« » si vide), au plus tard
+// aujourd'hui dans le fuseau de la famille.
+func lireNaissance(c *Contexte, s string) (string, error) {
 	if s == "" {
 		return "", nil
 	}
 	t, err := time.Parse("2006-01-02", s)
-	if err != nil || t.After(time.Now()) || t.Year() < 1900 {
+	if err != nil || s > c.Maintenant().Format("2006-01-02") || t.Year() < 1900 {
 		return "", errors.New("Date de naissance invalide.")
 	}
 	return s, nil

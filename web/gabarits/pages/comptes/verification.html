@@ -24,10 +24,19 @@
 {{if .TOTP}}
 {{if .Passkeys}}<p class="separateur">ou</p>{{end}}
 <form class="carte" method="post" action="/connexion/verification">
-  <label class="champ"><span>Code de l'application (6 chiffres) ou code de secours</span>
+  <label class="champ"><span>Code de l'application (6 chiffres)</span>
     <input class="pin" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="16" required autofocus></label>
   <button class="bouton large">Valider</button>
 </form>
+{{/* À part : il a des lettres, le pavé numérique ne suffit pas. */}}
+<details class="carte bloc type-code">
+  <summary>Utiliser un code de secours</summary>
+  <form method="post" action="/connexion/verification">
+    <label class="champ"><span>Code de secours</span>
+      <input name="code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" required></label>
+    <button class="bouton large">Valider</button>
+  </form>
+</details>
 {{end}}
 <p class="separateur"><a class="lien-discret" href="/connexion">Annuler</a></p>
 {{end}}

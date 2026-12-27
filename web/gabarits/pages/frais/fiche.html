@@ -47,7 +47,8 @@
     {{if $f.OperationID.Valid}}<p class="aide">L'opération du budget suivra.</p>{{end}}
     <div class="boutons"><button class="bouton">Enregistrer</button></div>
   </form>
-  <form method="post" action="/frais/{{$f.ID}}/supprimer" hx-confirm="Supprimer « {{$f.Titre}} » et ses remboursements ?{{if $f.OperationID.Valid}} L'opération du budget part aussi.{{end}}">
+  {{$auBudget := false}}{{range .Retours}}{{if .OperationID.Valid}}{{$auBudget = true}}{{end}}{{end}}
+  <form method="post" action="/frais/{{$f.ID}}/supprimer" hx-confirm="Supprimer « {{$f.Titre}} » et ses remboursements ?{{if $f.OperationID.Valid}} L'opération du budget part aussi.{{else if $auBudget}} Son remboursement au budget part aussi.{{end}}">
     {{template "jeton" $c.CSRF}}
     <div class="boutons"><button class="bouton danger">Supprimer</button></div>
   </form>

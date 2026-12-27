@@ -380,7 +380,9 @@ func (m *Module) ajouterLigne(w http.ResponseWriter, r *http.Request, c *appli.C
 		}
 		for _, y := range l {
 			// Double envoi : la même ligne, notée il y a quelques secondes.
-			if y.Libelle == x.Libelle && y.Montant == x.Montant && y.Jour == x.Jour && y.ParNous == x.ParNous && y.Reglement == x.Reglement && y.CreeLe >= x.CreeLe-10 {
+			// (Pas la même personne ou pas la même part : une autre ligne.)
+			if y.Libelle == x.Libelle && y.Montant == x.Montant && y.Jour == x.Jour && y.ParNous == x.ParNous && y.Reglement == x.Reglement &&
+				y.MembreID == x.MembreID && y.Part == x.Part && y.CreeLe >= x.CreeLe-10 {
 				return nil
 			}
 		}

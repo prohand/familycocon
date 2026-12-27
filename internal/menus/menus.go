@@ -97,7 +97,7 @@ type vueMenus struct {
 	Liste         int64           // la dernière choisie sur cet appareil
 	Idees         []idee          // « Pas mangé depuis longtemps »
 	Allergies     bool            // un plat de la semaine pose problème
-	Passes        string          // « Lundi, mardi : passés » : jours repliés (semaine en cours)
+	Passes        string          // « Lundi au samedi : passés » : jours repliés (semaine en cours)
 }
 
 func lignes(s string) []string {
@@ -118,7 +118,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 		Precedent: repetition.CleJour(lundi.AddDate(0, 0, -7)),
 		Suivant:   repetition.CleJour(lundi.AddDate(0, 0, 7)),
 		Courses:   c.Actif("courses"),
-		Titre:     fmt.Sprintf("Semaine du %d %s", lundi.Day(), appli.MoisFR(lundi.Month())),
+		Titre:     fmt.Sprintf("Semaine du %s %s", appli.QuantiemeFR(lundi), appli.MoisFR(lundi.Month())),
 	}
 	repas, err := m.a.Q.RepasPeriode(ctx, donnees.RepasPeriodeParams{FamilleID: c.Famille.ID, Du: repetition.CleJour(lundi), Au: repetition.CleJour(dimanche)})
 	if err != nil {
@@ -188,11 +188,13 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, ref time.Time) (*vu
 			return nil, err
 		}
 	}
-	if len(passes) > 0 {
-		v.Passes = strings.ToUpper(passes[0][:1]) + strings.Join(passes, ", ")[1:] + " : passé"
-		if len(passes) > 1 {
-			v.Passes += "s"
-		}
+	switch n := len(passes); {
+	case n == 1:
+		v.Passes = "Lundi : passé"
+	case n == 2:
+		v.Passes = "Lundi et mardi : passés"
+	case n > 2:
+		v.Passes = "Lundi au " + passes[n-1] + " : passés"
 	}
 	return v, nil
 }
@@ -365,7 +367,8 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	}
 	// Repas prévu pour un autre nombre de personnes : ses quantités adaptées
 	// ne remplacent pas celles de la recette.
-	if connue && rp.Personnes != 0 && rp.Personnes != rec.Personnes {
+	// Ingrédients pas touchés non plus : la recette a pu être complétée depuis.
+	if connue && (rp.Personnes != 0 && rp.Personnes != rec.Personnes || memePlat && ingr == ancien.Ingredients) {
 		ingr = rec.Ingredients
 	}
 	// La recette est retenue (une nouvelle : seulement s'il reste de la place).

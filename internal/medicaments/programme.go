@@ -4,6 +4,7 @@ package medicaments
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,8 +16,28 @@ import (
 // retardMax : au-delà, une prise pas cochée n'est plus « à donner ».
 const retardMax = 2 * time.Hour
 
+// prisesDuJour : les prises prévues ce jour passé (la veille), cochées ou
+// non. Un traitement terminé hier soir y est encore.
+func (m *Module) prisesDuJour(ctx context.Context, c *appli.Contexte, v *vue, jour string) ([]prise, error) {
+	faites, err := m.a.Q.PrisesDepuis(ctx, donnees.PrisesDepuisParams{FamilleID: c.Famille.ID, Depuis: jour})
+	if err != nil {
+		return nil, err
+	}
+	var out []prise
+	for _, x := range slices.Concat(v.Lignes, v.Termines) {
+		for _, h := range prevues(x.Medicament, jour) {
+			fait := slices.ContainsFunc(faites, func(p donnees.MedicamentPrise) bool {
+				return p.MedicamentID == x.ID && p.Jour == jour && p.Heure == h
+			})
+			out = append(out, prise{Medicament: x.Medicament, Membre: x.Membre, Heure: h, Faite: fait, Retard: !fait})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b prise) int { return strings.Compare(a.Heure, b.Heure) })
+	return out, nil
+}
+
 // programme : les médicaments des enfants, pour la page de la baby-sitter.
-// Une prise du jour déjà cochée est montrée « déjà donné », et un médicament
+// Une prise déjà cochée est montrée « déjà donné », et un médicament
 // « si besoin » dit sa dernière prise : surtout pas de double dose.
 func (m *Module) programme(ctx context.Context, c *appli.Contexte, debut, fin time.Time) ([]appli.LigneProgramme, error) {
 	v, err := m.vue(ctx, c)
@@ -43,16 +64,32 @@ func (m *Module) programme(ctx context.Context, c *appli.Contexte, debut, fin ti
 	enClair := func(h string) string { return strings.Replace(h, ":", " h ", 1) } // « 20 h 30 », comme l'agenda
 	auj := c.Maintenant()
 	var out []appli.LigneProgramme
-	for _, p := range v.Prises {
-		if quand := heure(auj, p.Heure); enfant(p.Membre) && quand.Before(fin) {
-			l := appli.LigneProgramme{Quand: quand, Heure: enClair(p.Heure), Emoji: "💊", Texte: p.Membre.Nom + " : " + joindre(p.Nom, p.Dose), Note: p.Note, Fait: p.Faite}
-			if !p.Faite && quand.Before(debut.Add(-retardMax)) {
-				// Oubliée, ou donnée sans être cochée : la baby-sitter ne peut pas
-				// le savoir.
-				l.Note = joindre(l.Note, "⚠️ pas cochée : demandez aux parents avant de donner")
-			}
-			out = append(out, l)
+	ajouter := func(j time.Time, p prise) {
+		quand := heure(j, p.Heure)
+		if !enfant(p.Membre) || !quand.Before(fin) {
+			return
 		}
+		l := appli.LigneProgramme{Quand: quand, Heure: enClair(p.Heure), Emoji: "💊", Texte: p.Membre.Nom + " : " + joindre(p.Nom, p.Dose), Note: p.Note, Fait: p.Faite}
+		if !p.Faite && quand.Before(debut.Add(-retardMax)) {
+			// Oubliée, ou donnée sans être cochée : la baby-sitter ne peut pas
+			// le savoir.
+			l.Note = joindre(l.Note, "⚠️ pas cochée : demandez aux parents avant de donner")
+		}
+		out = append(out, l)
+	}
+	// Après minuit, la soirée n'est pas finie : les prises de la veille restent.
+	if auj.Hour() < finVeille {
+		hier := auj.AddDate(0, 0, -1)
+		l, err := m.prisesDuJour(ctx, c, v, repetition.CleJour(hier))
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range l {
+			ajouter(hier, p)
+		}
+	}
+	for _, p := range v.Prises {
+		ajouter(auj, p)
 	}
 	for _, x := range v.SiBesoin {
 		if enfant(x.Membre) {

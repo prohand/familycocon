@@ -196,10 +196,10 @@ type errSaisie struct{ nom string }
 func (e errSaisie) Error() string { return "saisie invalide : " + e.nom }
 
 // poser : ajoute x aux réserves, ou au même produit déjà là (même endroit,
-// même détail, même date). Rend la liste à jour.
+// même détail, même date, ni ouvert ni « Congelé le… »). Rend la liste à jour.
 func (m *Module) poser(ctx context.Context, q *donnees.Queries, c *appli.Contexte, l []donnees.Reserve, x donnees.Reserve) ([]donnees.Reserve, error) {
 	i := slices.IndexFunc(l, func(y donnees.Reserve) bool {
-		return y.ID != 0 && courses.Cle(y.Nom) == courses.Cle(x.Nom) && y.Lieu == x.Lieu && y.Detail == x.Detail && y.Limite == x.Limite && y.OuvertLe == ""
+		return y.ID != 0 && courses.Cle(y.Nom) == courses.Cle(x.Nom) && y.Lieu == x.Lieu && y.Detail == x.Detail && y.Limite == x.Limite && y.OuvertLe == "" && y.CongeleLe == ""
 	})
 	if i >= 0 {
 		n, err := q.CompterReserveAutrement(ctx, donnees.CompterReserveAutrementParams{Delta: x.Nombre, ID: l[i].ID, FamilleID: c.Famille.ID})

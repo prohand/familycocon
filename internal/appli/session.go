@@ -240,9 +240,17 @@ func jetonCSRFValide(r *http.Request, attendu string) bool {
 // « cet appareil est celui de la famille n » ; on y propose la connexion
 // des enfants par avatar + code PIN.
 
-// MarquerAppareil pose le cookie d'appareil de confiance pour la famille.
+// dureeAppareil : la plus longue durée acceptée par les navigateurs ; la base
+// oublie aussi un appareil 400 jours après sa dernière visite.
+const dureeAppareil = 400 * 24 * time.Hour
+
+// MarquerAppareil pose le cookie d'appareil de confiance pour la famille, ou
+// le prolonge s'il y est déjà : une tablette utilisée reste reconnue.
 func (a *App) MarquerAppareil(ctx context.Context, w http.ResponseWriter, r *http.Request, familleID int64) error {
 	if f, ok := a.AppareilDe(r); ok && f == familleID {
+		if ck, err := r.Cookie(a.nomCookie("fc_appareil")); err == nil {
+			a.poserCookie(w, "fc_appareil", ck.Value, dureeAppareil)
+		}
 		return nil
 	}
 	jeton, empreinte := jetonAleatoire()
@@ -250,7 +258,7 @@ func (a *App) MarquerAppareil(ctx context.Context, w http.ResponseWriter, r *htt
 	if err := a.Q.CreerAppareil(ctx, donnees.CreerAppareilParams{Empreinte: empreinte, FamilleID: familleID, CreeLe: t, VueLe: t}); err != nil {
 		return err
 	}
-	a.poserCookie(w, "fc_appareil", jeton, 400*24*time.Hour)
+	a.poserCookie(w, "fc_appareil", jeton, dureeAppareil)
 	return nil
 }
 

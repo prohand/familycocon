@@ -332,6 +332,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .salut p { margin: 4px 0 0; color: var(--texte-doux); font-weight: 600; }
 
 .titre-page { padding: 10px 0 16px; }
+/* Couleur du module en haut de sa page : un voile sur toute la largeur de
+   l'écran, qui s'efface. --mod et --mod-t : voir les tuiles, plus bas. */
+main[class*=" page-"]::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; height: 170px;
+  background: linear-gradient(color-mix(in srgb, var(--mod, transparent) 88%, transparent), transparent); pointer-events: none; }
+.entete[class*=" page-"] { background: color-mix(in srgb, var(--mod, var(--fond)) 88%, transparent); }
+/* Un peu plus foncé que dans les tuiles : lisible sur le voile (4,5:1). */
+main[class*=" page-"] > .titre-page:first-of-type h1 { color: color-mix(in srgb, var(--mod-t, var(--texte)) 82%, var(--texte)); }
+main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class*=" page-"] .famille small { color: color-mix(in srgb, var(--texte-doux) 75%, var(--texte)); }
+@media print { main[class*=" page-"]::before { display: none; } }
 .retour {
   display: inline-flex;
   align-items: center;
@@ -364,12 +373,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Tuile compacte : emoji en haut, nom et info en bas (plus de carré : avec
    14 modules, l'accueil devenait très long). */
 .tuile {
-  --bg: var(--courses);
-  --t: var(--courses-t);
+  --mod: var(--courses);
+  --mod-t: var(--courses-t);
   position: relative;
   min-height: 108px;
   border-radius: 20px;
-  background: var(--bg);
+  background: var(--mod);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
@@ -386,7 +395,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   line-height: 1;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .10));
 }
-.tuile .nom { font-size: var(--t-normal); font-weight: 800; color: var(--t); }
+.tuile .nom { font-size: var(--t-normal); font-weight: 800; color: var(--mod-t); }
 .tuile .info { font-size: var(--t-mini); font-weight: 700; color: var(--texte); opacity: .7; line-height: 1.25; }
 .tuile .badge {
   position: absolute;
@@ -397,7 +406,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 0 8px;
   border-radius: 13px;
   background: var(--carte);
-  color: var(--t);
+  color: var(--mod-t);
   font-weight: 800;
   font-size: var(--t-tres-petit);
   display: grid;
@@ -427,6 +436,42 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bloc-accueil.en-haut { grid-column: 1 / -1; }
 .blocs-accueil.en-haut + .tuile { margin-top: 4px; }
 /* Tuiles compactes : 3 par ligne sur téléphone, sans le résumé. */
+/* Conseils (compte à protéger, modules à trier) et sondage en cours : une
+   ligne chacun, sous les événements du jour. */
+.conseils-accueil { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0 0 6px; }
+.conseil-ligne { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 16px; border-radius: 16px;
+  background: var(--corail-doux); font-weight: 700; font-size: var(--t-petit); }
+.conseil-ligne .quoi { flex: 1; min-width: 0; }
+.conseil-ligne .crayon { margin-right: -10px; }
+.votez { margin: 0 0 8px; border-radius: 18px; background: var(--sondages); }
+.votez > summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; cursor: pointer; list-style: none;
+  color: var(--sondages-t); font-weight: 800; }
+.votez > summary::-webkit-details-marker { display: none; }
+.votez > summary .quoi { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.votez > summary small { display: block; font-weight: 700; font-size: var(--t-tres-petit); }
+.votez > summary b { white-space: nowrap; }
+.votez[open] .si-ferme, .votez:not([open]) .si-ouvert { display: none; }
+.votez .sondage { margin: 0; border: 2px solid var(--sondages); }
+.votez .sondage h2 { display: none; } /* déjà sur la ligne */
+
+/* Petit menu qui s'ouvre sous son bouton (« ✅ Toutes ▾ », « ⋯ ») ; fermé
+   par app.js quand on touche ailleurs. */
+.menu-choix { position: relative; flex: none; }
+.menu-choix > summary { list-style: none; cursor: pointer; }
+.barre-actions > .menu-choix { margin-bottom: 4px; } /* aligné sur les pilules */
+@media (max-width: 360px) { .barre-actions .pilule { padding-inline: 11px; } }
+.menu-choix > summary::-webkit-details-marker { display: none; }
+.menu-choix > summary.points { width: 36px; height: 44px; display: grid; place-items: center; border-radius: 12px;
+  font-size: var(--t-tres-grand); font-weight: 900; color: var(--texte-doux); }
+.menu-choix > summary.points:hover, .menu-choix[open] > summary.points { background: var(--fond); }
+.menu-choix > .choix { position: absolute; z-index: 8; right: 0; top: calc(100% + 4px); display: grid; min-width: 200px; padding: 6px;
+  border-radius: 16px; background: var(--carte); border: 1px solid var(--bordure); box-shadow: var(--ombre-forte); }
+.menu-choix > .choix > :is(a, button) { display: flex; align-items: center; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 10px;
+  background: none; font-weight: 700; text-align: left; cursor: pointer; }
+.menu-choix > .choix > :is(a, button):is(:hover, [aria-current]) { background: var(--fond); }
+.menu-choix > .choix > [aria-current]::after { content: "✓"; margin-left: auto; font-weight: 900; }
+.menu-choix > .choix > .aide { margin: 6px 12px 2px; font-size: var(--t-tres-petit); }
+
 .tuiles.compactes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 600px) { .tuiles.compactes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .tuiles.compactes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
@@ -448,44 +493,44 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tuile.petite .emoji { font-size: var(--t-titre); filter: none; }
 .tuile.petite .nom { font-size: var(--t-petit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.tuile.courses { --bg: var(--courses); --t: var(--courses-t); }
-.tuile.agenda  { --bg: var(--agenda);  --t: var(--agenda-t); }
-.tuile.taches  { --bg: var(--taches);  --t: var(--taches-t); }
-.tuile.menus   { --bg: var(--menus);   --t: var(--menus-t); }
-.tuile.budget  { --bg: var(--budget);  --t: var(--budget-t); }
-.tuile.enfants { --bg: var(--enfants); --t: var(--enfants-t); }
-.tuile.notes { --bg: var(--notes); --t: var(--notes-t); }
-.tuile.anniversaires { --bg: var(--anniversaires); --t: var(--anniversaires-t); }
-.tuile.adresses { --bg: var(--adresses); --t: var(--adresses-t); }
-.tuile.fidelite { --bg: var(--fidelite); --t: var(--fidelite-t); }
-.tuile.vehicules { --bg: var(--vehicules); --t: var(--vehicules-t); }
-.tuile.animaux { --bg: var(--animaux); --t: var(--animaux-t); }
-.tuile.garanties { --bg: var(--garanties); --t: var(--garanties-t); }
-.tuile.habitudes { --bg: var(--habitudes); --t: var(--habitudes-t); }
-.tuile.ecole { --bg: var(--ecole); --t: var(--ecole-t); }
-.tuile.sondages { --bg: var(--sondages); --t: var(--sondages-t); }
-.tuile.reserves { --bg: var(--reserves); --t: var(--reserves-t); }
-.tuile.compteurs { --bg: var(--compteurs); --t: var(--compteurs-t); }
-.tuile.prets { --bg: var(--prets); --t: var(--prets-t); }
-.tuile.poubelles { --bg: var(--poubelles); --t: var(--poubelles-t); }
-.tuile.colis { --bg: var(--colis); --t: var(--colis-t); }
-.tuile.rangements { --bg: var(--rangements); --t: var(--rangements-t); }
-.tuile.inventaire { --bg: var(--inventaire); --t: var(--inventaire-t); }
-.tuile.souvenirs { --bg: var(--souvenirs); --t: var(--souvenirs-t); }
-.tuile.fetes { --bg: var(--fetes); --t: var(--fetes-t); }
-.tuile.covoiturage { --bg: var(--covoiturage); --t: var(--covoiturage-t); }
-.tuile.activites { --bg: var(--activites); --t: var(--activites-t); }
-.tuile.frais { --bg: var(--frais); --t: var(--frais-t); }
-.tuile.nounou { --bg: var(--nounou); --t: var(--nounou-t); }
-.tuile.medicaments { --bg: var(--medicaments); --t: var(--medicaments-t); }
-.tuile.cadeaux { --bg: var(--cadeaux); --t: var(--cadeaux-t); }
-.tuile.voyages { --bg: var(--voyages); --t: var(--voyages-t); }
-.tuile.papiers { --bg: var(--papiers); --t: var(--papiers-t); }
-.tuile.sante { --bg: var(--sante); --t: var(--sante-t); }
-.tuile.prestataires { --bg: var(--prestataires); --t: var(--prestataires-t); }
-.tuile.projets { --bg: var(--projets); --t: var(--projets-t); }
-.tuile.abonnements { --bg: var(--abonnements); --t: var(--abonnements-t); }
-.tuile.contacts { --bg: var(--contacts); --t: var(--contacts-t); }
+.tuile.courses, .page-courses { --mod: var(--courses); --mod-t: var(--courses-t); }
+.tuile.agenda, .page-agenda { --mod: var(--agenda); --mod-t: var(--agenda-t); }
+.tuile.taches, .page-taches { --mod: var(--taches); --mod-t: var(--taches-t); }
+.tuile.menus, .page-menus { --mod: var(--menus); --mod-t: var(--menus-t); }
+.tuile.budget, .page-budget { --mod: var(--budget); --mod-t: var(--budget-t); }
+.tuile.enfants, .page-enfants { --mod: var(--enfants); --mod-t: var(--enfants-t); }
+.tuile.notes, .page-notes { --mod: var(--notes); --mod-t: var(--notes-t); }
+.tuile.anniversaires, .page-anniversaires { --mod: var(--anniversaires); --mod-t: var(--anniversaires-t); }
+.tuile.adresses, .page-adresses { --mod: var(--adresses); --mod-t: var(--adresses-t); }
+.tuile.fidelite, .page-fidelite { --mod: var(--fidelite); --mod-t: var(--fidelite-t); }
+.tuile.vehicules, .page-vehicules { --mod: var(--vehicules); --mod-t: var(--vehicules-t); }
+.tuile.animaux, .page-animaux { --mod: var(--animaux); --mod-t: var(--animaux-t); }
+.tuile.garanties, .page-garanties { --mod: var(--garanties); --mod-t: var(--garanties-t); }
+.tuile.habitudes, .page-habitudes { --mod: var(--habitudes); --mod-t: var(--habitudes-t); }
+.tuile.ecole, .page-ecole { --mod: var(--ecole); --mod-t: var(--ecole-t); }
+.tuile.sondages, .page-sondages { --mod: var(--sondages); --mod-t: var(--sondages-t); }
+.tuile.reserves, .page-reserves { --mod: var(--reserves); --mod-t: var(--reserves-t); }
+.tuile.compteurs, .page-compteurs { --mod: var(--compteurs); --mod-t: var(--compteurs-t); }
+.tuile.prets, .page-prets { --mod: var(--prets); --mod-t: var(--prets-t); }
+.tuile.poubelles, .page-poubelles { --mod: var(--poubelles); --mod-t: var(--poubelles-t); }
+.tuile.colis, .page-colis { --mod: var(--colis); --mod-t: var(--colis-t); }
+.tuile.rangements, .page-rangements { --mod: var(--rangements); --mod-t: var(--rangements-t); }
+.tuile.inventaire, .page-inventaire { --mod: var(--inventaire); --mod-t: var(--inventaire-t); }
+.tuile.souvenirs, .page-souvenirs { --mod: var(--souvenirs); --mod-t: var(--souvenirs-t); }
+.tuile.fetes, .page-fetes { --mod: var(--fetes); --mod-t: var(--fetes-t); }
+.tuile.covoiturage, .page-covoiturage { --mod: var(--covoiturage); --mod-t: var(--covoiturage-t); }
+.tuile.activites, .page-activites { --mod: var(--activites); --mod-t: var(--activites-t); }
+.tuile.frais, .page-frais { --mod: var(--frais); --mod-t: var(--frais-t); }
+.tuile.nounou, .page-nounou { --mod: var(--nounou); --mod-t: var(--nounou-t); }
+.tuile.medicaments, .page-medicaments { --mod: var(--medicaments); --mod-t: var(--medicaments-t); }
+.tuile.cadeaux, .page-cadeaux { --mod: var(--cadeaux); --mod-t: var(--cadeaux-t); }
+.tuile.voyages, .page-voyages { --mod: var(--voyages); --mod-t: var(--voyages-t); }
+.tuile.papiers, .page-papiers { --mod: var(--papiers); --mod-t: var(--papiers-t); }
+.tuile.sante, .page-sante { --mod: var(--sante); --mod-t: var(--sante-t); }
+.tuile.prestataires, .page-prestataires { --mod: var(--prestataires); --mod-t: var(--prestataires-t); }
+.tuile.projets, .page-projets { --mod: var(--projets); --mod-t: var(--projets-t); }
+.tuile.abonnements, .page-abonnements { --mod: var(--abonnements); --mod-t: var(--abonnements-t); }
+.tuile.contacts, .page-contacts { --mod: var(--contacts); --mod-t: var(--contacts-t); }
 
 /* ---------- Cartes ---------- */
 .carte {
@@ -500,6 +545,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   justify-content: space-between;
   margin: 28px 0 12px;
 }
+.section-titre a.bouton { margin: 0; padding: 8px 14px; color: var(--texte); font-size: var(--t-petit); }
 .section-titre h2 { font-size: var(--t-tres-grand); }
 .section-titre a { padding: 12px 6px; margin: -12px -6px; color: var(--corail-texte); font-weight: 800; font-size: var(--t-moyen); }
 
@@ -868,7 +914,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bloc > p.aide, .aide { color: var(--texte-doux); font-weight: 600; font-size: var(--t-moyen); margin: 2px 0 12px; }
 .champ { display: block; margin: 12px 0; }
 .champ > span, .champ > label > span { display: block; font-weight: 800; font-size: var(--t-moyen); margin-bottom: 6px; }
-.champ input, .champ select, .champ textarea {
+/* Aussi deux champs hors d'un .champ : l'élément ajouté à une liste (notes),
+   la pièce d'un achat repris (inventaire). */
+.champ input, .champ select, .champ textarea, .ajout-element input, .case-a-cocher .quoi > input {
   width: 100%;
   padding: 12px 14px;
   border-radius: var(--rayon-petit);
@@ -886,7 +934,7 @@ input[type=date], input[type=time], input[type=datetime-local], input[type=month
   min-width: 0; max-width: 100%; min-height: 48px; text-align: left; line-height: 1.3; }
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value,
 input[type=datetime-local]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.3em; }
-.champ input:focus, .champ select:focus, .champ textarea:focus {
+.champ input:focus, .champ select:focus, .champ textarea:focus, .ajout-element input:focus, .case-a-cocher .quoi > input:focus {
   border-color: var(--corail);
   box-shadow: 0 0 0 4px var(--corail-doux);
 }
@@ -1140,6 +1188,8 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
 .edition-produit { padding: 6px 8px 14px; border-radius: var(--rayon-petit); background: var(--fond); margin: 6px 0; }
 .edition-produit .champ input, .edition-produit .champ select { background: var(--carte); }
 .champ.etroit { flex: 0 1 120px; }
+/* Dans un bloc en petit texte : 16 px quand même, sinon l'iPhone zoome. */
+.champ.etroit input, .case-a-cocher .quoi > input { font-size: var(--t-normal); }
 .centre { text-align: center; margin-top: 22px; }
 .reglages-liste > summary { cursor: pointer; font-weight: 800; }
 .reglages-liste form { margin-top: 12px; }
@@ -1329,14 +1379,15 @@ button.coche:hover { border-color: var(--taches-t); }
 .actions-menus .bouton { padding: 9px 14px; font-size: var(--t-moyen); max-width: 100%; }
 /* Jours déjà passés de la semaine en cours : repliés sur téléphone. */
 .jours-passes { margin: 0 0 12px; }
+.navigation-periode + .jours-passes, .navigation-periode + .semaine, .navigation-periode + .jours-passes + .semaine { margin-top: 12px; }
 .jours-passes > summary {
   list-style: none; cursor: pointer; padding: 10px 18px; border-radius: var(--rayon);
   border: 1.5px dashed var(--bordure); color: var(--texte-doux); font-weight: 700;
 }
 .jours-passes > summary::-webkit-details-marker { display: none; }
 .jours-passes[open] .si-ferme, .jours-passes:not([open]) .si-ouvert { display: none; }
-.jour-menu.passe { opacity: .75; }
-@media (max-width: 999px) { .jours-passes:not([open]) + .semaine .jour-menu.passe { display: none; } }
+.jour-menu.passe, .jour-semaine.passe { opacity: .75; }
+@media (max-width: 999px) { .jours-passes:not([open]) + .semaine > .passe { display: none; } }
 /* Grand écran : toute la semaine en colonnes, rien à replier. */
 @media (min-width: 1000px) {
   .jours-passes { display: none; }
@@ -1347,7 +1398,6 @@ button.coche:hover { border-color: var(--taches-t); }
   .jour-menu .creneau .plat { flex-basis: 100%; overflow-wrap: anywhere; }
 }
 /* Recettes */
-.entete-recettes { display: flex; justify-content: flex-end; margin: 0 0 10px; }
 .vignette-recette { width: 52px; height: 52px; flex: none; border-radius: 12px; object-fit: cover; background: var(--fond); display: grid; place-items: center; font-size: var(--t-grand); }
 .photo-recette { margin: 0; }
 .photo-recette img { display: block; width: 100%; max-width: 640px; max-height: 340px; object-fit: cover; border-radius: var(--rayon); }
@@ -1635,12 +1685,11 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 
 
 /* ---------- Sécurité (double authentification, passkeys) ---------- */
-.carte-securite, .conseil-securite { display: flex; align-items: center; gap: 14px; }
-.carte-securite .quoi, .conseil-securite .quoi { flex: 1; }
-.carte-securite .quoi small, .conseil-securite .quoi small { display: block; color: var(--texte-doux); font-weight: 700; }
+.carte-securite { display: flex; align-items: center; gap: 14px; }
+.carte-securite .quoi { flex: 1; }
+.carte-securite .quoi small { display: block; color: var(--texte-doux); font-weight: 700; }
 .carte-securite { border: 2.5px solid var(--rouge); }
 .carte-securite.protegee { border-color: var(--courses-t); }
-.conseil-securite { margin-bottom: 18px; background: var(--corail-doux); box-shadow: none; border: 2px dashed var(--corail); }
 .grand-emoji { font-size: 2.2rem; }
 .fleche-droite { font-size: var(--t-gros-titre); font-weight: 800; color: var(--texte-doux); }
 .qr { display: flex; justify-content: center; margin: 8px 0; }
@@ -1839,10 +1888,19 @@ details.termines > summary { cursor: pointer; }
 .favori-contact .appel { position: absolute; top: 34px; right: 6px; width: 28px; height: 28px; border-radius: 50%;
   background: var(--carte); box-shadow: var(--ombre); display: grid; place-items: center; font-size: var(--t-moyen); }
 .sous-titre.lettre { font-size: var(--t-normal); color: var(--contacts-t); }
+.carnet { padding-block: 8px; }
+.carnet > section { padding-top: 10px; }
+.carnet .lettre { margin: 0; }
+.carnet .ligne.contact { padding: 7px 0; }
+.carnet .ligne.contact + .ligne.contact { border-top: 0; }
+.carnet .avatar { width: 42px; height: 42px; flex: none; font-size: var(--t-grand); border-color: var(--carte); }
+@media (min-width: 700px) { .carnet { columns: 2; column-gap: 40px; } .carnet > section { break-inside: avoid-column; } }
+@media (min-width: 1600px) { .carnet { columns: 3; } }
 .ligne.contact { gap: 8px; }
 .ligne.contact .quoi-lien { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
-.ligne.contact .appel { font-size: var(--t-tres-grand); padding: 6px 8px; border-radius: 12px; }
-.ligne.contact .appel:hover, .fiche .appel:hover { background: var(--fond); }
+.ligne.contact .appel { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; font-size: var(--t-grand);
+  background: var(--contacts); background: light-dark(var(--contacts), var(--contacts-t)); }
+.fiche .appel:hover { background: var(--fond); }
 .fiche .appel { font-size: var(--t-tres-grand); padding: 6px 8px; border-radius: 12px; }
 select[multiple] { min-height: 7em; }
 details.vcard > summary { cursor: pointer; }
@@ -1907,7 +1965,7 @@ form:has(input[name=visibilite][value="privee"]:checked) :is(.pour-qui, .tour-me
 /* Suivi : boutons d'une échéance (fait, reporter, modifier), case budget. */
 .actions-echeance { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .actions-echeance details[open] { flex-basis: 100%; }
-.case-a-cocher input { width: 22px; height: 22px; accent-color: var(--corail); }
+.case-a-cocher input:is([type=checkbox], [type=radio]) { width: 22px; height: 22px; accent-color: var(--corail); }
 details.corriger > summary { font-size: var(--t-petit); padding-left: 64px; }
 
 /* Notes : liste à cocher. */
@@ -2261,6 +2319,18 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 /* Tâches : retard, astuce de l'ajout rapide, sous-tâches, report. */
 .titre-retard { color: var(--corail-texte); }
 .en-retard { border-left: 4px solid var(--rouge); }
+/* Sous l'ajout rapide des tâches : filtrer, modèles, aide sur une rangée ; ce
+   qui s'ouvre prend toute la largeur. */
+.outils-taches { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: -4px 0 4px; }
+.outils-taches > details { margin: 0; }
+.outils-taches > details > summary { margin: 0; min-height: 0; list-style: none; display: flex; flex-wrap: wrap; }
+.outils-taches > details > summary::-webkit-details-marker { display: none; }
+.outils-taches > details[open] { flex: 1 1 100%; }
+.outils-taches > details[open] > summary { margin-bottom: 8px; }
+.outils-taches > .astuce-taches p { margin: 0; }
+.gestes-tache { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.gestes-tache > .reporter-tache[open] { flex: 1 1 100%; }
+.gestes-tache .passer-tour { margin-top: 0; }
 .astuce-taches { margin: -6px 0 12px; font-size: var(--t-petit); color: var(--texte-doux); }
 .astuce-taches > summary { cursor: pointer; font-weight: 700; min-height: 30px; }
 .astuce-taches ul { margin: 6px 0 0; padding-left: 20px; }
@@ -2504,6 +2574,7 @@ dialog.menu-budget { padding: 14px 16px 18px; }
   .blocs-accueil { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
   .blocs-accueil:not(:has(> .bloc-accueil ~ .bloc-accueil)) { grid-template-columns: minmax(0, 1fr); }
   .tuiles .blocs-accueil > .bloc-accueil { grid-column: auto; min-width: 0; margin-bottom: 14px; }
+  .conseils-accueil { order: -1; } /* en colonnes : avant les blocs, sans faire de trou */
   .tuiles.compactes { grid-template-columns: repeat(9, minmax(0, 1fr)); }
   .petites-tuiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .groupe-ajout .actions { grid-template-columns: repeat(9, minmax(0, 1fr)); }
@@ -2591,8 +2662,7 @@ dialog.menu-budget { padding: 14px 16px 18px; }
 }
 @media screen and (min-width: 1600px) {
   .blocs-accueil:has(> .bloc-accueil ~ .bloc-accueil ~ .bloc-accueil) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  #liste-courses:has(> .rayon ~ .rayon ~ .rayon),
-  main.conteneur > div[id]:has(> section.bloc ~ section.bloc > .lettre) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #liste-courses:has(> .rayon ~ .rayon ~ .rayon) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .liste-projets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media screen and (min-width: 2000px) {
@@ -2736,8 +2806,13 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .ligne > .heure { min-width: 3em; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* Des gestes à droite ; sur un petit écran, ils passent sous le texte. */
-.ligne.reserve, .ligne.cadeau, .ligne.si-besoin { flex-wrap: wrap; }
-.ligne.reserve .quoi, .ligne.cadeau .quoi, .ligne.si-besoin .quoi { flex: 1 1 9.5em; overflow-wrap: anywhere; }
+.ligne.cadeau, .ligne.si-besoin { flex-wrap: wrap; }
+.ligne.reserve { padding: 8px 0; gap: 8px; }
+.ligne.reserve .quoi { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ligne.reserve .gestes { gap: 2px; }
+.ligne.reserve .gestes > .bouton { min-width: 44px; padding-inline: 10px; justify-content: center; }
+.ligne.reserve .alerte { display: inline-block; }
+.ligne.cadeau .quoi, .ligne.si-besoin .quoi { flex: 1 1 9.5em; overflow-wrap: anywhere; }
 .ligne > .gestes { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .ligne > .gestes b { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
 .rond { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--reserves-t); background: transparent; color: var(--reserves-t);

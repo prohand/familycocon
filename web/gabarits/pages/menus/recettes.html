@@ -2,10 +2,12 @@
 {{$c := .C}}
 <section class="titre-page">
   <a class="retour" href="/menus">‹ Menus</a>
-  <h1>📖 Recettes</h1>
+  <div class="titre-ligne">
+    <h1>📖 Recettes</h1>
+    <a class="bouton" href="/menus/recettes/nouvelle">＋ Recette</a>
+  </div>
   <p>Les plats de la famille, leurs ingrédients et leur préparation</p>
 </section>
-<p class="entete-recettes"><a class="bouton petit" href="/menus/recettes/nouvelle">＋ Recette</a></p>
 {{/* Reprise d'un site de cuisine (voir internal/menus/importer.go). */}}
 <details class="carte bloc importer-recette">
   <summary>🌐 Reprendre la recette d'un site</summary>

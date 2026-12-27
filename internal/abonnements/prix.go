@@ -78,10 +78,15 @@ func (m *Module) historiquePrix(ctx context.Context, c *appli.Contexte, rec donn
 	if err != nil {
 		return nil, err
 	}
+	// La première fois : « 2027-02-31 » (le 31 de chaque mois) tombe le 28.
+	premier := rec.Debut
+	if j, err := budget.Occurrence(rec.Debut, rec.Frequence, 0); err == nil {
+		premier = repetition.CleJour(j)
+	}
 	var out []etapePrix
 	for _, x := range l { // du plus ancien au plus récent
 		// Avant « début » : une autre fréquence, les prix ne se comparent pas.
-		if x.Jour < rec.Debut || len(out) > 0 && out[0].Montant == x.Montant {
+		if x.Jour < premier || len(out) > 0 && out[0].Montant == x.Montant {
 			continue
 		}
 		e := etapePrix{Date: dateFin(x.Jour), Montant: x.Montant}

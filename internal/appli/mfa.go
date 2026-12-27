@@ -738,8 +738,10 @@ func (a *App) supprimerPasskey(w http.ResponseWriter, r *http.Request, c *Contex
 	}
 	if n == 1 {
 		a.Journal.Info("passkey supprimée", "membre", c.Membre.ID)
+		a.Flash(w, "Passkey supprimée")
+	} else { // page ouverte sur deux appareils, double toucher
+		a.Flash(w, "Cette passkey était déjà supprimée")
 	}
-	a.Flash(w, "Passkey supprimée")
 	a.Rediriger(w, r, "/moi/securite")
 }
 

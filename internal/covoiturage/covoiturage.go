@@ -461,7 +461,8 @@ func (m *Module) changerFois(w http.ResponseWriter, r *http.Request, c *appli.Co
 	m.a.Rediriger(w, r, adresse(p.ID))
 }
 
-// recaler : le tour repart d'aujourd'hui (ou du lundi) avec cette famille.
+// recaler : le tour repart d'aujourd'hui (ou du lundi) avec cette famille ;
+// pas encore commencé, il garde son premier jour.
 func (m *Module) recaler(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
 	p, ok := m.un(w, r, c)
@@ -479,6 +480,7 @@ func (m *Module) recaler(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		depuis = repetition.Lundi(depuis)
 	}
 	x, n := p.Covoiturage, len(p.Familles)
+	x.Depuis = max(x.Depuis, depuis.Format(formatJour))
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		for k := range n {
 			f := p.Familles[(i+k)%n]
@@ -487,7 +489,7 @@ func (m *Module) recaler(w http.ResponseWriter, r *http.Request, c *appli.Contex
 			}
 		}
 		return q.ModifierCovoiturage(ctx, donnees.ModifierCovoiturageParams{Nom: x.Nom, Jours: x.Jours, Aller: x.Aller, Retour: x.Retour, Rotation: x.Rotation,
-			Alterne: x.Alterne, Vacances: x.Vacances, Depuis: depuis.Format(formatJour), Rappel: x.Rappel, Note: x.Note, ID: x.ID, FamilleID: c.Famille.ID})
+			Alterne: x.Alterne, Vacances: x.Vacances, Depuis: x.Depuis, Rappel: x.Rappel, Note: x.Note, ID: x.ID, FamilleID: c.Famille.ID})
 	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -499,7 +501,8 @@ func (m *Module) recaler(w http.ResponseWriter, r *http.Request, c *appli.Contex
 }
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
-	auj := minuit(c.Maintenant())
+	maintenant := c.Maintenant()
+	auj := minuit(maintenant)
 	n, err := m.a.Q.CompterCovoiturages(ctx, c.Famille.ID)
 	if err != nil {
 		return appli.Resume{}
@@ -511,10 +514,11 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	if err != nil {
 		return appli.Resume{}
 	}
-	prochain := ""
+	prochain, jour, heure := "", auj.Format(formatJour), maintenant.Format("15:04")
 	for _, x := range l {
 		for _, t := range x.Trajets {
-			if t.Nous && (prochain == "" || t.Jour < prochain) {
+			passe := t.Jour == jour && t.Heure < heure // comme le bloc de l'accueil
+			if t.Nous && !passe && (prochain == "" || t.Jour < prochain) {
 				prochain = t.Jour
 			}
 		}
@@ -522,7 +526,7 @@ func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	if prochain == "" {
 		return appli.Resume{Info: "Pas à nous bientôt"}
 	}
-	return appli.Resume{Info: "À nous " + appli.Minuscule(appli.Quand(jourDe(prochain, c.Lieu), c.Maintenant()))}
+	return appli.Resume{Info: "À nous " + appli.Minuscule(appli.Quand(jourDe(prochain, c.Lieu), maintenant))}
 }
 
 // blocAccueil : ce qui reste aujourd'hui, et les trajets de demain dès midi.

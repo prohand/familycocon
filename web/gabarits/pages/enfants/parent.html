@@ -1,13 +1,12 @@
 {{define "contenu"}}
 <section class="titre-page">
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
-  <h1>{{emoji "⭐"}} Espace enfants</h1>
+  <div class="titre-ligne">
+    <h1>{{emoji "⭐"}} Espace enfants</h1>
+    <a class="bouton" href="/enfants/missions/nouvelle">＋ Mission</a>
+  </div>
   <p>Missions, étoiles et récompenses</p>
 </section>
-<div class="boutons">
-  <a class="bouton" href="/enfants/missions/nouvelle">＋ Mission</a>
-  <a class="bouton secondaire" href="/enfants/recompenses/nouvelle">＋ Récompense</a>
-</div>
 {{template "parent" .}}
 {{end}}
 
@@ -64,7 +63,7 @@
   </section>
 
   <section class="bloc">
-    <div class="section-titre"><h2>🎁 Récompenses</h2></div>
+    <div class="section-titre"><h2>🎁 Récompenses</h2><a class="bouton secondaire petit" href="/enfants/recompenses/nouvelle">＋ Récompense</a></div>
     <div class="carte">
       {{- range .Recompenses}}
       <a class="ligne" href="/enfants/recompenses/{{.ID}}"><span class="p-emoji">{{.Emoji}}</span><span class="quoi">{{.Titre}}</span><b>{{.Prix}} ⭐</b></a>

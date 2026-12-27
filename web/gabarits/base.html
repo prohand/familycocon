@@ -24,7 +24,7 @@
 </head>
 {{- if .C}}
 <body hx-boost="true" hx-headers='{"X-Jeton": "{{.C.CSRF}}"}' data-direct="/direct" data-membre="{{.C.Membre.ID}}">
-<header class="entete">
+<header class="entete{{with .Module}} page-{{.}}{{end}}">
   <div class="conteneur">
     <a class="logo-lien" href="/" aria-label="Accueil"><img class="logo" src="{{statique "img/logo.svg"}}" alt=""></a>
     <div class="famille">{{.C.Famille.Nom}}<small>FamilyCocon</small></div>
@@ -34,7 +34,7 @@
     </a>
   </div>
 </header>
-<main class="conteneur" id="contenu">
+<main class="conteneur{{with .Module}} page-{{.}}{{end}}" id="contenu">
 {{template "contenu" .}}
 </main>
 <nav class="nav-bas" aria-label="Navigation principale">

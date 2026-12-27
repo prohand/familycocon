@@ -34,11 +34,12 @@ SELECT
   CAST(coalesce(sum(CASE WHEN sens = 'depense' THEN montant ELSE 0 END), 0) AS INTEGER) AS depenses
 FROM operations WHERE famille_id = sqlc.arg(famille_id) AND perso_de = sqlc.arg(compte) AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au);
 
--- Meme operation ecrite a l'instant par la meme personne (double envoi).
+-- Meme operation ecrite a l'instant par la meme personne (double envoi). Le
+-- meme montant pour quelqu'un d'autre (Qui ?) est une autre operation.
 -- name: OperationIdentiqueRecente :one
 SELECT count(*) FROM operations
 WHERE famille_id = ? AND perso_de = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ? AND jour = ?
-  AND cree_par = ? AND recurrence_id IS NULL AND cree_le >= ?;
+  AND membre_id IS ? AND cree_par = ? AND recurrence_id IS NULL AND cree_le >= ?;
 
 -- Libelles deja tapes (suggestions du formulaire), les plus recents d'abord.
 -- Libelles deja tapes, avec la categorie de la derniere fois (SQLite : avec

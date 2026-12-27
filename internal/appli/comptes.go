@@ -326,6 +326,7 @@ func (a *App) connexionEnfant(w http.ResponseWriter, r *http.Request) {
 		a.ErreurInterne(w, r, err)
 		return
 	}
+	_ = a.MarquerAppareil(r.Context(), w, r, m.FamilleID) // déjà de confiance : prolongé
 	a.Journal.Info("connexion par code PIN", "membre", m.ID, "ip", ip.String())
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

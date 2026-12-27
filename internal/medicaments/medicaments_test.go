@@ -58,13 +58,13 @@ func TestARappeler(t *testing.T) {
 		{le(8, 5), "2026-12-20 08:00", ""}, {le(20, 1), "2026-12-20 08:00", "20:00"}, {le(8, 0), "2026-12-19 20:00", "08:00"},
 	} {
 		x.Rappele = c.rappele
-		if h, ok := aRappeler(x, c.quand); h != c.heure || ok != (c.heure != "") {
+		if _, h, ok := aRappeler(x, c.quand); h != c.heure || ok != (c.heure != "") {
 			t.Errorf("%v (%s) : %q", c.quand, c.rappele, h)
 		}
 	}
 	// Créé après l'heure : pas de rappel pour ce matin.
 	x.Rappele, x.CreeLe = "", le(8, 3).Unix()
-	if h, ok := aRappeler(x, le(8, 5)); ok {
+	if _, h, ok := aRappeler(x, le(8, 5)); ok {
 		t.Errorf("créé après : %q", h)
 	}
 }

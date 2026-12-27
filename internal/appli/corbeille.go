@@ -237,6 +237,7 @@ func (p PartieCorbeille) condition(cols map[string]colonneTable, famille, id int
 
 // Jeter met l'objet à la corbeille et le supprime, avec ce qui lui
 // appartient, dans la transaction de q. Le module a déjà vérifié les droits.
+// sql.ErrNoRows : quelqu'un vient de le supprimer (voir EchecJeter).
 func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete) error {
 	g, ok := a.corbeille[j.Genre]
 	if !ok {
@@ -362,6 +363,16 @@ func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete
 	return a.viderEnTrop(ctx, q, famille, moi)
 }
 
+// EchecJeter répond quand Jeter a échoué : l'objet vient d'être supprimé par
+// quelqu'un d'autre (ou un double toucher), ou une vraie erreur.
+func (a *App) EchecJeter(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, sql.ErrNoRows) {
+		a.Echec(w, r, http.StatusNotFound, "Déjà supprimé.")
+		return
+	}
+	a.ErreurInterne(w, r, err)
+}
+
 // jeterDouce : l'objet reste dans sa table, caché ; la corbeille ne garde
 // que son numéro.
 func (a *App) jeterDouce(ctx context.Context, q *donnees.Queries, c *Contexte, g GenreCorbeille, j Jete) error {
@@ -408,12 +419,22 @@ func raccourci(s string, n int) string {
 // errCorbeillePleine : la famille a déjà le maximum d'objets de ce genre.
 var errCorbeillePleine = errors.New("corbeille : maximum atteint")
 
+// errCorbeilleParti : l'élément vient d'être remis ou effacé.
+var errCorbeilleParti = errors.New("corbeille : élément parti")
+
 // remettre réinsère ce que la corbeille a gardé ; renvoie le numéro de
 // l'objet remis (l'ancien, s'il était libre).
 func (a *App) remettre(ctx context.Context, q *donnees.Queries, k donnees.Corbeille) (int64, error) {
 	g, ok := a.corbeille[k.Genre]
 	if !ok {
 		return 0, fmt.Errorf("corbeille : genre inconnu %q", k.Genre)
+	}
+	// Relu dans la transaction : un autre « Remettre » (deux touchers, deux
+	// parents) a pu passer juste avant, l'objet reviendrait en double.
+	if _, err := q.CorbeilleParID(ctx, donnees.CorbeilleParIDParams{ID: k.ID, FamilleID: k.FamilleID, SupprimeLe: k.SupprimeLe}); errors.Is(err, sql.ErrNoRows) {
+		return 0, errCorbeilleParti
+	} else if err != nil {
+		return 0, err
 	}
 	if g.Douce {
 		return a.remettreDouce(ctx, q, g, k)
@@ -765,6 +786,9 @@ func (a *App) corbeilleRemettre(w http.ResponseWriter, r *http.Request, c *Conte
 	})
 	if errors.Is(err, errCorbeillePleine) {
 		a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Il y en a déjà %d : supprimez-en un d'abord.", g.Max))
+		return
+	} else if errors.Is(err, errCorbeilleParti) {
+		a.Echec(w, r, http.StatusNotFound, "Cet élément n'est plus dans la corbeille.")
 		return
 	} else if err != nil {
 		a.ErreurInterne(w, r, err)

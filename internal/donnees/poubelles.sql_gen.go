@@ -69,8 +69,10 @@ func (q *Queries) LibererPoubelles(ctx context.Context, arg LibererPoubellesPara
 }
 
 const modifierPoubelle = `-- name: ModifierPoubelle :exec
-UPDATE poubelles SET nom = ?, emoji = ?, jour = ?, rythme = ?, depuis = ?, ferie = ?, rappel = ?, membre_id = ?, rappele = ''
-WHERE id = ? AND famille_id = ?
+UPDATE poubelles SET nom = ?1, emoji = ?2, jour = ?3, rythme = ?4, depuis = ?5,
+  ferie = ?6, rappele = CASE WHEN rappel = ?7 AND membre_id IS ?8 THEN rappele ELSE '' END,
+  rappel = ?7, membre_id = ?8
+WHERE id = ?9 AND famille_id = ?10
 `
 
 type ModifierPoubelleParams struct {
@@ -86,6 +88,7 @@ type ModifierPoubelleParams struct {
 	FamilleID int64
 }
 
+// Autre heure ou autre personne : le rappel peut encore partir ce soir.
 func (q *Queries) ModifierPoubelle(ctx context.Context, arg ModifierPoubelleParams) error {
 	_, err := q.db.ExecContext(ctx, modifierPoubelle,
 		arg.Nom,

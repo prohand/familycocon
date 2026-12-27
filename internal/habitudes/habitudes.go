@@ -211,6 +211,8 @@ func calculer(h donnees.Habitude, p passe, maintenant time.Time, lieu *time.Loca
 			x.Etat, texte = partiel, fmt.Sprintf("%d sur %d", n, cible)
 		case !prevu || (cle < cree):
 			x.Etat, texte = libre, "pas prévu"
+		case x.AVenir:
+			x.Etat, texte = manque, "à venir"
 		default:
 			x.Etat, texte = manque, "pas fait"
 		}
@@ -683,7 +685,8 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 	}
 }
 
-// rappelDu : l'heure du rappel vient-elle de passer, un jour prévu ?
+// rappelDu : l'heure du rappel vient-elle de passer, un jour prévu ? (Créée
+// pendant la minute même du rappel : il part.)
 func rappelDu(regle, heure string, creeLe int64, ici time.Time) bool {
 	h, err := time.Parse(formatHeure, heure)
 	if err != nil {
@@ -691,5 +694,5 @@ func rappelDu(regle, heure string, creeLe int64, ici time.Time) bool {
 	}
 	cible := time.Date(ici.Year(), ici.Month(), ici.Day(), h.Hour(), h.Minute(), 0, 0, ici.Location())
 	_, prevu := repetition.Lire(regle).Occurrence(ici)
-	return prevu && !ici.Before(cible) && ici.Sub(cible) <= fenetreRappel && creeLe <= cible.Unix()
+	return prevu && !ici.Before(cible) && ici.Sub(cible) <= fenetreRappel && creeLe < cible.Unix()+60
 }

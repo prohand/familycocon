@@ -65,6 +65,12 @@ func (m *Module) ajouterPhoto(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Echec(w, r, http.StatusBadRequest, "Photo illisible ou trop grande (JPEG ou PNG).")
 		return
 	}
+	// La note a pu être supprimée pendant l'envoi, et son numéro redonné à une
+	// autre : la photo ne va pas sur celle-ci (comme les pièces jointes).
+	if x, ok := m.note(r, c); !ok || x.CreeLe != n.CreeLe || !modifiable(c, x) {
+		m.a.Echec(w, r, http.StatusNotFound, "Cette note a été supprimée pendant l'envoi : photo non enregistrée.")
+		return
+	}
 	nom, err := photo.Ranger(m.a.DossierPieces(), c.Famille.ID, jpeg)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)

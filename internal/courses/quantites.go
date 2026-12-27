@@ -22,7 +22,9 @@ const MotifNombre = `\d+[ \x{a0}]+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?[ \x{a0}]?[½¼
 var (
 	fractions  = map[rune]float64{'½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1.0 / 3, '⅔': 2.0 / 3, '⅛': 0.125}
 	reMilliers = regexp.MustCompile(`(?i)^\s*(\d{1,3}(?:[ \x{a0}\x{202f}]\d{3})+)([.,]\d+)?[ \x{a0}\x{202f}]?(?:kg|gr?|mg|[dc]?l|ml|grammes?|litres?)\b`)
-	reMesure   = regexp.MustCompile(`^(` + MotifNombre + `)[ \x{a0}]*([^\s\d]*)$`)
+	// Unité collée au nombre, avant un nom : « 500g de farine ».
+	reCollee = regexp.MustCompile(`(?i)^\s*(` + MotifNombre + `)(kg|gr|g|mg|cl|dl|ml|l)([ \x{a0}]+\S)`)
+	reMesure = regexp.MustCompile(`^(` + MotifNombre + `)[ \x{a0}]*([^\s\d]*)$`)
 )
 
 // Milliers : « 1 500 g de farine » → « 1500 g de farine » (espace normale,
@@ -99,7 +101,9 @@ func ecrire(valeur, vaut float64, unite string) string {
 	if unite == "" {
 		n = math.Round(n*100) / 100 // trois fois « 1/3 » : « 1 »
 	}
-	if n >= 2 && !strings.HasSuffix(unite, "s") { // « 2 boîtes », « 2 rouleaux »
+	if i := len(unite) - 1; n < 2 && i > 0 && unites[strings.ToLower(unite)] && unites[strings.ToLower(unite[:i])] && strings.ContainsAny(unite[i:], "sx") {
+		unite = unite[:i] // « 1 boîte », « 1 rouleau »
+	} else if n >= 2 && !strings.HasSuffix(unite, "s") { // « 2 boîtes », « 2 rouleaux »
 		for _, fin := range []string{"s", "x"} {
 			if unites[strings.ToLower(unite)+fin] {
 				unite += fin

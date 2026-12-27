@@ -183,7 +183,10 @@ func (m *Module) fusionner(w http.ResponseWriter, r *http.Request, c *appli.Cont
 		return
 	}
 	g := garde
-	g.Relation = premierRempli(g.Relation, ancien.Relation)
+	// « Autres » (contact importé, jamais rangé) ne passe pas devant une vraie relation.
+	if g.Relation == "" || (g.Relation == "autre" && ancien.Relation != "") {
+		g.Relation = ancien.Relation
+	}
 	g.Naissance = premierRempli(g.Naissance, ancien.Naissance)
 	autresNumeros := numerosFusion(&g, ancien)
 	g.Email = premierRempli(g.Email, ancien.Email)

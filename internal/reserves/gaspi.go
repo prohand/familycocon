@@ -47,20 +47,23 @@ func etat(x donnees.Reserve, maintenant time.Time) string {
 // racheter : après en avoir retiré un, le produit va aux courses s'il n'en
 // reste plus que le nombre choisi (tous endroits et toutes dates réunis).
 func racheter(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x donnees.Reserve) (bool, error) {
-	if x.Seuil == 0 || !c.Voit("courses") {
+	if !c.Voit("courses") {
 		return false, nil
 	}
 	l, err := q.ReservesFamille(ctx, c.Famille.ID)
 	if err != nil {
 		return false, err
 	}
-	reste := int64(0)
+	reste, seuil := int64(0), x.Seuil
 	for _, y := range l {
 		if courses.Cle(y.Nom) == courses.Cle(x.Nom) {
 			reste += y.Nombre
+			if seuil == 0 {
+				seuil = y.Seuil // choisi sur un autre lot du même produit
+			}
 		}
 	}
-	if reste != x.Seuil { // pas encore, ou déjà ajouté la fois d'avant
+	if seuil == 0 || reste != seuil { // pas encore, ou déjà ajouté la fois d'avant
 		return false, nil
 	}
 	return true, courses.AjouterNom(ctx, q, c, x.Nom)
@@ -138,12 +141,17 @@ func (m *Module) jeter(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 }
 
 // dejeter : « Annuler » après « Jeté » : un de plus, ou le produit remis.
+// Le dernier parti, son numéro a pu être redonné à un autre produit (SQLite).
 func (m *Module) dejeter(x donnees.Reserve, sortie int64) func(ctx context.Context) error {
+	dernier := x.Nombre == 1
 	x.Nombre = 1
 	return func(ctx context.Context) error {
 		return m.a.Transaction(ctx, func(q *donnees.Queries) error {
 			if err := q.OublierSortie(ctx, donnees.OublierSortieParams{ID: sortie, FamilleID: x.FamilleID}); err != nil {
 				return err
+			}
+			if dernier {
+				return q.CreerReserve(ctx, copie(x))
 			}
 			n, err := q.CompterReserveAutrement(ctx, donnees.CompterReserveAutrementParams{Delta: 1, ID: x.ID, FamilleID: x.FamilleID})
 			if err != nil || n > 0 {

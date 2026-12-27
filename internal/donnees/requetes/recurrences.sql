@@ -19,7 +19,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 -- name: RecurrenceIdentiqueRecente :one
 SELECT count(*) FROM recurrences
 WHERE famille_id = ? AND perso_de = ? AND virement = ? AND sens = ? AND montant = ? AND categorie = ? AND libelle = ?
-  AND frequence = ? AND debut = ? AND cree_par = ? AND cree_le >= ?;
+  AND frequence = ? AND debut = ? AND membre_id IS ? AND cree_par = ? AND cree_le >= ?;
 
 -- Seulement si " faites " n'a pas bouge depuis la lecture (une occurrence
 -- ecrite entre-temps ne doit pas etre ecrite une seconde fois).
@@ -86,11 +86,13 @@ DELETE FROM operations WHERE recurrence_id = ? AND famille_id = ?;
 -- Le plus ancien prelevement depuis une date, pour chaque abonnement au
 -- montant fixe (SQLite rend le montant de la ligne du min). Pas avant
 -- "debut" : il change avec la frequence, un prix par mois ne se compare
--- pas a un prix par an.
+-- pas a un prix par an. " 2027-02-31 " (le 31 de chaque mois) : la premiere
+-- fois tombe le dernier jour du mois.
 -- name: PrixAbonnements :many
 SELECT o.recurrence_id, o.montant, CAST(min(o.jour) AS TEXT) AS jour
 FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id JOIN operations o ON o.recurrence_id = r.id
-WHERE a.famille_id = sqlc.arg(famille_id) AND r.a_confirmer = 0 AND o.jour >= sqlc.arg(depuis) AND o.jour >= r.debut
+WHERE a.famille_id = sqlc.arg(famille_id) AND r.a_confirmer = 0 AND o.jour >= sqlc.arg(depuis)
+  AND o.jour >= min(r.debut, date(substr(r.debut, 1, 8) || '01', '+1 month', '-1 day'))
 GROUP BY o.recurrence_id;
 
 -- name: PrixRecurrence :many

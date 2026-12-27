@@ -160,8 +160,8 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 		for _, f := range lf {
 			quand, ok := heureRappelAvant(f, f.evt.RappelAvant, lieu)
 			// Pas avant l'heure, pas trop tard, jamais l'événement commencé,
-			// ni pour un événement créé après l'heure du rappel.
-			if !ok || ici.Before(quand) || ici.Sub(quand) > rattrapageAvant || !ici.Before(f.debut) || f.evt.CreeLe > quand.Unix() {
+			// ni pour un événement créé après l'heure du rappel (à la minute près).
+			if !ok || ici.Before(quand) || ici.Sub(quand) > rattrapageAvant || !ici.Before(f.debut) || f.evt.CreeLe >= quand.Unix()+60 {
 				continue
 			}
 			if partis == nil {

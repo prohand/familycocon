@@ -5,7 +5,6 @@
     <h1>{{emoji "🧊"}} Réserves</h1>
     <a class="bouton" href="/reserves/nouveau{{with .Donnees.Lieu}}?lieu={{.}}{{end}}">＋ Produit</a>
   </div>
-  <p>Ce qu'il reste à la maison.</p>
 </section>
 {{template "reserves" .}}
 {{end}}
@@ -47,13 +46,21 @@
 {{$v := .V}}
 {{with .L}}
 <div class="ligne reserve">
-  <a class="quoi" href="/reserves/{{.ID}}">{{.Nom}}{{if or .Infos .Quand}}<small>{{.Infos}}{{if and .Infos .Quand}} · {{end}}{{if .Quand}}<span{{if .Presse}} class="alerte"{{end}}>{{.Quand}}</span>{{end}}</small>{{end}}</a>
+  <a class="quoi" href="/reserves/{{.ID}}">{{.Nom}}{{if or .Infos .Quand}}<small>{{.Infos}}{{if .Quand}}{{if .Presse}} <span class="alerte">{{.Quand}}</span>{{else}}{{if .Infos}} · {{end}}{{.Quand}}{{end}}{{end}}</small>{{end}}</a>
   <span class="gestes">
-    <button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "moins", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de moins"{{if eq .Nombre 1}} disabled{{end}}>−</button>
+    {{- /* Le dernier : « Fini » à la place du « − ». */}}
+    {{if eq .Nombre 1}}<button type="button" class="bouton petit secondaire" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="{{.Nom}} : fini{{if $v.Courses}}, l'ajouter aux courses{{end}}">Fini</button>
+    {{- else}}<button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "moins", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de moins">−</button>{{end}}
     <b>{{.Nombre}}</b>
     <button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "plus", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de plus">＋</button>
-    <button type="button" class="bouton petit secondaire" hx-post="/reserves/{{.ID}}/jeter" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" title="Un de jeté (compté dans « Ce qu'on jette »)" aria-label="Jeter un {{.Nom}}">🗑️</button>
-    <button type="button" class="bouton petit secondaire" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" title="{{if $v.Courses}}Il n'y en a plus : l'ajouter aux courses{{else}}Il n'y en a plus{{end}}">{{if $v.Courses}}🛒 {{end}}Fini</button>
+    <details class="menu-choix">
+      <summary class="points" aria-label="Plus de choix pour {{.Nom}}">⋯</summary>
+      <span class="choix">
+        <button type="button" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML">{{if $v.Courses}}🛒 Fini, à racheter{{else}}✓ Fini{{end}}</button>
+        <button type="button" hx-post="/reserves/{{.ID}}/jeter" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" title="Compté dans « Ce qu'on jette »">🗑️ {{if gt .Nombre 1}}Un de jeté{{else}}Jeté{{end}}</button>
+        <a href="/reserves/{{.ID}}">✏️ Modifier</a>
+      </span>
+    </details>
   </span>
 </div>
 {{end}}

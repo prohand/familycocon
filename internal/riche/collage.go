@@ -17,7 +17,11 @@ var (
 	reImageMD   = regexp.MustCompile(`!\[([^\]\n]*)\]\(([^)\s]*)[^)]*\)`)
 	reLienHTML  = regexp.MustCompile(`(?is)<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>`)
 	reTitreHTML = regexp.MustCompile(`(?i)<h([1-6])\b[^>]*>`)
-	reBalise    = regexp.MustCompile(`(?s)<[^>]{0,500}>`)
+	// Une vraie balise, ou un commentaire : pas « poids < 10 kg… > 10 kg »
+	// ni « Jean <jean@exemple.fr> », gardés tels quels.
+	reBalise = regexp.MustCompile(`(?s)<!--.*?-->|<[!?][^>]{0,500}>|</?[a-zA-Z][a-zA-Z0-9:-]*(?:\s[^>]{0,500})?/?>`)
+	// « <https://…> » : une adresse seule, en Markdown.
+	reAdresseSeule = regexp.MustCompile(`<(https?://[^<>\s]+)>`)
 	// *italique* (une étoile, pas « ** », pas une puce « * »).
 	reEtoile = regexp.MustCompile(`(^|[^*\w])\*([^*\s\n](?:[^*\n]*[^*\s\n])?)\*([^*\w]|$)`)
 	// Balises de mise en forme → nos signes.
@@ -62,6 +66,7 @@ func DepuisCollage(s string) string {
 	for _, b := range balises {
 		s = b.re.ReplaceAllString(s, b.signe)
 	}
+	s = reAdresseSeule.ReplaceAllString(s, "$1")
 	s = reBalise.ReplaceAllString(s, "") // le reste (span, p, ul…) : seulement le texte
 	s = html.UnescapeString(s)
 	s = strings.ReplaceAll(s, " ", " ")
