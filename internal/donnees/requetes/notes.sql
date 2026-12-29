@@ -187,3 +187,7 @@ UPDATE notes SET rappel_envoye = 1 WHERE id = sqlc.arg(id) AND famille_id = sqlc
 -- Note remise de la corbeille : ses photos ont pu changer de numero.
 -- name: RenumeroterNote :exec
 UPDATE notes SET texte = sqlc.arg(texte) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
+
+-- Categorie devenue " Parents seulement " : ses notes pas privees.
+-- name: NotesDeCategorie :many
+SELECT * FROM notes WHERE categorie_id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND privee = 0;

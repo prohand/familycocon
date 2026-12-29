@@ -20,6 +20,8 @@ func TestPlagesEtListesEntieres(t *testing.T) {
 		{"Vacances 12 - 19 juillet", "Vacances 12 - 19 juillet", "", "", "", "", true},
 		{"Camp 12/07 - 19/07", "Camp 12/07 - 19/07", "", "", "", "", true},
 		{"Judo lundi, mercredi 17h", "Judo lundi, mercredi 17h", "", "", "", "", true},
+		{"Judo lundi et mercredi 17h", "Judo lundi et mercredi 17h", "", "", "", "", false},
+		{"Appeler le médecin 23h", "Appeler le médecin", "2026-12-29", "23:00", "", "", false},
 		{"Judo lundi mercredi 17h", "Judo lundi mercredi 17h", "", "", "", "", false},
 		{"Garde lundi / mercredi", "Garde lundi / mercredi", "", "", "", "", false},
 		{"Judo lundi & mercredi", "Judo lundi & mercredi", "", "", "", "", true},

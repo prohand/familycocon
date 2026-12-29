@@ -109,29 +109,39 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
 
   // Bloc « data-maj-prudent » (fiche avec des formulaires) : pas de
   // rechargement automatique pendant que quelqu'un y écrit ou a déplié un
-  // formulaire, sa saisie serait perdue. Il sera à jour au prochain changement.
+  // formulaire, sa saisie serait perdue. La mise à jour bloquée est rattrapée dès
+  // que le bloc est libre (formulaire replié, champ quitté sans rien changer).
   // Avec une valeur (data-maj-prudent=".edition-produit") : seulement quand
   // un élément de ce genre est dans le bloc (liste de courses : un produit
   // en modification ; ses rayons dépliés et ses cases ne comptent pas).
+  function occupe(b) {
+    var choix = b.getAttribute("data-maj-prudent");
+    if (choix) return !!b.querySelector(choix);
+    var actif = document.activeElement;
+    var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
+    return ecrit || deplie(b);
+  }
   document.addEventListener("htmx:beforeRequest", function (e) {
     var b = e.detail && e.detail.elt;
     if (!b || !b.hasAttribute || !b.hasAttribute("data-maj-prudent")) return;
-    var choix = b.getAttribute("data-maj-prudent");
-    if (choix) {
-      if (b.querySelector(choix)) e.preventDefault();
-      return;
-    }
-    var actif = document.activeElement;
-    var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
-    if (ecrit || deplie(b)) e.preventDefault();
+    if (occupe(b)) {
+      e.preventDefault();
+      b.setAttribute("data-en-retard", "");
+    } else b.removeAttribute("data-en-retard");
   });
-  // Accueil, sondage à plusieurs réponses : il reste ouvert tant qu'on vote
-  // (voir accueil.html) ; une fois replié, l'accueil se met à jour, même sans
-  // vote (une mise à jour a pu être bloquée pendant qu'il était ouvert).
-  document.addEventListener("toggle", function (e) {
-    var d = e.target;
-    if (d.matches && d.matches(".votez[data-plusieurs]:not([open])")) htmx.trigger(document.body, "maj");
-  }, true);
+  // « maj-tout » : écouté par tous ces blocs (comme après une coupure).
+  function rattraper() {
+    setTimeout(function () {
+      document.querySelectorAll("[data-maj-prudent][data-en-retard]").forEach(function (b) {
+        // Sans valeur : un champ changé puis quitté compte aussi.
+        if (occupe(b) || (!b.getAttribute("data-maj-prudent") && change(b))) return;
+        b.removeAttribute("data-en-retard");
+        htmx.trigger(document.body, "maj-tout");
+      });
+    }, 300);
+  }
+  document.addEventListener("toggle", rattraper, true);
+  document.addEventListener("focusout", rattraper);
   // Un bloc replié ouvert à la main bloque le rechargement. Un bloc que le
   // serveur envoie déjà ouvert (formulaire d'une fiche vide, liste filtrée)
   // ne le bloque que si quelque chose y a été changé : sinon la page ne se
@@ -1575,6 +1585,11 @@ if ("serviceWorker" in navigator) {
     src.childNodes.forEach(function (n) {
       if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
       if (n.nodeType !== 1 || /^(SCRIPT|STYLE|META|LINK|TITLE|NOSCRIPT|TEMPLATE|IFRAME|OBJECT|SVG|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return;
+      // Photo d'une note (coupée, puis collée) ; « paste » écarte celles d'une autre.
+      if (n.hasAttribute("data-photo")) {
+        if (/^\d+$/.test(n.getAttribute("data-photo"))) dst.appendChild(figure(n.getAttribute("data-photo")));
+        return;
+      }
       // Case copiée d'une note : elle reste une case, cochée ou non.
       if (n.hasAttribute("data-case")) {
         var k = caseVide("");
@@ -1603,7 +1618,7 @@ if ("serviceWorker" in navigator) {
     });
   }
   // Les balises qui portent une mise en forme (pas seulement des lignes).
-  var MISE_EN_FORME = "[data-case], b, i, u, s, code, a, h1, h2, h3, ul, ol, blockquote, hr";
+  var MISE_EN_FORME = "[data-case], [data-photo], b, i, u, s, code, a, h1, h2, h3, ul, ol, blockquote, hr";
   // Un texte brut qui porte déjà des balises (« <b>…</b> ») ou des signes
   // de mise en forme (« **gras** », « # titre », « - [ ] case »…).
   var BALISES = /<\/?(b|strong|i|em|u|s|a|p|div|br|ul|ol|li|h[1-6]|blockquote|code|span)\b[^>]*>/i;
@@ -1737,7 +1752,81 @@ if ("serviceWorker" in navigator) {
     barre.appendChild(fichier);
     lieu.parentNode.insertBefore(barre, ed);
 
-    var maj = function () { t.value = texte(ed); };
+    var photos = {}; // les photos de cette note, même retirées du texte
+    ed.querySelectorAll("figure[data-photo]").forEach(function (f) { photos[f.getAttribute("data-photo")] = true; });
+    var maj = function () { t.value = texte(ed); etape(); };
+
+    // ↶ ↷ : nos propres étapes. Celles du navigateur ignorent ce que le script
+    // change (cases, photos) : « ↶ » juste après « ☑ » effaçait une lettre.
+    var etapes = [], ou = -1, frappe = false, derniereFrappe = 0;
+    function contenu() {
+      var k = ed.cloneNode(true);
+      k.querySelectorAll(".bulle-lien, .photo-attente").forEach(function (x) { x.remove(); });
+      return k.innerHTML;
+    }
+    // Le curseur : le chemin depuis l'éditeur (rang de chaque bloc), puis la place.
+    function placeCurseur() {
+      var s = window.getSelection(), l = [];
+      if (!s.rangeCount || !ed.contains(s.focusNode)) return null;
+      for (var n = s.focusNode; n !== ed; n = n.parentNode) l.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
+      return { chemin: l, place: s.focusOffset };
+    }
+    function remettreCurseur(c) {
+      if (!c) return;
+      var n = ed;
+      c.chemin.forEach(function (i) { n = n.childNodes[i] || n; });
+      var r = document.createRange();
+      r.setStart(n, Math.min(c.place, n.nodeType === 3 ? n.length : n.childNodes.length));
+      r.collapse(true);
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    }
+    // Ce qu'on tape d'affilée est une seule étape ; 60 au plus.
+    function etape() {
+      var h = contenu(), tape = frappe, m = Date.now();
+      frappe = false;
+      if (ou >= 0 && etapes[ou].h === h) return;
+      var suite = tape && ou > 0 && etapes[ou].tape && m - derniereFrappe < 1000 && etapes[ou].n < 30;
+      etapes.length = ou + 1;
+      if (suite) etapes[ou] = { h: h, c: placeCurseur(), tape: true, n: etapes[ou].n + 1 };
+      else etapes.push({ h: h, c: placeCurseur(), tape: tape, n: 1 });
+      if (etapes.length > 60) etapes.shift();
+      ou = etapes.length - 1;
+      derniereFrappe = m;
+    }
+    function reprendre(sens) {
+      if (ed.querySelector(".photo-attente")) { window.fcToast("Attendez la fin de l'envoi de la photo"); return; }
+      maj(); // la dernière frappe
+      var e = etapes[ou + sens];
+      if (!e) return;
+      ou += sens;
+      bulle = null; // partie avec le contenu
+      ed.innerHTML = e.h;
+      remettreCurseur(e.c);
+      derniere = null;
+      derniereFrappe = 0;
+      t.value = texte(ed);
+    }
+    // Chaque étape garde le dernier curseur qu'on y a eu : ↶ le remet là.
+    function noterCurseur() {
+      var c = etapes[ou] && placeCurseur();
+      if (c) etapes[ou].c = c;
+    }
+    document.addEventListener("selectionchange", noterCurseur);
+    ed.addEventListener("keydown", noterCurseur); // « selectionchange » arrive parfois après la frappe
+    ed.addEventListener("beforeinput", function (e) {
+      noterCurseur();
+      if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
+      e.preventDefault();
+      reprendre(e.inputType === "historyUndo" ? -1 : 1);
+    });
+    ed.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || !/^[zy]$/i.test(e.key)) return;
+      e.preventDefault();
+      reprendre(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1);
+    });
+    ed.addEventListener("input", function (e) { frappe = /^(insertText|insertCompositionText|delete)/.test(e.inputType || ""); });
     ed.addEventListener("input", function () { garantirLignes(ed); });
     var derniere = null; // bloc du curseur avant de toucher un bouton
     var memo = function () { var b = blocCurseur(ed); if (b) derniere = b; };
@@ -1764,11 +1853,16 @@ if ("serviceWorker" in navigator) {
         var src = new DOMParser().parseFromString(html, "text/html").body;
         var propre = document.createElement("div");
         nettoyer(src, propre);
+        // Seulement les photos de cette note, et pas deux fois la même.
+        propre.querySelectorAll("figure[data-photo]").forEach(function (f) {
+          var p = f.getAttribute("data-photo");
+          if (!photos[p] || ed.querySelector('figure[data-photo="' + p + '"]')) f.remove();
+        });
         if (!propre.querySelector(MISE_EN_FORME)) {
           var lignes = brut || propre.innerText || propre.textContent;
           if (aSignes(lignes)) { collerSignes(lignes); return; }
         }
-        if (propre.querySelector("[data-case]")) collerCases(propre);
+        if (propre.querySelector("[data-case], [data-photo]")) collerBlocs(propre);
         else document.execCommand("insertHTML", false, propre.innerHTML);
         aplatir(ed);
         garantirLignes(ed);
@@ -1780,14 +1874,14 @@ if ("serviceWorker" in navigator) {
         maj();
       }
     });
-    // Des cases : posées ligne par ligne sous le curseur (« insertHTML » les
-    // collerait toutes dans la même ligne).
-    function collerCases(propre) {
+    // Des cases ou des photos : posées ligne par ligne sous le curseur
+    // (« insertHTML » les collerait toutes dans la même ligne).
+    function collerBlocs(propre) {
       if (!window.getSelection().isCollapsed) document.execCommand("delete", false, null);
       var apres = blocCurseur(ed), vide = apres && apres.textContent === "" && !figee(apres) && !(apres.querySelector && apres.querySelector("img")) ? apres : null;
       var ligne = null, fin = null;
       Array.prototype.slice.call(propre.childNodes).forEach(function (x) {
-        if (x.nodeType === 1 && /^(DIV|P|H[1-6]|[UO]L|BLOCKQUOTE|HR)$/.test(x.tagName)) { ligne = null; fin = x; }
+        if (x.nodeType === 1 && BLOCS.test(x.tagName)) { ligne = null; fin = x; }
         else {
           if (!ligne && x.nodeType === 3 && x.nodeValue.trim() === "") return;
           if (ligne) { ligne.appendChild(x); return; }
@@ -1798,7 +1892,8 @@ if ("serviceWorker" in navigator) {
         apres = fin;
       });
       if (vide && fin) vide.remove();
-      if (fin) curseurAuBout(fin);
+      garantirLignes(ed);
+      if (fin) curseurAuBout(figee(fin) ? fin.nextSibling : fin);
     }
     // Texte avec des signes (« **gras** »…) : le serveur le met en forme
     // comme une note enregistrée (même règles), puis il est inséré.
@@ -2011,6 +2106,10 @@ if ("serviceWorker" in navigator) {
           }
           fichier.click();
           return;
+        case "undo": case "redo":
+          reprendre(o === "undo" ? -1 : 1);
+          memo();
+          return;
         default:
           document.execCommand(o, false, null);
       }
@@ -2061,6 +2160,7 @@ if ("serviceWorker" in navigator) {
         return rep.json();
       }).then(function (r) {
         var fig = figure(String(r.id));
+        photos[r.id] = true;
         ed.replaceChild(fig, attente);
         garantirLignes(ed);
         derniere = fig.nextSibling; // la ligne sous la photo : on y écrit
@@ -2078,6 +2178,7 @@ if ("serviceWorker" in navigator) {
       b.hidden = false;
       b.addEventListener("click", function () {
         var f = figure(b.getAttribute("data-placer"));
+        photos[b.getAttribute("data-placer")] = true;
         derniere = poser(ed, f, derniere || ed.lastChild);
         garantirLignes(ed);
         var p = b.closest(".piece");

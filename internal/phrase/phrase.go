@@ -465,6 +465,7 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		}
 		i++
 	}
+	entier, motsEntier := t, mots
 	pliesTout := plies
 	// Une expression à la fin (longueur : la plus longue d'abord) ; elle ne
 	// doit jamais prendre tout le texte (il faut un titre).
@@ -558,6 +559,12 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	}
 	t.Titre = strings.TrimRight(strings.Join(mots, " "), " ,-–—")
 	t.completer(maintenant, strings.Join(plies, " "))
+	// Une tâche avec une heure et un jour pas compris (« Judo lundi et mercredi
+	// 17h ») sonnerait tous les jours : le texte reste entier, sans rappel.
+	if !options.Agenda && t.Heure != "" && t.Date == "" && !t.Regle.Repete() {
+		t = entier
+		t.Titre = strings.Join(motsEntier, " ")
+	}
 	return t
 }
 

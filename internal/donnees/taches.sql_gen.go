@@ -1130,6 +1130,62 @@ func (q *Queries) TachesAvecRappel(ctx context.Context) ([]TachesAvecRappelRow, 
 	return items, nil
 }
 
+const tachesDeCategorie = `-- name: TachesDeCategorie :many
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches WHERE categorie_id = ?1 AND famille_id = ?2 AND privee = 0
+`
+
+type TachesDeCategorieParams struct {
+	ID        sql.NullInt64
+	FamilleID int64
+}
+
+// Categorie devenue " Parents seulement " : ses taches pas privees.
+func (q *Queries) TachesDeCategorie(ctx context.Context, arg TachesDeCategorieParams) ([]Tache, error) {
+	rows, err := q.db.QueryContext(ctx, tachesDeCategorie, arg.ID, arg.FamilleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Tache{}
+	for rows.Next() {
+		var i Tache
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.Titre,
+			&i.Emoji,
+			&i.AssigneA,
+			&i.Repetition,
+			&i.Active,
+			&i.CreePar,
+			&i.CreeLe,
+			&i.Tour,
+			&i.CategorieID,
+			&i.Rappel,
+			&i.DateRappel,
+			&i.Privee,
+			&i.Parents,
+			&i.PourParents,
+			&i.Description,
+			&i.Important,
+			&i.ReporteCle,
+			&i.ReporteAu,
+			&i.ReporteHeure,
+			&i.RappelAvant,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const tachesFaitesOccurrences = `-- name: TachesFaitesOccurrences :many
 SELECT taches_faites.id, taches_faites.tache_id, taches_faites.occurrence, taches_faites.fait_par, taches_faites.fait_le FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = ?1 AND taches.active = 1

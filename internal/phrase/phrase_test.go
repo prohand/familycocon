@@ -59,7 +59,7 @@ func TestLire(t *testing.T) {
 		{"Dentiste 24 décembre 14h", "Dentiste", "2026-12-24", "14:00", "", 0, false},
 		{"Dentiste le jeudi 14h", "Dentiste", "2026-12-24", "14:00", "", 0, false},
 		{"Dentiste lundi 29 décembre 14h", "Dentiste lundi", "2026-12-29", "14:00", "", 0, false}, // le 29 est un mardi
-		{"Dentiste le 31 avril 14h", "Dentiste le 31 avril", "", "14:00", "", 0, false},
+		{"Dentiste le 31 avril 14h", "Dentiste le 31 avril 14h", "", "", "", 0, false},
 		{"Dîner samedi soir 20h", "Dîner", "2026-12-26", "20:00", "", 0, false},
 		{"Dîner samedi soir", "Dîner", "2026-12-26", "19:00", "", 0, false},
 		{"Piscine demain matin 10h", "Piscine", "2026-12-22", "10:00", "", 0, false},
@@ -81,7 +81,7 @@ func TestLire(t *testing.T) {
 		{"Truc le 40 du mois", "Truc le 40 du mois", "", "", "", 0, false},
 		{"Truc tous les 900 jours", "Truc tous les 900 jours", "", "", "", 0, false},
 		{"Demain", "Demain", "", "", "", 0, false},
-		{"Demain 18h", "Demain", "", "18:00", "", 0, false}, // surtout pas aujourd'hui
+		{"Demain 18h", "Demain 18h", "", "", "", 0, false}, // surtout pas aujourd'hui
 		{"!!", "!!", "", "", "", 0, false},
 		{"@Léa", "@Léa", "", "", "", 0, false},
 		{"", "", "", "", "", 0, false},

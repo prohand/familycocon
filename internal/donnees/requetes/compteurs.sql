@@ -24,19 +24,20 @@ UPDATE compteurs SET nom = ?, unite = ?, prix = ? WHERE id = ? AND famille_id = 
 DELETE FROM compteurs WHERE id = ? AND famille_id = ?;
 
 -- name: RelevesFamille :many
-SELECT r.* FROM compteurs_releves r JOIN compteurs c ON c.id = r.compteur_id WHERE c.famille_id = ? ORDER BY r.compteur_id, r.jour;
+SELECT r.* FROM compteurs_releves r JOIN compteurs c ON c.id = r.compteur_id WHERE c.famille_id = ? ORDER BY r.compteur_id, r.jour, r.neuf;
 
--- Un seul releve par jour : le dernier ecrit compte.
+-- Un seul releve par jour : le dernier ecrit compte. Le jour ou le compteur est
+-- remplace, deux : l'ancien, puis le neuf.
 -- name: NoterReleve :exec
 INSERT INTO compteurs_releves (compteur_id, jour, valeur, neuf) VALUES (?, ?, ?, ?)
-ON CONFLICT (compteur_id, jour) DO UPDATE SET valeur = excluded.valeur, neuf = excluded.neuf;
+ON CONFLICT (compteur_id, jour, neuf) DO UPDATE SET valeur = excluded.valeur;
 
 -- name: SupprimerReleve :execrows
 DELETE FROM compteurs_releves WHERE compteurs_releves.id = sqlc.arg(id) AND compteur_id = sqlc.arg(compteur_id)
   AND EXISTS (SELECT 1 FROM compteurs c WHERE c.id = sqlc.arg(compteur_id) AND c.famille_id = sqlc.arg(famille_id));
 
 -- name: ReleveNeuf :exec
-UPDATE compteurs_releves SET neuf = 1 WHERE compteurs_releves.id = ? AND compteur_id = ?;
+UPDATE OR IGNORE compteurs_releves SET neuf = 1 WHERE compteurs_releves.id = ? AND compteur_id = ?;
 
 -- Le dernier releve de chaque compteur (rappel du suivant).
 -- name: DerniersReleves :many

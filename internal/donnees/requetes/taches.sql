@@ -225,3 +225,7 @@ WHERE taches.categorie_id = sqlc.arg(id) AND taches.famille_id = sqlc.arg(famill
 -- name: TitresTachesVisibles :many
 SELECT titre FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
   AND (privee = 0 OR cree_par = sqlc.arg(membre_id));
+
+-- Categorie devenue " Parents seulement " : ses taches pas privees.
+-- name: TachesDeCategorie :many
+SELECT * FROM taches WHERE categorie_id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND privee = 0;

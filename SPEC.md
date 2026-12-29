@@ -2708,5 +2708,22 @@ Demande de l'utilisateur : « Corrige encore les bugs ». Un test par bug (`revu
 - **Retour** : une longue liste revient où on l'avait laissée (`sessionStorage`, seulement l'adresse et la position).
 
 **« Ce qui s'est passé »** : une tâche ou une note cachée après coup l'est aussi dans cette page (`ReserverActivite`), commentaires compris.
-- **Laissé tel quel** : une catégorie entière qui devient « Parents » ne cache pas les nouvelles déjà écrites (elles partent en 7 jours), ni
-  l'ancien titre d'une tâche renommée plusieurs fois.
+- Une catégorie entière qui devient « Parents seulement » cache aussi les nouvelles déjà écrites de ses tâches et de ses notes.
+- **Laissé tel quel** : l'ancien titre d'une tâche renommée plusieurs fois.
+
+**Restes corrigés (29/12/2026)**
+- **Ajout rapide d'une tâche** : une heure avec un jour pas compris (« Judo lundi et mercredi 17h », « Dentiste le 31 avril 14h », « Demain 18h »)
+  laisse le texte entier, sans rappel. Avant : une tâche sans jour, qui sonnait tous les jours. L'agenda garde l'heure : son formulaire demande le jour.
+- **Compteur de la maison remplacé** : le dernier chiffre de l'ancien et le premier du neuf peuvent être notés le même jour (**migration 0090** :
+  la table est refaite, une ligne par jour et par compteur ancien ou neuf).
+- **Page à jour après un formulaire ouvert** : un changement arrivé pendant que « Reporter », « Semaines A et B »… est ouvert est rattrapé dès
+  qu'on le referme (`data-en-retard`). Avant : seulement au changement suivant.
+- **Éditeur, ↶ ↷** : nos propres étapes (60 au plus, gardées dans la page), curseur compris. Celles du navigateur ignorent ce que le script
+  change : « ↶ » juste après « ☑ » effaçait une lettre.
+- **Éditeur, photos** : une photo coupée puis collée revient dans le texte. Seulement une photo de cette note, et une seule fois.
+
+**Essayé pour de vrai**
+- Restauration complète : base créée par l'ancienne version, sauvegarde de la nuit, données abîmées et photos effacées, `scripts/restauration.sh`
+  (`docker` remplacé par le binaire), connexion, photo identique.
+- Rappels des tâches la nuit des deux changements d'heure (`TestRappelChangementDHeure`).
+- Passkey (clé virtuelle de Chromium) et scan d'une carte affichée par l'appli (fausse caméra).

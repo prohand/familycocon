@@ -629,6 +629,56 @@ func (q *Queries) NotesARappeler(ctx context.Context, maintenant int64) ([]Notes
 	return items, nil
 }
 
+const notesDeCategorie = `-- name: NotesDeCategorie :many
+SELECT id, famille_id, auteur_id, titre, texte, couleur, epinglee, privee, cree_le, modifie_le, cochees_en_bas, rappel_le, rappel_envoye, categorie_id, parents, modele FROM notes WHERE categorie_id = ?1 AND famille_id = ?2 AND privee = 0
+`
+
+type NotesDeCategorieParams struct {
+	ID        sql.NullInt64
+	FamilleID int64
+}
+
+// Categorie devenue " Parents seulement " : ses notes pas privees.
+func (q *Queries) NotesDeCategorie(ctx context.Context, arg NotesDeCategorieParams) ([]Note, error) {
+	rows, err := q.db.QueryContext(ctx, notesDeCategorie, arg.ID, arg.FamilleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Note{}
+	for rows.Next() {
+		var i Note
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.AuteurID,
+			&i.Titre,
+			&i.Texte,
+			&i.Couleur,
+			&i.Epinglee,
+			&i.Privee,
+			&i.CreeLe,
+			&i.ModifieLe,
+			&i.CocheesEnBas,
+			&i.RappelLe,
+			&i.RappelEnvoye,
+			&i.CategorieID,
+			&i.Parents,
+			&i.Modele,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const notesModeles = `-- name: NotesModeles :many
 SELECT n.id, n.titre FROM notes n
 WHERE n.famille_id = ?1 AND n.modele = 1
