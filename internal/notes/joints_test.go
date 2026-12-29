@@ -287,7 +287,7 @@ func TestVisionneuse(t *testing.T) {
 		t.Fatalf("visionneuse d'une note privée ouverte par Léa : %d", code)
 	}
 	// PDF.js servi compressé, comme module JavaScript.
-	req, _ := http.NewRequest("GET", srv.URL+"/ocr/pdfjs57/pdf.min.mjs", nil)
+	req, _ := http.NewRequest("GET", srv.URL+"/ocr/pdfjs65/pdf.min.mjs", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
 	rep, err = http.DefaultTransport.RoundTrip(req)
 	if err != nil {

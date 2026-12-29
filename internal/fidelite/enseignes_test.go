@@ -58,8 +58,8 @@ func TestLecteurZxingServi(t *testing.T) {
 	for _, c := range []struct {
 		chemin string
 		code   int
-	}{{"/ocr/zxing316/lecteur.js", 200}, {"/ocr/zxing316/index.js", 200}, {"/ocr/zxing316/zxing_reader.wasm", 200},
-		{"/ocr/zxing316/index.js.gz", 404}} {
+	}{{"/ocr/zxing319/lecteur.js", 200}, {"/ocr/zxing319/index.js", 200}, {"/ocr/zxing319/zxing_reader.wasm", 200},
+		{"/ocr/zxing319/index.js.gz", 404}} {
 		rep, err := http.Get(srv.URL + c.chemin)
 		if err != nil {
 			t.Fatal(err)

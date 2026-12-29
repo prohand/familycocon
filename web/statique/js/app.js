@@ -727,7 +727,7 @@ document.addEventListener("change", function (e) {
 
 // Carte de fidélité : « Scanner la carte ». La caméra filme et le code est
 // lu en direct : par le lecteur du navigateur (BarcodeDetector, Android),
-// sinon (iPhone…) par zxing-wasm dans un worker (/ocr/zxing316/lecteur.js :
+// sinon (iPhone…) par zxing-wasm dans un worker (/ocr/zxing319/lecteur.js :
 // QR code, PDF417, Aztec, EAN, Code 128…). Caméra refusée : une photo, lue
 // par zxing-wasm puis, en dernier recours, par le serveur (EAN, Code 128).
 // Le numéro et le type de code sont remplis tout seuls ; rien n'est gardé.
@@ -795,7 +795,7 @@ document.addEventListener("change", function (e) {
   function zxing() {
     if (zx) return zx;
     if (zxCasse || !window.Worker || !window.WebAssembly) return null;
-    var w = new Worker("/ocr/zxing316/lecteur.js");
+    var w = new Worker("/ocr/zxing319/lecteur.js");
     var attente = null;
     w.onmessage = function (e) {
       var r = attente; attente = null;
@@ -2136,15 +2136,15 @@ document.addEventListener("change", function (e) {
 });
 
 // Visionneuse des pièces jointes : un PDF (div[data-pdf]) est dessiné page
-// par page par PDF.js 5.7 (Mozilla, Apache-2.0), chargé à la demande depuis
-// /ocr/pdfjs57/ (~680 Ko, une seule fois). Un PDF affiché dans un cadre ne
+// par page par PDF.js 6.5 (Mozilla, Apache-2.0), chargé à la demande depuis
+// /ocr/pdfjs65/ (~700 Ko, une seule fois). Un PDF affiché dans un cadre ne
 // montre que sa première page sur iPhone ; ouvert à part, il n'a ni croix
 // ni retour dans l'appli installée. Seules les pages proches de l'écran
 // sont dessinées (les autres sont effacées) : un long PDF ne remplit pas la
 // mémoire du téléphone.
 (function () {
   "use strict";
-  var DOSSIER = "/ocr/pdfjs57/";
+  var DOSSIER = "/ocr/pdfjs65/";
   var bibliotheque = null;
   function charger() {
     if (!bibliotheque) {
@@ -2183,7 +2183,6 @@ document.addEventListener("change", function (e) {
       o.tache = pdfjs.getDocument({
         url: zone.getAttribute("data-pdf"),
         wasmUrl: DOSSIER,
-        isEvalSupported: false, // pas d'eval (politique de sécurité stricte)
         useSystemFonts: true,
         enableXfa: false
       });

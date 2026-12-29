@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Lecteur de codes (cartes de fidélité) : zxing-wasm 3.1.6 (MIT), qui
+// Lecteur de codes (cartes de fidélité) : zxing-wasm 3.1.9 (MIT), qui
 // emballe zxing-cpp (Apache-2.0) compilé en WebAssembly. Il tourne dans ce
 // « worker » (sa politique de sécurité permet WebAssembly, pas la page).
 // Reçoit une image (ImageData), répond {codes: [{texte, format}]}.
 // Rien ne sort du téléphone.
 /* global ZXingWASM */
 "use strict";
-importScripts("/ocr/zxing316/index.js");
+importScripts("/ocr/zxing319/index.js");
 ZXingWASM.prepareZXingModule({
   overrides: {
     locateFile: function (chemin, prefixe) {
-      return chemin.endsWith(".wasm") ? "/ocr/zxing316/zxing_reader.wasm" : prefixe + chemin;
+      return chemin.endsWith(".wasm") ? "/ocr/zxing319/zxing_reader.wasm" : prefixe + chemin;
     }
   }
 });

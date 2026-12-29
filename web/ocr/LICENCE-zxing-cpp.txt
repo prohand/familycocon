@@ -1,5 +1,5 @@
-zxing-cpp (https://github.com/zxing-cpp/zxing-cpp), compilé en WebAssembly par zxing-wasm 3.1.6
-(web/ocr/zxing316/zxing_reader.wasm.gz) : licence Apache 2.0, texte ci-dessous.
+zxing-cpp (https://github.com/zxing-cpp/zxing-cpp), compilé en WebAssembly par zxing-wasm 3.1.9
+(web/ocr/zxing319/zxing_reader.wasm.gz) : licence Apache 2.0, texte ci-dessous.
 
                                  Apache License
                            Version 2.0, January 2004

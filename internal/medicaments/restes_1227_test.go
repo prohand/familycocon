@@ -91,7 +91,13 @@ func TestPageApresMinuit(t *testing.T) {
 	if _, err := a.DB.Exec("DELETE FROM medicaments_prises"); err != nil {
 		t.Fatal(err)
 	}
-	contexteTest(t, a, fuseauA(9))
+	// 9 h dans un autre fuseau, donc parfois un autre jour : la veille est
+	// recalculée, sinon l'essai échoue selon l'heure où il est lancé.
+	c = contexteTest(t, a, fuseauA(9))
+	veille = repetition.CleJour(c.Maintenant().AddDate(0, 0, -1))
+	if _, err := a.DB.Exec("UPDATE medicaments SET du = ?, au = ? WHERE id = 1", veille, veille); err != nil {
+		t.Fatal(err)
+	}
 	if _, p := marie.Get("/medicaments"); strings.Contains(p, "Pris : Sirop") {
 		t.Error("le matin : la veille est encore là")
 	}

@@ -815,8 +815,8 @@ maintenant `hx-disinherit="hx-select hx-swap hx-target"` ; un test
 ## 31. Cartes de fidélité : QR code, PDF417 et Aztec (v0.9.14)
 - Scan : la caméra filme et le code est lu en direct, par le lecteur du
   navigateur (BarcodeDetector, Android) ou sinon (iPhone) par zxing-wasm
-  3.1.6 (MIT ; zxing-cpp, Apache-2.0) dans un worker
-  (`web/ocr/zxing316/lecteur.js`, ~420 Ko compressés, servis comme le
+  3.1.9 (MIT ; zxing-cpp, Apache-2.0) dans un worker
+  (`web/ocr/zxing319/lecteur.js`, ~420 Ko compressés, servis comme le
   lecteur de tickets, téléchargés au premier scan). Photo (caméra refusée) :
   zxing-wasm, puis le serveur (EAN, Code 128). Rien ne sort du téléphone.
 - Lus : QR code, PDF417, Aztec, Data Matrix, EAN-13/8, UPC-A/E, Code 128,
@@ -1256,11 +1256,11 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   avec « ✕ Fermer » (retour à la note, la tâche… ; adresse de ce site
   seulement, sinon l'accueil) et « ⬇️ » (télécharger : `?telecharger=1`,
   toujours en pièce jointe). Mêmes droits que le téléchargement.
-  - PDF : dessiné page par page dans le téléphone par **PDF.js 5.7.284**
+  - PDF : dessiné page par page dans le téléphone par **PDF.js 6.5.438**
     (build « legacy », Mozilla, Apache-2.0 ; décodeurs d'images OpenJPEG
     BSD-2, JBIG2 de PDFium BSD-3, qcms MIT). Un PDF dans un cadre ne montre
     que sa 1re page sur iPhone (bogue connu de Safari) : PDF.js est la seule
-    façon fiable. Fichiers dans `web/ocr/pdfjs57/` (~680 Ko compressés),
+    façon fiable. Fichiers dans `web/ocr/pdfjs65/` (~700 Ko compressés),
     servis comme le lecteur de tickets (`/ocr/…`, gzip, « immutable »,
     WebAssembly permis dans le worker seulement), téléchargés à la
     première ouverture d'un PDF. Le serveur ne charge rien en mémoire.
