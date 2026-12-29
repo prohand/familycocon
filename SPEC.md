@@ -2740,7 +2740,8 @@ d'heure, 31 décembre…). Chaque bug a un test, ou un essai dans Chromium pour 
 - **Tour de rôle** : un membre part, ou le formulaire change le tour : celui dont c'est le tour le garde. Une ligne de décalage est ajoutée
   (`DecalerTour`, `passe_le = 0` : pas montrée comme un tour passé à la main). Changer la répétition redistribue toujours les tours.
 - **Rappels** (notifications) : un envoi raté est réessayé 1, 5 et 15 minutes plus tard, seulement pour les appareils qui ne l'ont pas eu. Avant :
-  perdu (coupure de courant, l'appli redémarre avant la box). L'activité n'est pas réessayée : elle reste visible dans l'appli.
+  perdu (coupure de courant, l'appli redémarre avant la box). Pareil pour les résumés du soir et de la semaine, sauf si les heures calmes ont
+  commencé entre-temps. Les essais sont en mémoire : un redémarrage les oublie. L'activité n'est pas réessayée : elle reste visible dans l'appli.
 
 **Sauvegarde et restauration**
 - Un fichier illisible n'empêche plus de sauvegarder les photos suivantes ; les parents sont toujours prévenus.
@@ -2752,6 +2753,7 @@ d'heure, 31 décembre…). Chaque bug a un test, ou un essai dans Chromium pour 
 
 **Tâches, agenda, enfants**
 - Tâche « une fois » déjà faite, remise à une nouvelle date : elle revient, avec son rappel.
+- Répétition d'une tâche changée après l'avoir faite : elle reste faite si la coche tombe dans la période en cours (`garderCoche`).
 - « Ce soir » puis « Demain » (une fois) : l'heure d'origine revient (`reporte_cle = 'soir'`, l'heure d'avant dans `reporte_heure`).
 - « Modifier cette fois » pour le lieu seul : la fois suit la nouvelle heure de la série.
 - Répétition d'une mission changée : ce qui est déjà validé dans la période compte, pas d'étoiles deux fois.

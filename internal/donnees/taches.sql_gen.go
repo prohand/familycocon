@@ -172,6 +172,20 @@ func (q *Queries) ChangerParentsCategorieTache(ctx context.Context, arg ChangerP
 	return err
 }
 
+const changerPeriodeCoche = `-- name: ChangerPeriodeCoche :exec
+UPDATE OR IGNORE taches_faites SET occurrence = ? WHERE id = ?
+`
+
+type ChangerPeriodeCocheParams struct {
+	Occurrence string
+	ID         int64
+}
+
+func (q *Queries) ChangerPeriodeCoche(ctx context.Context, arg ChangerPeriodeCocheParams) error {
+	_, err := q.db.ExecContext(ctx, changerPeriodeCoche, arg.Occurrence, arg.ID)
+	return err
+}
+
 const cocherEtapeTache = `-- name: CocherEtapeTache :execrows
 UPDATE taches_etapes SET cochee = ? WHERE id = ? AND tache_id = ?
 `
@@ -342,6 +356,25 @@ type DecalerTourParams struct {
 func (q *Queries) DecalerTour(ctx context.Context, arg DecalerTourParams) error {
 	_, err := q.db.ExecContext(ctx, decalerTour, arg.TacheID, arg.Numero, arg.Crans)
 	return err
+}
+
+const derniereCoche = `-- name: DerniereCoche :one
+SELECT id, occurrence, fait_le FROM taches_faites WHERE tache_id = ? ORDER BY fait_le DESC, id DESC LIMIT 1
+`
+
+type DerniereCocheRow struct {
+	ID         int64
+	Occurrence string
+	FaitLe     int64
+}
+
+// La repetition change : la derniere coche compte pour la periode en cours de
+// la nouvelle regle (faite ce matin, puis " chaque semaine " : deja faite).
+func (q *Queries) DerniereCoche(ctx context.Context, tacheID int64) (DerniereCocheRow, error) {
+	row := q.db.QueryRowContext(ctx, derniereCoche, tacheID)
+	var i DerniereCocheRow
+	err := row.Scan(&i.ID, &i.Occurrence, &i.FaitLe)
+	return i, err
 }
 
 const dernieresFaites = `-- name: DernieresFaites :many

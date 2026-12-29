@@ -127,3 +127,46 @@ func TestRevuePhotosDesBasesGardees(t *testing.T) {
 		t.Fatal("la base d'il y a 16 jours est gardée, mais sa photo est effacée de la sauvegarde")
 	}
 }
+
+// Un résumé (soir, semaine) raté est réessayé aussi ; l'activité, non.
+func TestRevueResumeReessaye(t *testing.T) {
+	a, srv, marie := familleTest(t)
+	ctx, annuler := context.WithCancel(context.Background())
+	defer annuler()
+	if err := a.DemarrerPush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a.Push.attentes = []time.Duration{time.Millisecond}
+	essais := make(chan string, 20)
+	a.Push.envoyer = func(_ context.Context, _ *webpush.Abonnement, _ []byte, o webpush.Options) error {
+		essais <- o.Groupe
+		return errors.New("service injoignable")
+	}
+	marie.get("/moi")
+	req, _ := http.NewRequest("POST", srv.URL+"/push/abonnement", strings.NewReader(abonnementFactice(t, "marie")))
+	req.Header.Set("X-Jeton", marie.jeton)
+	if rep, err := marie.c.Do(req); err != nil || rep.StatusCode >= 300 {
+		t.Fatal(err, rep)
+	}
+	if _, err := a.DB.Exec("UPDATE membres SET push_modules = 'soir,semaine,courses'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		module string
+		essais int
+	}{{moduleSoir, 2}, {moduleSemaine, 2}, {"courses", 1}} {
+		a.Push.annoncer(annonce{famille: 1, module: x.module, texte: "x", toujours: x.module != "courses", pour: []int64{1}})
+		n := 0
+		for fini := false; !fini; {
+			select {
+			case <-essais:
+				n++
+			case <-time.After(400 * time.Millisecond):
+				fini = true
+			}
+		}
+		if n != x.essais {
+			t.Errorf("%s : %d essais, attendu %d", x.module, n, x.essais)
+		}
+	}
+}

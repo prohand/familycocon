@@ -161,7 +161,7 @@ func (p *Pousseur) boucle(ctx context.Context) {
 // module (la dernière suffit), pas pour des rappels : chacun a le sien (32
 // signes au plus, lettres et chiffres : limite de l'en-tête Topic).
 func (an annonce) groupe() string {
-	if !an.toujours || an.voulu || an.module == moduleSemaine || an.module == moduleSoir {
+	if !an.toujours || an.voulu || an.resume() {
 		return an.module
 	}
 	h := sha256.Sum256([]byte(an.module + "|" + an.origine + "|" + an.url + "|" + an.texte))
@@ -172,8 +172,11 @@ func (an annonce) groupe() string {
 // l'activité ni un résumé (la semaine, le soir).
 func (an annonce) aHeureDite() bool {
 	return an.module == moduleRappels ||
-		(an.toujours && !an.voulu && an.module != moduleSemaine && an.module != moduleSoir)
+		(an.toujours && !an.voulu && !an.resume())
 }
+
+// resume : le résumé de la semaine ou du soir.
+func (an annonce) resume() bool { return an.module == moduleSemaine || an.module == moduleSoir }
 
 // urgente : à montrer tout de suite, même si le téléphone est en veille.
 // Sinon Android peut attendre qu'on le rallume : un rappel de 18 h arriverait
@@ -223,22 +226,7 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	// « Je pars faire les courses » (appel voulu) est de l'activité : il se
 	// tait aussi. Les résumés de la semaine et du soir (rien
 	// d'urgent) aussi.
-	calmePermis := !an.aHeureDite()
-	var heure time.Time // heure de la famille, lue au premier besoin
-	calme := func(debut, fin string) bool {
-		if !calmePermis || debut == "" || fin == "" {
-			return false
-		}
-		if heure.IsZero() {
-			heure = time.Now()
-			if f, err := p.a.Q.FamilleParID(ctx, an.famille); err == nil {
-				if l, err := time.LoadLocation(f.Fuseau); err == nil {
-					heure = heure.In(l)
-				}
-			}
-		}
-		return EnHeuresCalmes(debut, fin, heure)
-	}
+	calme := p.calme(ctx, an)
 	// Quelques envois à la fois : un service de push lent (20 s de délai)
 	// ne retarde pas les autres appareils ni les annonces suivantes.
 	var groupe sync.WaitGroup
@@ -278,10 +266,10 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 		}()
 	}
 	groupe.Wait()
-	// Un rappel est déjà noté « envoyé » : il ne repartirait jamais (box pas
+	// Un rappel (ou un résumé) est déjà noté « envoyé » : il ne repartirait jamais (box pas
 	// encore rallumée après une coupure, service de push en panne). L'activité,
 	// elle, reste visible dans l'appli.
-	if an.aHeureDite() && len(rates) > 0 {
+	if (an.aHeureDite() || an.resume()) && len(rates) > 0 {
 		go p.reessayer(ctx, an, rates, corps, options)
 	}
 	// Un rappel que personne ne reçoit : écrit au journal, avec la raison.
@@ -310,7 +298,27 @@ func (p *Pousseur) remettre(ctx context.Context, ab donnees.AbonnementsFamilleRo
 	return !errors.Is(err, webpush.ErrRefuse)
 }
 
-// reessayer : un rappel que des appareils n'ont pas reçu, renvoyé quelques
+// calme : ce membre est-il en ce moment dans ses heures calmes ? Toujours non
+// pour un rappel à une heure dite.
+func (p *Pousseur) calme(ctx context.Context, an annonce) func(debut, fin string) bool {
+	var heure time.Time // heure de la famille, lue au premier besoin
+	return func(debut, fin string) bool {
+		if an.aHeureDite() || debut == "" || fin == "" {
+			return false
+		}
+		if heure.IsZero() {
+			heure = time.Now()
+			if f, err := p.a.Q.FamilleParID(ctx, an.famille); err == nil {
+				if l, err := time.LoadLocation(f.Fuseau); err == nil {
+					heure = heure.In(l)
+				}
+			}
+		}
+		return EnHeuresCalmes(debut, fin, heure)
+	}
+}
+
+// reessayer : un rappel (ou un résumé) que des appareils n'ont pas reçu, renvoyé quelques
 // fois (1, 5 puis 15 minutes plus tard), un appareil après l'autre. Les
 // abonnements sont relus : un appareil déconnecté entre-temps ne reçoit rien.
 func (p *Pousseur) reessayer(ctx context.Context, an annonce, rates []int64, corps []byte, o webpush.Options) {
@@ -326,9 +334,11 @@ func (p *Pousseur) reessayer(ctx context.Context, an annonce, rates []int64, cor
 			p.a.Journal.Error("notifications : lecture des abonnements", "erreur", err)
 			continue
 		}
+		calme := p.calme(ctx, an)
 		var encore []int64
 		for _, ab := range abos {
-			if slices.Contains(rates, ab.ID) && p.remettre(ctx, ab, corps, o) {
+			// Les heures calmes ont pu commencer depuis (résumés seulement).
+			if slices.Contains(rates, ab.ID) && !calme(ab.CalmeDebut, ab.CalmeFin) && p.remettre(ctx, ab, corps, o) {
 				encore = append(encore, ab.ID)
 			}
 		}

@@ -239,3 +239,11 @@ SELECT * FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
 -- passe_le = 0 : pas un tour passe a la main, pas dans l'historique.
 -- name: DecalerTour :exec
 INSERT INTO taches_tours_passes (tache_id, numero, crans, passe_le) VALUES (?, ?, ?, 0);
+
+-- La repetition change : la derniere coche compte pour la periode en cours de
+-- la nouvelle regle (faite ce matin, puis " chaque semaine " : deja faite).
+-- name: DerniereCoche :one
+SELECT id, occurrence, fait_le FROM taches_faites WHERE tache_id = ? ORDER BY fait_le DESC, id DESC LIMIT 1;
+
+-- name: ChangerPeriodeCoche :exec
+UPDATE OR IGNORE taches_faites SET occurrence = ? WHERE id = ?;

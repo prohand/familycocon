@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -127,5 +128,80 @@ func TestRevueCeSoirPuisDemain(t *testing.T) {
 	a.DB.QueryRow("SELECT rappel, date_rappel FROM taches WHERE id = ?", id).Scan(&h, &d)
 	if h != "08:00" {
 		t.Errorf("%d %d, %s : rappel de demain à %s, attendu 08:00", c1, c2, d, h)
+	}
+}
+
+// Le tour changé par deux membres au même instant : décalé une seule fois.
+func TestRevueTourDeuxEnvois(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	essai.Parent(t, srv, marie, "Paul")
+	essai.Enfant(t, srv, marie, "Tom")
+	essai.Enfant(t, srv, marie, "Léa")
+	membres, _ := a.Q.MembresDeFamille(t.Context(), 1)
+	qui := func(id int64) int64 {
+		x, _ := a.Q.TacheParID(t.Context(), donnees.TacheParIDParams{ID: id, FamilleID: 1})
+		tr, _, _ := (&Module{a: a}).toursTache(t.Context(), x, repetition.CleJour(essai.Maintenant()))
+		return assigneLe(x, repetition.Lire(x.Repetition), essai.Maintenant(), appli.MembresParID(membres), tr).ID
+	}
+	for i := range 8 {
+		titre := fmt.Sprintf("Tour %d", i)
+		f := url.Values{"titre": {titre}, "repetition": {"semaine"}, "assigne": {"tour"}, "tour": {"1", "2", "3"}}
+		marie.PostValeurs("/taches", f)
+		id := idTache(t, a, titre)
+		avant := qui(id)
+		f["tour"] = []string{"4", "1", "2", "3"}
+		var g sync.WaitGroup
+		for range 2 {
+			g.Go(func() { marie.PostValeurs(fmt.Sprintf("/taches/%d", id), f) })
+		}
+		g.Wait()
+		if apres := qui(id); apres != avant {
+			t.Errorf("%s : %d puis %d", titre, avant, apres)
+		}
+	}
+}
+
+// Faite, puis sa répétition change : elle reste faite si la nouvelle période
+// est la même, et revient à la suivante.
+func TestRevueRepetitionApresCoche(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	auj := essai.Maintenant()
+	for i, x := range []struct {
+		de, vers string
+		ilYa     int // jours depuis la coche
+		faite    bool
+	}{{"jour", "semaine", 0, true}, {"semaine", "jour", 0, true}, {"jour", "mois", 0, true}, {"jour", "semaine", 7, false}, {"jour", "mois", 40, false}} {
+		titre := fmt.Sprintf("Four %d", i)
+		marie.Post("/taches", map[string]string{"titre": titre, "repetition": x.de})
+		id := idTache(t, a, titre)
+		le := auj.AddDate(0, 0, -x.ilYa)
+		cle, _ := repetition.Lire(x.de).Occurrence(le)
+		if _, err := a.DB.Exec("INSERT INTO taches_faites (tache_id, occurrence, fait_par, fait_le) VALUES (?, ?, 1, ?)", id, cle, le.Unix()); err != nil {
+			t.Fatal(err)
+		}
+		marie.Post(fmt.Sprintf("/taches/%d", id), map[string]string{"titre": titre, "repetition": x.vers})
+		cle, _ = repetition.Lire(x.vers).Occurrence(auj)
+		_, err := a.Q.FaiteParOccurrence(t.Context(), donnees.FaiteParOccurrenceParams{TacheID: id, Occurrence: cle})
+		if (err == nil) != x.faite {
+			t.Errorf("%s puis %s, cochée il y a %d jours : faite = %v", x.de, x.vers, x.ilYa, err == nil)
+		}
+	}
+	// Première fois dans trois jours : la coche d'aujourd'hui ne la remplace pas.
+	marie.Post("/taches", map[string]string{"titre": "Filtre", "repetition": "jour"})
+	id := idTache(t, a, "Filtre")
+	marie.Post(fmt.Sprintf("/taches/%d/faire", id), nil)
+	x, _ := a.Q.TacheParID(t.Context(), donnees.TacheParIDParams{ID: id, FamilleID: 1})
+	r := repetition.Regle{Type: repetition.Tous, N: 10, Unite: "j", Depuis: repetition.CleJour(auj.AddDate(0, 0, 3))}
+	if p := passageRegle(x, r, auj, derniere{}); !p.AVenir {
+		t.Fatalf("pas encore commencée : %+v", p)
+	}
+	avant, _ := a.Q.DerniereCoche(t.Context(), id)
+	if err := garderCoche(t.Context(), a.Q, x, r, auj); err != nil {
+		t.Fatal(err)
+	}
+	if apres, _ := a.Q.DerniereCoche(t.Context(), id); apres != avant {
+		t.Errorf("faite d'avance : %+v", apres)
 	}
 }
