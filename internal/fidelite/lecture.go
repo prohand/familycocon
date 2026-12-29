@@ -349,7 +349,8 @@ func texte128(v []int) (string, bool) {
 			if j != 'A' {
 				jeu = 'A'
 			}
-		case x == 102: // FNC1 : ignoré
+		case x == fnc1: // code GS1-128 : gardé, le code redessiné doit l'avoir
+			b.WriteByte(FNC1)
 		case j == 'B' && x < 96:
 			b.WriteByte(byte(32 + x))
 		case j == 'A' && x < 64:
@@ -358,7 +359,7 @@ func texte128(v []int) (string, bool) {
 			return "", false // caractère de contrôle : pas un numéro de carte
 		}
 	}
-	return b.String(), b.Len() > 0
+	return b.String(), Lisible(b.String()) != ""
 }
 
 // lireLargeurs : tous les codes trouvés sur une ligne (dans les deux sens).

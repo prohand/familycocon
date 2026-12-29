@@ -11,11 +11,11 @@
     {{if .SVG}}{{.SVG}}{{end}}
     {{if .QR}}<img class="{{if .Large}}pdf417-caisse{{else}}qr-caisse{{end}}" src="{{.QR}}" alt="Code de la carte">{{end}}
     {{if .Probleme}}<p class="message-erreur">{{.Probleme}}</p>{{end}}
-    <p class="numero-caisse">{{.Carte.Numero}}</p>
+    <p class="numero-caisse">{{.Numero}}</p>
     {{with .Type}}<p class="aide">{{.}}</p>{{end}}
   </div>
 </section>
-<p class="aide centre">💡 L'écran reste allumé sur cette page. Montez la luminosité pour le lecteur de la caisse.</p>
+<p class="aide centre">💡 L'écran reste allumé sur cette page. Montez la luminosité pour le lecteur de la caisse.{{if .Long}} Code long : <b>tournez le téléphone</b>, les barres seront plus larges.{{end}}</p>
 {{if .Carte.Notes}}<section class="carte bloc"><div class="contenu-note">{{riche .Carte.Notes}}</div></section>{{end}}
 <div class="boutons">
   <a class="bouton secondaire" href="/fidelite/{{.Carte.ID}}/modifier">✏️ Modifier</a>

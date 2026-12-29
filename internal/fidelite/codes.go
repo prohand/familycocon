@@ -34,6 +34,9 @@ var motifs128 = [...]string{
 }
 
 const (
+	versC  = 99  // passer au jeu C (deux chiffres par symbole)
+	versB  = 100 // passer au jeu B (un caractère par symbole)
+	fnc1   = 102
 	debutB = 104
 	debutC = 105
 	fin128 = 106
@@ -42,33 +45,70 @@ const (
 // ErrCode : contenu impossible à coder.
 var ErrCode = errors.New("numéro impossible à mettre en code-barres")
 
+// FNC1 : le signe spécial des codes « GS1-128 », gardé dans le numéro par ce
+// caractère invisible. Sans lui, certaines caisses refusent la carte.
+const FNC1 = '\x1d'
+
+// symboles128 : le texte en valeurs du Code 128, avec le moins de symboles
+// possible. Jeu C : deux chiffres par symbole ; jeu B : un caractère ASCII par
+// symbole ; passer de l'un à l'autre coûte un symbole. Moins de symboles =
+// barres plus larges à l'écran : 19 chiffres tout en jeu B donnaient des
+// barres de 0,2 mm sur un téléphone, trop fines pour la caisse.
+func symboles128(texte string) ([]int, bool) {
+	const impossible = 1 << 20
+	n := len(texte)
+	// Nombre de symboles pour écrire la suite à partir de i, en jeu B et en
+	// jeu C, calculé depuis la fin.
+	enB, enC := make([]int, n+1), make([]int, n+1)
+	deux := func(i int) bool { return i+1 < n && chiffres(texte[i:i+2], 2) }
+	for i := n - 1; i >= 0; i-- {
+		c := texte[i]
+		if c != FNC1 && (c < 32 || c > 126) {
+			return nil, false
+		}
+		b, d := 1+enB[i+1], impossible
+		switch {
+		case c == FNC1:
+			d = 1 + enC[i+1]
+		case deux(i):
+			d = 1 + enC[i+2]
+		}
+		enB[i], enC[i] = min(b, 1+d), min(d, 1+b)
+	}
+	jeuC := enC[0] < enB[0]
+	v := []int{debutB}
+	if jeuC {
+		v[0] = debutC
+	}
+	for i := 0; i < n; {
+		c := texte[i]
+		switch {
+		case c == FNC1:
+			v = append(v, fnc1)
+			i++
+		case jeuC && deux(i) && enC[i] == 1+enC[i+2]:
+			v = append(v, int(c-'0')*10+int(texte[i+1]-'0'))
+			i += 2
+		case jeuC:
+			v, jeuC = append(v, versB), false
+		case enB[i] == 1+enB[i+1]:
+			v = append(v, int(c)-32)
+			i++
+		default:
+			v, jeuC = append(v, versC), true
+		}
+	}
+	return v, true
+}
+
 // Code128 : les largeurs (barre, espace, barre…) du code, en modules.
-// Uniquement des chiffres en nombre pair : jeu C (deux chiffres par
-// symbole, code plus court) ; sinon jeu B (caractères ASCII imprimables).
 func Code128(texte string) ([]int, error) {
-	if texte == "" || len(texte) > 80 {
+	if strings.Trim(texte, string(FNC1)) == "" || len(texte) > 80 {
 		return nil, ErrCode
 	}
-	var valeurs []int
-	chiffres := len(texte)%2 == 0
-	for _, r := range texte {
-		if r < '0' || r > '9' {
-			chiffres = false
-		}
-		if r < 32 || r > 126 {
-			return nil, ErrCode
-		}
-	}
-	if chiffres {
-		valeurs = append(valeurs, debutC)
-		for i := 0; i < len(texte); i += 2 {
-			valeurs = append(valeurs, int(texte[i]-'0')*10+int(texte[i+1]-'0'))
-		}
-	} else {
-		valeurs = append(valeurs, debutB)
-		for _, r := range texte {
-			valeurs = append(valeurs, int(r)-32)
-		}
+	valeurs, ok := symboles128(texte)
+	if !ok {
+		return nil, ErrCode
 	}
 	// Clé de contrôle : début + somme(position × valeur), modulo 103.
 	somme := valeurs[0]
@@ -193,13 +233,25 @@ func EAN13(s string) (string, error) {
 	return b.String(), nil
 }
 
+// modulesLong : au-delà, les barres font moins de 0,33 mm sur un téléphone tenu
+// droit : la page conseille de le tourner (code plus large).
+const modulesLong = 165
+
+// Lisible : le numéro sans le signe invisible des codes GS1-128.
+func Lisible(numero string) string { return strings.ReplaceAll(numero, string(FNC1), "") }
+
 // svgBarres dessine des barres à partir d'une suite de modules (« 1 » =
 // barre), avec une marge blanche de 10 modules de chaque côté.
 func svgBarres(modules, legende string) template.HTML {
 	const marge, haut = 10, 70
 	l := len(modules) + 2*marge
+	classe := "code-barres"
+	if l > modulesLong {
+		classe += " long"
+	}
+	legende = Lisible(legende)
 	var s strings.Builder
-	fmt.Fprintf(&s, `<svg class="code-barres" viewBox="0 0 %d %d" role="img" aria-label="Code-barres %s">`, l, haut+14, template.HTMLEscapeString(legende))
+	fmt.Fprintf(&s, `<svg class="%s" viewBox="0 0 %d %d" role="img" aria-label="Code-barres %s">`, classe, l, haut+14, template.HTMLEscapeString(legende))
 	fmt.Fprintf(&s, `<rect class="fond-code" width="%d" height="%d"/>`, l, haut+14)
 	for i := 0; i < len(modules); {
 		if modules[i] != '1' {

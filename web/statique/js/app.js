@@ -904,8 +904,14 @@ document.addEventListener("change", function (e) {
       enCours = arreter;
       b.addEventListener("click", arreter);
       d.addEventListener("cancel", arreter);
-      function trouve(texte, type) { arreter(); remplir(f, texte, type); }
-      (function chercher() {
+      // Deux lectures pareilles de suite : une image bougée peut donner un
+      // mauvais numéro (ITF, Code 39 et Codabar n'ont pas de clé de contrôle).
+      var vu = "";
+      function trouve(texte, type) {
+        if (vu !== type + " " + texte) { vu = type + " " + texte; setTimeout(chercher, 80); return; }
+        arreter(); remplir(f, texte, type);
+      }
+      function chercher() {
         if (fini) return;
         // Formulaire disparu (page changée par htmx) : caméra éteinte.
         if (!f.isConnected) { arreter(); return; }
@@ -923,7 +929,8 @@ document.addEventListener("change", function (e) {
           if (code) { trouve(code.texte, code.format); return; }
           setTimeout(chercher, 200);
         });
-      })();
+      }
+      chercher();
     }).catch(function () { photo.click(); }); // caméra refusée : une photo
   }
   document.addEventListener("click", function (e) {

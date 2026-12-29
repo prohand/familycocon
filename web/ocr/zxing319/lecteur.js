@@ -16,9 +16,15 @@ ZXingWASM.prepareZXingModule({
 });
 var formats = ["QRCode", "PDF417", "Aztec", "DataMatrix", "EAN13", "EAN8", "UPCA", "UPCE", "Code128", "Code39", "Code93", "ITF", "Codabar"];
 self.onmessage = function (e) {
-  ZXingWASM.readBarcodes(e.data, { formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 1 })
+  ZXingWASM.readBarcodes(e.data, { formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 1,
+    textMode: "Plain" }) // le contenu exact ; sinon un code GS1 arrive avec des parenthèses en trop
     .then(function (res) {
-      self.postMessage({ codes: res.filter(function (r) { return r.isValid; }).map(function (r) { return { texte: r.text, format: r.format }; }) });
+      self.postMessage({ codes: res.filter(function (r) { return r.isValid; }).map(function (r) {
+        // Code 128 « GS1 » (]C1) : son premier signe, invisible, est gardé
+        // (\x1d) : le code redessiné doit l'avoir (fidelite.FNC1).
+        var gs1 = r.format === "Code128" && r.symbologyIdentifier === "]C1";
+        return { texte: (gs1 ? "\x1d" : "") + r.text, format: r.format };
+      }) });
     })
     .catch(function (err) { self.postMessage({ erreur: String(err) }); });
 };

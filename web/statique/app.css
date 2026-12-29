@@ -1796,8 +1796,10 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 800; cursor
 .carte-caisse { border-radius: 22px; overflow: hidden; box-shadow: var(--ombre-forte); background: #fff; }
 .entete-caisse { padding: 14px 18px; color: #fff; background: var(--c); display: flex; justify-content: space-between; align-items: baseline; }
 .entete-caisse b { font-size: var(--t-tres-grand); }
-.code-caisse { padding: 18px; text-align: center; background: #fff; color: #111; }
-.code-barres { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto; }
+.code-caisse { padding: 18px 6px; text-align: center; background: #fff; color: #111; }
+/* Le plus large possible, bords nets : la caisse lit mal des barres fines ou floues. */
+.code-barres { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto; shape-rendering: crispEdges; }
+.code-barres.long { max-width: 760px; }
 .code-barres .fond-code { fill: #fff; }
 .code-barres .barre { fill: #000; }
 .code-barres .legende-code { fill: #000; font-size: 9px; font-family: ui-monospace, monospace; }
