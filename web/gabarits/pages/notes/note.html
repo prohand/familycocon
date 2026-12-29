@@ -26,7 +26,7 @@
 {{end}}{{end}}
 {{if .Cases}}<details class="bloc modifier-liste"{{if .Ouvert}} open{{end}}>
   <summary class="lien-ajout">✏️ Modifier le titre, le texte, la couleur…</summary>
-{{end}}<form class="carte note-edition n{{.Note.Couleur}}" method="post" action="{{if .Nouvelle}}/notes{{else}}/notes/{{.Note.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
+{{end}}<form data-garde-saisie class="carte note-edition n{{.Note.Couleur}}" method="post" action="{{if .Nouvelle}}/notes{{else}}/notes/{{.Note.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
   {{if not .Nouvelle}}<input type="hidden" name="version" value="{{.Note.ModifieLe}}">{{end}}
   <fieldset class="sans-bord"{{if not .Modifiable}} disabled{{end}}>
@@ -134,7 +134,7 @@
   {{if .Ranger}}<p class="aide">Modifiez un élément puis ✓ ; ⠿ (glisser) ou ↑ ↓ le déplacent, ✕ le supprime.</p>{{end}}
   <form class="ajout-element" method="post" action="/notes/{{$id}}/element" hx-post="/notes/{{$id}}/element" hx-target="#cases-note" hx-swap="outerHTML">
     {{template "jeton" .CSRF}}
-    <input name="element" maxlength="200" placeholder="＋ Ajouter un élément" aria-label="Ajouter un élément" required autocomplete="off">
+    <input name="element" id="element-liste" data-garder-saisie maxlength="200" placeholder="＋ Ajouter un élément" aria-label="Ajouter un élément" required autocomplete="off">
     <button class="bouton petit">Ajouter</button>
   </form>
   {{if and .Modifiable .Cochees}}

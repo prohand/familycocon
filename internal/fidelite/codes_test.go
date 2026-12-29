@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"familycocon/internal/essai"
+
 	"familycocon/internal/donnees"
 )
 
@@ -56,15 +58,82 @@ func decoder128(t *testing.T, l []int) string {
 	if somme%103 != vals[len(vals)-1] {
 		t.Fatal("clé de contrôle fausse")
 	}
-	var s strings.Builder
-	for _, v := range vals[1 : len(vals)-1] {
-		if vals[0] == debutC {
-			s.WriteString(string(rune('0'+v/10)) + string(rune('0'+v%10)))
-		} else {
-			s.WriteRune(rune(v + 32))
+	s, ok := texte128(vals[:len(vals)-1])
+	if !ok {
+		t.Fatalf("symboles illisibles : %v", vals)
+	}
+	return s
+}
+
+// Carte Intermarché pas lue en caisse (29/12/2026) : un nombre impair de
+// chiffres était écrit un chiffre par symbole, avec des barres trop fines.
+func TestCode128Court(t *testing.T) {
+	for s, symboles := range map[string]int{ // début, données, clé (sans la fin)
+		"2501234567890":       1 + 6 + 2 + 1, // six paires, passage au jeu B, un chiffre
+		"3250390040012345678": 1 + 9 + 2 + 1,
+		"123456":              1 + 3 + 1,
+		"AB123456":            1 + 2 + 1 + 3 + 1,
+		"A12B":                1 + 4 + 1, // changer de jeu n'y gagnerait rien
+		"\x1d9112345":         1 + 1 + 3 + 2 + 1,
+		"\x1d91123\x1d4567":   1 + 1 + 2 + 2 + 1 + 1 + 2 + 1,
+	} {
+		l, err := Code128(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := decoder128(t, l); got != s {
+			t.Errorf("%q relu en %q", s, got)
+		}
+		if n := (len(l) - 7) / 6; n > symboles {
+			t.Errorf("%q : %d symboles, %d attendus au plus", s, n, symboles)
 		}
 	}
-	return s.String()
+	for _, s := range []string{"", "\x1d", "a\nb"} {
+		if _, err := Code128(s); err == nil {
+			t.Errorf("%q accepté", s)
+		}
+	}
+}
+
+// Toutes les suites courtes de chiffres et de lettres sont relues pareilles.
+func TestCode128AllerRetour(t *testing.T) {
+	signes := []byte{'1', '2', 'A', FNC1}
+	for n := 1; n <= 7; n++ {
+		for k := range 1 << (2 * n) {
+			b := make([]byte, n)
+			for i := range b {
+				b[i] = signes[k>>(2*i)&3]
+			}
+			if Lisible(string(b)) == "" {
+				continue
+			}
+			l, err := Code128(string(b))
+			if err != nil {
+				t.Fatalf("%q : %v", b, err)
+			}
+			if got := decoder128(t, l); got != string(b) {
+				t.Fatalf("%q relu en %q", b, got)
+			}
+		}
+	}
+}
+
+// Le signe invisible d'un code GS1-128 est gardé dans le code, pas à l'écran.
+func TestCarteGS1(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/fidelite/nouvelle")
+	code, p := marie.Post("/fidelite", map[string]string{"enseigne": "Magasin", "numero": "\x1d910012345678", "format": "code128", "couleur": "1"})
+	if code != 200 || strings.Contains(p, "\x1d") || !strings.Contains(p, `<p class="numero-caisse">910012345678</p>`) {
+		t.Errorf("page de la carte (%d)", code)
+	}
+	var n string
+	if err := a.DB.QueryRow("SELECT numero FROM cartes").Scan(&n); err != nil || n != "\x1d910012345678" {
+		t.Errorf("numéro gardé : %q (%v)", n, err)
+	}
+	if _, p := marie.Get("/fidelite/1/modifier"); !strings.Contains(p, "value=\"\x1d910012345678\"") {
+		t.Error("le signe est perdu en modifiant la carte")
+	}
 }
 
 func TestCode128(t *testing.T) {

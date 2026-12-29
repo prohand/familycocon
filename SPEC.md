@@ -466,8 +466,8 @@ maintenant `hx-disinherit="hx-select hx-swap hx-target"` ; un test
     oublié) ; moyenne en pointillé ;
   - prix du litre ; moyenne en pointillé ;
   - dépenses par mois, carburant et entretien empilés ;
-  - kilomètres par mois (compteur le plus haut du mois moins le plus haut
-    d'avant).
+  - kilomètres par mois (d'un relevé au suivant, voir « Revue des bugs,
+    deuxième tour (29/12/2026) »).
   Au-delà de 36 mois (« Tout »), les barres passent par année.
 - **Véhicules réservés aux parents** (`Parents: true` au Catalogue, comme
   Budget et Abonnements) : ni tuile, ni recherche, ni échéances dans « À
@@ -815,8 +815,8 @@ maintenant `hx-disinherit="hx-select hx-swap hx-target"` ; un test
 ## 31. Cartes de fidélité : QR code, PDF417 et Aztec (v0.9.14)
 - Scan : la caméra filme et le code est lu en direct, par le lecteur du
   navigateur (BarcodeDetector, Android) ou sinon (iPhone) par zxing-wasm
-  3.1.6 (MIT ; zxing-cpp, Apache-2.0) dans un worker
-  (`web/ocr/zxing316/lecteur.js`, ~420 Ko compressés, servis comme le
+  3.1.9 (MIT ; zxing-cpp, Apache-2.0) dans un worker
+  (`web/ocr/zxing319/lecteur.js`, ~420 Ko compressés, servis comme le
   lecteur de tickets, téléchargés au premier scan). Photo (caméra refusée) :
   zxing-wasm, puis le serveur (EAN, Code 128). Rien ne sort du téléphone.
 - Lus : QR code, PDF417, Aztec, Data Matrix, EAN-13/8, UPC-A/E, Code 128,
@@ -1256,11 +1256,11 @@ la sauvegarde automatique recopie `pieces/` (place doublée sur le disque).
   avec « ✕ Fermer » (retour à la note, la tâche… ; adresse de ce site
   seulement, sinon l'accueil) et « ⬇️ » (télécharger : `?telecharger=1`,
   toujours en pièce jointe). Mêmes droits que le téléchargement.
-  - PDF : dessiné page par page dans le téléphone par **PDF.js 5.7.284**
+  - PDF : dessiné page par page dans le téléphone par **PDF.js 6.5.438**
     (build « legacy », Mozilla, Apache-2.0 ; décodeurs d'images OpenJPEG
     BSD-2, JBIG2 de PDFium BSD-3, qcms MIT). Un PDF dans un cadre ne montre
     que sa 1re page sur iPhone (bogue connu de Safari) : PDF.js est la seule
-    façon fiable. Fichiers dans `web/ocr/pdfjs57/` (~680 Ko compressés),
+    façon fiable. Fichiers dans `web/ocr/pdfjs65/` (~700 Ko compressés),
     servis comme le lecteur de tickets (`/ocr/…`, gzip, « immutable »,
     WebAssembly permis dans le worker seulement), téléchargés à la
     première ouverture d'un PDF. Le serveur ne charge rien en mémoire.
@@ -2622,3 +2622,108 @@ Demande de l'utilisateur : appliquer les sept idées d'affichage proposées, et 
 - **Réponse d'un invité** (fêtes) : dans « Ce qui s'est passé », pour les parents. **Ajout rapide** : « Dossier avant demain » donne « Dossier ».
 - Aucune migration, aucune dépendance ajoutée.
 - **Laissé tel quel** : un relevé de compteur par jour, donc l'ancien et le nouveau compteur notés le même jour s'écrasent (il faudrait une migration).
+
+## Revue des bugs, bibliothèques, vitesse (29/12/2026)
+Demandes de l'utilisateur : corriger tous les bugs, mettre à jour les bibliothèques, optimiser, et une carte Intermarché que la caisse n'a pas lue.
+
+**Cartes de fidélité, code-barres lisible en caisse**
+- **Code 128 plus court** : un numéro avec un nombre impair de chiffres était écrit presque tout en lettres (un tiers plus large). Le mélange
+  chiffres par deux / lettres le plus court est maintenant calculé. À l'écran, chaque barre est plus épaisse.
+- **Barres nettes** (`shape-rendering: crispEdges`), marges réduites sur téléphone, et conseil « tournez le téléphone » pour un code très long.
+- **Codes GS1** : le signe FNC1 du début est gardé. Avant, la carte scannée était redessinée sans lui, ou avec des parenthèses :
+  la caisse lisait un autre code. Une carte enregistrée ainsi est **à scanner de nouveau**.
+- **Scan en direct** : le même numéro doit être lu deux fois de suite (une lecture fausse était acceptée).
+
+**Bibliothèques**
+- PDF.js 5.7 → 6.5, zxing-wasm 3.1.6 → 3.1.9, go-strftime 1.1 → 1.3, sqlc 1.31 → 1.32, govulncheck 1.9 → 1.11, image Go de Docker.
+- **PDF.js 6.5 demande iOS 18 (Safari 18) ou Chrome 125** (avant : 16.4 et 118). Plus ancien : la page propose de télécharger le PDF.
+- Pas montés : htmx 4 (pas encore la version conseillée par ses auteurs) ; `modernc.org/libc` reste à la version demandée par SQLite.
+
+**Bugs** (24 ; un test pour presque chacun, `revue_1229_test.go`). Ce qui change dans les règles :
+- **Fichier joint** : un lien de téléchargement ne passe plus par htmx. Le fichier était mis dans la page, et un courriel piégé pouvait agir au
+  nom de celui qui l'ouvrait. Le serveur refuse aussi de donner un fichier à htmx (`pasDansLaPage`).
+- **Formulaire refusé ou envoyé** : l'adresse de la page ne change plus (« Recharger » donnait « Method Not Allowed »).
+- **Courriels** : le texte écrit après une photo ou un PDF est montré ; les cases d'un tableau ne sont plus collées (« Départ10:00 »).
+- **Ajout rapide** : « lundi, mercredi 17h », « 12 - 19 juillet », « 8h, 20h », « tous les jours sauf dimanche » : le titre reste entier.
+  « 14h – 16h » (tiret long) est compris dans l'agenda. « 29 février » : la prochaine année qui en a un. « 31/11 chaque année » : pas compris.
+- **Menus** : un plat changé et enregistré vite n'écrase plus la recette du nouveau plat. « 200 g à 250 g » : les deux nombres sont adaptés.
+- **Tâches** : changer l'heure d'une tâche reportée à « Ce soir » compte vraiment.
+- **Habitudes** : « ou plus » tous les jours pour une très longue série. **Médicaments** : rappel d'une prise ajoutée pendant sa minute.
+- **Étoiles** : « Pas faite » touché deux fois ne donne plus d'erreur. **Courses** : un produit renommé perd l'emoji de l'ancien.
+- **Contacts** : un nom de plus de 80 lettres n'est plus importé deux fois ; à la fusion, un texte dans une case de téléphone n'est plus perdu.
+- **Notes** : parenthèses et crochets autour d'une adresse. **Accueil** : un sondage à plusieurs réponses reste ouvert le temps de voter.
+- **Réserves** : le menu « ⋯ » de la dernière ligne s'ouvre vers le haut. **Frais partagés** : le règlement en cours de saisie n'est plus effacé.
+- **« Annuler »** se retouche après une coupure de réseau ; la **fiche urgence** gardée hors ligne est redemandée si la première fois a échoué.
+
+**Vitesse**
+- **Requêtes gardées prêtes** (`base.Preparees`, 128 au plus, la plus ancienne retirée) : SQLite passait un tiers du temps à relire le texte
+  des requêtes. Coût : 1 à 2 Mio de mémoire. Les transactions n'y passent pas.
+- **Tâches** : l'historique de la semaine part des derniers jours (`CROSS JOIN`) au lieu de relire toutes les coches.
+- Avant → après, avec deux ans de données inventées : accueil 11,7 → 6,5 ms, tâches 16,3 → 8,8, agenda 11,1 → 6,9, recherche 10,8 → 5,5,
+  tableau 5,0 → 2,9, notes 14,8 → 12,0 ; les petites pages, un tiers de moins.
+- Aucune migration, aucune dépendance ajoutée.
+
+## Revue des bugs, deuxième tour (29/12/2026)
+Demande de l'utilisateur : « Corrige encore les bugs ». Un test par bug (`revue_1229_test.go` de chaque module), sauf l'affichage, essayé dans Chromium.
+
+**Bugs du premier tour, corrigés**
+- **Ajout rapide** : « Préparer le sac du lundi dimanche soir » perdait le jour. « samedi - 10h » et « Salle 3 - 14h demain » sont compris.
+- **Notes** : un lien dont le texte contient « [1] » ou « [Vidéo] » était cassé.
+- **Courriels** : un message de Mail (Mac) avec un PDF n'est plus montré en double.
+- **Accueil** : un sondage ouvert puis refermé sans voter laissait la page sans mise à jour.
+
+**Règles qui changent**
+- **Relevé de banque sans titres connus** : on regarde les 20 premières lignes qui ont une date. Une colonne avec des « + » et des « - » est le
+  montant, jamais un débit ou un crédit ; une colonne de zéros est ignorée (avant : un salaire pouvait devenir une dépense). « Bénéficiaire » et
+  « Tiers » servent de libellé s'il n'y en a pas d'autre ; « Libellé opération » passe avant « Libellé court ».
+- **Abonnements** : changer la date du prélèvement garde l'historique des prix (seule la fréquence le remet à zéro : colonne `prix_depuis`,
+  **migration 0088**). Un nouveau prix déjà arrivé est montré partout, même si le prochain prélèvement est loin.
+- **Compteur d'un véhicule** :
+  - celui de la fiche fait foi ; il peut baisser par « Modifier » (tableau de bord changé) ;
+  - la fiche enregistrée sans toucher au kilométrage ne remplace pas un plein noté entre-temps ;
+  - une ligne fausse supprimée du carnet : retour au plus haut entre le dernier kilométrage écrit à la main et ce qui a été noté au carnet depuis
+    (colonnes `km_saisi`, `km_saisi_le`, **migration 0089**).
+- **Kilomètres parcourus, coût pour 100 km** : additionnés de relevé en relevé (`parcourus`). Deux relevés de suite plus bas : compteur changé, on
+  repart de là ; un seul : faute de frappe, ignoré.
+- **GPL et essence** dans la même voiture : pas de L / 100 km (deux réservoirs, le chiffre était faux).
+- **Compteurs de la maison** : un compteur remplacé ne redonne pas l'alerte de l'ancien.
+- **École** : un vieux devoir (ou papier) coché en retard reste montré avec les faits, une (ou deux) semaines après l'avoir coché.
+- **Allergies** : un aliment hors de la liste est écrit comme on l'a tapé (« maïs », « pêche »).
+- **Menus** : « 500 g à 1 kg » et « 2 kg 500 » sont adaptés au nombre de personnes.
+- **Voyages** : cocher la valise n'efface plus ce qu'on écrit dans « ＋ Affaires ».
+- **Téléphone** : un long lien collé (lieu, adresse) passe à la ligne au lieu de faire déborder la page.
+
+**Vus dans un vrai navigateur**
+- **Réseau lent** : les boutons d'un formulaire restent désactivés jusqu'à la page suivante (deux touchers créaient tout en double). Ils
+  reviennent si elle n'arrive pas.
+- **Fenêtres** (« Nouveau plein », virement) : les messages s'affichent dedans ; ils étaient cachés derrière.
+- **Note ou tâche pas enregistrée** : joindre un fichier, une photo, un rappel ou en faire un modèle demande d'abord confirmation
+  (`form[data-garde-saisie]`). Avant : le texte était perdu sans rien dire.
+- **Éditeur** : « ☑ » sur une liste à puces donne une case par puce ; plusieurs photos se posent à la suite ; des cases coupées ou copiées
+  restent des cases ; écrire après avoir touché un lien est bien enregistré.
+- **Ajout rapide** : ce qu'on tape pendant l'envoi reste dans le champ (`fcReste`). Pareil pour « ＋ Ajouter un élément » d'une note
+  (`data-garder-saisie`).
+- **Clavier** : après une case cochée, le curseur reste sur elle, ou va à la suivante (cases avec un `id` stable).
+- **« Reporter »** et « Semaines A et B » ne se referment plus quand quelqu'un d'autre change quelque chose.
+- **Retour** : une longue liste revient où on l'avait laissée (`sessionStorage`, seulement l'adresse et la position).
+
+**« Ce qui s'est passé »** : une tâche ou une note cachée après coup l'est aussi dans cette page (`ReserverActivite`), commentaires compris.
+- Une catégorie entière qui devient « Parents seulement » cache aussi les nouvelles déjà écrites de ses tâches et de ses notes.
+- **Laissé tel quel** : l'ancien titre d'une tâche renommée plusieurs fois.
+
+**Restes corrigés (29/12/2026)**
+- **Ajout rapide d'une tâche** : une heure avec un jour pas compris (« Judo lundi et mercredi 17h », « Dentiste le 31 avril 14h », « Demain 18h »)
+  laisse le texte entier, sans rappel. Avant : une tâche sans jour, qui sonnait tous les jours. L'agenda garde l'heure : son formulaire demande le jour.
+- **Compteur de la maison remplacé** : le dernier chiffre de l'ancien et le premier du neuf peuvent être notés le même jour (**migration 0090** :
+  la table est refaite, une ligne par jour et par compteur ancien ou neuf).
+- **Page à jour après un formulaire ouvert** : un changement arrivé pendant que « Reporter », « Semaines A et B »… est ouvert est rattrapé dès
+  qu'on le referme (`data-en-retard`). Avant : seulement au changement suivant.
+- **Éditeur, ↶ ↷** : nos propres étapes (60 au plus, gardées dans la page), curseur compris. Celles du navigateur ignorent ce que le script
+  change : « ↶ » juste après « ☑ » effaçait une lettre.
+- **Éditeur, photos** : une photo coupée puis collée revient dans le texte. Seulement une photo de cette note, et une seule fois.
+
+**Essayé pour de vrai**
+- Restauration complète : base créée par l'ancienne version, sauvegarde de la nuit, données abîmées et photos effacées, `scripts/restauration.sh`
+  (`docker` remplacé par le binaire), connexion, photo identique.
+- Rappels des tâches la nuit des deux changements d'heure (`TestRappelChangementDHeure`).
+- Passkey (clé virtuelle de Chromium) et scan d'une carte affichée par l'appli (fausse caméra).

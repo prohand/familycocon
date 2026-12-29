@@ -117,7 +117,11 @@ func (m *Module) etats(ctx context.Context, c *appli.Contexte) ([]etat, error) {
 			if x.Prix > 0 && c.EstParent() {
 				e.Cout = appli.Montant(cout(e.periodes[n-1].ParJour*30, x.Prix), c.Famille.Devise)
 			}
-			e.Hausse, e.AnPasse = hausse(e.periodes)
+			// Compteur remplacé à l'instant : la dernière période est celle de
+			// l'ancien, l'alerte a déjà été donnée.
+			if e.releves[len(e.releves)-1].Neuf == 0 {
+				e.Hausse, e.AnPasse = hausse(e.periodes)
+			}
 		}
 		out = append(out, e)
 	}
@@ -253,7 +257,7 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			break
 		}
 		l := ligneReleve{CompteurReleve: x, Date: appli.DateLongueAn(jourDe(x.Jour), maintenant), Texte: ecrireValeur(x.Valeur)}
-		if p, ok := par[x.Jour]; ok {
+		if p, ok := par[x.Jour]; ok && x.Neuf == 0 {
 			l.Volume = "+ " + ecrireVolume(p.Volume) + " " + e.Unite + " en " + appli.Pluriel(p.Jours, "jour", "jours")
 			if e.Prix > 0 && c.EstParent() {
 				l.Volume += ", " + appli.Montant(cout(p.Volume, e.Prix), c.Famille.Devise)
@@ -306,13 +310,14 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 }
 
 // verifier : un compteur ne recule pas (sauf s'il a été remplacé). Compare
-// avec le relevé juste avant ce jour et celui juste après (l : rangés par jour).
+// avec le relevé juste avant et celui juste après (l : rangés par jour ; le même
+// jour, l'ancien compteur puis le neuf).
 func verifier(l []donnees.CompteurReleve, jour string, valeur int64, neuf bool) string {
 	var avant, apres *donnees.CompteurReleve
 	for i := range l {
-		if l[i].Jour < jour {
+		if l[i].Jour < jour || l[i].Jour == jour && neuf && l[i].Neuf == 0 {
 			avant = &l[i]
-		} else if l[i].Jour > jour && apres == nil {
+		} else if (l[i].Jour > jour || l[i].Jour == jour && !neuf && l[i].Neuf == 1) && apres == nil {
 			apres = &l[i]
 		}
 	}

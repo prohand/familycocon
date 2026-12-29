@@ -452,3 +452,55 @@ func TestEssayerRestauration(t *testing.T) {
 		t.Error("sauvegarde coupée acceptée")
 	}
 }
+
+// 0090 : la table des relevés est refaite, sans perdre un relevé ni un numéro ;
+// l'ancien compteur et le neuf peuvent être notés le même jour.
+func TestMigrationReleves(t *testing.T) {
+	ctx := context.Background()
+	db, err := Ouvrir(filepath.Join(t.TempDir(), NomFichier))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	migs, err := lireMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Version(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range migs[:89] {
+		if err := appliquer(ctx, db, m); err != nil {
+			t.Fatal(m.nom, err)
+		}
+	}
+	executer := func(q string) error { _, err := db.ExecContext(ctx, q); return err }
+	for _, q := range []string{
+		`INSERT INTO familles (id, nom, cree_le) VALUES (1, 'Martin', 0)`,
+		`INSERT INTO compteurs (id, famille_id, nom, genre, unite, cree_le) VALUES (4, 1, 'Eau', 'eau', 'm3', 0)`,
+		`INSERT INTO compteurs_releves (id, compteur_id, jour, valeur, neuf) VALUES (7, 4, '2026-10-01', 100000, 0), (9, 4, '2026-11-01', 2000, 1)`,
+	} {
+		if err := executer(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	lire := func() (s string) {
+		_ = db.QueryRowContext(ctx, `SELECT group_concat(id || ':' || compteur_id || ':' || jour || ':' || valeur || ':' || neuf, ' ') FROM (SELECT * FROM compteurs_releves ORDER BY id)`).Scan(&s)
+		return s
+	}
+	if s := lire(); s != "7:4:2026-10-01:100000:0 9:4:2026-11-01:2000:1" {
+		t.Fatalf("relevés après la migration : %s", s)
+	}
+	if err := executer(`INSERT INTO compteurs_releves (compteur_id, jour, valeur, neuf) VALUES (4, '2026-11-01', 110000, 0)`); err != nil {
+		t.Fatalf("ancien compteur le même jour : %v", err)
+	}
+	if executer(`INSERT INTO compteurs_releves (compteur_id, jour, valeur, neuf) VALUES (4, '2026-11-01', 5, 1)`) == nil {
+		t.Fatal("deux relevés du compteur neuf le même jour")
+	}
+	if err := executer(`DELETE FROM compteurs WHERE id = 4`); err != nil || lire() != "" {
+		t.Fatalf("compteur supprimé : %v, reste %q", err, lire())
+	}
+}

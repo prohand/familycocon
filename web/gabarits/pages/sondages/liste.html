@@ -48,7 +48,7 @@
      toucher ouvre les réponses, sur place. */}}
 {{define "accueil-sondages"}}
 {{- range .Donnees}}
-<details class="votez" data-garder-ouvert="vote-{{.ID}}">
+<details class="votez" data-garder-ouvert="vote-{{.ID}}"{{if eq .Plusieurs 1}} data-plusieurs{{end}}>
   <summary><span class="emoji">🗳️</span><span class="quoi">{{.Question}}<small>Vous n'avez pas encore voté</small></span><b class="si-ferme">Voter ›</b><b class="si-ouvert">Fermer ▴</b></summary>
   {{template "carte-sondage" dict "C" $.C "Donnees" .}}
 </details>

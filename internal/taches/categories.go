@@ -213,6 +213,14 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 			return
 		}
 		if p == 1 {
+			// Leurs nouvelles déjà écrites (« Ce qui s'est passé ») aussi.
+			l, err := m.a.Q.TachesDeCategorie(ctx, donnees.TachesDeCategorieParams{ID: sql.NullInt64{Int64: id, Valid: true}, FamilleID: c.Famille.ID})
+			for i := 0; err == nil && i < len(l); i++ {
+				err = m.reserverActivite(ctx, c, l[i], l[i].Titre)
+			}
+			if err != nil {
+				m.a.Journal.Warn("tâches : nouvelles pas cachées", "erreur", err)
+			}
 			m.a.Flash(w, "Catégorie cachée aux enfants ✓")
 		} else {
 			m.a.Flash(w, "Catégorie visible par toute la famille ✓")

@@ -163,12 +163,12 @@ func calculer(h donnees.Habitude, p passe, maintenant time.Time, lieu *time.Loca
 	// Du plus récent au plus ancien : la série s'arrête au premier jour prévu
 	// manqué. Aujourd'hui pas encore fait ne la casse pas (la journée n'est
 	// pas finie) ; un jour non prévu ne compte ni en plus ni en moins.
-	prevus, faits, suite, ok := 0, 0, true, false
+	prevus, faits, suite, dernier := 0, 0, true, false
 	for i := 0; i < joursLus; i++ {
 		j := auj.AddDate(0, 0, -i)
 		cle := repetition.CleJour(j)
 		prevu, cible := regleDu(j, cle)
-		ok = jours[cle] >= cible
+		ok := jours[cle] >= cible
 		// Avant sa création : seulement les jours notés après coup.
 		if !prevu || (cle < cree && !ok) {
 			if prevu {
@@ -179,6 +179,7 @@ func calculer(h donnees.Habitude, p passe, maintenant time.Time, lieu *time.Loca
 		if i == 0 && !ok {
 			continue
 		}
+		dernier = ok
 		if i < 30 {
 			prevus++
 			if ok {
@@ -194,8 +195,9 @@ func calculer(h donnees.Habitude, p passe, maintenant time.Time, lieu *time.Loca
 			break
 		}
 	}
-	// Encore faite au plus ancien jour lu : la série est plus longue.
-	l.EtPlus = suite && ok
+	// Encore faite au plus ancien jour prévu qui a été lu (pas forcément le
+	// dernier jour de la boucle : « le lundi ») : la série est plus longue.
+	l.EtPlus = suite && dernier
 	if prevus > 0 {
 		l.Taux = (faits*100 + prevus/2) / prevus
 	}

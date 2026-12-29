@@ -92,9 +92,9 @@ type ligneCarte struct {
 // finNumero : les 4 derniers caractères (pas les 4 derniers octets : un
 // numéro peut contenir des lettres accentuées, formats « QR » et « aucun »).
 func finNumero(numero string) string {
-	r := []rune(numero)
+	r := []rune(Lisible(numero))
 	if len(r) <= 4 {
-		return numero
+		return string(r)
 	}
 	return string(r[len(r)-4:])
 }
@@ -129,6 +129,12 @@ type vueCarte struct {
 	Probleme string
 	Type     string // « EAN-13 (détecté) »
 	Marque   string // enseigne reconnue (classe « marque-… »), vide sinon
+	Numero   string // le numéro écrit sous le code (sans signe invisible)
+}
+
+// Long : code-barres long, aux barres fines sur un téléphone tenu droit.
+func (v vueCarte) Long() bool {
+	return strings.HasPrefix(string(v.SVG), `<svg class="code-barres long"`)
 }
 
 // imagePNG : le code agrandi (fx, fy : pixels par module, en largeur et en
@@ -197,7 +203,7 @@ func modules1D(code barcode.Barcode) string {
 
 // Dessin : le code de la carte (SVG ou QR), ou la raison s'il est impossible.
 func Dessin(ct donnees.Carte) vueCarte {
-	v := vueCarte{Carte: ct}
+	v := vueCarte{Carte: ct, Numero: Lisible(ct.Numero)}
 	format := ct.Format
 	if format == "auto" {
 		format = FormatAuto(ct.Numero)

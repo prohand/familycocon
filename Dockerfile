@@ -10,7 +10,7 @@
 # --- construction -------------------------------------------------------------
 # Image épinglée par empreinte (un tag peut être déplacé) ; Dependabot propose
 # les mises à jour, tag et empreinte ensemble.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS construction
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS construction
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -34,7 +34,7 @@ COPY --from=construction /src/LICENSE /licences/
 COPY --from=construction /src/web/statique/fonts/OFL.txt /licences/nunito-OFL.txt
 # Mentions des bibliothèques embarquées (BSD, MIT).
 COPY --from=construction /src/THIRD-PARTY.md /licences/
-COPY --from=construction /src/web/ocr/LICENCE-tesseract.js.txt /src/web/ocr/LICENCE-tesseract-core.txt /src/web/ocr/LICENCE-composants.txt /licences/
+COPY --from=construction /src/web/ocr/LICENCE-*.txt /licences/
 # Le volume reprend ce propriétaire à sa création (non root, uid 65532).
 COPY --from=construction --chown=65532:65532 /out/donnees /donnees
 ARG VERSION=dev

@@ -11,20 +11,26 @@ INSERT INTO vehicules (famille_id, nom, genre, immatriculation, modele, kilometr
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierVehicule :exec
-UPDATE vehicules SET nom = ?, genre = ?, immatriculation = ?, modele = ?, kilometrage = ?, notes = ?, garage_id = ?, assureur_id = ?
+UPDATE vehicules SET nom = ?, genre = ?, immatriculation = ?, modele = ?, notes = ?, garage_id = ?, assureur_id = ?
 WHERE id = ? AND famille_id = ?;
 
 -- name: NoterKilometrage :exec
 UPDATE vehicules SET kilometrage = ? WHERE id = ? AND famille_id = ? AND kilometrage < ?;
 
+-- Kilometrage ecrit a la main sur la fiche (il peut baisser : compteur change).
+-- name: SaisirKilometrage :exec
+UPDATE vehicules SET kilometrage = sqlc.arg(km), km_saisi = sqlc.arg(km), km_saisi_le = sqlc.arg(le)
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
+
 -- Une ligne du carnet corrigee ou supprimee donnait le compteur : il revient
--- au plus haut kilometrage encore note (rien ne change sinon).
+-- au plus haut entre le dernier ecrit a la main et ce qui a ete note au carnet
+-- depuis (rien ne change si on ne sait pas).
 -- name: CorrigerKilometrage :exec
-UPDATE vehicules SET kilometrage = (SELECT CAST(max(c.km) AS INTEGER) FROM carnet c
-  WHERE c.famille_id = sqlc.arg(famille_id) AND c.module = 'vehicules' AND c.objet_id = sqlc.arg(id))
+UPDATE vehicules SET kilometrage = max(km_saisi, (SELECT CAST(coalesce(max(c.km), 0) AS INTEGER) FROM carnet c
+  WHERE c.famille_id = sqlc.arg(famille_id) AND c.module = 'vehicules' AND c.objet_id = sqlc.arg(id) AND c.cree_le >= vehicules.km_saisi_le))
 WHERE vehicules.id = sqlc.arg(id) AND vehicules.famille_id = sqlc.arg(famille_id) AND vehicules.kilometrage = sqlc.arg(ancien)
-  AND EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = sqlc.arg(famille_id) AND d.module = 'vehicules'
-    AND d.objet_id = sqlc.arg(id) AND d.km > 0);
+  AND (vehicules.km_saisi_le > 0 OR EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = sqlc.arg(famille_id) AND d.module = 'vehicules'
+    AND d.objet_id = sqlc.arg(id) AND d.km > 0));
 
 -- name: AnimauxFamille :many
 SELECT * FROM animaux WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;

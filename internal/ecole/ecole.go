@@ -267,7 +267,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request) (*
 		}
 	}
 	if v.Peut {
-		l, err := m.devoirs(ctx, c, p, repetition.CleJour(auj))
+		l, err := m.devoirs(ctx, c, p, auj)
 		if err != nil {
 			return nil, err
 		}

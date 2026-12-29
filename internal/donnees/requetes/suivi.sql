@@ -77,10 +77,11 @@ UPDATE carnet SET jour = ?, libelle = ?, montant = ?, km = ?, litres = ?, carbur
 -- name: ModifierEcheance :exec
 UPDATE echeances SET libelle = ?, jour = ?, repetition_mois = ? WHERE id = ? AND famille_id = ?;
 
--- Kilometrages notes au carnet (cout au kilometre).
--- name: KmCarnetObjet :one
-SELECT CAST(coalesce(min(km), 0) AS INTEGER) AS mini, CAST(coalesce(max(km), 0) AS INTEGER) AS maxi
-FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? AND km > 0;
+-- Kilometrages notes au carnet, jusqu'a " au " (cout au kilometre, kilometres
+-- par mois).
+-- name: KmCarnetObjet :many
+SELECT jour, km FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
+  AND km > 0 AND jour <= sqlc.arg(au) ORDER BY jour, km, id;
 
 -- Echeance tenue a jour par un module (fin de garantie) : remplacee.
 -- name: SupprimerEcheanceLibelle :exec
@@ -148,7 +149,7 @@ SELECT * FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.a
 
 -- Pleins d'une periode (du, au : AAAA-MM-JJ ; '0000' et '9999' : tout), dans l'ordre.
 -- name: PleinsPeriodeObjet :many
-SELECT id, jour, libelle, km, litres, montant, oublie FROM carnet
+SELECT id, jour, libelle, km, litres, montant, oublie, carburant FROM carnet
 WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
   AND litres > 0 AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au) ORDER BY jour, km, id;
 
@@ -159,14 +160,6 @@ SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois,
   CAST(coalesce(sum(CASE WHEN litres = 0 THEN montant ELSE 0 END), 0) AS INTEGER) AS entretien
 FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
   AND jour >= sqlc.arg(du) AND jour <= sqlc.arg(au) GROUP BY mois ORDER BY mois;
-
--- Kilometrage le plus haut note chaque mois, jusqu'a " au ". Le mois ou
--- commence la periode est en deux lignes : avant " du " (dedans = 0, le
--- point de depart) et depuis (dedans = 1).
--- name: KmMoisObjet :many
-SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois, CAST(jour >= sqlc.arg(du) AS INTEGER) AS dedans, CAST(max(km) AS INTEGER) AS km
-FROM carnet WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module) AND objet_id = sqlc.arg(objet_id)
-  AND km > 0 AND jour <= sqlc.arg(au) GROUP BY mois, dedans ORDER BY mois, dedans;
 
 -- Nombre de lignes et depenses de l'annee, pleins et entretien a part.
 -- name: TotauxPleinsEntretien :one

@@ -6,7 +6,7 @@
   <h1>{{if .Nouvelle}}✨ Nouvelle tâche{{else}}✏️ {{.Tache.Titre}}{{end}}</h1>
   {{with .Origine}}<p>📋 {{.}}</p>{{end}}
 </section>
-<form class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
+<form data-garde-saisie class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
   <label class="champ"><span>Quoi ?</span>
     <input name="titre" value="{{.Tache.Titre}}" placeholder="Ex. : Sortir les poubelles" maxlength="80" required{{if .Nouvelle}} autofocus{{end}}></label>

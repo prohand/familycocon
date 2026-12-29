@@ -172,6 +172,18 @@ func (m *Module) pasFaite(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	// temps ne font pas passer le solde sous zéro.
 	retirees, fait, plusRien := int64(0), int64(0), false
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Déjà marquée (double clic, autre parent) : rien à faire, même s'il ne
+		// reste plus d'étoile.
+		occurrence := sql.NullString{String: cle, Valid: true}
+		marquees, err := q.PasFaitesOccurrences(ctx, donnees.PasFaitesOccurrencesParams{FamilleID: c.Famille.ID, Occurrences: []sql.NullString{occurrence}})
+		if err != nil {
+			return err
+		}
+		for _, x := range marquees {
+			if x.MissionID.Int64 == mi.ID {
+				return nil
+			}
+		}
 		g, err := q.EtoilesGagnees(ctx, mi.EnfantID)
 		if err != nil {
 			return err
@@ -191,7 +203,7 @@ func (m *Module) pasFaite(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		}
 		fait, err = q.MarquerPasFaite(ctx, donnees.MarquerPasFaiteParams{
 			Etoiles: -retirees, Motif: "Pas faite : " + mi.Titre, Par: sql.NullInt64{Int64: c.Membre.ID, Valid: true},
-			Le: time.Now().Unix(), Occurrence: sql.NullString{String: cle, Valid: true}, MissionID: mi.ID, FamilleID: c.Famille.ID,
+			Le: time.Now().Unix(), Occurrence: occurrence, MissionID: mi.ID, FamilleID: c.Famille.ID,
 		})
 		return err
 	})

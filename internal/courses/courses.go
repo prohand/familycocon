@@ -637,7 +637,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if ray.Cle != p.Rayon || Cle(nom) != Cle(p.Nom) {
 		if r2, e := Deviner(nom); r2 == ray.Cle {
 			emoji = e
-		} else if emoji == "🛍️" {
+		} else if emoji == "🛍️" || Cle(nom) != Cle(p.Nom) { // un autre produit : pas l'emoji de l'ancien
 			emoji = ray.Emoji
 		}
 	}

@@ -480,12 +480,27 @@ func (a *App) jointPermis(r *http.Request, c *Contexte) (donnees.PiecesJointe, b
 	return p, voir, modifier
 }
 
+// pasDansLaPage : un fichier demandé par htmx serait mis à la place de la page,
+// et le HTML qu'il contient exécuté par htmx au nom de celui qui l'ouvre (un
+// courriel piégé enverrait des formulaires). Le navigateur le redemande
+// lui-même : il est téléchargé, jamais inséré. Vrai : la réponse est faite.
+func (a *App) pasDansLaPage(w http.ResponseWriter, r *http.Request) bool {
+	if !EstHtmx(r) {
+		return false
+	}
+	a.RedirigerComplet(w, r, r.URL.RequestURI())
+	return true
+}
+
 // telechargerJoint : GET /joints/{id}/{nom} (le nom ne sert qu'à
 // l'affichage dans le navigateur).
 func (a *App) telechargerJoint(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	p, voir, _ := a.jointPermis(r, c)
 	if !voir {
 		http.NotFound(w, r)
+		return
+	}
+	if a.pasDansLaPage(w, r) {
 		return
 	}
 	f, err := os.Open(filepath.Join(a.DossierPieces(), strconv.FormatInt(p.FamilleID, 10), filepath.Base(p.Fichier)))
@@ -610,6 +625,9 @@ func (a *App) pieceCourriel(w http.ResponseWriter, r *http.Request, c *Contexte)
 	num, _ := strconv.Atoi(r.PathValue("num"))
 	if !voir || strings.ToLower(filepath.Ext(p.Fichier)) != ".eml" || num < 1 {
 		http.NotFound(w, r)
+		return
+	}
+	if a.pasDansLaPage(w, r) {
 		return
 	}
 	f, err := os.Open(filepath.Join(a.DossierPieces(), strconv.FormatInt(p.FamilleID, 10), filepath.Base(p.Fichier)))

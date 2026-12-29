@@ -22,8 +22,8 @@ permissions:
 
 env:
   GOTOOLCHAIN: go1.27.5
-  GOVULNCHECK_VERSION: v1.9.0
-  SQLC_VERSION: v1.31.1
+  GOVULNCHECK_VERSION: v1.11.0
+  SQLC_VERSION: v1.32.0
 
 jobs:
   controles:

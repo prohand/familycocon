@@ -331,6 +331,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .salut h1 { font-size: var(--t-gros-titre); }
 .salut p { margin: 4px 0 0; color: var(--texte-doux); font-weight: 600; }
 
+/* Un lien collé (« Où ? ») ne fait pas déborder la page du téléphone. */
+main { overflow-wrap: break-word; }
 .titre-page { padding: 10px 0 16px; }
 /* Couleur du module en haut de sa page : un voile sur toute la largeur de
    l'écran, qui s'efface. --mod et --mod-t : voir les tuiles, plus bas. */
@@ -1796,8 +1798,10 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 800; cursor
 .carte-caisse { border-radius: 22px; overflow: hidden; box-shadow: var(--ombre-forte); background: #fff; }
 .entete-caisse { padding: 14px 18px; color: #fff; background: var(--c); display: flex; justify-content: space-between; align-items: baseline; }
 .entete-caisse b { font-size: var(--t-tres-grand); }
-.code-caisse { padding: 18px; text-align: center; background: #fff; color: #111; }
-.code-barres { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto; }
+.code-caisse { padding: 18px 6px; text-align: center; background: #fff; color: #111; }
+/* Le plus large possible, bords nets : la caisse lit mal des barres fines ou floues. */
+.code-barres { width: 100%; max-width: 520px; height: auto; display: block; margin: 0 auto; shape-rendering: crispEdges; }
+.code-barres.long { max-width: 760px; }
 .code-barres .fond-code { fill: #fff; }
 .code-barres .barre { fill: #000; }
 .code-barres .legende-code { fill: #000; font-size: 9px; font-family: ui-monospace, monospace; }
@@ -2808,6 +2812,9 @@ body:has(.tableau) main.conteneur { max-width: none; }
 /* Des gestes à droite ; sur un petit écran, ils passent sous le texte. */
 .ligne.cadeau, .ligne.si-besoin { flex-wrap: wrap; }
 .ligne.reserve { padding: 8px 0; gap: 8px; }
+/* Tout en bas de la page, le menu « ⋯ » s'ouvre vers le haut : sinon la barre
+   du bas en cache la fin. */
+#reserves > section:last-of-type > .ligne.reserve:last-of-type .menu-choix > .choix { top: auto; bottom: calc(100% + 4px); }
 .ligne.reserve .quoi { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ligne.reserve .gestes { gap: 2px; }
 .ligne.reserve .gestes > .bouton { min-width: 44px; padding-inline: 10px; justify-content: center; }

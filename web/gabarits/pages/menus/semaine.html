@@ -24,7 +24,7 @@
   {{- /* Jours passés de la semaine en cours : cachés sur téléphone tant que
          ce repli est fermé (CSS : .jours-passes:not([open]) + .semaine). */}}
   {{if .Passes}}
-  <details class="jours-passes">
+  <details class="jours-passes" data-garder-ouvert="menus-passes">
     <summary><span class="si-ferme">{{.Passes}} ▸</span><span class="si-ouvert">▾ Masquer les jours passés</span></summary>
   </details>
   {{end}}

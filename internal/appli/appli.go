@@ -99,7 +99,7 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 	a := &App{
 		Config:          cfg,
 		DB:              db,
-		Q:               donnees.New(db),
+		Q:               donnees.New(base.Garder(db)),
 		Journal:         journal,
 		Mux:             http.NewServeMux(),
 		Demarre:         time.Now(),

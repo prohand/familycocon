@@ -54,19 +54,22 @@
 </section>
 
 <section class="carte bloc" id="valise">
+  {{- /* Rechargé seul : « ＋ Affaires », en dessous, garde ce qu'on y écrit. */}}
+  <div id="valise-liste">
   <h2>🧳 Valise{{if .Affaires}} <small class="aide">{{.Prets}} / {{.Affaires}}</small>{{end}}</h2>
   {{- range .Valise}}
   {{- if .Affaires}}
   <h3 class="valise-qui">{{template "avatar-petit" .Membre}} {{if .Membre}}{{.Membre.Nom}}{{else}}Pour tous{{end}}{{if .Reste}} <small class="aide">reste {{.Reste}}</small>{{else}} ✓{{end}}</h3>
   {{- range .Affaires}}
   <div class="ligne affaire{{if .Pret}} faite{{end}}">
-    <button type="button" class="coche{{if .Pret}} cochee{{end}}" hx-post="/voyages/affaires/{{.ID}}/cocher" hx-vals='{"pret": "{{if .Pret}}0{{else}}1{{end}}"}' hx-target="#valise" hx-select="#valise" hx-swap="outerHTML" aria-label="{{if .Pret}}Pas dans la valise : {{else}}Dans la valise : {{end}}{{.Texte}}"></button>
+    <button type="button" class="coche{{if .Pret}} cochee{{end}}" hx-post="/voyages/affaires/{{.ID}}/cocher" hx-vals='{"pret": "{{if .Pret}}0{{else}}1{{end}}"}' hx-target="#valise-liste" hx-select="#valise-liste" hx-swap="outerHTML" aria-label="{{if .Pret}}Pas dans la valise : {{else}}Dans la valise : {{end}}{{.Texte}}"></button>
     <span class="quoi">{{.Texte}}</span>
-    <button type="button" class="crayon" hx-post="/voyages/affaires/{{.ID}}/supprimer" hx-target="#valise" hx-select="#valise" hx-swap="outerHTML" aria-label="Retirer {{.Texte}}">✕</button>
+    <button type="button" class="crayon" hx-post="/voyages/affaires/{{.ID}}/supprimer" hx-target="#valise-liste" hx-select="#valise-liste" hx-swap="outerHTML" aria-label="Retirer {{.Texte}}">✕</button>
   </div>
   {{- end}}
   {{- end}}
   {{- end}}
+  </div>
   <details class="partie">
     <summary><span>＋ Affaires</span></summary>
     <form method="post" action="/voyages/{{$k.ID}}/valise">

@@ -152,7 +152,7 @@ func Lire(ctx context.Context, r io.Reader) (Message, error) {
 		}
 		return false
 	}
-	l.partie(msg.Header, msg.Body, 0)
+	l.partie(msg.Header, msg.Body, 0, false)
 	// Le texte brut d'abord ; la version HTML si c'est la seule, ou si elle
 	// a des images d'Internet (un billet et son QR code) : elles sont
 	// gardées à leur place.
@@ -200,7 +200,7 @@ func Extraire(ctx context.Context, r io.Reader, num int, f func(p Piece, corps i
 		errF = f(p, corps)
 		return true
 	}
-	l.partie(msg.Header, msg.Body, 0)
+	l.partie(msg.Header, msg.Body, 0, false)
 	if !trouve {
 		return ErrIntrouvable
 	}
@@ -244,7 +244,9 @@ type lecteur struct {
 	coupe           bool // texte plus long que texteOctets : la fin n'est pas lue
 	vuTexte, vuHTML bool
 	num             int
-	parties         int // parties parcourues (partiesMax au plus)
+	double          bool // dans un « alternative » dont le texte brut est déjà lu
+	numTexte        int  // num au dernier texte lu : une pièce est-elle venue après ?
+	parties         int  // parties parcourues (partiesMax au plus)
 	fini            bool
 	// piece : appelée pour chaque pièce (corps décodé) ; true : arrêter.
 	piece func(p Piece, corps io.Reader) bool
@@ -252,7 +254,9 @@ type lecteur struct {
 
 // partie : une partie (ou le message lui-même) : texte, HTML, fichier
 // joint, ou plusieurs parties (multipart/...).
-func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int) {
+// melange : la partie est dans un « multipart/mixed » (à la suite des autres),
+// pas dans un « alternative » (le même texte sous une autre forme).
+func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int, melange bool) {
 	if l.fini {
 		return
 	}
@@ -285,16 +289,30 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 			return
 		}
 		mr := multipart.NewReader(corps, params["boundary"])
+		double, avait := l.double, l.vuTexte
+		defer func() { l.double = double }()
 		for !l.fini {
 			p, err := mr.NextRawPart()
 			if err != nil {
 				return
 			}
-			l.partie(p.Header, p, profondeur+1)
+			// Mail sur Mac : alternative[texte entier, mixed[HTML, PDF, HTML]].
+			l.double = double || typ == "multipart/alternative" && l.vuTexte && !avait
+			l.partie(p.Header, p, profondeur+1, typ == "multipart/mixed")
 		}
 		return
 	}
 	texte := typ == "text/plain" || typ == "text/html"
+	// Le texte continue après une photo ou un PDF (courant avec Mail sur
+	// iPhone et Mac) : à la suite du premier.
+	if texte && melange && nom == "" && disposition != "attachment" &&
+		(typ == "text/plain" && l.vuTexte || typ == "text/html" && l.vuHTML || (l.vuTexte || l.vuHTML) && l.num > l.numTexte) {
+		l.numTexte = l.num
+		if l.lireTexte {
+			l.suite(typ, params["charset"], decodeur(get("Content-Transfer-Encoding"), corps))
+		}
+		return
+	}
 	// Le premier texte et le premier HTML (pas en pièce jointe) : le corps
 	// du message.
 	if texte && disposition != "attachment" && ((typ == "text/plain" && !l.vuTexte) || (typ == "text/html" && !l.vuHTML)) {
@@ -303,6 +321,7 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 		} else {
 			l.vuHTML = true
 		}
+		l.numTexte = l.num
 		if !l.lireTexte {
 			return
 		}
@@ -349,6 +368,37 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int)
 	}
 	if l.piece(p, decodeur(get("Content-Transfer-Encoding"), corps)) {
 		l.fini = true
+	}
+}
+
+// suite : un texte à mettre après ce qui est déjà lu, dans la version texte et
+// dans la version HTML (une seule des deux sera montrée). texteOctets au plus
+// en tout.
+func (l *lecteur) suite(typ, charset string, corps io.Reader) {
+	place := texteOctets - max(len(l.texte), len(l.html))
+	if place <= 0 {
+		l.coupe = true
+		return
+	}
+	b, _ := io.ReadAll(io.LimitReader(corps, int64(place)+1))
+	if len(b) > place {
+		b, l.coupe = b[:place], true
+	}
+	s := versUTF8(b, charset)
+	brut, page := s, s
+	if typ == "text/html" {
+		brut = TexteDeHTML(s)
+	} else {
+		page = strings.ReplaceAll(html.EscapeString(s), "\n", "<br>")
+	}
+	if strings.TrimSpace(brut) == "" && !strings.Contains(page, "<img") {
+		return
+	}
+	if (l.texte != "" || l.html == "") && !(l.double && typ == "text/html") {
+		l.texte = strings.TrimRight(l.texte, "\r\n") + "\n\n" + brut
+	}
+	if l.html != "" {
+		l.html += "<br><br>" + page
 	}
 }
 
@@ -462,6 +512,7 @@ var (
 	reBlocsCaches = regexp.MustCompile(`(?is)<(head|style|script|title)\b.*?</(head|style|script|title)\s*>`)
 	reCommentaire = regexp.MustCompile(`(?s)<!--.*?-->`)
 	reFinLigne    = regexp.MustCompile(`(?i)<br\s*/?>|</(p|div|tr|h[1-6]|li|table|blockquote|ul|ol)\s*>`)
+	reCase        = regexp.MustCompile(`(?i)</t[dh]\s*>`) // cases d'un tableau : pas collées
 	rePuce        = regexp.MustCompile(`(?i)<li\b[^>]*>`)
 	reBalise      = regexp.MustCompile(`(?s)<[^>]*>`)
 	reBlancs      = regexp.MustCompile(`[ \t\x{00A0}]+`)
@@ -498,6 +549,7 @@ func marquerHTML(h string) (string, []Morceau) {
 	h = strings.ReplaceAll(h, "\n", " ")
 	h = rePuce.ReplaceAllString(h, "\n• ")
 	h = reFinLigne.ReplaceAllString(h, "\n")
+	h = reCase.ReplaceAllString(h, " ")
 	h = reBalise.ReplaceAllString(h, "")
 	h = html.UnescapeString(h)
 	lignes := strings.Split(h, "\n")

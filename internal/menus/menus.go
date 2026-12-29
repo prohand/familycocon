@@ -339,13 +339,17 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		}
 	}
 	cle := courses.Cle(nom)
-	// Recette connue et aucun ingrédient saisi : on reprend les siens.
 	rec, err := m.a.Q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle})
 	connue := err == nil
 	// Le même plat était déjà prévu là (seule l'écriture du nom a pu changer).
 	ancien, err := m.a.Q.RepasDuCreneau(ctx, donnees.RepasDuCreneauParams{FamilleID: c.Famille.ID, Jour: repetition.CleJour(j), Moment: moment})
 	memePlat := err == nil && courses.Cle(ancien.Nom) == cle
-	if ingr == "" && connue {
+	// Recette connue : on reprend ses ingrédients si le champ est vide, s'il
+	// contient encore ceux du plat d'avant (nom changé et enregistré avant que
+	// la page ait reçu les nouveaux : ils écrasaient la recette), ou s'il
+	// contient ceux de la recette (à adapter au nombre de personnes du repas).
+	avant := strings.Join(lignes(r.PostFormValue("ingredients_avant")), "\n")
+	if connue && (ingr == "" || !memePlat && ingr == avant && rec.Ingredients != "" || memePlat && ingr == rec.Ingredients) {
 		ingr = rec.Ingredients
 		if memePlat { // prévu pour 8 : les quantités de la recette, pour 8
 			ingr = adapter(ingr, rec.Personnes, ancien.Personnes)

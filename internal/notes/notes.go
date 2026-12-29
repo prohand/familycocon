@@ -199,6 +199,19 @@ func (m *Module) annoncer(ctx context.Context, c *appli.Contexte, n donnees.Note
 	m.a.PublierLien(c, mod, texte, lien, nil)
 }
 
+// reserverActivite : une note cachée : ses nouvelles déjà écrites (« Ce qui
+// s'est passé ») ne sont plus montrées qu'à ceux qui la voient.
+func (m *Module) reserverActivite(ctx context.Context, c *appli.Contexte, n donnees.Note) error {
+	adresse := "/notes/" + strconv.FormatInt(n.ID, 10)
+	switch {
+	case n.Privee == 1:
+		return m.a.ReserverActivite(ctx, c, mod, adresse, "", []int64{n.AuteurID.Int64}, true)
+	case m.cachee(ctx, n):
+		return m.a.ReserverActivite(ctx, c, mod, adresse, "", append(m.a.Parents(ctx, c), n.AuteurID.Int64), false)
+	}
+	return nil
+}
+
 // paramsListe : « voir=privees&q=pain+%26+beurre », pour les adresses de
 // la liste (les attributs hx-* ne sont pas encodés par le gabarit).
 func paramsListe(filtre string, categorie int64, recherche string) string {
@@ -597,6 +610,12 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if k == 0 {
 		m.a.Echec(w, r, http.StatusConflict, "Quelqu'un vient de modifier cette note : copiez votre texte, puis rechargez la page.")
 		return
+	}
+	// Note cachée après coup : « Léa a écrit la note… » l'est aussi (l'activité).
+	if apres, ok := m.note(r, c); ok {
+		if err := m.reserverActivite(r.Context(), c, apres); err != nil {
+			m.a.Journal.Warn("notes : nouvelles pas cachées", "erreur", err)
+		}
 	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Note enregistrée ✓")

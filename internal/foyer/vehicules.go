@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -282,6 +283,10 @@ func (m *Module) enregistrerVehicule(w http.ResponseWriter, r *http.Request, c *
 			return
 		}
 		id = v.ID
+		if err := m.saisirKm(ctx, c, id, km); err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
 	} else {
 		ancien, ok := m.vehicule(r, c)
 		if !ok {
@@ -289,10 +294,18 @@ func (m *Module) enregistrerVehicule(w http.ResponseWriter, r *http.Request, c *
 			return
 		}
 		if err := m.a.Q.ModifierVehicule(ctx, donnees.ModifierVehiculeParams{Nom: nom, Genre: genre, Immatriculation: immat,
-			Modele: modele, Kilometrage: km, Notes: notes, GarageID: m.lireContact(r, c, "garage_id", ancien.GarageID),
+			Modele: modele, Notes: notes, GarageID: m.lireContact(r, c, "garage_id", ancien.GarageID),
 			AssureurID: m.lireContact(r, c, "assureur_id", ancien.AssureurID), ID: id, FamilleID: c.Famille.ID}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
+		}
+		// Champ pas touché : rien (un plein noté pendant que la fiche était
+		// ouverte garde son kilométrage). Il peut baisser : compteur changé.
+		if r.PostFormValue("kilometrage_avant") != strconv.FormatInt(km, 10) && km != ancien.Kilometrage {
+			if err := m.saisirKm(ctx, c, id, km); err != nil {
+				m.a.ErreurInterne(w, r, err)
+				return
+			}
 		}
 	}
 	// Ancien véhicule : « Je ne l'ai plus », depuis le (aujourd'hui si la
@@ -332,6 +345,11 @@ func dateFR(j string) string {
 	return j
 }
 
+// saisirKm : un kilométrage écrit à la main sur la fiche.
+func (m *Module) saisirKm(ctx context.Context, c *appli.Contexte, id, km int64) error {
+	return m.a.Q.SaisirKilometrage(ctx, donnees.SaisirKilometrageParams{Km: km, Le: time.Now().Unix(), ID: id, FamilleID: c.Famille.ID})
+}
+
 // kilometrage : mise à jour rapide du compteur (il ne peut que monter).
 func (m *Module) kilometrage(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	x, ok := m.vehicule(r, c)
@@ -345,7 +363,7 @@ func (m *Module) kilometrage(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.Echec(w, r, http.StatusBadRequest, "Le compteur indique déjà "+appli.Milliers(x.Kilometrage)+" km.")
 		return
 	}
-	if err := m.a.Q.NoterKilometrage(r.Context(), donnees.NoterKilometrageParams{Kilometrage: km, ID: x.ID, FamilleID: c.Famille.ID, Kilometrage_2: km}); err != nil {
+	if err := m.saisirKm(r.Context(), c, x.ID, km); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

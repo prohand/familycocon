@@ -13,7 +13,7 @@
   {{- range $d.Partages}}<a class="pilule{{if eq .ID $p.ID}} active{{end}}" href="/partages?avec={{.ID}}">{{.Nom}}</a>{{end}}
 </nav>
 {{end}}
-<div id="solde" hx-get="/partages?avec={{$p.ID}}" hx-trigger="maj-frais from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#solde" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+<div id="solde" data-maj-prudent hx-get="/partages?avec={{$p.ID}}" hx-trigger="maj-frais from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#solde" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
 <section class="carte bloc solde-partage">
   <p>{{.Phrase}}</p>
   {{if .Du}}<b class="chiffre">{{montant .Du $devise}}</b>

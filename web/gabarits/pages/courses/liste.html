@@ -118,7 +118,7 @@
       {{- else}}
       <li class="ligne-produit">
         <label class="produit">
-          <input type="checkbox"{{if .Pris}} checked{{end}} aria-label="{{.Nom}}" data-ne="{{.CreeLe}}"
+          <input type="checkbox" id="coche-produit-{{.ID}}"{{if .Pris}} checked{{end}} aria-label="{{.Nom}}" data-ne="{{.CreeLe}}"
                  hx-post="/courses/produit/{{.ID}}/cocher" hx-vals='{"pris": "{{if .Pris}}0{{else}}1{{end}}"}'
                  hx-trigger="change" hx-target="#liste-courses" hx-swap="outerHTML">
           <span class="coche"></span>

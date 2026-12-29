@@ -6,7 +6,7 @@
 <section class="visionneuse-barre">
   <a class="bouton petit secondaire" href="{{.Retour}}">✕ Fermer</a>
   <h1 class="visionneuse-titre">{{or .Icone "📎"}} <span class="nom-joint">{{.Nom}}</span></h1>
-  <a class="bouton petit secondaire" href="{{.Charger}}" download aria-label="Télécharger {{.Nom}}">⬇️</a>
+  <a class="bouton petit secondaire" href="{{.Charger}}" download hx-boost="false" aria-label="Télécharger {{.Nom}}">⬇️</a>
 </section>
 {{if eq .Genre "pdf"}}
 <div class="visionneuse-pdf" data-pdf="{{.Fichier}}">
@@ -58,7 +58,7 @@
   {{- if .Pieces}}
   <h3 class="sous-titre">📎 Joints au message</h3>
   <ul class="liste-joints">
-    {{- range .Pieces}}<li><a href="/joints/{{$id}}/courriel/{{.Num}}" download>📎 <span class="nom-joint">{{.Nom}}</span></a></li>{{end}}
+    {{- range .Pieces}}<li><a href="/joints/{{$id}}/courriel/{{.Num}}" download hx-boost="false">📎 <span class="nom-joint">{{.Nom}}</span></a></li>{{end}}
   </ul>
   {{- end}}
 </article>
@@ -66,7 +66,7 @@
 <p class="carte">Ce message ne peut pas être lu ici : téléchargez-le avec ⬇️.</p>
   {{- end}}
 {{else}}
-<p class="carte">Ce fichier ne s'ouvre pas dans l'appli : <a href="{{.Charger}}" download>le télécharger</a>.</p>
+<p class="carte">Ce fichier ne s'ouvre pas dans l'appli : <a href="{{.Charger}}" download hx-boost="false">le télécharger</a>.</p>
 {{end}}
 {{end}}
 {{end}}

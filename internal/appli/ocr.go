@@ -23,14 +23,14 @@ import (
 //
 // Même chose pour le lecteur de codes des cartes de fidélité (zxing-wasm,
 // MIT, et zxing-cpp, Apache-2.0 : QR code, PDF417, Aztec, EAN, Code 128…),
-// dans web/ocr/zxing316 (~420 Ko compressés), lancé dans le worker
+// dans web/ocr/zxing319 (~420 Ko compressés), lancé dans le worker
 // lecteur.js : un iPhone n'a pas de lecteur de codes dans son navigateur.
 //
-// Et pour la visionneuse des pièces jointes : PDF.js 5.7 (Mozilla,
+// Et pour la visionneuse des pièces jointes : PDF.js 6.5 (Mozilla,
 // Apache-2.0 ; décodeurs d'images OpenJPEG, JBIG2 de PDFium et qcms, licences
-// BSD/MIT), dans web/ocr/pdfjs57 (~680 Ko compressés), téléchargé à la
-// première ouverture d'un PDF. Version « legacy » : marche aussi sur les
-// iPhone un peu anciens.
+// BSD/MIT), dans web/ocr/pdfjs65 (~700 Ko compressés), téléchargé à la
+// première ouverture d'un PDF. Version « legacy » : prévue pour iOS 18 et
+// Chrome 125 au moins ; plus ancien, la page propose de télécharger le PDF.
 //
 // Ces réponses autorisent WebAssembly ('wasm-unsafe-eval') : le lecteur
 // est un programme WebAssembly, lancé dans un « worker » dont la politique
@@ -45,7 +45,7 @@ var cspOCR = strings.Replace(csp, "script-src 'self'", "script-src 'self' 'wasm-
 // décompressés pour un client qui ne lit pas le gzip.
 func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 	nom := path.Clean("/" + r.PathValue("fichier"))[1:]
-	if !(strings.HasPrefix(nom, "v7/") || strings.HasPrefix(nom, "zxing316/") || strings.HasPrefix(nom, "pdfjs57/")) || strings.Count(nom, "/") != 1 {
+	if !(strings.HasPrefix(nom, "v7/") || strings.HasPrefix(nom, "zxing319/") || strings.HasPrefix(nom, "pdfjs65/")) || strings.Count(nom, "/") != 1 {
 		http.NotFound(w, r)
 		return
 	}
@@ -71,7 +71,7 @@ func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := racine.Open(nom + ".gz")
 	if err != nil {
-		// Petit script écrit ici (zxing316/lecteur.js) : gardé tel quel. Pas
+		// Petit script écrit ici (zxing319/lecteur.js) : gardé tel quel. Pas
 		// les .gz eux-mêmes (« fichier.js.gz » demandé tel quel : 404).
 		if strings.HasSuffix(nom, ".js") {
 			if g, err := racine.Open(nom); err == nil {

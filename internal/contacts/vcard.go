@@ -586,6 +586,8 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		t := time.Now().Unix()
 		for _, s := range cartes {
+			// Coupé avant de comparer : c'est ce nom-là qui est dans le carnet.
+			s.nom = borner(s.nom, 80)
 			k := cle(s.nom, PremierTel(s.tel, s.fixe, s.travail))
 			if deja[k] {
 				doublons++
@@ -598,7 +600,7 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			}
 			deja[k] = true
 			if _, err := q.CreerContact(ctx, donnees.CreerContactParams{
-				FamilleID: c.Famille.ID, Nom: borner(s.nom, 80), Relation: s.relation, Naissance: s.naissance,
+				FamilleID: c.Famille.ID, Nom: s.nom, Relation: s.relation, Naissance: s.naissance,
 				Telephone: borner(s.tel, 30), TelFixe: borner(s.fixe, 30), TelTravail: borner(s.travail, 30),
 				Email: borner(s.email, 120), Adresse: borner(s.adresse, 300), Societe: borner(s.societe, 80),
 				Metier: borner(s.metier, 60), Site: borner(s.site, 300), Favori: s.favori, Groupes: s.groupes,

@@ -45,6 +45,12 @@ func TestJointsNotes(t *testing.T) {
 	if !strings.Contains(p, "liste.csv") || !strings.Contains(p, "📄") {
 		t.Fatalf("pièces non montrées :\n%s", p)
 	}
+	// Demandé par htmx : jamais mis dans la page, le navigateur va le chercher.
+	marie.Htmx = true
+	if _, corps := marie.Get("/joints/" + id + "/Contrat%202026.pdf?telecharger=1"); corps != "" || marie.EnTetes.Get("HX-Redirect") != "/joints/"+id+"/Contrat%202026.pdf?telecharger=1" {
+		t.Errorf("fichier donné à htmx : %d octets, %q", len(corps), marie.EnTetes.Get("HX-Redirect"))
+	}
+	marie.Htmx = false
 	if _, p = marie.Get("/notes"); !strings.Contains(p, "📎 2") {
 		t.Fatal("nombre de pièces absent de la carte")
 	}
@@ -244,7 +250,7 @@ func TestVisionneuse(t *testing.T) {
 	_, p = marie.Get("/notes/" + note)
 	pdf := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=%2Fnotes%2F`+note+`">📄`)
 	courriel := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=[^"]*">✉️`)
-	if !strings.Contains(p, `/liste.csv?telecharger=1" download>`) {
+	if !strings.Contains(p, `/liste.csv?telecharger=1" download hx-boost="false">`) {
 		t.Fatalf("le CSV n'est pas téléchargé directement :\n%s", p)
 	}
 
@@ -287,7 +293,7 @@ func TestVisionneuse(t *testing.T) {
 		t.Fatalf("visionneuse d'une note privée ouverte par Léa : %d", code)
 	}
 	// PDF.js servi compressé, comme module JavaScript.
-	req, _ := http.NewRequest("GET", srv.URL+"/ocr/pdfjs57/pdf.min.mjs", nil)
+	req, _ := http.NewRequest("GET", srv.URL+"/ocr/pdfjs65/pdf.min.mjs", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
 	rep, err = http.DefaultTransport.RoundTrip(req)
 	if err != nil {
@@ -322,8 +328,8 @@ func TestCourrielImages(t *testing.T) {
 	_, p = marie.Get("/notes/" + note)
 	id := essai.Trouver(t, p, `href="/joints/(\d+)/voir`)
 	_, v := marie.Get("/joints/" + id + "/voir")
-	if !strings.Contains(v, `<img src="/joints/`+id+`/courriel/1" alt="chat.png"`) || !strings.Contains(v, `/courriel/2" download>`) ||
-		!strings.Contains(v, `/courriel/3" download>`) {
+	if !strings.Contains(v, `<img src="/joints/`+id+`/courriel/1" alt="chat.png"`) || !strings.Contains(v, `/courriel/2" download hx-boost="false">`) ||
+		!strings.Contains(v, `/courriel/3" download hx-boost="false">`) {
 		t.Fatalf("visionneuse :\n%s", v)
 	}
 	lire := func(num string) *http.Response {

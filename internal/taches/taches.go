@@ -1167,6 +1167,13 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			if err := q.ReporterTache(r.Context(), donnees.ReporterTacheParams{DateRappel: s.dateRappel, Rappel: s.rappel, ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
 				return err
 			}
+		} else if t.ReporteHeure != "" && s.rappel != t.Rappel {
+			// Autre heure pour une tâche reportée à « Ce soir » : le jour du
+			// report reste, l'heure écrite remplace celle du soir.
+			if err := q.ReporterTache(r.Context(), donnees.ReporterTacheParams{ReporteCle: t.ReporteCle, ReporteAu: t.ReporteAu,
+				DateRappel: s.dateRappel, Rappel: s.rappel, ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
+				return err
+			}
 		}
 		// Autre heure de rappel, encore à venir : il repart aujourd'hui, même
 		// si celui de l'ancienne heure est déjà parti.
@@ -1179,6 +1186,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
+	}
+	if apres, err := m.tache(r, c); err == nil {
+		if err := m.reserverActivite(r.Context(), c, apres, t.Titre); err != nil {
+			m.a.Journal.Warn("tâches : nouvelles pas cachées", "erreur", err)
+		}
 	}
 	// Une tâche « une fois » qui devient régulière : sa coche « unique » est
 	// oubliée (sinon elle la ferait disparaître le jour où elle redeviendrait

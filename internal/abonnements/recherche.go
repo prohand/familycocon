@@ -8,6 +8,7 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/budget"
+	"familycocon/internal/repetition"
 	"familycocon/internal/texte"
 )
 
@@ -28,7 +29,7 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 		if !texte.Contient(x.Libelle, q) && !texte.Contient(x.Notes, q) {
 			continue
 		}
-		detail := appli.Montant(x.Montant, c.Famille.Devise) + " · " + budget.NomFrequence(x.Frequence)
+		detail := appli.Montant(budget.MontantDu(recurrence(x), repetition.CleJour(c.Maintenant())), c.Famille.Devise) + " · " + budget.NomFrequence(x.Frequence)
 		if _, ok := budget.Prochaine(recurrence(x)); !ok {
 			detail = "Résilié"
 		}

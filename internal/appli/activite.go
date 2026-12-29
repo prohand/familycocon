@@ -33,28 +33,49 @@ func (a *App) noterActivite(c *Contexte, module, texte, url string, pour []int64
 	if texte == "" || c == nil || c.Famille.ID == 0 {
 		return
 	}
-	var dest string
-	if len(pour) > 0 {
-		var b strings.Builder
-		b.WriteString(",")
-		for _, id := range pour {
-			b.WriteString(strconv.FormatInt(id, 10))
-			b.WriteString(",")
-		}
-		dest = b.String()
-	}
 	ctx, fin := context.WithTimeout(context.Background(), 5*time.Second)
 	defer fin()
 	maintenant := time.Now().Unix()
 	membre := sql.NullInt64{Int64: c.Membre.ID, Valid: c.Membre.ID != 0}
 	if err := a.Q.AjouterJournal(ctx, donnees.AjouterJournalParams{FamilleID: c.Famille.ID, MembreID: membre, Module: module,
-		Texte: texte, Url: url, Pour: dest, Le: maintenant}); err != nil {
+		Texte: texte, Url: url, Pour: destinataires(pour), Le: maintenant}); err != nil {
 		a.Journal.Error("activité : nouvelle non gardée", "erreur", err)
 		return
 	}
 	if err := a.Q.OublierJournal(ctx, donnees.OublierJournalParams{FamilleID: c.Famille.ID, Le: maintenant - joursActivite*24*3600}); err != nil {
 		a.Journal.Error("activité : anciennes nouvelles", "erreur", err)
 	}
+}
+
+// destinataires : « ,1,2, » (vide : toute la famille).
+func destinataires(pour []int64) string {
+	if len(pour) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(",")
+	for _, id := range pour {
+		b.WriteString(strconv.FormatInt(id, 10))
+		b.WriteString(",")
+	}
+	return b.String()
+}
+
+// ReserverActivite : une tâche ou une note qu'on vient de cacher (adresse
+// « /taches/3 », titre) : ses nouvelles déjà écrites ne sont plus montrées
+// qu'à ces membres. seul : elle est devenue privée.
+func (a *App) ReserverActivite(ctx context.Context, c *Contexte, module, adresse, titre string, pour []int64, seul bool) error {
+	if len(pour) == 0 {
+		return nil // personne : ne jamais écrire « toute la famille »
+	}
+	p := donnees.ReserverJournalParams{Pour: destinataires(pour), FamilleID: c.Famille.ID, Module: module, Adresse: adresse}
+	if titre != "" {
+		p.Titre = "« " + titre + " »"
+	}
+	if seul {
+		p.Seul = 1
+	}
+	return a.Q.ReserverJournal(ctx, p)
 }
 
 // pourMembre : ce membre voit-il cette nouvelle ?
