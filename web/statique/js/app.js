@@ -53,7 +53,10 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
           t.remove();
           if (r.ok) toast("Remis ✓");
           else toast("Trop tard pour annuler", true);
-        }).catch(function () { toast("Pas de réseau : réessayez dans un instant", true); });
+        }).catch(function () {
+          b.disabled = false; // on peut réessayer
+          toast("Pas de réseau : réessayez dans un instant", true);
+        });
     });
     t.appendChild(b);
     t.classList.add("avec-action");
@@ -99,6 +102,12 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
     if (ecrit || deplie(b)) e.preventDefault();
   });
+  // Accueil, sondage à plusieurs réponses : il reste ouvert tant qu'on vote
+  // (voir accueil.html) ; une fois replié, l'accueil se met à jour.
+  document.addEventListener("toggle", function (e) {
+    var d = e.target;
+    if (d.matches && d.matches(".votez[data-plusieurs]:not([open])") && d.querySelector(".mienne")) htmx.trigger(document.body, "maj");
+  }, true);
   // Un bloc replié ouvert à la main bloque le rechargement. Un bloc que le
   // serveur envoie déjà ouvert (formulaire d'une fiche vide, liste filtrée)
   // ne le bloque que si quelque chose y a été changé : sinon la page ne se
@@ -2832,10 +2841,13 @@ document.addEventListener("change", function (e) {
   if (!membre || !("serviceWorker" in navigator) || !navigator.serviceWorker.controller || !navigator.onLine) return;
   try {
     if (Date.now() - Number(localStorage.getItem(cle) || 0) < jour) return;
-    localStorage.setItem(cle, String(Date.now()));
   } catch (_) { return; }
   pret.then(function () {
     return fetch("/urgence", { credentials: "same-origin", headers: { "X-Hors-Ligne": "garder" } });
+  }).then(function (r) {
+    // Noté seulement si la fiche est bien arrivée : sinon, nouvel essai à la
+    // prochaine page.
+    if (r.ok && !r.redirected) localStorage.setItem(cle, String(Date.now()));
   }).catch(function () {});
 })();
 

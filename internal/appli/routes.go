@@ -186,6 +186,7 @@ func (a *App) Echec(w http.ResponseWriter, r *http.Request, statut int, message 
 	if EstHtmx(r) {
 		Notifier(w, message, true)
 		w.Header().Set("HX-Reswap", "none")
+		w.Header().Set("HX-Push-Url", "false") // la page ne change pas, son adresse non plus
 		w.WriteHeader(statut)
 		return
 	}

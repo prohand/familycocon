@@ -126,17 +126,24 @@ func (m *Module) doublons(ctx context.Context, c *appli.Contexte, ct donnees.Con
 // dans les notes : rien n'est perdu).
 func numerosFusion(g *donnees.Contact, ancien donnees.Contact) (reste []string) {
 	cases := []*string{&g.Telephone, &g.TelFixe, &g.TelTravail}
-	connus := map[string]bool{}
+	// Un texte sans numéro (« voir Marie ») est comparé tel quel.
+	cle := func(t string) string {
+		if n := LienTel(t); n != "" {
+			return n
+		}
+		return strings.ToLower(strings.TrimSpace(t))
+	}
+	connus := map[string]bool{"": true} // une case vide : rien à reprendre
 	for _, t := range cases {
-		connus[LienTel(*t)] = true
+		connus[cle(*t)] = true
 	}
 	// D'abord chacun dans la même case, puis dans une autre case vide.
 	attente := []string{}
 	for i, t := range []string{ancien.Telephone, ancien.TelFixe, ancien.TelTravail} {
-		if strings.TrimSpace(t) == "" || connus[LienTel(t)] {
+		if connus[cle(t)] {
 			continue
 		}
-		connus[LienTel(t)] = true
+		connus[cle(t)] = true
 		if strings.TrimSpace(*cases[i]) == "" {
 			*cases[i] = t
 			continue

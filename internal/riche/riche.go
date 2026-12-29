@@ -418,8 +418,10 @@ func miseEnForme(s string, html, dansLien bool) string {
 			}
 			fin := prochainEspace - i
 			u := strings.TrimRight(reste[:fin], ".,;:!?")
-			if strings.HasSuffix(u, ")") && !strings.Contains(u, "(") {
-				u = strings.TrimSuffix(u, ")")
+			// « (voir https://…/Mercure_(planète)) » : la dernière parenthèse est
+			// celle de la phrase, pas de l'adresse.
+			for trop := strings.Count(u, ")") - strings.Count(u, "("); trop > 0 && strings.HasSuffix(u, ")"); trop-- {
+				u = strings.TrimRight(strings.TrimSuffix(u, ")"), ".,;:!?")
 			}
 			if adresseOK(u) {
 				if html && dansLien {
@@ -473,7 +475,7 @@ func miseEnForme(s string, html, dansLien bool) string {
 			if j := ferme(reste, 1, "]("); j > 1 {
 				if k := chercher(reste[j+2:], ')'); k > 0 {
 					u := reste[j+2 : j+2+k]
-					if adresseOK(u) && !dansLien {
+					if adresseOK(u) && !dansLien && crochetsFermes(reste[1:j]) {
 						k = finAdresse(reste[j+2:], k)
 						u = reste[j+2 : j+2+k]
 						if html {
@@ -492,6 +494,28 @@ func miseEnForme(s string, html, dansLien bool) string {
 		i += n
 	}
 	return b.String()
+}
+
+// crochetsFermes : le texte d'un lien ne contient que des crochets par paires.
+// « [1] et [le site](https://…) » : le premier crochet n'ouvre pas le lien.
+func crochetsFermes(s string) bool {
+	if len(s) > 2048 {
+		return false
+	}
+	ouverts := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++ // signe suivant écrit tel quel
+		case '[':
+			ouverts++
+		case ']':
+			if ouverts--; ouverts < 0 {
+				return false
+			}
+		}
+	}
+	return ouverts == 0
 }
 
 // finAdresse : où finit l'adresse d'un lien « [texte](adresse) ». k : la

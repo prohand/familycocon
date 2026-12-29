@@ -2810,6 +2810,9 @@ body:has(.tableau) main.conteneur { max-width: none; }
 /* Des gestes à droite ; sur un petit écran, ils passent sous le texte. */
 .ligne.cadeau, .ligne.si-besoin { flex-wrap: wrap; }
 .ligne.reserve { padding: 8px 0; gap: 8px; }
+/* Tout en bas de la page, le menu « ⋯ » s'ouvre vers le haut : sinon la barre
+   du bas en cache la fin. */
+#reserves > section:last-of-type > .ligne.reserve:last-of-type .menu-choix > .choix { top: auto; bottom: calc(100% + 4px); }
 .ligne.reserve .quoi { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ligne.reserve .gestes { gap: 2px; }
 .ligne.reserve .gestes > .bouton { min-width: 44px; padding-inline: 10px; justify-content: center; }

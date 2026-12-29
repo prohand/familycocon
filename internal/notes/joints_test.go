@@ -45,6 +45,12 @@ func TestJointsNotes(t *testing.T) {
 	if !strings.Contains(p, "liste.csv") || !strings.Contains(p, "📄") {
 		t.Fatalf("pièces non montrées :\n%s", p)
 	}
+	// Demandé par htmx : jamais mis dans la page, le navigateur va le chercher.
+	marie.Htmx = true
+	if _, corps := marie.Get("/joints/" + id + "/Contrat%202026.pdf?telecharger=1"); corps != "" || marie.EnTetes.Get("HX-Redirect") != "/joints/"+id+"/Contrat%202026.pdf?telecharger=1" {
+		t.Errorf("fichier donné à htmx : %d octets, %q", len(corps), marie.EnTetes.Get("HX-Redirect"))
+	}
+	marie.Htmx = false
 	if _, p = marie.Get("/notes"); !strings.Contains(p, "📎 2") {
 		t.Fatal("nombre de pièces absent de la carte")
 	}

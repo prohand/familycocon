@@ -23,7 +23,9 @@ var (
 	reQuantite = regexp.MustCompile(`^(` + courses.MotifNombre + `)(?:([ \x{a0}]*(?:à|ou|-|–)[ \x{a0}]*)(` + courses.MotifNombre + `))?`)
 	// Unité collée au nombre ou séparée : mot entier seulement (« g » mais
 	// pas « gousses »).
-	reUnite    = regexp.MustCompile(`(?i)^[ \x{a0}]*(kg|grammes?|gr|g|mg|litres?|l|dl|cl|ml)\.?(?:[ \x{a0}]|$)`)
+	reUnite = regexp.MustCompile(`(?i)^[ \x{a0}]*(kg|grammes?|gr|g|mg|litres?|l|dl|cl|ml)\.?(?:[ \x{a0}]|$)`)
+	// Seconde quantité avec son unité (« 200 g à 250 g de farine »).
+	reSuite    = regexp.MustCompile(`^([ \x{a0}]*(?:à|ou|-|–)[ \x{a0}]*)(` + courses.MotifNombre + `)`)
 	uniteCourt = map[string]string{"gramme": "g", "grammes": "g", "gr": "g", "litre": "l", "litres": "l"}
 )
 
@@ -67,10 +69,9 @@ func adapterLigne(ligne string, de, pour int64) string {
 	}
 	reste := ligne[len(m[0]):]
 	unite := ""
-	if u := reUnite.FindStringSubmatch(reste); u != nil {
-		if unite = strings.ToLower(u[1]); uniteCourt[unite] != "" {
-			unite = uniteCourt[unite]
-		}
+	finUnite := 0 // où finit l'unité dans reste
+	if u := reUnite.FindStringSubmatchIndex(reste); u != nil {
+		unite, finUnite = uniteDe(reste[u[2]:u[3]]), u[3]
 	} else if reste != "" && !strings.HasPrefix(reste, " ") && !strings.HasPrefix(reste, "\u00a0") {
 		return ligne // « 7up », « 00 » collé à un mot : pas une quantité
 	}
@@ -89,7 +90,24 @@ func adapterLigne(ligne string, de, pour int64) string {
 			out += m[2] + haut
 		}
 	}
+	// « 200 g à 250 g » : le second nombre, s'il a la même unité.
+	if s := reSuite.FindStringSubmatch(reste[finUnite:]); s != nil && finUnite > 0 && m[3] == "" {
+		fin := reste[finUnite+len(s[0]):]
+		u := reUnite.FindStringSubmatch(fin)
+		if b, ok := courses.Nombre(s[2]); ok && u != nil && uniteDe(u[1]) == unite {
+			return out + reste[:finUnite] + s[1] + arrondir(b*facteur, unite) + fin
+		}
+	}
 	return out + reste
+}
+
+// uniteDe : l'unité en minuscules et en court (« Grammes » : « g »).
+func uniteDe(u string) string {
+	u = strings.ToLower(u)
+	if c := uniteCourt[u]; c != "" {
+		return c
+	}
+	return u
 }
 
 // adapter : toutes les lignes d'une recette.

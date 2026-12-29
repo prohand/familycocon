@@ -118,6 +118,13 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 		// Appli privée : aucune page dans Google et les autres moteurs, même
 		// celle de connexion.
 		h.Set("X-Robots-Tag", "noindex, nofollow")
+		// htmx ajoute l'adresse d'un formulaire à l'historique, même refusé :
+		// « Précédent » ou « Recharger » demandait alors une page qui n'existe
+		// qu'en envoi (« Method Not Allowed »). L'adresse reste celle de la page ;
+		// un gestionnaire peut en donner une autre.
+		if EstHtmx(r) && r.Method != http.MethodGet && r.Method != http.MethodHead {
+			h.Set("HX-Push-Url", "false")
+		}
 		a.avertirProxy(r)
 		if a.Config.CookieSecurise() {
 			h.Set("Strict-Transport-Security", "max-age=31536000")

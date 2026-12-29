@@ -37,7 +37,8 @@ func aRappeler(x donnees.Medicament, ici time.Time) (jour, heure string, ok bool
 				continue
 			}
 			cible := time.Date(j.Year(), j.Month(), j.Day(), t.Hour(), t.Minute(), 0, 0, ici.Location())
-			if !ici.Before(cible) && ici.Sub(cible) <= fenetreRappel && x.CreeLe <= cible.Unix() && x.Rappele < cle+" "+h {
+			// Ajouté pendant la minute de la prise : elle est rappelée aussi.
+			if !ici.Before(cible) && ici.Sub(cible) <= fenetreRappel && x.CreeLe < cible.Unix()+60 && x.Rappele < cle+" "+h {
 				jour, heure, ok = cle, h, true
 			}
 		}

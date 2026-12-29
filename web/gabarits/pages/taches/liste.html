@@ -159,7 +159,7 @@
       {{- end}}
     </details>
     {{- end}}
-    {{- with $l.Joints}}<span class="joints-tache">{{range .}}<a href="{{.Adresse "/taches"}}"{{if not .Visible}} download{{end}}>📎 {{.Nom}}</a>{{end}}</span>{{end}}
+    {{- with $l.Joints}}<span class="joints-tache">{{range .}}<a href="{{.Adresse "/taches"}}"{{if not .Visible}} download hx-boost="false"{{end}}>📎 {{.Nom}}</a>{{end}}</span>{{end}}
     {{- if or $l.PeutPasser $l.Reports $l.ReportDate $l.NbCommentaires (not $l.Faite)}}<span class="gestes-tache">
     {{- if $l.PeutPasser}}<button class="passer-tour" hx-post="/taches/{{$l.ID}}/passer" hx-vals='{"de": "{{$l.Assigne.ID}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" hx-confirm="Passer le tour à {{$l.Suivant.Nom}} pour cette fois ?" aria-label="Passer le tour à {{$l.Suivant.Nom}}">⏭️ <span class="passer-mot">Passer à </span>{{$l.Suivant.Nom}}</button>{{end}}
     {{- if or $l.Reports $l.ReportDate}}

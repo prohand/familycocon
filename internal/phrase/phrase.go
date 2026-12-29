@@ -97,6 +97,10 @@ var (
 	reDuMois    = regexp.MustCompile(`^le (1er|\d{1,2}) (?:du mois|de chaque mois)$`)
 	// « … de demain matin » : la suite du titre, pas une date.
 	reFinMoment = regexp.MustCompile(` ` + unMoment + `$`)
+	// Une date à la fin du titre, donc pas comprise (« 31/11 »).
+	reDateFin = regexp.MustCompile(`(?:^| )(?:\d{1,2} ` + unMois + `|\d{1,2}/\d{1,2})$`)
+	// « 19 » ou « 16h » : le nombre qui suit un tiret.
+	reDebutNombre = regexp.MustCompile(`^(\d{1,2})(?:h\d{0,2})?$`)
 	// Un jour écrit dans le titre, donc pas compris.
 	reReste = regexp.MustCompile(`\b` + unJour + `s?\b|\bdemain\b|\bweek[- ]?ends?\b|\b\d{1,2} ` + unMois + `\b|\b\d{1,2}/\d{1,2}\b` +
 		`|\b(?:chaque|tous les|toutes les) (?:\w+ )?(?:jour|semaine|mois|an|annee|nuit|` + unMoment + `)s?\b|\bdans \w+ (?:jours?|semaines?|mois|ans?)\b`)
@@ -386,21 +390,24 @@ func uniteDe(mot string) string {
 	return repetition.UniteMois
 }
 
-// jourDansAnnee : le j/mois de cette année, ou de l'an prochain s'il est
-// passé ; an : l'année écrite (0 : aucune).
+// jourDansAnnee : le prochain j/mois (cette année, l'an prochain s'il est
+// passé, la prochaine année bissextile pour un 29 février) ; an : l'année
+// écrite (0 : aucune).
 func jourDansAnnee(auj time.Time, j, mois, an int) (time.Time, bool) {
 	if mois < 1 || mois > 12 {
 		return time.Time{}, false
 	}
 	a := an
+	n := 0 // années à essayer de plus
 	if an == 0 {
-		a = auj.Year()
+		a, n = auj.Year(), 8 // « 29 février » : jusqu'à 8 ans (2096 à 2104)
 	}
-	d := time.Date(a, time.Month(mois), j, 0, 0, 0, 0, auj.Location())
-	if an == 0 && d.Before(auj) {
-		d = time.Date(a+1, time.Month(mois), j, 0, 0, 0, 0, auj.Location())
+	for k := 0; k <= n; k++ {
+		if d := time.Date(a+k, time.Month(mois), j, 0, 0, 0, 0, auj.Location()); d.Day() == j && !d.Before(auj) {
+			return d, true
+		}
 	}
-	return d, d.Day() == j && !d.Before(auj)
+	return time.Time{}, false
 }
 
 // jourDansMois : le prochain « 24 » (ce mois-ci, ou le premier mois qui a ce
@@ -424,10 +431,12 @@ var milieu = map[string]bool{"aujourd'hui": true, "demain": true, "apres-demain"
 func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options Options) Comprise {
 	t := Comprise{options: options}
 	mots := strings.Fields(ecrit)
-	// Les mêmes mots, sans majuscules, accents, apostrophe courbe ni virgule.
+	// Les mêmes mots, sans majuscules, accents, apostrophe courbe, tiret long ni
+	// virgule.
 	plies := make([]string, len(mots))
+	simples := strings.NewReplacer("’", "'", "–", "-", "—", "-")
 	for i, m := range mots {
-		plies[i] = strings.TrimRight(texte.Plier(strings.ReplaceAll(m, "’", "'")), ",")
+		plies[i] = strings.TrimRight(texte.Plier(simples.Replace(m)), ",")
 	}
 	retirer := func(i, n int) {
 		mots = append(mots[:i:i], mots[i+n:]...)
@@ -485,6 +494,8 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		}
 		return false
 	}
+	// Retour au texte entier si la fin (ou le début) n'est lue qu'à moitié.
+	depart, motsDepart, pliesDepart := t, mots, plies
 	// Un prénom à la fin ne compte que si un jour ou une heure le précède.
 	if t.Membre == nil {
 		for _, n := range []int{3, 2, 1} {
@@ -510,7 +521,14 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	}
 	for aLaFin() {
 	}
+	if n := len(plies); n < len(pliesDepart) && t.resteAvant(mots, plies, pliesDepart[n]) {
+		t, mots, plies = depart, motsDepart, pliesDepart
+	}
+	depart, motsDepart, pliesDepart = t, mots, plies
 	for auDebut() {
+	}
+	if n := len(pliesDepart) - len(plies); n > 0 && t.resteApres(plies, strings.HasSuffix(motsDepart[n-1], ",")) {
+		t, mots, plies = depart, motsDepart, pliesDepart
 	}
 	for n := 2; n >= 1; n-- {
 		for i := 1; i+n < len(mots); i++ {
@@ -520,9 +538,77 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 			}
 		}
 	}
-	t.Titre = strings.TrimRight(strings.Join(mots, " "), " ,")
+	// « Fête 31/11 chaque année » : la date n'existe pas, la répétition ne part
+	// pas d'aujourd'hui à la place.
+	if t.Regle.Type == repetition.Tous && t.Date == "" && !t.depart && reDateFin.MatchString(strings.Join(plies, " ")) {
+		t = Comprise{options: options, Titre: strings.Join(strings.Fields(ecrit), " ")}
+		return t
+	}
+	t.Titre = strings.TrimRight(strings.Join(mots, " "), " ,-–—")
 	t.completer(maintenant, strings.Join(plies, " "))
 	return t
+}
+
+// liaisons : signes entre deux jours ou deux heures (« 14h - 16h »).
+var liaisons = map[string]bool{"-": true, "/": true, "&": true, "+": true, "→": true, "->": true}
+
+// repete : ces mots donnent un jour ou une heure alors qu'il y en a déjà un.
+// lie : une virgule ou un tiret les relie ; sinon un nom de jour ou une heure en
+// chiffres seulement (« Repas midi demain 12h » : midi est dans le titre).
+func (t *Comprise) repete(mots []string, lie bool) bool {
+	x := Comprise{options: Options{Agenda: true}}
+	s := strings.Join(mots, " ")
+	if !x.lireExpression(s, time.Now()) {
+		return false
+	}
+	if x.Heure != "" {
+		return t.Heure != "" && (lie || !reMidi.MatchString(s))
+	}
+	return (t.Date != "" || t.Regle.Repete()) && (lie || x.joursSemaine || x.Regle.Type == repetition.Jours)
+}
+
+// resteAvant : ce qui a été lu à la fin (à partir du mot lu) n'est que la fin
+// de quelque chose de plus long, « 14h - 16h », « lundi, mercredi », « 12 - 19
+// juillet » : le titre se termine par un autre jour, ou une autre heure.
+func (t *Comprise) resteAvant(mots, plies []string, lu string) bool {
+	fin := len(plies)
+	for fin > 0 && liaisons[plies[fin-1]] {
+		fin--
+	}
+	if fin == 0 {
+		return false
+	}
+	suivant := reDebutNombre.FindStringSubmatch(lu)
+	// « 12 - 19 juillet », « 14 - 16h » : un numéro seul, un tiret, un plus grand.
+	if fin < len(plies) && suivant != nil {
+		a, err := strconv.Atoi(strings.TrimSuffix(plies[fin-1], "er"))
+		if b, _ := strconv.Atoi(suivant[1]); err == nil && a < b && b <= 31 {
+			return true
+		}
+	}
+	lie := fin < len(plies) || strings.HasSuffix(mots[fin-1], ",")
+	for n := min(motsExpression, fin-1); n >= 1; n-- {
+		if t.repete(plies[fin-n:fin], lie) {
+			// « Affaires de lundi dimanche soir » : lundi est dans le titre ;
+			// « lundi 29 décembre » : le jour écrit n'est pas le bon.
+			return lie || !dependDe(plies[fin-n-1]) && suivant == nil
+		}
+	}
+	return false
+}
+
+// resteApres : la même chose au début du texte (« Lundi, mercredi judo »).
+func (t *Comprise) resteApres(plies []string, lie bool) bool {
+	debut := 0
+	for debut < len(plies) && liaisons[plies[debut]] {
+		debut++
+	}
+	for n := min(motsExpression, len(plies)-debut-1); n >= 1; n-- {
+		if t.repete(plies[debut:debut+n], lie || debut > 0) {
+			return true
+		}
+	}
+	return false
 }
 
 // dependDe : « le cours de demain », « appeler avant demain le plombier » :
@@ -536,7 +622,7 @@ func dependDe(mot string) bool {
 // le jour (« avant vendredi ») est déjà lu ; seul, il ne doit pas rester là.
 func lieA(avant, x string) bool {
 	switch avant {
-	case "au", "du", "a", "et", "ou", "depuis", "jusqu'au", "jusqu'a", "avant":
+	case "au", "du", "a", "et", "ou", "sauf", "depuis", "jusqu'au", "jusqu'a", "avant":
 		return true
 	case "de":
 		return reFinMoment.MatchString(x)
