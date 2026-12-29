@@ -2776,4 +2776,4 @@ d'heure, 31 décembre…). Chaque bug a un test, ou un essai dans Chromium pour 
 - ↶ ne reste plus coincé après T1 puis T2 sur une liste.
 - Lien suivi (« ＋ Créer » une catégorie, menu) avec un texte pas enregistré : on demande d'abord.
 
-**Tests** : trois ne marchaient plus à certaines dates (en 2027, le 31 décembre, le 29 février). Corrigés.
+**Tests** : six ne marchaient plus à certaines dates (en 2027, l'été, les jours de changement d'heure, le 31 décembre, le 29 février). Corrigés.
