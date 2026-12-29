@@ -510,9 +510,7 @@ func crochetsFermes(s string) bool {
 		case '[':
 			ouverts++
 		case ']':
-			if ouverts--; ouverts < 0 {
-				return false
-			}
+			ouverts = max(0, ouverts-1) // seul : son « [ » était écrit « \[ »
 		}
 	}
 	return ouverts == 0

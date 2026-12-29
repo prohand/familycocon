@@ -55,7 +55,8 @@ func adressePapiers(eleve int64) string {
 // papiers : ceux que ce membre voit ; rendus : ceux rendus depuis peu aussi.
 func (m *Module) papiers(ctx context.Context, c *appli.Contexte, p *planning) ([]lignePapier, error) {
 	auj := c.Maintenant()
-	l, err := m.a.Q.PapiersEcole(ctx, donnees.PapiersEcoleParams{FamilleID: c.Famille.ID, Depuis: repetition.CleJour(auj.AddDate(0, 0, -joursRendus))})
+	l, err := m.a.Q.PapiersEcole(ctx, donnees.PapiersEcoleParams{FamilleID: c.Famille.ID, Depuis: repetition.CleJour(auj.AddDate(0, 0, -joursRendus)),
+		DepuisLe: auj.AddDate(0, 0, -joursRendus).Unix()})
 	if err != nil || len(l) == 0 {
 		return nil, err
 	}
@@ -187,7 +188,7 @@ func (m *Module) papiersBientot(ctx context.Context, c *appli.Contexte, p *plann
 // echeances : « À venir » et la notification du matin. Aux parents : c'est
 // eux qui signent (l'enfant a les siens sur l'accueil).
 func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin time.Time) ([]appli.Echeance, error) {
-	l, err := m.a.Q.PapiersEcole(ctx, donnees.PapiersEcoleParams{FamilleID: f.ID, Depuis: repetition.CleJour(debut)})
+	l, err := m.a.Q.PapiersEcole(ctx, donnees.PapiersEcoleParams{FamilleID: f.ID, Depuis: repetition.CleJour(debut), DepuisLe: debut.Unix()})
 	if err != nil || len(l) == 0 {
 		return nil, err
 	}

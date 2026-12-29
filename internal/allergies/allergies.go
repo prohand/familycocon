@@ -14,6 +14,7 @@
 package allergies
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -308,6 +309,14 @@ var separateurs = strings.NewReplacer("St. ", "st ", "st. ", "st ", "St.", "st "
 // cherché tel quel.
 func lireChamp(texte string) []terme {
 	var out []terme
+	// Les mots comme ils sont écrits (« pêches »), pour l'affichage : la forme
+	// comparée est sans accent et au singulier (« peche »).
+	ecrits := map[string]string{}
+	for _, m := range strings.Fields(ponctuation.Replace(strings.ToLower(texte))) {
+		if k := cle(m); ecrits[k] == "" || ecrits[k] == k {
+			ecrits[k] = m
+		}
+	}
 	l, _ := morceaux(separateurs.Replace(texte), true)
 	for _, bout := range l {
 		for _, x := range strings.Split(strings.ReplaceAll(bout, " ou ", " et "), " et ") {
@@ -324,7 +333,10 @@ func lireChamp(texte string) []terme {
 				mots = mots[:len(mots)-1]
 			}
 			if m := strings.Join(mots, " "); m != "" {
-				out = append(out, terme{nom: m, mots: []string{m}})
+				for i, x := range mots {
+					mots[i] = cmp.Or(ecrits[x], x)
+				}
+				out = append(out, terme{nom: strings.Join(mots, " "), mots: []string{m}})
 			}
 		}
 	}
@@ -404,7 +416,7 @@ func (p Personne) Noms() string {
 func Pour(m donnees.Membre, champ, sante string) Personne {
 	p := Personne{ID: m.ID, Nom: m.Nom}
 	for _, t := range append(lireChamp(champ), lireSante(sante)...) {
-		if !slices.ContainsFunc(p.termes, func(x terme) bool { return x.nom == t.nom }) {
+		if !slices.ContainsFunc(p.termes, func(x terme) bool { return x.nom == t.nom || slices.Equal(x.mots, t.mots) }) {
 			p.termes = append(p.termes, t)
 		}
 	}

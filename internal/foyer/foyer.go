@@ -238,7 +238,11 @@ func (m *Module) afficherFiche(w http.ResponseWriter, r *http.Request, c *appli.
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		b.Compteur = max(b.KmMax, v.Kilometrage)
+		// Celui de la fiche (il suit le carnet) : après un changement de
+		// compteur, le plus haut du carnet est celui de l'ancien.
+		if b.Compteur = v.Kilometrage; b.Compteur == 0 {
+			b.Compteur = b.KmMax
+		}
 		v.Ouvrir = q.Get("ajout") // « plein » ou « entretien » : fenêtre ouverte tout de suite
 	}
 	v.Suivi = b

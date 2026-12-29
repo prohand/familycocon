@@ -103,10 +103,11 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     if (ecrit || deplie(b)) e.preventDefault();
   });
   // Accueil, sondage à plusieurs réponses : il reste ouvert tant qu'on vote
-  // (voir accueil.html) ; une fois replié, l'accueil se met à jour.
+  // (voir accueil.html) ; une fois replié, l'accueil se met à jour, même sans
+  // vote (une mise à jour a pu être bloquée pendant qu'il était ouvert).
   document.addEventListener("toggle", function (e) {
     var d = e.target;
-    if (d.matches && d.matches(".votez[data-plusieurs]:not([open])") && d.querySelector(".mienne")) htmx.trigger(document.body, "maj");
+    if (d.matches && d.matches(".votez[data-plusieurs]:not([open])")) htmx.trigger(document.body, "maj");
   }, true);
   // Un bloc replié ouvert à la main bloque le rechargement. Un bloc que le
   // serveur envoie déjà ouvert (formulaire d'une fiche vide, liste filtrée)

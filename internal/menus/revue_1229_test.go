@@ -45,6 +45,12 @@ func TestPlageAvecDeuxUnites(t *testing.T) {
 		"200 à 250 g de farine":   "400 à 500 g de farine",
 		"1 kg ou 2 kg de pommes":  "2 kg ou 4 kg de pommes",
 		"200 g de farine":         "400 g de farine",
+		"500 g à 1 kg de poires":  "1000 g à 2 kg de poires",
+		"50 cl à 1 l de lait":     "100 cl à 2 l de lait",
+		"2 kg 500 de veau":        "5 kg de veau",
+		"1 kg 200 g de veau":      "2,4 kg de veau",
+		"1 kg 500":                "3 kg",
+		"1 l 500 ml de lait":      "3 l de lait",
 		"200 g ou 1 verre de riz": "400 g ou 1 verre de riz",
 	} {
 		if s := adapterLigne(ligne, 4, 8); s != attendu {

@@ -80,6 +80,7 @@ func Brancher(a *appli.App) {
 type Ligne struct {
 	donnees.ListeAbonnementsRow
 	Frequence  string // « Chaque mois »
+	Actuel     int64  // prix du jour (le nouveau, dès que sa date est arrivée)
 	ParMois    int64
 	ParAn      int64
 	Prochain   string // « 5 décembre », avec l'année si ce n'est pas celle-ci
@@ -186,9 +187,14 @@ func (m *Module) lignes(ctx context.Context, c *appli.Contexte) ([]Ligne, error)
 	var out []Ligne
 	for _, x := range l {
 		x.Emoji = image(x.Emoji, x.Libelle)
-		li := Ligne{ListeAbonnementsRow: x, Frequence: budget.NomFrequence(x.Frequence), ParMois: budget.ParMois(x.Montant, x.Frequence),
-			ParAn: budget.ParAn(x.Montant, x.Frequence),
-			Lien:  contacts.SiteSur(x.Site), NouveauDes: budget.DateNouveau(x.NouveauLe, c.Maintenant())}
+		// Un nouveau prix compte dès sa date, même si le prélèvement est plus
+		// tard (abonnement annuel).
+		prix := budget.MontantDu(recurrence(x), auj)
+		li := Ligne{ListeAbonnementsRow: x, Frequence: budget.NomFrequence(x.Frequence), Actuel: prix,
+			ParMois: budget.ParMois(prix, x.Frequence), ParAn: budget.ParAn(prix, x.Frequence), Lien: contacts.SiteSur(x.Site)}
+		if x.NouveauLe > auj {
+			li.NouveauDes = budget.DateNouveau(x.NouveauLe, c.Maintenant())
+		}
 		if j, ok := budget.Prochaine(recurrence(x)); ok {
 			li.Prochain = appli.QuantiemeFR(j) + " " + appli.MoisFR(j.Month())
 			if j.Year() != c.Maintenant().Year() {

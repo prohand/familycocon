@@ -32,6 +32,17 @@ func TestPlagesEtListesEntieres(t *testing.T) {
 		{"Repas midi demain 12h", "Repas midi", "2026-12-30", "12:00", "", "", false},
 		{"Groupe 3 - lundi", "Groupe 3", "2027-01-04", "", "", "", false},
 		{"Préparer les affaires de lundi dimanche soir", "Préparer les affaires de lundi", "2027-01-03", "19:00", "", "", false},
+		// Un jour dans le titre, un autre à la fin.
+		{"Préparer le sac du lundi dimanche soir", "Préparer le sac du lundi", "2027-01-03", "19:00", "", "", false},
+		{"Annuler le cours du mardi demain", "Annuler le cours du mardi", "2026-12-30", "", "", "", false},
+		{"Valise pour samedi, vendredi soir", "Valise pour samedi", "2027-01-01", "19:00", "", "", false},
+		{"Réunion du lundi demain 18h", "Réunion du lundi", "2026-12-30", "18:00", "", "", true},
+		// Un tiret entre le jour et l'heure ; un numéro avant l'heure.
+		{"Dentiste samedi - 10h", "Dentiste", "2027-01-02", "10:00", "", "", false},
+		{"Rentrée 4 janvier - 8h30", "Rentrée", "2027-01-04", "08:30", "", "", true},
+		{"Poubelles tous les mardis - 19h", "Poubelles", "", "19:00", "", "jours:2", false},
+		{"Camp samedi 18h - dimanche 10h", "Camp samedi 18h - dimanche 10h", "", "", "", "", true},
+		{"Salle 3 - 14h demain", "Salle 3", "2026-12-30", "14:00", "", "", false},
 		// Un 29 février, et une date qui n'existe pas.
 		{"Anniversaire Jules 29 février", "Anniversaire Jules", "2028-02-29", "", "", "", true},
 		{"Anniversaire Jules le 29 février chaque année", "Anniversaire Jules", "", "", "", "tous:12m:2028-02-29", false},

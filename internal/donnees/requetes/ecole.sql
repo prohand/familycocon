@@ -59,9 +59,10 @@ SELECT DISTINCT famille_id FROM ecole_cours WHERE affaires <> '';
 
 -- Devoirs.
 
--- A faire (meme en retard), et faits a partir du jour depuis.
+-- A faire (meme en retard), et faits : pour un jour a partir de depuis, ou
+-- coches depuis depuis_le (un vieux devoir coche reste montre un moment).
 -- name: DevoirsFamille :many
-SELECT * FROM ecole_devoirs WHERE famille_id = sqlc.arg(famille_id) AND (fait_le = 0 OR jour >= sqlc.arg(depuis))
+SELECT * FROM ecole_devoirs WHERE famille_id = sqlc.arg(famille_id) AND (fait_le = 0 OR jour >= sqlc.arg(depuis) OR fait_le >= sqlc.arg(depuis_le))
 ORDER BY jour, membre_id, id;
 
 -- name: DevoirParID :one
@@ -102,7 +103,7 @@ ORDER BY d.jour DESC LIMIT 8;
 -- Papiers a rendre.
 
 -- name: PapiersEcole :many
-SELECT * FROM ecole_papiers WHERE famille_id = sqlc.arg(famille_id) AND (rendu_le = 0 OR jour >= sqlc.arg(depuis))
+SELECT * FROM ecole_papiers WHERE famille_id = sqlc.arg(famille_id) AND (rendu_le = 0 OR jour >= sqlc.arg(depuis) OR rendu_le >= sqlc.arg(depuis_le))
 ORDER BY rendu_le > 0, jour, id;
 
 -- name: PapierEcoleParID :one

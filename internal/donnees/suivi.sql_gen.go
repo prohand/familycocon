@@ -741,56 +741,27 @@ func (q *Queries) FuelioLignes(ctx context.Context, arg FuelioLignesParams) ([]s
 	return items, nil
 }
 
-const kmCarnetObjet = `-- name: KmCarnetObjet :one
-SELECT CAST(coalesce(min(km), 0) AS INTEGER) AS mini, CAST(coalesce(max(km), 0) AS INTEGER) AS maxi
-FROM carnet WHERE famille_id = ? AND module = ? AND objet_id = ? AND km > 0
+const kmCarnetObjet = `-- name: KmCarnetObjet :many
+SELECT jour, km FROM carnet WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
+  AND km > 0 AND jour <= ?4 ORDER BY jour, km, id
 `
 
 type KmCarnetObjetParams struct {
 	FamilleID int64
 	Module    string
 	ObjetID   int64
-}
-
-type KmCarnetObjetRow struct {
-	Mini int64
-	Maxi int64
-}
-
-// Kilometrages notes au carnet (cout au kilometre).
-func (q *Queries) KmCarnetObjet(ctx context.Context, arg KmCarnetObjetParams) (KmCarnetObjetRow, error) {
-	row := q.db.QueryRowContext(ctx, kmCarnetObjet, arg.FamilleID, arg.Module, arg.ObjetID)
-	var i KmCarnetObjetRow
-	err := row.Scan(&i.Mini, &i.Maxi)
-	return i, err
-}
-
-const kmMoisObjet = `-- name: KmMoisObjet :many
-SELECT CAST(substr(jour, 1, 7) AS TEXT) AS mois, CAST(jour >= ?1 AS INTEGER) AS dedans, CAST(max(km) AS INTEGER) AS km
-FROM carnet WHERE famille_id = ?2 AND module = ?3 AND objet_id = ?4
-  AND km > 0 AND jour <= ?5 GROUP BY mois, dedans ORDER BY mois, dedans
-`
-
-type KmMoisObjetParams struct {
-	Du        string
-	FamilleID int64
-	Module    string
-	ObjetID   int64
 	Au        string
 }
 
-type KmMoisObjetRow struct {
-	Mois   string
-	Dedans int64
-	Km     int64
+type KmCarnetObjetRow struct {
+	Jour string
+	Km   int64
 }
 
-// Kilometrage le plus haut note chaque mois, jusqu'a " au ". Le mois ou
-// commence la periode est en deux lignes : avant " du " (dedans = 0, le
-// point de depart) et depuis (dedans = 1).
-func (q *Queries) KmMoisObjet(ctx context.Context, arg KmMoisObjetParams) ([]KmMoisObjetRow, error) {
-	rows, err := q.db.QueryContext(ctx, kmMoisObjet,
-		arg.Du,
+// Kilometrages notes au carnet, jusqu'a " au " (cout au kilometre, kilometres
+// par mois).
+func (q *Queries) KmCarnetObjet(ctx context.Context, arg KmCarnetObjetParams) ([]KmCarnetObjetRow, error) {
+	rows, err := q.db.QueryContext(ctx, kmCarnetObjet,
 		arg.FamilleID,
 		arg.Module,
 		arg.ObjetID,
@@ -800,10 +771,10 @@ func (q *Queries) KmMoisObjet(ctx context.Context, arg KmMoisObjetParams) ([]KmM
 		return nil, err
 	}
 	defer rows.Close()
-	items := []KmMoisObjetRow{}
+	items := []KmCarnetObjetRow{}
 	for rows.Next() {
-		var i KmMoisObjetRow
-		if err := rows.Scan(&i.Mois, &i.Dedans, &i.Km); err != nil {
+		var i KmCarnetObjetRow
+		if err := rows.Scan(&i.Jour, &i.Km); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1168,7 +1139,7 @@ func (q *Queries) PleinsListeObjet(ctx context.Context, arg PleinsListeObjetPara
 }
 
 const pleinsPeriodeObjet = `-- name: PleinsPeriodeObjet :many
-SELECT id, jour, libelle, km, litres, montant, oublie FROM carnet
+SELECT id, jour, libelle, km, litres, montant, oublie, carburant FROM carnet
 WHERE famille_id = ?1 AND module = ?2 AND objet_id = ?3
   AND litres > 0 AND jour >= ?4 AND jour <= ?5 ORDER BY jour, km, id
 `
@@ -1182,13 +1153,14 @@ type PleinsPeriodeObjetParams struct {
 }
 
 type PleinsPeriodeObjetRow struct {
-	ID      int64
-	Jour    string
-	Libelle string
-	Km      int64
-	Litres  int64
-	Montant int64
-	Oublie  int64
+	ID        int64
+	Jour      string
+	Libelle   string
+	Km        int64
+	Litres    int64
+	Montant   int64
+	Oublie    int64
+	Carburant string
 }
 
 // Pleins d'une periode (du, au : AAAA-MM-JJ ; '0000' et '9999' : tout), dans l'ordre.
@@ -1215,6 +1187,7 @@ func (q *Queries) PleinsPeriodeObjet(ctx context.Context, arg PleinsPeriodeObjet
 			&i.Litres,
 			&i.Montant,
 			&i.Oublie,
+			&i.Carburant,
 		); err != nil {
 			return nil, err
 		}

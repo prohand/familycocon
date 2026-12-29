@@ -128,9 +128,10 @@ func enLigneDevoir(d donnees.EcoleDevoir, mb *donnees.Membre, c *appli.Contexte)
 	return l
 }
 
-// devoirs : ceux que ce membre voit, dans l'ordre des jours.
-func (m *Module) devoirs(ctx context.Context, c *appli.Contexte, p *planning, depuis string) ([]ligneDevoir, error) {
-	l, err := m.a.Q.DevoirsFamille(ctx, donnees.DevoirsFamilleParams{FamilleID: c.Famille.ID, Depuis: depuis})
+// devoirs : ceux que ce membre voit, dans l'ordre des jours. Les faits : pour
+// un jour depuis celui-là, ou cochés depuis.
+func (m *Module) devoirs(ctx context.Context, c *appli.Contexte, p *planning, depuis time.Time) ([]ligneDevoir, error) {
+	l, err := m.a.Q.DevoirsFamille(ctx, donnees.DevoirsFamilleParams{FamilleID: c.Famille.ID, Depuis: repetition.CleJour(depuis), DepuisLe: depuis.Unix()})
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +156,7 @@ func (m *Module) vueDevoirs(ctx context.Context, c *appli.Contexte, r *http.Requ
 		return v, nil
 	}
 	v.Matieres = p.matieres(v.Eleve.ID)
-	l, err := m.devoirs(ctx, c, p, repetition.CleJour(auj.AddDate(0, 0, -joursFaits)))
+	l, err := m.devoirs(ctx, c, p, auj.AddDate(0, 0, -joursFaits))
 	if err != nil {
 		return nil, err
 	}
@@ -378,7 +379,7 @@ func (d ligneDevoir) Titre() string {
 // d'ici après-demain).
 func (m *Module) aRendre(ctx context.Context, c *appli.Contexte, p *planning) ([]ligneDevoir, error) {
 	auj := c.Maintenant()
-	l, err := m.devoirs(ctx, c, p, repetition.CleJour(auj))
+	l, err := m.devoirs(ctx, c, p, auj)
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +394,7 @@ func (m *Module) calendrier(ctx context.Context, c *appli.Contexte, debut, fin t
 		return nil, err
 	}
 	du, au := repetition.CleJour(debut), repetition.CleJour(fin)
-	l, err := m.devoirs(ctx, c, p, du)
+	l, err := m.devoirs(ctx, c, p, debut)
 	if err != nil {
 		return nil, err
 	}

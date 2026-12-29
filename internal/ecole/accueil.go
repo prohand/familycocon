@@ -228,7 +228,7 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Ti
 		return nil, err
 	}
 	jour := repetition.CleJour(debut)
-	l, err := m.devoirs(ctx, c, p, jour)
+	l, err := m.devoirs(ctx, c, p, debut)
 	if err != nil {
 		return nil, err
 	}

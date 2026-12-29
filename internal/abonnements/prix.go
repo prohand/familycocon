@@ -52,7 +52,7 @@ func (m *Module) noterPrix(ctx context.Context, c *appli.Contexte, l []Ligne) er
 		if !ok || x.Resilie {
 			continue
 		}
-		n := budget.MontantDu(recurrence(x.ListeAbonnementsRow), repetition.CleJour(maintenant)) - ancien.Montant
+		n := x.Actuel - ancien.Montant
 		if j, err := time.Parse("2006-01-02", ancien.Jour); err == nil && n != 0 {
 			l[i].Prix = &changement{Ecart: n, Texte: ecart(n, c.Famille.Devise) + " depuis le " + j.Format("02/01/2006")}
 		}
@@ -79,13 +79,13 @@ func (m *Module) historiquePrix(ctx context.Context, c *appli.Contexte, rec donn
 		return nil, err
 	}
 	// La première fois : « 2027-02-31 » (le 31 de chaque mois) tombe le 28.
-	premier := rec.Debut
-	if j, err := budget.Occurrence(rec.Debut, rec.Frequence, 0); err == nil {
+	premier := rec.PrixDepuis
+	if j, err := budget.Occurrence(rec.PrixDepuis, rec.Frequence, 0); err == nil {
 		premier = repetition.CleJour(j)
 	}
 	var out []etapePrix
 	for _, x := range l { // du plus ancien au plus récent
-		// Avant « début » : une autre fréquence, les prix ne se comparent pas.
+		// Avant « prix_depuis » : une autre fréquence, les prix ne se comparent pas.
 		if x.Jour < premier || len(out) > 0 && out[0].Montant == x.Montant {
 			continue
 		}

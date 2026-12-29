@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -175,6 +176,12 @@ type consoPlein struct {
 // Les pleins sont dans l'ordre (du plus ancien au plus récent).
 func consommations(pleins []donnees.PleinsPeriodeObjetRow) []consoPlein {
 	var l []consoPlein
+	// GPL et essence : deux réservoirs, pleins à des moments différents. Aucun
+	// des deux ne donne à lui seul la distance : pas de chiffre plutôt qu'un faux.
+	if gpl := func(x donnees.PleinsPeriodeObjetRow) bool { return x.Carburant == "GPL" }; slices.ContainsFunc(pleins, gpl) &&
+		slices.ContainsFunc(pleins, func(x donnees.PleinsPeriodeObjetRow) bool { return x.Carburant != "" && !gpl(x) }) {
+		return nil
+	}
 	var dernierKm, cumul int64
 	estPartiel := func(x donnees.PleinsPeriodeObjetRow) bool { return strings.Contains(txt.Plier(x.Libelle), "partiel") }
 	for i, x := range pleins {
@@ -404,7 +411,7 @@ func (s *Suivi) ChargerChiffres(ctx context.Context, c *appli.Contexte, b *Bloc,
 	if err != nil {
 		return err
 	}
-	kms, err := s.a.Q.KmMoisObjet(ctx, donnees.KmMoisObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID, Du: v.Du, Au: v.Au})
+	kms, err := s.a.Q.KmCarnetObjet(ctx, donnees.KmCarnetObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID, Au: v.Au})
 	if err != nil {
 		return err
 	}
@@ -451,18 +458,16 @@ func (s *Suivi) ChargerChiffres(ctx context.Context, c *appli.Contexte, b *Bloc,
 		v.GDepenses = graphique.Barres("Dépenses par mois : carburant et entretien", barres, func(f float64) string { return euros(f, symbole) })
 	}
 
-	// Kilomètres par mois : le compteur le plus haut du mois, moins le plus
-	// haut noté avant (un mois sans relevé compte 0, le suivant rattrape).
-	// Ce qui est noté avant la période ne sert que de point de départ.
-	parcourus := map[string]float64{}
-	var precedent int64
+	// Kilomètres par mois : d'un relevé au suivant, comptés au mois du second
+	// (un mois sans relevé compte 0, le suivant rattrape). Ce qui est noté
+	// avant la période ne sert que de point de départ.
+	parMois := map[string]float64{}
 	total := 0.0
-	for _, k := range kms {
-		if precedent > 0 && k.Km > precedent && k.Dedans == 1 {
-			parcourus[groupe(k.Mois)] += float64(k.Km - precedent)
-			total += float64(k.Km - precedent)
+	for i, n := range parcourus(kms) {
+		if kms[i].Jour >= v.Du {
+			parMois[groupe(kms[i].Jour[:7])] += float64(n)
+			total += float64(n)
 		}
-		precedent = max(precedent, k.Km)
 	}
 	if total > 0 {
 		v.Km = appli.Milliers(int64(total)) + " km"
@@ -470,8 +475,8 @@ func (s *Suivi) ChargerChiffres(ctx context.Context, c *appli.Contexte, b *Bloc,
 	var barresKm []graphique.Barre
 	for _, g := range colonnes {
 		court, long := etiquette(g)
-		barresKm = append(barresKm, graphique.Barre{Etiquette: court, Valeurs: []float64{parcourus[g]},
-			Detail: long + " : " + appli.Milliers(int64(parcourus[g])) + " km"})
+		barresKm = append(barresKm, graphique.Barre{Etiquette: court, Valeurs: []float64{parMois[g]},
+			Detail: long + " : " + appli.Milliers(int64(parMois[g])) + " km"})
 	}
 	v.GKm = graphique.Barres("Kilomètres parcourus par mois", barresKm, func(f float64) string { return appli.Milliers(int64(f)) })
 	return nil

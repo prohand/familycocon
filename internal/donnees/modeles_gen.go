@@ -982,6 +982,7 @@ type Recurrence struct {
 	NouveauLe      string
 	AConfirmer     int64
 	Derniere       string
+	PrixDepuis     string
 }
 
 type Repas struct {
@@ -1234,6 +1235,8 @@ type Vehicule struct {
 	VenduLe         string
 	Budget          string
 	BudgetPersoDe   int64
+	KmSaisi         int64
+	KmSaisiLe       int64
 }
 
 type Voyage struct {

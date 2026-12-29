@@ -24,6 +24,8 @@ var (
 	// Unité collée au nombre ou séparée : mot entier seulement (« g » mais
 	// pas « gousses »).
 	reUnite = regexp.MustCompile(`(?i)^[ \x{a0}]*(kg|grammes?|gr|g|mg|litres?|l|dl|cl|ml)\.?(?:[ \x{a0}]|$)`)
+	// La suite de « 2 kg 500 de veau », « 1 kg 200 g ».
+	reGrammes = regexp.MustCompile(`(?i)^[ \x{a0}]+(\d{3})(?:[ \x{a0}]*(?:g|ml))?([ \x{a0}]|$)`)
 	// Seconde quantité avec son unité (« 200 g à 250 g de farine »).
 	reSuite    = regexp.MustCompile(`^([ \x{a0}]*(?:à|ou|-|–)[ \x{a0}]*)(` + courses.MotifNombre + `)`)
 	uniteCourt = map[string]string{"gramme": "g", "grammes": "g", "gr": "g", "litre": "l", "litres": "l"}
@@ -80,6 +82,12 @@ func adapterLigne(ligne string, de, pour int64) string {
 	if !ok {
 		return ligne
 	}
+	// « 2 kg 500 de veau » : deux kilos et demi.
+	if s := reGrammes.FindStringSubmatch(reste[finUnite:]); s != nil && m[3] == "" && (unite == "kg" || unite == "l") {
+		if g, ok := courses.Nombre(s[1]); ok {
+			return arrondir((a+g/1000)*facteur, unite) + reste[:finUnite] + s[2] + reste[finUnite+len(s[0]):]
+		}
+	}
 	out := arrondir(a*facteur, unite)
 	if m[3] != "" {
 		b, ok := courses.Nombre(m[3])
@@ -90,12 +98,12 @@ func adapterLigne(ligne string, de, pour int64) string {
 			out += m[2] + haut
 		}
 	}
-	// « 200 g à 250 g » : le second nombre, s'il a la même unité.
+	// « 200 g à 250 g » : le second nombre, dans son unité.
 	if s := reSuite.FindStringSubmatch(reste[finUnite:]); s != nil && finUnite > 0 && m[3] == "" {
 		fin := reste[finUnite+len(s[0]):]
 		u := reUnite.FindStringSubmatch(fin)
-		if b, ok := courses.Nombre(s[2]); ok && u != nil && uniteDe(u[1]) == unite {
-			return out + reste[:finUnite] + s[1] + arrondir(b*facteur, unite) + fin
+		if b, ok := courses.Nombre(s[2]); ok && u != nil {
+			return out + reste[:finUnite] + s[1] + arrondir(b*facteur, uniteDe(u[1])) + fin
 		}
 	}
 	return out + reste

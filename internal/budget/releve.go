@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -193,6 +194,8 @@ func trouverTitres(lignes [][]string) (int, colonnes, bool) {
 	for i := range min(15, len(lignes)) {
 		c := colonnes{-1, -1, -1, -1, -1}
 		valeur := false // une date « de valeur » prise faute de mieux
+		tiers := -1     // nom de l'autre personne : le libellé, s'il n'y en a pas
+		court := false  // « Libellé court » (« Carte ») pris faute de mieux
 		colValeur := -1 // colonne « Valeur » : un montant, ou une date de valeur
 		for j, brut := range lignes[i] {
 			t := txt.Plier(strings.TrimSpace(brut))
@@ -211,7 +214,7 @@ func trouverTitres(lignes [][]string) (int, colonnes, bool) {
 				c.debit = j
 			case strings.Contains(t, "credit"):
 				c.credit = j
-			case strings.Contains(t, "montant") || t == "amount" || t == "somme":
+			case strings.Contains(t, "montant") || strings.Contains(t, "amount") || t == "somme":
 				if c.montant < 0 {
 					c.montant = j
 				}
@@ -219,13 +222,20 @@ func trouverTitres(lignes [][]string) (int, colonnes, bool) {
 				colValeur = j
 			case strings.Contains(t, "libelle") || t == "label" || strings.Contains(t, "intitule") ||
 				t == "description" || t == "nature" || t == "operation" || t == "detail":
-				if c.libelle < 0 {
-					c.libelle = j
+				if c.libelle < 0 || (court && !strings.Contains(t, "court") && strings.Contains(t, "libelle")) {
+					c.libelle, court = j, strings.Contains(t, "court")
+				}
+			case strings.Contains(t, "beneficiaire") || strings.Contains(t, "partner name") || t == "payee" || t == "tiers":
+				if tiers < 0 {
+					tiers = j
 				}
 			}
 		}
 		if c.montant < 0 && c.debit < 0 && c.credit < 0 {
 			c.montant = colValeur
+		}
+		if c.libelle < 0 {
+			c.libelle = tiers
 		}
 		if c.date >= 0 && c.libelle >= 0 && (c.montant >= 0 || c.debit >= 0 || c.credit >= 0) {
 			return i, c, true
@@ -248,7 +258,13 @@ func devinerColonnes(lignes [][]string) colonnes {
 	for _, l := range lignes {
 		largeur = max(largeur, len(l))
 	}
-	echantillon := lignes[:min(20, len(lignes))]
+	// Les lignes qui ont une date : ni titres inconnus, ni en-tête.
+	var echantillon [][]string
+	for _, l := range lignes {
+		if len(echantillon) < 20 && slices.ContainsFunc(l, func(s string) bool { _, ok := dateReleve(s); return ok }) {
+			echantillon = append(echantillon, l)
+		}
+	}
 	moitie := (len(echantillon) + 1) / 2
 	// valeur : le montant d'une case (0 et faux : vide ou pas un nombre).
 	valeur := func(l []string, j int) (int64, bool) {
@@ -261,6 +277,7 @@ func devinerColonnes(lignes [][]string) colonnes {
 	longueur := 0
 	var montants []int // colonnes de nombres
 	pleines := map[int]int{}
+	pos, neg := map[int]bool{}, map[int]bool{} // elle a des montants « + », des « - »
 	for j := range largeur {
 		dates, nombres, remplies, texte := 0, 0, 0, 0
 		for _, l := range echantillon {
@@ -272,6 +289,9 @@ func devinerColonnes(lignes [][]string) colonnes {
 				dates++
 			} else if _, ok := montantReleve(l[j]); ok {
 				nombres++
+				if v, ok := valeur(l, j); ok {
+					pos[j], neg[j] = pos[j] || v > 0, neg[j] || v < 0
+				}
 			} else {
 				texte += utf8.RuneCountInString(strings.TrimSpace(l[j]))
 			}
@@ -279,7 +299,7 @@ func devinerColonnes(lignes [][]string) colonnes {
 		switch {
 		case dates >= moitie && c.date < 0:
 			c.date = j
-		case nombres > 0 && nombres == remplies && dates == 0:
+		case nombres > 0 && nombres == remplies && dates == 0 && (pos[j] || neg[j]): // que des 0 : pas un montant
 			montants = append(montants, j)
 			pleines[j] = nombres
 		case texte > longueur:
@@ -289,7 +309,8 @@ func devinerColonnes(lignes [][]string) colonnes {
 	// Débit et Crédit : voisines, jamais toutes les deux sur une ligne.
 	for i := 0; i+1 < len(montants); i++ {
 		a, b := montants[i], montants[i+1]
-		if b != a+1 || pleines[a]+pleines[b] < moitie {
+		// Des « + » et des « - » dans la même colonne : un montant signé.
+		if b != a+1 || pleines[a]+pleines[b] < moitie || pos[a] && neg[a] || pos[b] && neg[b] {
 			continue
 		}
 		seules, negA, negB := true, false, false

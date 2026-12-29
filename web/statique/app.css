@@ -331,6 +331,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .salut h1 { font-size: var(--t-gros-titre); }
 .salut p { margin: 4px 0 0; color: var(--texte-doux); font-weight: 600; }
 
+/* Un lien collé (« Où ? ») ne fait pas déborder la page du téléphone. */
+main { overflow-wrap: break-word; }
 .titre-page { padding: 10px 0 16px; }
 /* Couleur du module en haut de sa page : un voile sur toute la largeur de
    l'écran, qui s'efface. --mod et --mod-t : voir les tuiles, plus bas. */

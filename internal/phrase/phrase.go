@@ -100,7 +100,7 @@ var (
 	// Une date à la fin du titre, donc pas comprise (« 31/11 »).
 	reDateFin = regexp.MustCompile(`(?:^| )(?:\d{1,2} ` + unMois + `|\d{1,2}/\d{1,2})$`)
 	// « 19 » ou « 16h » : le nombre qui suit un tiret.
-	reDebutNombre = regexp.MustCompile(`^(\d{1,2})(?:h\d{0,2})?$`)
+	reDebutNombre = regexp.MustCompile(`^(\d{1,2})(h\d{0,2})?$`)
 	// Un jour écrit dans le titre, donc pas compris.
 	reReste = regexp.MustCompile(`\b` + unJour + `s?\b|\bdemain\b|\bweek[- ]?ends?\b|\b\d{1,2} ` + unMois + `\b|\b\d{1,2}/\d{1,2}\b` +
 		`|\b(?:chaque|tous les|toutes les) (?:\w+ )?(?:jour|semaine|mois|an|annee|nuit|` + unMoment + `)s?\b|\bdans \w+ (?:jours?|semaines?|mois|ans?)\b`)
@@ -465,9 +465,21 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		}
 		i++
 	}
+	pliesTout := plies
 	// Une expression à la fin (longueur : la plus longue d'abord) ; elle ne
 	// doit jamais prendre tout le texte (il faut un titre).
-	aLaFin := func() bool {
+	var aLaFin func() bool
+	aLaFin = func() bool {
+		// « samedi - 10h » : le tiret entre le jour et l'heure.
+		if n := len(plies); n > 2 && n < len(pliesTout) && liaisons[plies[n-1]] {
+			garde, motsAvant, pliesAvant := t, mots, plies
+			retirer(n-1, 1)
+			if aLaFin() {
+				return true
+			}
+			t, mots, plies = garde, motsAvant, pliesAvant
+			return false
+		}
 		for n := min(motsExpression, len(mots)-1); n >= 1; n-- {
 			avant, x := plies[len(plies)-n-1], strings.Join(plies[len(plies)-n:], " ")
 			// « … du 12/7 au jeudi 19/7 », « lundi et mardi » : jamais la fin
@@ -580,9 +592,10 @@ func (t *Comprise) resteAvant(mots, plies []string, lu string) bool {
 	}
 	suivant := reDebutNombre.FindStringSubmatch(lu)
 	// « 12 - 19 juillet », « 14 - 16h » : un numéro seul, un tiret, un plus grand.
+	// « Salle 3 - 14h » : pas une plage (comme rePlage dans l'agenda).
 	if fin < len(plies) && suivant != nil {
 		a, err := strconv.Atoi(strings.TrimSuffix(plies[fin-1], "er"))
-		if b, _ := strconv.Atoi(suivant[1]); err == nil && a < b && b <= 31 {
+		if b, _ := strconv.Atoi(suivant[1]); err == nil && a < b && b <= 31 && (suivant[2] == "" || a >= 6) {
 			return true
 		}
 	}
@@ -591,7 +604,11 @@ func (t *Comprise) resteAvant(mots, plies []string, lu string) bool {
 		if t.repete(plies[fin-n:fin], lie) {
 			// « Affaires de lundi dimanche soir » : lundi est dans le titre ;
 			// « lundi 29 décembre » : le jour écrit n'est pas le bon.
-			return lie || !dependDe(plies[fin-n-1]) && suivant == nil
+			prec := plies[fin-n-1]
+			if fin == len(plies) && (dependDe(prec) || prec == "du" || dependDe(plies[fin-n])) {
+				return false
+			}
+			return lie || suivant == nil
 		}
 	}
 	return false

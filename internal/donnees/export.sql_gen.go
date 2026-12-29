@@ -1314,7 +1314,7 @@ func (q *Queries) ExportRecompenses(ctx context.Context, familleID int64) ([]Rec
 }
 
 const exportRecurrences = `-- name: ExportRecurrences :many
-SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere FROM recurrences WHERE famille_id = ? AND perso_de IN (0, ?)
+SELECT id, famille_id, sens, montant, categorie, libelle, membre_id, frequence, debut, fin, faites, cree_par, cree_le, perso_de, virement, nouveau_montant, nouveau_le, a_confirmer, derniere, prix_depuis FROM recurrences WHERE famille_id = ? AND perso_de IN (0, ?)
 `
 
 type ExportRecurrencesParams struct {
@@ -1351,6 +1351,7 @@ func (q *Queries) ExportRecurrences(ctx context.Context, arg ExportRecurrencesPa
 			&i.NouveauLe,
 			&i.AConfirmer,
 			&i.Derniere,
+			&i.PrixDepuis,
 		); err != nil {
 			return nil, err
 		}
@@ -1762,7 +1763,7 @@ func (q *Queries) ExportUrgenceSante(ctx context.Context, familleID int64) ([]Ur
 }
 
 const exportVehicules = `-- name: ExportVehicules :many
-SELECT id, famille_id, nom, genre, immatriculation, modele, kilometrage, notes, cree_le, garage_id, assureur_id, vendu_le, budget, budget_perso_de FROM vehicules WHERE famille_id = ?
+SELECT id, famille_id, nom, genre, immatriculation, modele, kilometrage, notes, cree_le, garage_id, assureur_id, vendu_le, budget, budget_perso_de, km_saisi, km_saisi_le FROM vehicules WHERE famille_id = ?
 `
 
 func (q *Queries) ExportVehicules(ctx context.Context, familleID int64) ([]Vehicule, error) {
@@ -1789,6 +1790,8 @@ func (q *Queries) ExportVehicules(ctx context.Context, familleID int64) ([]Vehic
 			&i.VenduLe,
 			&i.Budget,
 			&i.BudgetPersoDe,
+			&i.KmSaisi,
+			&i.KmSaisiLe,
 		); err != nil {
 			return nil, err
 		}

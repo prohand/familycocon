@@ -244,8 +244,9 @@ type lecteur struct {
 	coupe           bool // texte plus long que texteOctets : la fin n'est pas lue
 	vuTexte, vuHTML bool
 	num             int
-	numTexte        int // num au dernier texte lu : une pièce est-elle venue après ?
-	parties         int // parties parcourues (partiesMax au plus)
+	double          bool // dans un « alternative » dont le texte brut est déjà lu
+	numTexte        int  // num au dernier texte lu : une pièce est-elle venue après ?
+	parties         int  // parties parcourues (partiesMax au plus)
 	fini            bool
 	// piece : appelée pour chaque pièce (corps décodé) ; true : arrêter.
 	piece func(p Piece, corps io.Reader) bool
@@ -288,11 +289,15 @@ func (l *lecteur) partie(h map[string][]string, corps io.Reader, profondeur int,
 			return
 		}
 		mr := multipart.NewReader(corps, params["boundary"])
+		double, avait := l.double, l.vuTexte
+		defer func() { l.double = double }()
 		for !l.fini {
 			p, err := mr.NextRawPart()
 			if err != nil {
 				return
 			}
+			// Mail sur Mac : alternative[texte entier, mixed[HTML, PDF, HTML]].
+			l.double = double || typ == "multipart/alternative" && l.vuTexte && !avait
 			l.partie(p.Header, p, profondeur+1, typ == "multipart/mixed")
 		}
 		return
@@ -389,7 +394,7 @@ func (l *lecteur) suite(typ, charset string, corps io.Reader) {
 	if strings.TrimSpace(brut) == "" && !strings.Contains(page, "<img") {
 		return
 	}
-	if l.texte != "" || l.html == "" {
+	if (l.texte != "" || l.html == "") && !(l.double && typ == "text/html") {
 		l.texte = strings.TrimRight(l.texte, "\r\n") + "\n\n" + brut
 	}
 	if l.html != "" {

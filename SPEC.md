@@ -466,8 +466,8 @@ maintenant `hx-disinherit="hx-select hx-swap hx-target"` ; un test
     oublié) ; moyenne en pointillé ;
   - prix du litre ; moyenne en pointillé ;
   - dépenses par mois, carburant et entretien empilés ;
-  - kilomètres par mois (compteur le plus haut du mois moins le plus haut
-    d'avant).
+  - kilomètres par mois (d'un relevé au suivant, voir « Revue des bugs,
+    deuxième tour (29/12/2026) »).
   Au-delà de 36 mois (« Tout »), les barres passent par année.
 - **Véhicules réservés aux parents** (`Parents: true` au Catalogue, comme
   Budget et Abonnements) : ni tuile, ni recherche, ni échéances dans « À
@@ -2643,7 +2643,7 @@ Demandes de l'utilisateur : corriger tous les bugs, mettre à jour les biblioth�
 - **Fichier joint** : un lien de téléchargement ne passe plus par htmx. Le fichier était mis dans la page, et un courriel piégé pouvait agir au
   nom de celui qui l'ouvrait. Le serveur refuse aussi de donner un fichier à htmx (`pasDansLaPage`).
 - **Formulaire refusé ou envoyé** : l'adresse de la page ne change plus (« Recharger » donnait « Method Not Allowed »).
-- **Courriels** : le texte écrit après une photo ou un PDF est montré ; un bloc `<style>` jamais fermé n'est plus affiché.
+- **Courriels** : le texte écrit après une photo ou un PDF est montré ; les cases d'un tableau ne sont plus collées (« Départ10:00 »).
 - **Ajout rapide** : « lundi, mercredi 17h », « 12 - 19 juillet », « 8h, 20h », « tous les jours sauf dimanche » : le titre reste entier.
   « 14h – 16h » (tiret long) est compris dans l'agenda. « 29 février » : la prochaine année qui en a un. « 31/11 chaque année » : pas compris.
 - **Menus** : un plat changé et enregistré vite n'écrase plus la recette du nouveau plat. « 200 g à 250 g » : les deux nombres sont adaptés.
@@ -2662,3 +2662,33 @@ Demandes de l'utilisateur : corriger tous les bugs, mettre à jour les biblioth�
 - Avant → après, avec deux ans de données inventées : accueil 11,7 → 6,5 ms, tâches 16,3 → 8,8, agenda 11,1 → 6,9, recherche 10,8 → 5,5,
   tableau 5,0 → 2,9, notes 14,8 → 12,0 ; les petites pages, un tiers de moins.
 - Aucune migration, aucune dépendance ajoutée.
+
+## Revue des bugs, deuxième tour (29/12/2026)
+Demande de l'utilisateur : « Corrige encore les bugs ». Un test par bug (`revue_1229_test.go` de chaque module), sauf l'affichage, essayé dans Chromium.
+
+**Bugs du premier tour, corrigés**
+- **Ajout rapide** : « Préparer le sac du lundi dimanche soir » perdait le jour. « samedi - 10h » et « Salle 3 - 14h demain » sont compris.
+- **Notes** : un lien dont le texte contient « [1] » ou « [Vidéo] » était cassé.
+- **Courriels** : un message de Mail (Mac) avec un PDF n'est plus montré en double.
+- **Accueil** : un sondage ouvert puis refermé sans voter laissait la page sans mise à jour.
+
+**Règles qui changent**
+- **Relevé de banque sans titres connus** : on regarde les 20 premières lignes qui ont une date. Une colonne avec des « + » et des « - » est le
+  montant, jamais un débit ou un crédit ; une colonne de zéros est ignorée (avant : un salaire pouvait devenir une dépense). « Bénéficiaire » et
+  « Tiers » servent de libellé s'il n'y en a pas d'autre ; « Libellé opération » passe avant « Libellé court ».
+- **Abonnements** : changer la date du prélèvement garde l'historique des prix (seule la fréquence le remet à zéro : colonne `prix_depuis`,
+  **migration 0088**). Un nouveau prix déjà arrivé est montré partout, même si le prochain prélèvement est loin.
+- **Compteur d'un véhicule** :
+  - celui de la fiche fait foi ; il peut baisser par « Modifier » (tableau de bord changé) ;
+  - la fiche enregistrée sans toucher au kilométrage ne remplace pas un plein noté entre-temps ;
+  - une ligne fausse supprimée du carnet : retour au plus haut entre le dernier kilométrage écrit à la main et ce qui a été noté au carnet depuis
+    (colonnes `km_saisi`, `km_saisi_le`, **migration 0089**).
+- **Kilomètres parcourus, coût pour 100 km** : additionnés de relevé en relevé (`parcourus`). Deux relevés de suite plus bas : compteur changé, on
+  repart de là ; un seul : faute de frappe, ignoré.
+- **GPL et essence** dans la même voiture : pas de L / 100 km (deux réservoirs, le chiffre était faux).
+- **Compteurs de la maison** : un compteur remplacé ne redonne pas l'alerte de l'ancien.
+- **École** : un vieux devoir (ou papier) coché en retard reste montré avec les faits, une (ou deux) semaines après l'avoir coché.
+- **Allergies** : un aliment hors de la liste est écrit comme on l'a tapé (« maïs », « pêche »).
+- **Menus** : « 500 g à 1 kg » et « 2 kg 500 » sont adaptés au nombre de personnes.
+- **Voyages** : cocher la valise n'efface plus ce qu'on écrit dans « ＋ Affaires ».
+- **Téléphone** : un long lien collé (lieu, adresse) passe à la ligne au lieu de faire déborder la page.

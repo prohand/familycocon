@@ -13,6 +13,7 @@
   <div class="rangee">
     <label class="champ"><span>Immatriculation</span><input name="immatriculation" value="{{.V.Immatriculation}}" maxlength="20" autocomplete="off"></label>
     <label class="champ"><span>Kilométrage</span><input name="kilometrage" value="{{if .V.Kilometrage}}{{.V.Kilometrage}}{{end}}" inputmode="numeric"></label>
+    {{if not .Nouveau}}<input type="hidden" name="kilometrage_avant" value="{{.V.Kilometrage}}">{{end}}
   </div>
   <label class="champ"><span>Marque et modèle</span><input name="modele" value="{{.V.Modele}}" maxlength="80"></label>
   {{if .Contacts}}{{template "choix-contact" dict "Nom" "garage_id" "Titre" "🔧 Garage" "Choisi" .V.GarageID "Contacts" .Contacts}}{{end}}

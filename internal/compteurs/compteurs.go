@@ -117,7 +117,11 @@ func (m *Module) etats(ctx context.Context, c *appli.Contexte) ([]etat, error) {
 			if x.Prix > 0 && c.EstParent() {
 				e.Cout = appli.Montant(cout(e.periodes[n-1].ParJour*30, x.Prix), c.Famille.Devise)
 			}
-			e.Hausse, e.AnPasse = hausse(e.periodes)
+			// Compteur remplacé à l'instant : la dernière période est celle de
+			// l'ancien, l'alerte a déjà été donnée.
+			if e.releves[len(e.releves)-1].Neuf == 0 {
+				e.Hausse, e.AnPasse = hausse(e.periodes)
+			}
 		}
 		out = append(out, e)
 	}

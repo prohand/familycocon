@@ -352,19 +352,21 @@ func (q *Queries) DevoirParID(ctx context.Context, arg DevoirParIDParams) (Ecole
 
 const devoirsFamille = `-- name: DevoirsFamille :many
 
-SELECT id, famille_id, membre_id, matiere, texte, jour, fait_le, cree_le FROM ecole_devoirs WHERE famille_id = ?1 AND (fait_le = 0 OR jour >= ?2)
+SELECT id, famille_id, membre_id, matiere, texte, jour, fait_le, cree_le FROM ecole_devoirs WHERE famille_id = ?1 AND (fait_le = 0 OR jour >= ?2 OR fait_le >= ?3)
 ORDER BY jour, membre_id, id
 `
 
 type DevoirsFamilleParams struct {
 	FamilleID int64
 	Depuis    string
+	DepuisLe  int64
 }
 
 // Devoirs.
-// A faire (meme en retard), et faits a partir du jour depuis.
+// A faire (meme en retard), et faits : pour un jour a partir de depuis, ou
+// coches depuis depuis_le (un vieux devoir coche reste montre un moment).
 func (q *Queries) DevoirsFamille(ctx context.Context, arg DevoirsFamilleParams) ([]EcoleDevoir, error) {
-	rows, err := q.db.QueryContext(ctx, devoirsFamille, arg.FamilleID, arg.Depuis)
+	rows, err := q.db.QueryContext(ctx, devoirsFamille, arg.FamilleID, arg.Depuis, arg.DepuisLe)
 	if err != nil {
 		return nil, err
 	}
@@ -635,18 +637,19 @@ func (q *Queries) PapierEcoleParID(ctx context.Context, arg PapierEcoleParIDPara
 
 const papiersEcole = `-- name: PapiersEcole :many
 
-SELECT id, famille_id, membre_id, quoi, jour, rendu_le, cree_le FROM ecole_papiers WHERE famille_id = ?1 AND (rendu_le = 0 OR jour >= ?2)
+SELECT id, famille_id, membre_id, quoi, jour, rendu_le, cree_le FROM ecole_papiers WHERE famille_id = ?1 AND (rendu_le = 0 OR jour >= ?2 OR rendu_le >= ?3)
 ORDER BY rendu_le > 0, jour, id
 `
 
 type PapiersEcoleParams struct {
 	FamilleID int64
 	Depuis    string
+	DepuisLe  int64
 }
 
 // Papiers a rendre.
 func (q *Queries) PapiersEcole(ctx context.Context, arg PapiersEcoleParams) ([]EcolePapier, error) {
-	rows, err := q.db.QueryContext(ctx, papiersEcole, arg.FamilleID, arg.Depuis)
+	rows, err := q.db.QueryContext(ctx, papiersEcole, arg.FamilleID, arg.Depuis, arg.DepuisLe)
 	if err != nil {
 		return nil, err
 	}

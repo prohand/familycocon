@@ -26,6 +26,7 @@ WHERE famille_id = ? AND perso_de = ? AND virement = ? AND sens = ? AND montant 
 -- name: ModifierRecurrence :execrows
 UPDATE recurrences SET sens = sqlc.arg(sens), montant = sqlc.arg(montant), categorie = sqlc.arg(categorie),
   libelle = sqlc.arg(libelle), membre_id = sqlc.arg(membre_id), frequence = sqlc.arg(frequence),
+  prix_depuis = CASE WHEN frequence = sqlc.arg(frequence) THEN prix_depuis ELSE sqlc.arg(debut) END,
   debut = sqlc.arg(debut), fin = sqlc.arg(fin), faites = sqlc.arg(faites),
   nouveau_montant = sqlc.arg(nouveau_montant), nouveau_le = sqlc.arg(nouveau_le), a_confirmer = sqlc.arg(a_confirmer)
 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND faites = sqlc.arg(faites_avant);
@@ -85,14 +86,14 @@ DELETE FROM operations WHERE recurrence_id = ? AND famille_id = ?;
 -- Abonnement : paye depuis le debut (operations ecrites par la recurrence).
 -- Le plus ancien prelevement depuis une date, pour chaque abonnement au
 -- montant fixe (SQLite rend le montant de la ligne du min). Pas avant
--- "debut" : il change avec la frequence, un prix par mois ne se compare
+-- "prix_depuis" : il change avec la frequence, un prix par mois ne se compare
 -- pas a un prix par an. " 2027-02-31 " (le 31 de chaque mois) : la premiere
 -- fois tombe le dernier jour du mois.
 -- name: PrixAbonnements :many
 SELECT o.recurrence_id, o.montant, CAST(min(o.jour) AS TEXT) AS jour
 FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id JOIN operations o ON o.recurrence_id = r.id
 WHERE a.famille_id = sqlc.arg(famille_id) AND r.a_confirmer = 0 AND o.jour >= sqlc.arg(depuis)
-  AND o.jour >= min(r.debut, date(substr(r.debut, 1, 8) || '01', '+1 month', '-1 day'))
+  AND (r.prix_depuis = '' OR o.jour >= min(r.prix_depuis, date(substr(r.prix_depuis, 1, 8) || '01', '+1 month', '-1 day')))
 GROUP BY o.recurrence_id;
 
 -- name: PrixRecurrence :many

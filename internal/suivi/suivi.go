@@ -294,12 +294,18 @@ func (s *Suivi) piecesParLigne(ctx context.Context, c *appli.Contexte, module st
 // (à chaque plein complet, les litres mis depuis le plein complet d'avant,
 // pleins partiels compris, sur la distance parcourue ; voir consommations).
 func (s *Suivi) statsKm(ctx context.Context, c *appli.Contexte, b *Bloc) error {
-	km, err := s.a.Q.KmCarnetObjet(ctx, donnees.KmCarnetObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID})
+	km, err := s.a.Q.KmCarnetObjet(ctx, donnees.KmCarnetObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID, Au: "9999-99-99"})
 	if err != nil {
 		return err
 	}
-	b.KmMax = km.Maxi
-	if d := km.Maxi - km.Mini; d >= 100 && b.Total > 0 {
+	for _, k := range km {
+		b.KmMax = max(b.KmMax, k.Km)
+	}
+	var d int64
+	for _, n := range parcourus(km) {
+		d += n
+	}
+	if d >= 100 && b.Total > 0 {
 		b.CoutKm = appli.Montant(b.Total*100/d, c.Famille.Devise) + " pour 100 km"
 	}
 	pleins, err := s.a.Q.PleinsPeriodeObjet(ctx, donnees.PleinsPeriodeObjetParams{FamilleID: c.Famille.ID, Module: b.Module, ObjetID: b.ObjetID,
@@ -309,6 +315,37 @@ func (s *Suivi) statsKm(ctx context.Context, c *appli.Contexte, b *Bloc) error {
 	}
 	b.Conso = consoTotale(consommations(pleins))
 	return nil
+}
+
+// parcourus : les kilomètres faits à chaque relevé depuis celui d'avant (les
+// relevés sont dans l'ordre des dates). Deux relevés de suite plus bas que le
+// plus haut : le compteur a été changé, on repart de là. Mais s'ils
+// continuent ce qu'il y avait avant ce plus haut, c'est lui qui était faux
+// (« 120 000 » tapé au lieu de « 12 000 ») : il est oublié. Un seul relevé plus
+// bas ne compte pas (faute de frappe).
+func parcourus(l []donnees.KmCarnetObjetRow) []int64 {
+	out := make([]int64, len(l))
+	haut, avant := -1, -1 // le relevé le plus haut, et celui d'avant
+	for i, k := range l {
+		switch {
+		case haut < 0:
+			haut = i
+		case k.Km >= l[haut].Km:
+			out[i] = k.Km - l[haut].Km
+			if k.Km > l[haut].Km {
+				avant, haut = haut, i
+			}
+		case i+1 < len(l) && l[i+1].Km >= k.Km && l[i+1].Km < l[haut].Km:
+			if avant >= 0 && k.Km >= l[avant].Km {
+				out[haut] = 0
+				out[i] = k.Km - l[avant].Km
+			} else {
+				avant = -1
+			}
+			haut = i
+		}
+	}
+	return out
 }
 
 // consoTotale : « 6,2 L / 100 km » pour l'ensemble des pleins complets
