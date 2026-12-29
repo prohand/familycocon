@@ -250,7 +250,7 @@ func TestVisionneuse(t *testing.T) {
 	_, p = marie.Get("/notes/" + note)
 	pdf := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=%2Fnotes%2F`+note+`">📄`)
 	courriel := essai.Trouver(t, p, `href="/joints/(\d+)/voir\?retour=[^"]*">✉️`)
-	if !strings.Contains(p, `/liste.csv?telecharger=1" download>`) {
+	if !strings.Contains(p, `/liste.csv?telecharger=1" download hx-boost="false">`) {
 		t.Fatalf("le CSV n'est pas téléchargé directement :\n%s", p)
 	}
 
@@ -328,8 +328,8 @@ func TestCourrielImages(t *testing.T) {
 	_, p = marie.Get("/notes/" + note)
 	id := essai.Trouver(t, p, `href="/joints/(\d+)/voir`)
 	_, v := marie.Get("/joints/" + id + "/voir")
-	if !strings.Contains(v, `<img src="/joints/`+id+`/courriel/1" alt="chat.png"`) || !strings.Contains(v, `/courriel/2" download>`) ||
-		!strings.Contains(v, `/courriel/3" download>`) {
+	if !strings.Contains(v, `<img src="/joints/`+id+`/courriel/1" alt="chat.png"`) || !strings.Contains(v, `/courriel/2" download hx-boost="false">`) ||
+		!strings.Contains(v, `/courriel/3" download hx-boost="false">`) {
 		t.Fatalf("visionneuse :\n%s", v)
 	}
 	lire := func(num string) *http.Response {

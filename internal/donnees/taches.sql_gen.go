@@ -472,7 +472,7 @@ func (q *Queries) FaiteParOccurrence(ctx context.Context, arg FaiteParOccurrence
 
 const historiqueTaches = `-- name: HistoriqueTaches :many
 SELECT taches.titre, taches.emoji, taches_faites.fait_le, taches_faites.fait_par
-FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
+FROM taches_faites CROSS JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = ?1 AND taches_faites.fait_le >= ?2
   AND (taches.cree_par = ?3 OR (taches.privee = 0 AND (taches.assigne_a = ?3 OR instr(',' || taches.tour || ',', ',' || ?3 || ',') > 0 OR CAST(?4 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
 ORDER BY taches_faites.fait_le DESC LIMIT 100
@@ -492,6 +492,8 @@ type HistoriqueTachesRow struct {
 	FaitPar sql.NullInt64
 }
 
+// CROSS JOIN (ici et dans ScoresTaches) : SQLite part des derniers jours (index
+// taches_faites_date) au lieu de relire tout l'historique de chaque tache.
 func (q *Queries) HistoriqueTaches(ctx context.Context, arg HistoriqueTachesParams) ([]HistoriqueTachesRow, error) {
 	rows, err := q.db.QueryContext(ctx, historiqueTaches,
 		arg.FamilleID,
@@ -829,7 +831,7 @@ func (q *Queries) RetirerTachesPriveesMembre(ctx context.Context, arg RetirerTac
 
 const scoresTaches = `-- name: ScoresTaches :many
 SELECT taches_faites.fait_par, count(*) AS nombre
-FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
+FROM taches_faites CROSS JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = ?1 AND taches_faites.fait_le >= ?2 AND taches_faites.fait_par IS NOT NULL
   AND (taches.cree_par = ?3 OR (taches.privee = 0 AND (taches.assigne_a = ?3 OR instr(',' || taches.tour || ',', ',' || ?3 || ',') > 0 OR CAST(?4 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
 GROUP BY taches_faites.fait_par

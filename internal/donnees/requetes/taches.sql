@@ -86,9 +86,11 @@ SELECT * FROM taches_faites WHERE tache_id = ? AND occurrence = ?;
 -- name: AnnulerFaite :exec
 DELETE FROM taches_faites WHERE tache_id = ? AND occurrence = ?;
 
+-- CROSS JOIN (ici et dans ScoresTaches) : SQLite part des derniers jours (index
+-- taches_faites_date) au lieu de relire tout l'historique de chaque tache.
 -- name: HistoriqueTaches :many
 SELECT taches.titre, taches.emoji, taches_faites.fait_le, taches_faites.fait_par
-FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
+FROM taches_faites CROSS JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = sqlc.arg(famille_id) AND taches_faites.fait_le >= sqlc.arg(fait_le)
   AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
 ORDER BY taches_faites.fait_le DESC LIMIT 100;
@@ -98,7 +100,7 @@ ORDER BY taches_faites.fait_le DESC LIMIT 100;
 -- ni (pour un enfant) celles reservees aux parents.
 -- name: ScoresTaches :many
 SELECT taches_faites.fait_par, count(*) AS nombre
-FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
+FROM taches_faites CROSS JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = sqlc.arg(famille_id) AND taches_faites.fait_le >= sqlc.arg(fait_le) AND taches_faites.fait_par IS NOT NULL
   AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
 GROUP BY taches_faites.fait_par;
