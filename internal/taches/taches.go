@@ -1187,6 +1187,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	if apres, err := m.tache(r, c); err == nil {
+		if err := m.reserverActivite(r.Context(), c, apres, t.Titre); err != nil {
+			m.a.Journal.Warn("tâches : nouvelles pas cachées", "erreur", err)
+		}
+	}
 	// Une tâche « une fois » qui devient régulière : sa coche « unique » est
 	// oubliée (sinon elle la ferait disparaître le jour où elle redeviendrait
 	// « une fois »).

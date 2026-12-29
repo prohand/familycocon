@@ -598,6 +598,20 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusConflict, "Quelqu'un vient de modifier cette note : copiez votre texte, puis rechargez la page.")
 		return
 	}
+	// Note cachée après coup : « Léa a écrit la note… » l'est aussi (l'activité).
+	if apres, ok := m.note(r, c); ok {
+		adresse := "/notes/" + strconv.FormatInt(n.ID, 10)
+		var err error
+		switch {
+		case apres.Privee == 1:
+			err = m.a.ReserverActivite(r.Context(), c, mod, adresse, "", []int64{apres.AuteurID.Int64}, true)
+		case m.cachee(r.Context(), apres):
+			err = m.a.ReserverActivite(r.Context(), c, mod, adresse, "", append(m.a.Parents(r.Context(), c), apres.AuteurID.Int64), false)
+		}
+		if err != nil {
+			m.a.Journal.Warn("notes : nouvelles pas cachées", "erreur", err)
+		}
+	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Note enregistrée ✓")
 	m.a.Rediriger(w, r, "/notes")

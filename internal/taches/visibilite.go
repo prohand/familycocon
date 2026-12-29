@@ -90,3 +90,17 @@ func (m *Module) annoncerLien(ctx context.Context, c *appli.Contexte, t donnees.
 	}
 	m.a.PublierLien(c, mod, texte, url, pour)
 }
+
+// reserverActivite : la tâche vient d'être modifiée. Si elle est cachée, ses
+// nouvelles déjà écrites (« Ce qui s'est passé ») le sont aussi. ancien : le
+// titre écrit dans ces nouvelles.
+func (m *Module) reserverActivite(ctx context.Context, c *appli.Contexte, t donnees.Tache, ancien string) error {
+	adresse := "/taches/" + strconv.FormatInt(t.ID, 10)
+	switch {
+	case t.Privee == 1:
+		return m.a.ReserverActivite(ctx, c, mod, adresse, ancien, []int64{t.CreePar.Int64}, true)
+	case m.cachee(ctx, t):
+		return m.a.ReserverActivite(ctx, c, mod, adresse, ancien, append(m.a.Parents(ctx, c), concernes(t)...), false)
+	}
+	return nil
+}

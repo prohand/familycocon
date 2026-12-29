@@ -2692,3 +2692,21 @@ Demande de l'utilisateur : « Corrige encore les bugs ». Un test par bug (`revu
 - **Menus** : « 500 g à 1 kg » et « 2 kg 500 » sont adaptés au nombre de personnes.
 - **Voyages** : cocher la valise n'efface plus ce qu'on écrit dans « ＋ Affaires ».
 - **Téléphone** : un long lien collé (lieu, adresse) passe à la ligne au lieu de faire déborder la page.
+
+**Vus dans un vrai navigateur**
+- **Réseau lent** : les boutons d'un formulaire restent désactivés jusqu'à la page suivante (deux touchers créaient tout en double). Ils
+  reviennent si elle n'arrive pas.
+- **Fenêtres** (« Nouveau plein », virement) : les messages s'affichent dedans ; ils étaient cachés derrière.
+- **Note ou tâche pas enregistrée** : joindre un fichier, une photo, un rappel ou en faire un modèle demande d'abord confirmation
+  (`form[data-garde-saisie]`). Avant : le texte était perdu sans rien dire.
+- **Éditeur** : « ☑ » sur une liste à puces donne une case par puce ; plusieurs photos se posent à la suite ; des cases coupées ou copiées
+  restent des cases ; écrire après avoir touché un lien est bien enregistré.
+- **Ajout rapide** : ce qu'on tape pendant l'envoi reste dans le champ (`fcReste`). Pareil pour « ＋ Ajouter un élément » d'une note
+  (`data-garder-saisie`).
+- **Clavier** : après une case cochée, le curseur reste sur elle, ou va à la suivante (cases avec un `id` stable).
+- **« Reporter »** et « Semaines A et B » ne se referment plus quand quelqu'un d'autre change quelque chose.
+- **Retour** : une longue liste revient où on l'avait laissée (`sessionStorage`, seulement l'adresse et la position).
+
+**« Ce qui s'est passé »** : une tâche ou une note cachée après coup l'est aussi dans cette page (`ReserverActivite`), commentaires compris.
+- **Laissé tel quel** : une catégorie entière qui devient « Parents » ne cache pas les nouvelles déjà écrites (elles partent en 7 jours), ni
+  l'ancien titre d'une tâche renommée plusieurs fois.

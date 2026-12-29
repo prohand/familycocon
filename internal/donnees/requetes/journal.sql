@@ -3,6 +3,14 @@
 -- name: AjouterJournal :exec
 INSERT INTO journal (famille_id, membre_id, module, texte, url, pour, le) VALUES (?, ?, ?, ?, ?, ?, ?);
 
+-- Tache ou note cachee apres coup : ses nouvelles deja ecrites (son adresse,
+-- ou son titre) ne sont plus montrees qu'a " pour ". seul = 1 : meme celles qui
+-- etaient deja reservees a quelques membres.
+-- name: ReserverJournal :exec
+UPDATE journal SET pour = sqlc.arg(pour) WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module)
+  AND (pour = '' OR CAST(sqlc.arg(seul) AS INTEGER) = 1)
+  AND (url = sqlc.arg(adresse) OR instr(url, sqlc.arg(adresse) || '/') = 1 OR (CAST(sqlc.arg(titre) AS TEXT) <> '' AND instr(texte, sqlc.arg(titre)) > 0));
+
 -- name: OublierJournal :exec
 DELETE FROM journal WHERE famille_id = ? AND le < ?;
 

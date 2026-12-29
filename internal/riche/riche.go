@@ -263,8 +263,8 @@ func HTML(texte string, o Options) template.HTML {
 				// cocher la mauvaise case (notes/cases.go). JSON échappé pour
 				// l'attribut entre apostrophes (le navigateur le décode).
 				avant, _ := json.Marshal(strings.TrimRight(l, "\r"))
-				b.WriteString(fmt.Sprintf(`<label class="%s"><input type="checkbox"%s hx-post="/notes/%d/cocher" hx-vals='{"ligne": "%d", "cochee": "%s", "avant": %s}' hx-trigger="change" hx-target="#cases-note" hx-swap="outerHTML"> %s</label>`,
-					classe, coche, note, x.ligne, vers, template.HTMLEscapeString(string(avant)), enLigne(x.texte, true)))
+				b.WriteString(fmt.Sprintf(`<label class="%s"><input type="checkbox" id="case-%d-%d"%s hx-post="/notes/%d/cocher" hx-vals='{"ligne": "%d", "cochee": "%s", "avant": %s}' hx-trigger="change" hx-target="#cases-note" hx-swap="outerHTML"> %s</label>`,
+					classe, note, x.ligne, coche, note, x.ligne, vers, template.HTMLEscapeString(string(avant)), enLigne(x.texte, true)))
 			}
 		}
 	}

@@ -19,8 +19,9 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
 
   // Petite notification en bas de l'écran ; disparaît toute seule.
   // annuler : adresse du bouton « Annuler » (suppression rattrapable).
+  var zone = null; // l'endroit des notifications
   function toast(texte, erreur, couleur, initiale, annuler) {
-    var zone = document.getElementById("toasts");
+    zone = document.getElementById("toasts") || zone;
     if (!zone || !texte) return;
     var t = document.createElement("div");
     t.className = "toast" + (erreur ? " erreur" : "");
@@ -35,6 +36,14 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     }
     t.appendChild(document.createTextNode(texte));
     if (annuler) boutonAnnuler(t, annuler);
+    // Fenêtre ouverte par-dessus la page : le message va dedans, sinon il est
+    // caché derrière. Il revient dans la page quand elle se ferme (ou si elle a
+    // disparu avec son bloc).
+    var fen = Array.prototype.slice.call(document.querySelectorAll("dialog[open]")).pop();
+    if (fen && zone.parentNode !== fen) {
+      fen.appendChild(zone);
+      fen.addEventListener("close", function () { if (fen.contains(zone)) document.body.appendChild(zone); }, { once: true });
+    } else if (!zone.isConnected) document.body.appendChild(zone);
     zone.appendChild(t);
     retirerPlusTard(t);
     while (zone.children.length > 3) zone.firstChild.remove();
@@ -78,7 +87,21 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       if (!b.disabled) { b.disabled = true; b.setAttribute("data-envoi", "1"); }
     });
   });
+  // Réponse « va à telle page » : les boutons restent désactivés pendant que
+  // cette page charge (réseau lent : on touchait deux fois, tout était créé en
+  // double). Ils sont rendus si elle n'arrive pas, ou si on revient en arrière.
+  var suite = [];
+  function rendre(l) { l.forEach(function (b) { b.disabled = false; b.removeAttribute("data-envoi"); }); }
+  ["htmx:sendError", "htmx:responseError", "htmx:timeout", "htmx:sendAbort"].forEach(function (n) {
+    document.addEventListener(n, function () { rendre(suite); suite = []; });
+  });
+  window.addEventListener("pageshow", function () { rendre(suite); suite = []; });
   document.addEventListener("htmx:afterRequest", function (e) {
+    var x = e.detail && e.detail.xhr;
+    if (x && x.status === 204 && (x.getResponseHeader("HX-Location") || x.getResponseHeader("HX-Redirect"))) {
+      suite = Array.prototype.filter.call(boutons(e), function (b) { return b.getAttribute("data-envoi"); });
+      return;
+    }
     boutons(e).forEach(function (b) {
       if (b.getAttribute("data-envoi")) { b.disabled = false; b.removeAttribute("data-envoi"); }
     });
@@ -340,6 +363,74 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   });
 })();
 
+// Ce qui a été tapé dans un champ pendant que son envoi était en route
+// (réseau lent) : « Pain » envoyé, « PainLait » à l'écran : « Lait ».
+window.fcReste = function (champ, conf) {
+  var v = champ.value, envoye = conf && conf.parameters ? conf.parameters[champ.name] : null;
+  if (typeof envoye !== "string" || envoye === "") return v;
+  if (v === envoye) return "";
+  return v.indexOf(envoye) === 0 && !/\s/.test(v.charAt(envoye.length)) ? v.slice(envoye.length) : v;
+};
+
+// Champ d'un bloc qui se recharge (data-garder-saisie, avec un id) : ce qu'on
+// y écrit reste quand quelqu'un d'autre change le bloc. htmx remet le curseur.
+(function () {
+  "use strict";
+  var garde = null;
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    garde = null;
+    var c = e.detail.target && e.detail.target.querySelector && e.detail.target.querySelector("[data-garder-saisie]");
+    if (!c || !c.value) return;
+    var conf = e.detail.requestConfig, sien = conf && conf.elt && conf.elt === c.form;
+    garde = { id: c.id, texte: sien ? window.fcReste(c, conf) : c.value };
+  });
+  document.addEventListener("htmx:afterSwap", function () {
+    var c = garde && document.getElementById(garde.id);
+    if (c && garde.texte) c.value = garde.texte;
+    garde = null;
+  });
+})();
+
+// Case cochée au clavier : son bloc est remplacé, et le navigateur oubliait où
+// on en était (il fallait retraverser toute la page). Le curseur revient sur
+// l'élément qui a le même id ; s'il est parti dans un bloc replié (produit
+// pris), sur le suivant du même genre (« coche-produit-… »), sinon le dernier.
+(function () {
+  "use strict";
+  var ids = [];
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    var x = e.detail.elt;
+    if (!x || !x.id || x !== document.activeElement || !x.matches("button, input[type=checkbox]")) return;
+    var tous = Array.from(document.querySelectorAll('[id^="' + x.id.replace(/\d+$/, "") + '"]')).map(function (y) { return y.id; });
+    var i = tous.indexOf(x.id);
+    ids = tous.slice(i).concat(tous.slice(0, i).reverse());
+  });
+  document.addEventListener("htmx:afterSettle", function () {
+    var l = ids, a = document.activeElement;
+    ids = [];
+    if (a && a !== document.body) return;
+    for (var i = 0; i < l.length; i++) {
+      var x = document.getElementById(l[i]);
+      if (x) x.focus({ preventScroll: true }); // sans effet dans un bloc replié
+      if (x && document.activeElement === x) return;
+    }
+  });
+})();
+
+// Page avec un texte à enregistrer (form[data-garde-saisie] : note, tâche) et
+// d'autres formulaires autour (pièce jointe, rappel, modèle) : les envoyer
+// change de page, le texte pas enregistré serait perdu. On demande d'abord.
+window.fcPerdSaisie = function (sauf) {
+  var perdu = Array.prototype.some.call(document.querySelectorAll("form[data-garde-saisie]"), function (f) { return f !== sauf && window.fcChange(f); });
+  return perdu && !window.confirm("Votre texte n'est pas encore enregistré : il sera perdu. Continuer quand même ?");
+};
+document.addEventListener("submit", function (e) {
+  var f = e.target;
+  if (f.hasAttribute("hx-post")) return; // recharge un bloc seulement
+  if (f.hasAttribute("data-demande")) { f.removeAttribute("data-demande"); return; }
+  if (window.fcPerdSaisie(f)) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
 // Formulaires d'ajout rapide (data-vider) : vidés après l'envoi, le curseur
 // reste dans le champ pour enchaîner (« pain », « lait », « œufs »…).
 document.addEventListener("htmx:afterRequest", function (e) {
@@ -347,9 +438,12 @@ document.addEventListener("htmx:afterRequest", function (e) {
   if (!e.detail.successful || !f || !f.matches || !f.matches("form[data-vider]")) return;
   // Refus du serveur (4xx, « Liste pleine »…) : la saisie reste, à corriger.
   if (!e.detail.xhr || e.detail.xhr.status >= 300) return;
+  var champ = f.querySelector("input:not([type=hidden]), textarea");
+  var reste = champ ? window.fcReste(champ, e.detail.requestConfig) : "";
   f.reset();
-  var champ = f.querySelector("input:not([type=hidden])");
-  if (champ) champ.focus();
+  if (!champ) return;
+  if (reste) champ.value = reste;
+  champ.focus();
 });
 
 // Échéance choisie parmi les modèles (« Contrôle technique ») : sa
@@ -416,6 +510,7 @@ window.fcReduirePhoto = function (fichier, cote) {
 document.addEventListener("change", function (e) {
   var p = e.target;
   if (!p.matches || !p.matches("input[data-piece]") || !p.files || !p.files[0]) return;
+  if (window.fcPerdSaisie()) { p.value = ""; return; }
   if (!window.createImageBitmap) { window.fcToast("Photo non prise en charge par ce navigateur", true); return; }
   var jeton = "";
   try { jeton = JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) {}
@@ -1480,6 +1575,15 @@ if ("serviceWorker" in navigator) {
     src.childNodes.forEach(function (n) {
       if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
       if (n.nodeType !== 1 || /^(SCRIPT|STYLE|META|LINK|TITLE|NOSCRIPT|TEMPLATE|IFRAME|OBJECT|SVG|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return;
+      // Case copiée d'une note : elle reste une case, cochée ou non.
+      if (n.hasAttribute("data-case")) {
+        var k = caseVide("");
+        k.removeChild(k.firstChild);
+        k.setAttribute("data-cochee", n.getAttribute("data-cochee") === "1" ? "1" : "0");
+        dst.appendChild(k);
+        nettoyer(n, k);
+        return;
+      }
       var tag = GARDE[n.tagName], st = styles(n);
       if (tag === "b" && st.sansGras) tag = null; // Google Docs : <b style="font-weight:normal"> autour de tout
       // Gras, italique… donnés par le style : des balises autour du contenu.
@@ -1499,7 +1603,7 @@ if ("serviceWorker" in navigator) {
     });
   }
   // Les balises qui portent une mise en forme (pas seulement des lignes).
-  var MISE_EN_FORME = "b, i, u, s, code, a, h1, h2, h3, ul, ol, blockquote, hr";
+  var MISE_EN_FORME = "[data-case], b, i, u, s, code, a, h1, h2, h3, ul, ol, blockquote, hr";
   // Un texte brut qui porte déjà des balises (« <b>…</b> ») ou des signes
   // de mise en forme (« **gras** », « # titre », « - [ ] case »…).
   var BALISES = /<\/?(b|strong|i|em|u|s|a|p|div|br|ul|ol|li|h[1-6]|blockquote|code|span)\b[^>]*>/i;
@@ -1664,8 +1768,10 @@ if ("serviceWorker" in navigator) {
           var lignes = brut || propre.innerText || propre.textContent;
           if (aSignes(lignes)) { collerSignes(lignes); return; }
         }
-        document.execCommand("insertHTML", false, propre.innerHTML);
+        if (propre.querySelector("[data-case]")) collerCases(propre);
+        else document.execCommand("insertHTML", false, propre.innerHTML);
         aplatir(ed);
+        garantirLignes(ed);
         maj();
       } else if (aSignes(brut)) {
         collerSignes(brut);
@@ -1674,6 +1780,26 @@ if ("serviceWorker" in navigator) {
         maj();
       }
     });
+    // Des cases : posées ligne par ligne sous le curseur (« insertHTML » les
+    // collerait toutes dans la même ligne).
+    function collerCases(propre) {
+      if (!window.getSelection().isCollapsed) document.execCommand("delete", false, null);
+      var apres = blocCurseur(ed), vide = apres && apres.textContent === "" && !figee(apres) && !(apres.querySelector && apres.querySelector("img")) ? apres : null;
+      var ligne = null, fin = null;
+      Array.prototype.slice.call(propre.childNodes).forEach(function (x) {
+        if (x.nodeType === 1 && /^(DIV|P|H[1-6]|[UO]L|BLOCKQUOTE|HR)$/.test(x.tagName)) { ligne = null; fin = x; }
+        else {
+          if (!ligne && x.nodeType === 3 && x.nodeValue.trim() === "") return;
+          if (ligne) { ligne.appendChild(x); return; }
+          fin = ligne = document.createElement("div");
+          ligne.appendChild(x);
+        }
+        ed.insertBefore(fin, apres ? apres.nextSibling : null);
+        apres = fin;
+      });
+      if (vide && fin) vide.remove();
+      if (fin) curseurAuBout(fin);
+    }
     // Texte avec des signes (« **gras** »…) : le serveur le met en forme
     // comme une note enregistrée (même règles), puis il est inséré.
     function collerSignes(brut) {
@@ -1762,6 +1888,9 @@ if ("serviceWorker" in navigator) {
         a.parentNode.insertBefore(bulle, a.nextSibling);
       }
     });
+    // On écrit après avoir touché un lien : la bulle s'en va, sinon le texte
+    // irait dedans et ne serait pas enregistré.
+    ed.addEventListener("keydown", fermerBulle);
     // Entrée au bout d'une case : la suivante ; sur une case vide : fin.
     // Maj+Entrée fait comme Entrée : un saut dans la ligne serait perdu à
     // l'enregistrement (une note s'écrit ligne par ligne).
@@ -1824,6 +1953,14 @@ if ("serviceWorker" in navigator) {
             if (!p.firstChild) p.appendChild(document.createElement("br"));
             ed.replaceChild(p, bl);
             curseurAuBout(p);
+          } else if (bl && bl.parentNode === ed && bl.nodeType === 1 && (/^[UO]L$/.test(bl.tagName) || bl.querySelector("ul, ol"))) {
+            // Liste à puces : une case par puce (celles du dessous aussi).
+            var ici = window.getSelection().anchorNode, but = null;
+            ici = ici && (ici.nodeType === 1 ? ici : ici.parentElement);
+            ici = ici && ici.closest("li");
+            enCases(bl, function (k, puce) { ed.insertBefore(k, bl); if (puce && puce === ici || !but) but = k; });
+            ed.removeChild(bl);
+            if (but) curseurAuBout(but);
           } else if (bl && bl.parentNode === ed && bl.nodeType === 1 && /^(DIV|P|H[1-6])$/.test(bl.tagName)) {
             var c = caseVide("");
             c.removeChild(c.lastChild); // la ligne garde son texte (ou son <br>)
@@ -1867,7 +2004,7 @@ if ("serviceWorker" in navigator) {
           if (!id) {
             // Note pas encore enregistrée : elle l'est d'abord (la photo a besoin d'elle).
             maj();
-            window.fcToast("Note enregistrée : touchez de nouveau 📷");
+            window.fcToast("La note s'enregistre d'abord ; touchez ensuite de nouveau 📷");
             var sv = t.form.querySelector("button[name=suite]");
             if (sv) sv.click(); else t.form.requestSubmit();
             return;
@@ -1880,6 +2017,21 @@ if ("serviceWorker" in navigator) {
       maj();
       memo();
     });
+    // enCases : le contenu d'une liste, puce par puce ; un texte à côté de la
+    // liste (dans le même bloc) reste une ligne.
+    function enCases(n, donner) {
+      var ligne = null, puce = n.tagName === "LI";
+      Array.prototype.slice.call(n.childNodes).forEach(function (x) {
+        if (x.nodeType === 1 && /^([UO]L|LI)$/.test(x.tagName)) { ligne = null; enCases(x, donner); return; }
+        if (/^[UO]L$/.test(n.tagName)) return; // espaces entre deux puces
+        if (!ligne) {
+          ligne = puce ? caseVide("") : document.createElement("div");
+          if (puce) ligne.removeChild(ligne.firstChild);
+          donner(ligne, puce ? n : null);
+        }
+        ligne.appendChild(x);
+      });
+    }
     function enfants(de, vers) {
       Array.prototype.slice.call(de.childNodes).forEach(function (x) {
         if (x.nodeType === 1 && x.classList.contains("coche-note")) return;
@@ -1899,7 +2051,8 @@ if ("serviceWorker" in navigator) {
       attente.contentEditable = "false";
       attente.className = "photo-attente";
       attente.textContent = "⏳ Envoi de la photo…";
-      derniere = poser(ed, attente, ou || derniere || blocCurseur(ed));
+      poser(ed, attente, ou || derniere || blocCurseur(ed));
+      derniere = attente;
       window.fcReduirePhoto(f, 1600).then(function (blob) {
         return fetch("/notes/" + id + "/photos?place=1", { method: "POST", credentials: "same-origin",
           headers: { "X-Jeton": jeton(), "Content-Type": "image/jpeg" }, body: blob });
@@ -1934,6 +2087,7 @@ if ("serviceWorker" in navigator) {
       });
     });
     maj();
+    t.defaultValue = t.value; // l'éditeur n'écrit pas toujours les signes pareil : rien n'a changé
   }
   function tout() { document.querySelectorAll("textarea[data-editeur], textarea[data-riche]").forEach(monter); }
   document.addEventListener("DOMContentLoaded", tout);
@@ -2116,7 +2270,11 @@ if ("serviceWorker" in navigator) {
 // (filtre de la recherche du budget).
 document.addEventListener("change", function (e) {
   var f = e.target;
-  if (f.matches && f.matches("input[type=file][data-envoi-auto]") && f.files.length && f.form) f.form.requestSubmit();
+  if (f.matches && f.matches("input[type=file][data-envoi-auto]") && f.files.length && f.form) {
+    if (window.fcPerdSaisie(f.form)) { f.value = ""; return; }
+    f.form.setAttribute("data-demande", ""); // déjà demandé
+    f.form.requestSubmit();
+  }
   if (f.matches && f.matches("select[data-envoi-auto]") && f.form) f.form.requestSubmit();
 });
 
@@ -3156,5 +3314,20 @@ window.addEventListener("afterprint", function () {
   document.addEventListener("htmx:afterSwap", function (e) {
     if (e.detail.target === document.body) memoire = {}; // autre page
     tout();
+  });
+})();
+
+// Bouton « Retour » du téléphone : la page revient où on l'avait laissée
+// (longues listes), pas en haut.
+(function () {
+  "use strict";
+  var CLE = "fc-defilement:";
+  document.addEventListener("htmx:beforeHistorySave", function (e) {
+    try { sessionStorage.setItem(CLE + e.detail.path, String(window.scrollY)); } catch (_) {}
+  });
+  document.addEventListener("htmx:historyRestore", function (e) {
+    var y = null;
+    try { y = sessionStorage.getItem(CLE + location.pathname + location.search); } catch (_) {}
+    if (y) window.scrollTo(0, Number(y));
   });
 })();

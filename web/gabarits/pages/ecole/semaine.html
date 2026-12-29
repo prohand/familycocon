@@ -13,7 +13,7 @@
 <div id="ecole" class="carte vide"><span class="emoji">🎒</span>L'emploi du temps est fait pour les enfants de la famille.{{if $c.EstParent}} Ajoutez-les dans <a href="/famille">Ma famille</a>.{{end}}</div>
 {{else}}
 {{$id := .Eleve.ID}}
-<div id="ecole" hx-get="/ecole/contenu?enfant={{$id}}&amp;semaine={{.Semaine}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
+<div id="ecole" hx-get="/ecole/contenu?enfant={{$id}}&amp;semaine={{.Semaine}}" hx-trigger="maj-ecole from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML" data-maj-prudent>
   <div class="barre-actions">
     {{if gt (len .Eleves) 1}}
     <nav class="pilules" aria-label="Enfant">
