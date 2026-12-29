@@ -4,6 +4,7 @@ package foyer
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
@@ -207,12 +208,14 @@ func TestCarnetAmeliore(t *testing.T) {
 		t.Fatal("dépense restée au budget")
 	}
 	// Échéance : modifiée puis reportée d'un mois.
-	marie.Post("/suivi/vehicules/"+id+"/echeances", map[string]string{"libelle": "Vidange", "jour": "2027-01-31", "repetition_mois": "12"})
+	an := time.Now().Year() + 1
+	janvier, fevrier := fmt.Sprintf("%d-01-31", an), time.Date(an, 3, 0, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+	marie.Post("/suivi/vehicules/"+id+"/echeances", map[string]string{"libelle": "Vidange", "jour": janvier, "repetition_mois": "12"})
 	_, page = marie.Get("/vehicules/" + id)
 	ech := essai.Trouver(t, page, `action="/suivi/echeances/(\d+)/reporter"`)
-	marie.Post("/suivi/echeances/"+ech, map[string]string{"libelle": "Vidange moteur", "jour": "2027-01-31", "repetition_mois": "24"})
+	marie.Post("/suivi/echeances/"+ech, map[string]string{"libelle": "Vidange moteur", "jour": janvier, "repetition_mois": "24"})
 	marie.Post("/suivi/echeances/"+ech+"/reporter", nil)
-	if _, page = marie.Get("/vehicules/" + id); !strings.Contains(page, "Vidange moteur") || !strings.Contains(page, `value="2027-02-28"`) || !strings.Contains(page, "tous les 2 ans") {
+	if _, page = marie.Get("/vehicules/" + id); !strings.Contains(page, "Vidange moteur") || !strings.Contains(page, `value="`+fevrier+`"`) || !strings.Contains(page, "tous les 2 ans") {
 		t.Fatalf("échéance modifiée et reportée :\n%s", page)
 	}
 }

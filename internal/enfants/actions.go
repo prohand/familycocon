@@ -3,7 +3,9 @@
 package enfants
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -707,9 +709,14 @@ func (m *Module) modifierMission(w http.ResponseWriter, r *http.Request, c *appl
 			return err
 		})
 	} else {
-		err2 = m.a.Q.ModifierMission(ctx, donnees.ModifierMissionParams{
-			EnfantID: s.enfant, Titre: s.titre, Emoji: s.emoji, Etoiles: s.etoiles, Categorie: s.categorie,
-			Repetition: s.regle.String(), SansVerification: s.sansVerification, ID: mi.ID, FamilleID: c.Famille.ID,
+		err2 = m.a.Transaction(ctx, func(q *donnees.Queries) error {
+			if err := q.ModifierMission(ctx, donnees.ModifierMissionParams{
+				EnfantID: s.enfant, Titre: s.titre, Emoji: s.emoji, Etoiles: s.etoiles, Categorie: s.categorie,
+				Repetition: s.regle.String(), SansVerification: s.sansVerification, ID: mi.ID, FamilleID: c.Famille.ID,
+			}); err != nil {
+				return err
+			}
+			return changerPeriode(ctx, q, mi, s.regle, c.Maintenant())
 		})
 	}
 	if err2 != nil {
@@ -719,6 +726,35 @@ func (m *Module) modifierMission(w http.ResponseWriter, r *http.Request, c *appl
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Mission enregistrée ✓")
 	m.a.Rediriger(w, r, fmt.Sprintf("/enfants/enfant/%d", s.enfant))
+}
+
+// changerPeriode : la répétition d'une mission change. Ce qui a déjà été fait
+// (ou marqué « pas fait ») dans la période en cours de la nouvelle règle y
+// compte : la mission ne rapporte pas ses étoiles deux fois.
+func changerPeriode(ctx context.Context, q *donnees.Queries, mi donnees.Mission, regle repetition.Regle, maintenant time.Time) error {
+	ancienne, _ := repetition.Lire(mi.Repetition).Occurrence(maintenant)
+	nouvelle, _ := regle.Occurrence(maintenant)
+	if ancienne == nouvelle {
+		return nil
+	}
+	dedans := func(le int64) bool {
+		cle, _ := regle.Occurrence(time.Unix(le, 0).In(maintenant.Location()))
+		return cle == nouvelle
+	}
+	if le, err := q.MissionFaitePeriode(ctx, donnees.MissionFaitePeriodeParams{MissionID: mi.ID, Occurrence: ancienne}); err == nil && dedans(le) {
+		if err := q.ChangerPeriodeFaite(ctx, donnees.ChangerPeriodeFaiteParams{Nouvelle: nouvelle, MissionID: mi.ID, Ancienne: ancienne}); err != nil {
+			return err
+		}
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	id, avant, apres := sql.NullInt64{Int64: mi.ID, Valid: true}, sql.NullString{String: ancienne, Valid: true}, sql.NullString{String: nouvelle, Valid: true}
+	if le, err := q.PasFaitePeriode(ctx, donnees.PasFaitePeriodeParams{MissionID: id, Occurrence: avant}); err == nil && dedans(le) {
+		return q.ChangerPeriodePasFaite(ctx, donnees.ChangerPeriodePasFaiteParams{Nouvelle: apres, MissionID: id, Ancienne: avant})
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	return nil
 }
 
 func (m *Module) supprimerMission(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

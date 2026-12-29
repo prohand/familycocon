@@ -5,6 +5,7 @@ package appli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"familycocon/internal/base"
@@ -158,7 +160,9 @@ const orphelinApres = 24 * time.Hour
 // cite plus (base restaurée d'une sauvegarde plus ancienne, arrêt brutal
 // entre l'écriture du fichier et celle de la ligne) et vieux de plus de
 // 24 h sont effacés. Une copie reste dans la sauvegarde (rangée dans
-// pieces-effacees à la sauvegarde suivante).
+// pieces-effacees à la sauvegarde suivante) ; s'il n'y en a pas (sauvegarde
+// automatique coupée), le fichier est rangé dans pieces-effacees d'abord : une
+// base restaurée par erreur ne fait pas perdre les photos récentes.
 func (a *App) EffacerFichiersOrphelins(ctx context.Context, maintenant time.Time) {
 	defer a.rattraper("ménage des fichiers")
 	cites, err := a.fichiersCites(ctx)
@@ -173,6 +177,7 @@ func (a *App) EffacerFichiersOrphelins(ctx context.Context, maintenant time.Time
 	if err != nil {
 		return // pas encore de dossier
 	}
+	sauvegardes := filepath.Join(a.Config.Donnees, "sauvegardes")
 	n := 0
 	for _, fam := range familles {
 		if _, err := strconv.ParseInt(fam.Name(), 10, 64); err != nil || !fam.IsDir() {
@@ -191,6 +196,10 @@ func (a *App) EffacerFichiersOrphelins(ctx context.Context, maintenant time.Time
 			if err != nil || info.ModTime().After(limite) {
 				continue
 			}
+			if err := garderCopie(filepath.Join(a.DossierPieces(), rel), sauvegardes, rel, maintenant); err != nil {
+				a.Journal.Warn("fichier orphelin gardé : pas de copie possible", "fichier", rel, "erreur", err)
+				continue
+			}
 			if err := os.Remove(filepath.Join(a.DossierPieces(), rel)); err != nil {
 				a.Journal.Warn("fichier orphelin non effacé", "fichier", rel, "erreur", err)
 				continue
@@ -201,6 +210,23 @@ func (a *App) EffacerFichiersOrphelins(ctx context.Context, maintenant time.Time
 	if n > 0 {
 		a.Journal.Info("fichiers que la base ne cite plus effacés", "nombre", n)
 	}
+	// Le ménage de la sauvegarde ne passe pas si elle est coupée.
+	if err := viderEffaces(filepath.Join(sauvegardes, "pieces-effacees"), a.Config.SauvegardeNb, maintenant); err != nil {
+		a.Journal.Warn("ménage des photos sauvegardées raté", "erreur", err)
+	}
+}
+
+// garderCopie : le fichier src est copié dans pieces-effacees/<jour>, sauf
+// s'il est déjà dans la sauvegarde.
+func garderCopie(src, sauvegardes, rel string, maintenant time.Time) error {
+	if _, err := os.Stat(filepath.Join(sauvegardes, "pieces", rel)); err == nil {
+		return nil
+	}
+	cible := filepath.Join(sauvegardes, "pieces-effacees", maintenant.Format("2006-01-02"), rel)
+	if err := os.MkdirAll(filepath.Dir(cible), 0o750); err != nil {
+		return err
+	}
+	return copierUn(src, cible)
 }
 
 // Arreter ferme proprement ce qui doit l'être avant l'arrêt du serveur.
@@ -261,8 +287,8 @@ func (a *App) sauvegarder(ctx context.Context, dossier string) {
 	// les nouvelles sont copiées dans sauvegardes/pieces.
 	if n, err := CopierNouveaux(a.DossierPieces(), filepath.Join(dossier, "pieces")); err != nil {
 		a.Journal.Error("sauvegarde des photos ratée", "erreur", err)
-		etat.OK, etat.Erreur = false, "la base est sauvegardée, mais pas les photos et documents : voir le journal du serveur"
-		a.prevenirParents(ctx, "⚠️ La sauvegarde des photos et documents a échoué cette nuit")
+		etat.OK, etat.Erreur = false, "la base est sauvegardée, mais pas toutes les photos et documents : voir le journal du serveur"
+		a.prevenirParents(ctx, "⚠️ Des photos ou documents n'ont pas été sauvegardés cette nuit")
 	} else if n > 0 {
 		a.Journal.Info("photos sauvegardées", "nouvelles", n)
 	}
@@ -297,14 +323,9 @@ func (a *App) envoyerDistant(ctx context.Context, chemin, dossier string) (etat,
 
 // RangerEffaces : les fichiers de la sauvegarde dst qui n'existent plus
 // dans src (pièce supprimée, membre retiré) sont déplacés dans
-// corbeille/AAAA-MM-JJ (le jour où on l'a vu) ; les dossiers de la
-// corbeille plus vieux que « garder » jours sont effacés. Une copie de la
-// base de moins de « garder » jours retrouve donc encore ses fichiers, et la
-// sauvegarde ne grossit plus sans fin. Renvoie le nombre de fichiers rangés.
+// corbeille/AAAA-MM-JJ (le jour où on l'a vu), puis les dossiers trop vieux
+// sont effacés (viderEffaces). Renvoie le nombre de fichiers rangés.
 func RangerEffaces(src, dst, corbeille string, garder int, maintenant time.Time) (int, error) {
-	if garder < 1 {
-		garder = 1
-	}
 	jour := maintenant.Format("2006-01-02")
 	n := 0
 	err := filepath.WalkDir(dst, func(p string, d fs.DirEntry, err error) error {
@@ -331,22 +352,37 @@ func RangerEffaces(src, dst, corbeille string, garder int, maintenant time.Time)
 	if err != nil {
 		return n, err
 	}
-	// Corbeille : les jours trop anciens partent.
+	return n, viderEffaces(corbeille, garder, maintenant)
+}
+
+// viderEffaces : les dossiers de la corbeille plus vieux que « garder » jours
+// et que la plus vieille copie automatique de la base sont effacés. Une base
+// gardée retrouve donc toujours ses fichiers (les copies sont gardées par
+// nombre : serveur éteint deux semaines, elles sont plus vieilles), et la
+// sauvegarde ne grossit pas sans fin.
+func viderEffaces(corbeille string, garder int, maintenant time.Time) error {
 	jours, err := os.ReadDir(corbeille)
 	if errors.Is(err, fs.ErrNotExist) {
-		return n, nil
+		return nil
 	} else if err != nil {
-		return n, err
+		return err
 	}
-	limite := maintenant.AddDate(0, 0, -garder).Format("2006-01-02")
+	limite := maintenant.AddDate(0, 0, -max(garder, 1)).Format("2006-01-02")
+	bases, _ := filepath.Glob(filepath.Join(filepath.Dir(corbeille), "auto-*.db"))
+	for _, b := range bases {
+		// auto-AAAAMMJJ-HHMMSS.db
+		if j, err := time.Parse("20060102", strings.SplitN(strings.TrimPrefix(filepath.Base(b), "auto-"), "-", 2)[0]); err == nil {
+			limite = min(limite, j.Format("2006-01-02"))
+		}
+	}
 	for _, j := range jours {
 		if j.IsDir() && len(j.Name()) == 10 && j.Name() < limite {
 			if err := os.RemoveAll(filepath.Join(corbeille, j.Name())); err != nil {
-				return n, err
+				return err
 			}
 		}
 	}
-	return n, nil
+	return nil
 }
 
 // EffacerProvisoires : les fichiers provisoires laissés par un arrêt
@@ -390,16 +426,35 @@ func (a *App) EffacerProvisoires() {
 }
 
 // CopierNouveaux : copie de src vers dst les fichiers qui n'y sont pas
-// encore (les photos ne changent jamais une fois écrites). Renvoie le
-// nombre de fichiers copiés. src absent : rien à faire.
+// encore (les photos ne changent jamais une fois écrites). Un fichier
+// illisible n'empêche pas de copier les suivants ; l'erreur est renvoyée à la
+// fin. Renvoie le nombre de fichiers copiés. src absent : rien à faire.
 func CopierNouveaux(src, dst string) (int, error) {
-	n := 0
+	n, rates := 0, 0
+	var premiere error
+	rate := func(err error) error {
+		// Effacé de l'appli pendant la copie : ce n'est pas une erreur.
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if rates++; premiere == nil {
+			premiere = err
+		}
+		// Sauvegarde pleine ou en lecture seule : inutile d'insister.
+		if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EROFS) || errors.Is(err, syscall.EDQUOT) {
+			return fs.SkipAll
+		}
+		return nil
+	}
 	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) && p == src {
 			return fs.SkipAll
 		}
-		if err != nil || d.IsDir() || strings.HasSuffix(p, ".tmp") {
-			return err
+		if err != nil {
+			return rate(err)
+		}
+		if d.IsDir() || strings.HasSuffix(p, ".tmp") {
+			return nil
 		}
 		rel, err := filepath.Rel(src, p)
 		if err != nil {
@@ -410,11 +465,17 @@ func CopierNouveaux(src, dst string) (int, error) {
 			return nil
 		}
 		if err := os.MkdirAll(filepath.Dir(cible), 0o750); err != nil {
-			return err
+			return rate(err)
+		}
+		if err := copierUn(p, cible); err != nil {
+			return rate(err)
 		}
 		n++
-		return copierUn(p, cible)
+		return nil
 	})
+	if err == nil && rates > 0 {
+		err = fmt.Errorf("%d fichiers non copiés, dont : %w", rates, premiere)
+	}
 	return n, err
 }
 

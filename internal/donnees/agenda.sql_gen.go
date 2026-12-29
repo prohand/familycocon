@@ -1226,6 +1226,30 @@ func (q *Queries) RetirerException(ctx context.Context, arg RetirerExceptionPara
 	return err
 }
 
+const suivreSerie = `-- name: SuivreSerie :exec
+UPDATE evenements_exceptions SET nouveau_debut = ?, nouveau_fin = ?, nouvelle_journee = ? WHERE evenement_id = ? AND jour = ? AND modifiee = 1
+`
+
+type SuivreSerieParams struct {
+	NouveauDebut    int64
+	NouveauFin      int64
+	NouvelleJournee int64
+	EvenementID     int64
+	Jour            string
+}
+
+// La serie change d'heure : une fois modifiee qui avait la meme suit.
+func (q *Queries) SuivreSerie(ctx context.Context, arg SuivreSerieParams) error {
+	_, err := q.db.ExecContext(ctx, suivreSerie,
+		arg.NouveauDebut,
+		arg.NouveauFin,
+		arg.NouvelleJournee,
+		arg.EvenementID,
+		arg.Jour,
+	)
+	return err
+}
+
 const supprimerIcal = `-- name: SupprimerIcal :exec
 DELETE FROM agenda_ical WHERE membre_id = ?
 `

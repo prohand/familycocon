@@ -172,6 +172,20 @@ func (q *Queries) ChangerParentsCategorieTache(ctx context.Context, arg ChangerP
 	return err
 }
 
+const changerPeriodeCoche = `-- name: ChangerPeriodeCoche :exec
+UPDATE OR IGNORE taches_faites SET occurrence = ? WHERE id = ?
+`
+
+type ChangerPeriodeCocheParams struct {
+	Occurrence string
+	ID         int64
+}
+
+func (q *Queries) ChangerPeriodeCoche(ctx context.Context, arg ChangerPeriodeCocheParams) error {
+	_, err := q.db.ExecContext(ctx, changerPeriodeCoche, arg.Occurrence, arg.ID)
+	return err
+}
+
 const cocherEtapeTache = `-- name: CocherEtapeTache :execrows
 UPDATE taches_etapes SET cochee = ? WHERE id = ? AND tache_id = ?
 `
@@ -324,6 +338,42 @@ func (q *Queries) CreerTache(ctx context.Context, arg CreerTacheParams) (Tache, 
 		&i.ReporteHeure,
 		&i.RappelAvant,
 	)
+	return i, err
+}
+
+const decalerTour = `-- name: DecalerTour :exec
+INSERT INTO taches_tours_passes (tache_id, numero, crans, passe_le) VALUES (?, ?, ?, 0)
+`
+
+type DecalerTourParams struct {
+	TacheID int64
+	Numero  int64
+	Crans   int64
+}
+
+// Le tour change de membres : decalage pour garder celui dont c'est le tour.
+// passe_le = 0 : pas un tour passe a la main, pas dans l'historique.
+func (q *Queries) DecalerTour(ctx context.Context, arg DecalerTourParams) error {
+	_, err := q.db.ExecContext(ctx, decalerTour, arg.TacheID, arg.Numero, arg.Crans)
+	return err
+}
+
+const derniereCoche = `-- name: DerniereCoche :one
+SELECT id, occurrence, fait_le FROM taches_faites WHERE tache_id = ? ORDER BY fait_le DESC, id DESC LIMIT 1
+`
+
+type DerniereCocheRow struct {
+	ID         int64
+	Occurrence string
+	FaitLe     int64
+}
+
+// La repetition change : la derniere coche compte pour la periode en cours de
+// la nouvelle regle (faite ce matin, puis " chaque semaine " : deja faite).
+func (q *Queries) DerniereCoche(ctx context.Context, tacheID int64) (DerniereCocheRow, error) {
+	row := q.db.QueryRowContext(ctx, derniereCoche, tacheID)
+	var i DerniereCocheRow
+	err := row.Scan(&i.ID, &i.Occurrence, &i.FaitLe)
 	return i, err
 }
 
@@ -1142,6 +1192,63 @@ type TachesDeCategorieParams struct {
 // Categorie devenue " Parents seulement " : ses taches pas privees.
 func (q *Queries) TachesDeCategorie(ctx context.Context, arg TachesDeCategorieParams) ([]Tache, error) {
 	rows, err := q.db.QueryContext(ctx, tachesDeCategorie, arg.ID, arg.FamilleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Tache{}
+	for rows.Next() {
+		var i Tache
+		if err := rows.Scan(
+			&i.ID,
+			&i.FamilleID,
+			&i.Titre,
+			&i.Emoji,
+			&i.AssigneA,
+			&i.Repetition,
+			&i.Active,
+			&i.CreePar,
+			&i.CreeLe,
+			&i.Tour,
+			&i.CategorieID,
+			&i.Rappel,
+			&i.DateRappel,
+			&i.Privee,
+			&i.Parents,
+			&i.PourParents,
+			&i.Description,
+			&i.Important,
+			&i.ReporteCle,
+			&i.ReporteAu,
+			&i.ReporteHeure,
+			&i.RappelAvant,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tachesDuTour = `-- name: TachesDuTour :many
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches WHERE famille_id = ?1 AND active = 1
+  AND instr(',' || tour || ',', ',' || CAST(?2 AS INTEGER) || ',') > 0
+`
+
+type TachesDuTourParams struct {
+	FamilleID int64
+	MembreID  int64
+}
+
+// Un membre quitte la famille : les taches dont il fait le tour.
+func (q *Queries) TachesDuTour(ctx context.Context, arg TachesDuTourParams) ([]Tache, error) {
+	rows, err := q.db.QueryContext(ctx, tachesDuTour, arg.FamilleID, arg.MembreID)
 	if err != nil {
 		return nil, err
 	}

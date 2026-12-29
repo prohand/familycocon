@@ -309,8 +309,8 @@ func TestRangerEtRappel(t *testing.T) {
 	if code, _ := marie.Post("/notes/"+id+"/rappel", map[string]string{"rappel": "2020-01-01T10:00"}); code != 400 {
 		t.Fatalf("rappel passé : %d", code)
 	}
-	quand := time.Now().Add(2 * time.Hour)
-	marie.Post("/notes/"+id+"/rappel", map[string]string{"rappel": quand.In(time.Local).Format("2006-01-02T15:04")})
+	quand := essai.Maintenant().Add(2 * time.Hour) // heure de la famille, été comme hiver
+	marie.Post("/notes/"+id+"/rappel", map[string]string{"rappel": quand.Format("2006-01-02T15:04")})
 	if _, p := marie.Get("/notes"); !strings.Contains(p, "⏰ ") {
 		t.Fatal("rappel absent de la carte")
 	}

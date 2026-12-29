@@ -195,6 +195,7 @@ var sectionsExport = []sectionExport{
 
 // exporter : le fichier, écrit section par section (pas tout en mémoire).
 func (a *App) exporter(w http.ResponseWriter, r *http.Request, c *Contexte) {
+	EnvoiLong(w)
 	ctx := r.Context()
 	nomFichier := "familycocon-" + time.Now().In(c.Lieu).Format("2006-01-02") + ".json"
 	h := w.Header()

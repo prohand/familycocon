@@ -445,7 +445,7 @@ func (m *Module) prevoirRecette(w http.ResponseWriter, r *http.Request, c *appli
 // modifierRecette : nom, ingrédients et préparation d'une recette retenue.
 // Renommée, sa clé suit le nouveau nom (le repas tapé sous ce nom retrouve
 // ses ingrédients) ; un nom déjà pris par une autre recette est refusé. Les
-// repas déjà prévus gardent leur texte.
+// repas prévus prennent le nouveau nom et gardent leurs ingrédients.
 func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	cle := r.PostFormValue("cle")
 	s, message := saisieRecette(r)
@@ -493,8 +493,24 @@ func renommerRecette(ctx context.Context, q *donnees.Queries, c *appli.Contexte,
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	return q.RenommerRecette(ctx, donnees.RenommerRecetteParams{Nouvelle: nouvelle, Nom: nom, Ingredients: ingr,
-		FamilleID: c.Famille.ID, Cle: cle})
+	if err := q.RenommerRecette(ctx, donnees.RenommerRecetteParams{Nouvelle: nouvelle, Nom: nom, Ingredients: ingr,
+		FamilleID: c.Famille.ID, Cle: cle}); err != nil {
+		return err
+	}
+	// Les repas retrouvent leur recette par son nom (préparation, allergies).
+	repas, err := q.RepasPeriode(ctx, donnees.RepasPeriodeParams{FamilleID: c.Famille.ID, Du: "", Au: "9999"})
+	if err != nil {
+		return err
+	}
+	for _, x := range repas {
+		if courses.Cle(x.Nom) != cle {
+			continue
+		}
+		if err := q.RenommerRepas(ctx, donnees.RenommerRepasParams{Nom: nom, ID: x.ID, FamilleID: c.Famille.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // oublierRecette : elle n'est plus proposée (faute de frappe…).

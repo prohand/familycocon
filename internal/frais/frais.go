@@ -528,7 +528,20 @@ func (m *Module) supprimerRetour(w http.ResponseWriter, r *http.Request, c *appl
 		for _, y := range l {
 			if y.ID == id {
 				trouve, auBudget = true, y.OperationID.Valid
-				return effacerRetour(ctx, q, c.Famille.ID, y)
+				if err := effacerRetour(ctx, q, c.Famille.ID, y); err != nil {
+					return err
+				}
+				// Il avait repoussé la relance d'un mois : elle revient.
+				if x.Rappel != dansUnMois(y.Jour) {
+					return nil
+				}
+				rappel := dansUnMois(x.Jour)
+				for _, z := range l {
+					if z.ID != id {
+						rappel = max(rappel, dansUnMois(z.Jour))
+					}
+				}
+				return q.RepousserFrais(ctx, donnees.RepousserFraisParams{Rappel: rappel, ID: x.ID, FamilleID: c.Famille.ID})
 			}
 		}
 		return nil

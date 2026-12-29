@@ -176,6 +176,13 @@ func allongerDelais(w http.ResponseWriter, lecture time.Duration) {
 	_ = rc.SetWriteDeadline(time.Now().Add(lecture + time.Minute))
 }
 
+// EnvoiLong : une réponse lourde (pièce jointe, photo, export) a dix minutes
+// pour partir, pas une : sur une ligne lente (1 Mbit/s en montée), un PDF de
+// 10 Mo était coupé en route.
+func EnvoiLong(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
+}
+
 // IPClient : adresse du navigateur. Derrière un reverse proxy déclaré dans
 // FC_PROXYS, on lit X-Forwarded-For de droite à gauche et on garde la
 // première adresse qui n'est pas un proxy de confiance (un navigateur peut

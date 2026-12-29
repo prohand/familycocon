@@ -372,7 +372,23 @@ func Restaurer(ctx context.Context, source, dossier string) (string, error) {
 	defer liberer()
 	cible := filepath.Join(dossier, NomFichier)
 	temp := cible + ".restauration"
-	if err := copierFichier(source, temp); err != nil {
+	// Source avec un journal -wal (ancienne base « avant-restauration » après
+	// une coupure, copie brute du dossier) : ses dernières écritures sont
+	// dedans. La copie passe alors par SQLite, qui lit les deux.
+	copier := copierFichier
+	if fi, err := os.Stat(source + "-wal"); err == nil && fi.Size() > 0 {
+		copier = func(_, cible string) error {
+			_ = os.Remove(cible) // reste d'une restauration coupée
+			// La source reste ouverte en lecture seule (mode=ro) ; « query_only »
+			// interdirait aussi d'écrire la copie.
+			if _, err := src.ExecContext(ctx, `PRAGMA query_only = 0`); err != nil {
+				return err
+			}
+			_, err := CopierVers(ctx, src, cible)
+			return err
+		}
+	}
+	if err := copier(source, temp); err != nil {
 		_ = os.Remove(temp)
 		return "", err
 	}

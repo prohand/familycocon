@@ -59,7 +59,7 @@
 <div class="boutons bloc">
   {{if ne $x.Lieu "congelateur"}}<form method="post" action="/reserves/{{$x.ID}}/congeler">{{template "jeton" $c.CSRF}}<button class="bouton secondaire" title="La date limite est retirée">❄️ Congeler</button></form>{{end}}
   <form method="post" action="/reserves/{{$x.ID}}/jeter">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">🗑️ Jeté{{if gt $x.Nombre 1}} (un seul){{end}}</button></form>
-  <form method="post" action="/reserves/{{$x.ID}}/fini">{{template "jeton" $c.CSRF}}<button class="bouton secondaire">{{if .Courses}}🛒 Fini, à racheter{{else}}Fini{{end}}</button></form>
+  <form method="post" action="/reserves/{{$x.ID}}/fini">{{template "jeton" $c.CSRF}}<input type="hidden" name="racheter" value="1"><button class="bouton secondaire">{{if .Courses}}🛒 Fini, à racheter{{else}}Fini{{end}}</button></form>
   <form method="post" action="/reserves/{{$x.ID}}/supprimer" hx-confirm="Retirer « {{$x.Nom}} » des réserves, sans l'ajouter aux courses ?">{{template "jeton" $c.CSRF}}<button class="bouton danger">Retirer</button></form>
 </div>
 {{end}}

@@ -81,6 +81,10 @@ var ErrAbonnement = errors.New("abonnement refusé")
 // (application désinstallée, notifications coupées) : à effacer.
 var ErrExpire = errors.New("abonnement expiré")
 
+// ErrRefuse : le service refuse ce message (HTTP 4xx, sauf « trop de
+// demandes ») : le renvoyer tel quel ne servirait à rien.
+var ErrRefuse = errors.New("message refusé")
+
 // Valider vérifie un abonnement venu du navigateur : adresse https d'un
 // service de push connu, clé publique sur la courbe, secret de 16 octets.
 func (a *Abonnement) Valider() error {
@@ -278,7 +282,8 @@ type Options struct {
 }
 
 // Envoyer chiffre le message et le remet au service de push. ErrExpire :
-// l'abonnement n'existe plus. Toute autre erreur : à réessayer plus tard.
+// l'abonnement n'existe plus ; ErrRefuse : message refusé. Toute autre erreur
+// (service injoignable, en panne) : à réessayer plus tard.
 // Le client doit refuser les redirections et les adresses internes.
 func Envoyer(ctx context.Context, client *http.Client, a *Abonnement, clair []byte, o Options) error {
 	if err := a.Valider(); err != nil {
@@ -327,6 +332,8 @@ func Envoyer(ctx context.Context, client *http.Client, a *Abonnement, clair []by
 		return nil
 	case rep.StatusCode == http.StatusNotFound || rep.StatusCode == http.StatusGone:
 		return ErrExpire
+	case rep.StatusCode/100 == 4 && rep.StatusCode != http.StatusTooManyRequests && rep.StatusCode != http.StatusRequestTimeout:
+		return fmt.Errorf("%w : service de push %s, HTTP %d", ErrRefuse, u.Hostname(), rep.StatusCode)
 	}
 	return fmt.Errorf("service de push %s : HTTP %d", u.Hostname(), rep.StatusCode)
 }

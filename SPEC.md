@@ -2185,8 +2185,8 @@ aucune dépendance ajoutée. Choix faits :
 
 ## Maison, santé, cadeaux, voyages, /metrics (22/12/2026, 4e lot)
 - **Réserves** (module `reserves`) : nombre, endroit, date limite. « Fini » retire le
-  produit et l'ajoute aux courses (annulable : remis en réserve, il reste aussi aux
-  courses). Dates limites dans « À venir ». Menus : un ingrédient en réserve est
+  produit et l'ajoute aux courses, sauf s'il en reste assez (voir « troisième tour »,
+  29/12/2026) ; annulable : remis en réserve, il reste aussi aux courses. Dates limites dans « À venir ». Menus : un ingrédient en réserve est
   montré mais pas coché à l'envoi aux courses.
 - **Compteurs** (module `compteurs`) : valeurs en millièmes. Un relevé ne peut pas
   reculer, sauf « compteur remplacé ». Alerte dès 1,5 fois l'habitude : la même période
@@ -2727,3 +2727,55 @@ Demande de l'utilisateur : « Corrige encore les bugs ». Un test par bug (`revu
   (`docker` remplacé par le binaire), connexion, photo identique.
 - Rappels des tâches la nuit des deux changements d'heure (`TestRappelChangementDHeure`).
 - Passkey (clé virtuelle de Chromium) et scan d'une carte affichée par l'appli (fausse caméra).
+
+## Revue des bugs, troisième tour (29/12/2026)
+
+Quatre relectures, un robot qui remplit les formulaires, et tous les tests relancés à d'autres dates (29 février, 31 janvier, changements
+d'heure, 31 décembre…). Chaque bug a un test, ou un essai dans Chromium pour l'éditeur. Pas de migration.
+
+**Règles qui changent**
+- **Réserves, « Fini »** : s'il reste d'autres lots et que « Racheter quand il n'en reste que… » est réglé, c'est ce nombre qui décide (avant : 5
+  laits en réserve, et du lait aux courses). Le dernier lot est toujours ajouté. « 🛒 Fini, à racheter » (dans « ⋯ ») ajoute toujours.
+- **Voyages** : une absence retirée à la main ne revient plus quand on modifie autre chose. Un retour avancé, noté le lendemain, garde les absences.
+- **Tour de rôle** : un membre part, ou le formulaire change le tour : celui dont c'est le tour le garde. Une ligne de décalage est ajoutée
+  (`DecalerTour`, `passe_le = 0` : pas montrée comme un tour passé à la main). Changer la répétition redistribue toujours les tours.
+- **Rappels** (notifications) : un envoi raté est réessayé 1, 5 et 15 minutes plus tard, seulement pour les appareils qui ne l'ont pas eu. Avant :
+  perdu (coupure de courant, l'appli redémarre avant la box). Pareil pour les résumés du soir et de la semaine, sauf si les heures calmes ont
+  commencé entre-temps. Les essais sont en mémoire : un redémarrage les oublie. L'activité n'est pas réessayée : elle reste visible dans l'appli.
+
+**Sauvegarde et restauration**
+- Un fichier illisible n'empêche plus de sauvegarder les photos suivantes ; les parents sont toujours prévenus.
+- `-restaurer` lit aussi le journal `-wal` posé à côté de la source (ancienne base « avant-restauration », copie brute du dossier). Avant : les
+  dernières écritures étaient perdues sans rien dire.
+- Sauvegarde automatique coupée : une photo que la base ne cite plus va d'abord dans `pieces-effacees`. Une vieille base restaurée par erreur
+  n'efface donc plus les photos récentes pour toujours.
+- Les photos effacées sont gardées aussi longtemps que la plus vieille copie automatique de la base (serveur éteint deux semaines).
+
+**Tâches, agenda, enfants**
+- Tâche « une fois » déjà faite, remise à une nouvelle date : elle revient, avec son rappel.
+- Répétition d'une tâche changée après l'avoir faite : elle reste faite si la coche tombe dans la période en cours (`garderCoche`).
+- « Ce soir » puis « Demain » (une fois) : l'heure d'origine revient (`reporte_cle = 'soir'`, l'heure d'avant dans `reporte_heure`).
+- « Modifier cette fois » pour le lieu seul : la fois suit la nouvelle heure de la série.
+- Répétition d'une mission changée : ce qui est déjà validé dans la période compte, pas d'étoiles deux fois.
+- Fuseau changé par deux parents au même moment : les journées entières ne sont plus décalées deux fois.
+
+**Maison et argent**
+- Recette renommée : les repas prévus prennent le nouveau nom (ils perdaient la préparation et l'alerte d'allergie). Leurs ingrédients restent.
+- Frais : un remboursement retiré rend la relance à sa date.
+- Véhicules : le 29 février, l'année d'avant s'arrête au 28 février.
+
+**Fichiers**
+- Télécharger une pièce, une photo ou l'export : dix minutes au lieu d'une (`EnvoiLong`). Un PDF de 10 Mo était coupé sur une ligne lente.
+- `/joints` appelé sans fichier : refus clair (400) au lieu d'une erreur 500.
+
+**Notes et éditeur**
+- Note à cases : après une case cochée, la page suit de nouveau les changements des autres. Une case cochée sans réseau (ou refusée) se décoche.
+- « Modifier… » d'une liste : un changement fait avec un bouton (☑, photo, ↶) n'est plus effacé quand quelqu'un d'autre coche.
+- « Enregistrer » pendant l'envoi d'une photo : prévenu une fois, un second appui enregistre sans elle. « ⏳ Envoi… » n'est plus écrit dans la note.
+- Coller plusieurs lignes par-dessus un titre, une liste ou une citation : chaque ligne garde sa forme. Tableau Excel : le texte, pas son image.
+- Italique sur un morceau de mot : tout le mot (« c_ami_on » ne serait pas compris). Une adresse avec des « _ » reste hors de l'italique.
+- Puce, numéro ou titre vide : pas enregistré. Un titre ou une liste dans une citation en sort. Un titre peut devenir une puce.
+- ↶ ne reste plus coincé après T1 puis T2 sur une liste.
+- Lien suivi (« ＋ Créer » une catégorie, menu) avec un texte pas enregistré : on demande d'abord.
+
+**Tests** : six ne marchaient plus à certaines dates (en 2027, l'été, les jours de changement d'heure, le 31 décembre, le 29 février). Corrigés.

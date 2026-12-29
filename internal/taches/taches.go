@@ -71,6 +71,9 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}/commentaires", mod, appli.Membre, m.commenter)
 	a.Route("POST /taches/{id}/commentaires/{commentaire}/supprimer", mod, appli.Membre, m.retirerCommentaire)
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		if err := departTour(ctx, q, famille, membre); err != nil {
+			return err
+		}
 		return q.SupprimerModelesPrivesMembre(ctx, donnees.SupprimerModelesPrivesMembreParams{FamilleID: famille,
 			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
 	})
@@ -1154,7 +1157,18 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		s.assigne, s.tour, s.pourParents = t.CreePar, "", 0
 	}
 	regle := s.regle
+	membres, err := m.a.Membres(r.Context(), c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		// Le tour relu ici : deux membres qui le changent en même temps ne le
+		// décalent pas deux fois.
+		avant, err := q.TacheParID(r.Context(), donnees.TacheParIDParams{ID: t.ID, FamilleID: c.Famille.ID})
+		if err != nil {
+			return err
+		}
 		if err := q.ModifierTache(r.Context(), donnees.ModifierTacheParams{
 			Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour, Repetition: regle.String(),
 			CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel, Privee: s.privee, Parents: s.parents,
@@ -1162,8 +1176,28 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		}); err != nil {
 			return err
 		}
-		// Autre répétition : le report d'une fois ne veut plus rien dire.
-		if t.ReporteAu != "" && regle.String() != t.Repetition {
+		// Autres membres dans le tour : celui dont c'est le tour le garde
+		// (une autre répétition, elle, redistribue les tours).
+		if regle.String() == avant.Repetition && s.tour != avant.Tour {
+			parID := appli.MembresParID(membres)
+			if err := garderTour(r.Context(), q, avant, idsTour(avant.Tour, parID), idsTour(s.tour, parID), c.Maintenant()); err != nil {
+				return err
+			}
+		}
+		if regle.String() != t.Repetition && repetition.Lire(t.Repetition).Repete() {
+			if err := garderCoche(r.Context(), q, t, regle, c.Maintenant()); err != nil {
+				return err
+			}
+		}
+		// « Une fois », déjà faite, à refaire à une nouvelle date.
+		if !regle.Repete() && s.dateRappel != t.DateRappel && s.dateRappel >= repetition.CleJour(c.Maintenant()) {
+			if err := q.AnnulerFaite(r.Context(), donnees.AnnulerFaiteParams{TacheID: t.ID, Occurrence: repetition.CleUnique}); err != nil {
+				return err
+			}
+		}
+		// Autre répétition (ou autre heure que « Ce soir », pour une tâche
+		// « une fois ») : le report ne veut plus rien dire.
+		if (t.ReporteAu != "" && regle.String() != t.Repetition) || (t.ReporteCle == cleSoir && (regle.Repete() || s.rappel != t.Rappel)) {
 			if err := q.ReporterTache(r.Context(), donnees.ReporterTacheParams{DateRappel: s.dateRappel, Rappel: s.rappel, ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
 				return err
 			}
@@ -1203,6 +1237,30 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Tâche enregistrée ✓")
 	m.a.Rediriger(w, r, "/taches")
+}
+
+// garderCoche : la répétition d'une tâche change. Déjà faite dans la période en
+// cours de la nouvelle règle, elle le reste (« chaque jour » faite ce matin,
+// puis « chaque semaine »).
+func garderCoche(ctx context.Context, q *donnees.Queries, t donnees.Tache, regle repetition.Regle, maintenant time.Time) error {
+	if !regle.Repete() || regle.Type == repetition.Apres {
+		return nil // « … après la dernière fois » compte déjà depuis la dernière coche
+	}
+	p := passageRegle(t, regle, maintenant, derniere{})
+	if !p.AFaire || p.AVenir {
+		return nil // rien de prévu en ce moment
+	}
+	x, err := q.DerniereCoche(ctx, t.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // jamais faite
+	} else if err != nil {
+		return err
+	}
+	f := passageRegle(t, regle, time.Unix(x.FaitLe, 0).In(maintenant.Location()), derniere{})
+	if !f.AFaire || f.AVenir || f.Cle != p.Cle || x.Occurrence == p.Cle {
+		return nil
+	}
+	return q.ChangerPeriodeCoche(ctx, donnees.ChangerPeriodeCocheParams{Occurrence: p.Cle, ID: x.ID})
 }
 
 func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

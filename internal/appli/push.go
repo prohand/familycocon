@@ -34,12 +34,13 @@ import (
 
 // Pousseur : la file d'envoi des notifications.
 type Pousseur struct {
-	a       *App
-	cle     *ecdsa.PrivateKey
-	public  string
-	file    chan annonce
-	client  *http.Client
-	envoyer func(ctx context.Context, ab *webpush.Abonnement, corps []byte, o webpush.Options) error
+	a        *App
+	cle      *ecdsa.PrivateKey
+	public   string
+	file     chan annonce
+	client   *http.Client
+	envoyer  func(ctx context.Context, ab *webpush.Abonnement, corps []byte, o webpush.Options) error
+	attentes []time.Duration // rappel non parti : attente avant chaque nouvel essai
 }
 
 type annonce struct {
@@ -70,7 +71,8 @@ func (a *App) DemarrerPush(ctx context.Context) error {
 		return err
 	}
 	p := &Pousseur{a: a, cle: cle, public: public, file: make(chan annonce, tailleFile),
-		client: webpush.ClientSur(15 * time.Second)}
+		client:   webpush.ClientSur(15 * time.Second),
+		attentes: []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute}}
 	p.envoyer = func(ctx context.Context, ab *webpush.Abonnement, corps []byte, o webpush.Options) error {
 		return webpush.Envoyer(ctx, p.client, ab, corps, o)
 	}
@@ -159,7 +161,7 @@ func (p *Pousseur) boucle(ctx context.Context) {
 // module (la dernière suffit), pas pour des rappels : chacun a le sien (32
 // signes au plus, lettres et chiffres : limite de l'en-tête Topic).
 func (an annonce) groupe() string {
-	if !an.toujours || an.voulu || an.module == moduleSemaine || an.module == moduleSoir {
+	if !an.toujours || an.voulu || an.resume() {
 		return an.module
 	}
 	h := sha256.Sum256([]byte(an.module + "|" + an.origine + "|" + an.url + "|" + an.texte))
@@ -170,8 +172,11 @@ func (an annonce) groupe() string {
 // l'activité ni un résumé (la semaine, le soir).
 func (an annonce) aHeureDite() bool {
 	return an.module == moduleRappels ||
-		(an.toujours && !an.voulu && an.module != moduleSemaine && an.module != moduleSoir)
+		(an.toujours && !an.voulu && !an.resume())
 }
+
+// resume : le résumé de la semaine ou du soir.
+func (an annonce) resume() bool { return an.module == moduleSemaine || an.module == moduleSoir }
 
 // urgente : à montrer tout de suite, même si le téléphone est en veille.
 // Sinon Android peut attendre qu'on le rallume : un rappel de 18 h arriverait
@@ -221,27 +226,15 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	// « Je pars faire les courses » (appel voulu) est de l'activité : il se
 	// tait aussi. Les résumés de la semaine et du soir (rien
 	// d'urgent) aussi.
-	calmePermis := !an.aHeureDite()
-	var heure time.Time // heure de la famille, lue au premier besoin
-	calme := func(debut, fin string) bool {
-		if !calmePermis || debut == "" || fin == "" {
-			return false
-		}
-		if heure.IsZero() {
-			heure = time.Now()
-			if f, err := p.a.Q.FamilleParID(ctx, an.famille); err == nil {
-				if l, err := time.LoadLocation(f.Fuseau); err == nil {
-					heure = heure.In(l)
-				}
-			}
-		}
-		return EnHeuresCalmes(debut, fin, heure)
-	}
+	calme := p.calme(ctx, an)
 	// Quelques envois à la fois : un service de push lent (20 s de délai)
 	// ne retarde pas les autres appareils ni les annonces suivantes.
 	var groupe sync.WaitGroup
 	places := make(chan struct{}, envoisSimultanes)
 	nonChoisi, envoyes := 0, 0 // appareils (pour le journal)
+	options := webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: groupeNotif, Urgent: an.urgente()}
+	var verrou sync.Mutex
+	var rates []int64 // abonnements à qui renvoyer plus tard
 	for _, ab := range abos {
 		// Un rappel du matin ne s'affiche nulle part ailleurs : il part même si
 		// le membre a une page ouverte (un onglet oublié sur l'ordinateur).
@@ -265,28 +258,95 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 			defer groupe.Done()
 			defer func() { <-places }()
 			defer p.a.rattraper("envoi d'une notification")
-			envoi, annuler := context.WithTimeout(ctx, 20*time.Second)
-			defer annuler()
-			err := p.envoyer(envoi, &webpush.Abonnement{Adresse: ab.Adresse, P256dh: ab.P256dh, Auth: ab.Auth}, corps,
-				webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: groupeNotif, Urgent: an.urgente()})
-			switch {
-			case errors.Is(err, webpush.ErrExpire), errors.Is(err, webpush.ErrAbonnement):
-				_ = p.a.Q.SupprimerAbonnement(ctx, ab.ID)
-				p.a.Journal.Info("abonnement push expiré, supprimé", "membre", ab.MembreID)
-			case err != nil:
-				p.a.compteurs.pushRate.Add(1)
-				p.a.Journal.Warn("notification non envoyée", "membre", ab.MembreID, "erreur", err)
-			default:
-				p.a.compteurs.pushOK.Add(1)
+			if p.remettre(ctx, ab, corps, options) {
+				verrou.Lock()
+				rates = append(rates, ab.ID)
+				verrou.Unlock()
 			}
 		}()
 	}
 	groupe.Wait()
+	// Un rappel (ou un résumé) est déjà noté « envoyé » : il ne repartirait jamais (box pas
+	// encore rallumée après une coupure, service de push en panne). L'activité,
+	// elle, reste visible dans l'appli.
+	if (an.aHeureDite() || an.resume()) && len(rates) > 0 {
+		go p.reessayer(ctx, an, rates, corps, options)
+	}
 	// Un rappel que personne ne reçoit : écrit au journal, avec la raison.
 	if an.aHeureDite() && envoyes == 0 {
 		p.a.Journal.Info("rappel reçu par personne : aucun appareil abonné chez les membres visés, ou notification décochée (Moi › Notifications)",
 			"module", an.module, "famille", an.famille, "appareils_decoches", nonChoisi)
 	}
+}
+
+// remettre : un envoi à un appareil. Vrai : à renvoyer plus tard.
+func (p *Pousseur) remettre(ctx context.Context, ab donnees.AbonnementsFamilleRow, corps []byte, o webpush.Options) bool {
+	envoi, annuler := context.WithTimeout(ctx, 20*time.Second)
+	defer annuler()
+	err := p.envoyer(envoi, &webpush.Abonnement{Adresse: ab.Adresse, P256dh: ab.P256dh, Auth: ab.Auth}, corps, o)
+	switch {
+	case err == nil:
+		p.a.compteurs.pushOK.Add(1)
+		return false
+	case errors.Is(err, webpush.ErrExpire), errors.Is(err, webpush.ErrAbonnement):
+		_ = p.a.Q.SupprimerAbonnement(ctx, ab.ID)
+		p.a.Journal.Info("abonnement push expiré, supprimé", "membre", ab.MembreID)
+		return false
+	}
+	p.a.compteurs.pushRate.Add(1)
+	p.a.Journal.Warn("notification non envoyée", "membre", ab.MembreID, "erreur", err)
+	return !errors.Is(err, webpush.ErrRefuse)
+}
+
+// calme : ce membre est-il en ce moment dans ses heures calmes ? Toujours non
+// pour un rappel à une heure dite.
+func (p *Pousseur) calme(ctx context.Context, an annonce) func(debut, fin string) bool {
+	var heure time.Time // heure de la famille, lue au premier besoin
+	return func(debut, fin string) bool {
+		if an.aHeureDite() || debut == "" || fin == "" {
+			return false
+		}
+		if heure.IsZero() {
+			heure = time.Now()
+			if f, err := p.a.Q.FamilleParID(ctx, an.famille); err == nil {
+				if l, err := time.LoadLocation(f.Fuseau); err == nil {
+					heure = heure.In(l)
+				}
+			}
+		}
+		return EnHeuresCalmes(debut, fin, heure)
+	}
+}
+
+// reessayer : un rappel (ou un résumé) que des appareils n'ont pas reçu, renvoyé quelques
+// fois (1, 5 puis 15 minutes plus tard), un appareil après l'autre. Les
+// abonnements sont relus : un appareil déconnecté entre-temps ne reçoit rien.
+func (p *Pousseur) reessayer(ctx context.Context, an annonce, rates []int64, corps []byte, o webpush.Options) {
+	defer p.a.rattraper("nouvel essai d'une notification")
+	for _, attente := range p.attentes {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(attente):
+		}
+		abos, err := p.a.Q.AbonnementsFamille(ctx, donnees.AbonnementsFamilleParams{FamilleID: an.famille, Auteur: an.auteur})
+		if err != nil {
+			p.a.Journal.Error("notifications : lecture des abonnements", "erreur", err)
+			continue
+		}
+		calme := p.calme(ctx, an)
+		var encore []int64
+		for _, ab := range abos {
+			// Les heures calmes ont pu commencer depuis (résumés seulement).
+			if slices.Contains(rates, ab.ID) && !calme(ab.CalmeDebut, ab.CalmeFin) && p.remettre(ctx, ab, corps, o) {
+				encore = append(encore, ab.ID)
+			}
+		}
+		if rates = encore; len(rates) == 0 {
+			return
+		}
+	}
+	p.a.Journal.Error("rappel jamais arrivé, même après plusieurs essais", "module", an.module, "famille", an.famille, "appareils", len(rates))
 }
 
 // EnHeuresCalmes : t (heure de la famille) est-il dans la plage « debut »

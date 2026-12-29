@@ -277,7 +277,7 @@ func avant(cle string, debut, fin time.Time) (d, f time.Time, nom string, ok boo
 	case len(cle) == 4:
 		a := debut.Year() - 1
 		// Année en cours : jusqu'au même jour l'année d'avant.
-		return debut.AddDate(-1, 0, 0), fin.AddDate(-1, 0, 0), strconv.Itoa(a) + (map[bool]string{true: " (même période)"})[fin.Month() != 12 || fin.Day() != 31], true
+		return debut.AddDate(-1, 0, 0), AjouterMois(fin, -12), strconv.Itoa(a) + (map[bool]string{true: " (même période)"})[fin.Month() != 12 || fin.Day() != 31], true
 	case cle == PeriodeDates:
 		jours := int(fin.Sub(debut).Hours()/24+0.5) + 1
 		return debut.AddDate(0, 0, -jours), debut.AddDate(0, 0, -1), "à la période d'avant", true

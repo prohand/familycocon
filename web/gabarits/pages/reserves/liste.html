@@ -49,14 +49,14 @@
   <a class="quoi" href="/reserves/{{.ID}}">{{.Nom}}{{if or .Infos .Quand}}<small>{{.Infos}}{{if .Quand}}{{if .Presse}} <span class="alerte">{{.Quand}}</span>{{else}}{{if .Infos}} · {{end}}{{.Quand}}{{end}}{{end}}</small>{{end}}</a>
   <span class="gestes">
     {{- /* Le dernier : « Fini » à la place du « − ». */}}
-    {{if eq .Nombre 1}}<button type="button" class="bouton petit secondaire" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="{{.Nom}} : fini{{if $v.Courses}}, l'ajouter aux courses{{end}}">Fini</button>
+    {{if eq .Nombre 1}}<button type="button" class="bouton petit secondaire" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="{{.Nom}} : fini">Fini</button>
     {{- else}}<button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "moins", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de moins">−</button>{{end}}
     <b>{{.Nombre}}</b>
     <button type="button" class="rond" hx-post="/reserves/{{.ID}}/nombre" hx-vals='{"sens": "plus", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" aria-label="Un {{.Nom}} de plus">＋</button>
     <details class="menu-choix">
       <summary class="points" aria-label="Plus de choix pour {{.Nom}}">⋯</summary>
       <span class="choix">
-        <button type="button" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML">{{if $v.Courses}}🛒 Fini, à racheter{{else}}✓ Fini{{end}}</button>
+        <button type="button" hx-post="/reserves/{{.ID}}/fini" hx-vals='{"racheter": "1", "lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML">{{if $v.Courses}}🛒 Fini, à racheter{{else}}✓ Fini{{end}}</button>
         <button type="button" hx-post="/reserves/{{.ID}}/jeter" hx-vals='{"lieu": "{{$v.Lieu}}"}' hx-target="#reserves" hx-swap="outerHTML" title="Compté dans « Ce qu'on jette »">🗑️ {{if gt .Nombre 1}}Un de jeté{{else}}Jeté{{end}}</button>
         <a href="/reserves/{{.ID}}">✏️ Modifier</a>
       </span>

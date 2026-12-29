@@ -5,8 +5,10 @@ package taches
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -128,6 +130,99 @@ func rang(numero, decalage int64, n int) int {
 		k += int64(n)
 	}
 	return int(k)
+}
+
+// garderTour : les membres du tour changent (l'un quitte la famille, ou le
+// formulaire en ajoute ou en retire). Sans rien faire, « n° n modulo leur
+// nombre » redonnerait toutes les fois à d'autres. Celui dont c'est le tour le
+// garde (parti : le suivant), et la suite continue à partir de lui.
+// avant, apres : les membres du tour, dans l'ordre. Tout passe par q (une
+// seule connexion à la base : le reste attendrait la fin de la transaction).
+func garderTour(ctx context.Context, q *donnees.Queries, t donnees.Tache, avant, apres []int64, maintenant time.Time) error {
+	if len(avant) == 0 || len(apres) < 2 || slices.Equal(avant, apres) {
+		return nil
+	}
+	regle := repetition.Lire(t.Repetition)
+	var d derniere
+	if regle.Type == repetition.Apres {
+		l, err := q.DernieresFaites(ctx, donnees.DernieresFaitesParams{FamilleID: t.FamilleID, TacheID: t.ID})
+		if err != nil {
+			return err
+		}
+		d = lireDernieres(l, maintenant.Location())[t.ID]
+	}
+	p := passageDuJour(t, regle, maintenant, d)
+	numero := p.Numero
+	if _, err := q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
+		numero++ // déjà faite : c'est la prochaine qu'il faut garder
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	passes, err := q.ToursPassesTache(ctx, t.ID)
+	if err != nil {
+		return err
+	}
+	dec := decalages{}
+	for _, x := range passes {
+		dec.passer(t.ID, x.Numero, x.Crans)
+	}
+	deja := dec.avant(t.ID, numero)
+	place := -1
+	for i := range avant {
+		if place = slices.Index(apres, avant[rang(numero, deja+int64(i), len(avant))]); place >= 0 {
+			break
+		}
+	}
+	if place < 0 {
+		return nil // plus personne de l'ancien tour
+	}
+	crans := rang(int64(place), -int64(rang(numero, deja, len(apres))), len(apres))
+	if crans == 0 {
+		return nil
+	}
+	return q.DecalerTour(ctx, donnees.DecalerTourParams{TacheID: t.ID, Numero: numero, Crans: int64(crans)})
+}
+
+// departTour : un membre quitte la famille. Les tours où il était continuent
+// sans lui, sans changer de main.
+func departTour(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+	l, err := q.TachesDuTour(ctx, donnees.TachesDuTourParams{FamilleID: famille, MembreID: membre})
+	if err != nil || len(l) == 0 {
+		return err
+	}
+	f, err := q.FamilleParID(ctx, famille)
+	if err != nil {
+		return err
+	}
+	lieu, err := time.LoadLocation(f.Fuseau)
+	if err != nil {
+		lieu = time.UTC
+	}
+	membres, err := q.MembresDeFamille(ctx, famille)
+	if err != nil {
+		return err
+	}
+	parID := appli.MembresParID(membres)
+	delete(parID, membre)
+	for _, t := range l {
+		apres := idsTour(t.Tour, parID)
+		parID[membre] = &donnees.Membre{ID: membre}
+		avant := idsTour(t.Tour, parID)
+		delete(parID, membre)
+		if err := garderTour(ctx, q, t, avant, apres, time.Now().In(lieu)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// idsTour : les membres du tour encore dans la famille.
+func idsTour(tour string, parID map[int64]*donnees.Membre) []int64 {
+	var out []int64
+	for _, m := range membresTour(donnees.Tache{Tour: tour}, parID) {
+		out = append(out, m.ID)
+	}
+	return out
 }
 
 // passer : « ⏭️ Passer au suivant » : celui dont c'est le tour (ou un

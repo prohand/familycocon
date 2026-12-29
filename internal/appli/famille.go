@@ -187,13 +187,19 @@ func (a *App) reglagesFamille(w http.ResponseWriter, r *http.Request, c *Context
 	}
 	ctx := r.Context()
 	err := a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Fuseau relu ici : deux parents qui le changent en même temps ne
+		// décalent pas deux fois les événements.
+		avant, err := q.FamilleParID(ctx, c.Famille.ID)
+		if err != nil {
+			return err
+		}
 		if err := q.ModifierFamille(ctx, donnees.ModifierFamilleParams{Nom: nom, Fuseau: fuseau, Devise: devise, HeureRappels: heure, ID: c.Famille.ID}); err != nil {
 			return err
 		}
-		if fuseau == c.Famille.Fuseau {
+		if fuseau == avant.Fuseau {
 			return nil
 		}
-		return a.changerFuseau(ctx, q, c.Famille.ID, c.Lieu, fuseau)
+		return a.changerFuseau(ctx, q, c.Famille.ID, lieuFamille(avant), fuseau)
 	})
 	if err != nil {
 		a.ErreurInterne(w, r, err)

@@ -56,11 +56,15 @@ func (m *Module) dernieresFaites(ctx context.Context, famille, tache int64, lieu
 	if err != nil {
 		return nil, err
 	}
+	return lireDernieres(l, lieu), nil
+}
+
+func lireDernieres(l []donnees.DernieresFaitesRow, lieu *time.Location) map[int64]derniere {
 	out := make(map[int64]derniere, len(l))
 	for _, x := range l {
 		out[x.TacheID] = derniere{Nombre: x.Nombre, Cle: x.Occurrence, Jour: repetition.CleJour(time.Unix(x.FaitLe, 0).In(lieu))}
 	}
-	return out, nil
+	return out
 }
 
 // passageDe : la fois en cours d'une tâche, aujourd'hui.
@@ -293,6 +297,9 @@ func lireReport(quand, date string, regle repetition.Regle, p passage, maintenan
 	return choixReport{Cle: "date", jour: j}, true
 }
 
+// cleSoir (reporte_cle) : tâche « une fois » reportée à « Ce soir ».
+const cleSoir = "soir"
+
 // reporter : « Ce soir », « Demain », « Ce week-end »… Les mêmes droits que
 // pour changer la date dans le formulaire : un parent, ou qui a créé la tâche.
 func (m *Module) reporter(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -330,9 +337,15 @@ func (m *Module) reporter(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			n.ReporteHeure = heureSoir
 		}
 	} else {
+		// « Une fois » : la date et l'heure de la tâche changent. L'heure d'avant
+		// « Ce soir » est gardée à côté (reporte_heure), pour la remettre si on
+		// la reporte encore.
 		n.DateRappel = jour
+		if t.ReporteCle == cleSoir {
+			n.Rappel = t.ReporteHeure
+		}
 		if soir {
-			n.Rappel = heureSoir
+			n.ReporteCle, n.ReporteHeure, n.Rappel = cleSoir, n.Rappel, heureSoir
 		}
 	}
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {

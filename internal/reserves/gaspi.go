@@ -50,11 +50,21 @@ func racheter(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x donn
 	if !c.Voit("courses") {
 		return false, nil
 	}
-	l, err := q.ReservesFamille(ctx, c.Famille.ID)
-	if err != nil {
+	reste, seuil, err := stock(ctx, q, c, x)
+	if err != nil || seuil == 0 || reste != seuil { // pas encore, ou déjà ajouté la fois d'avant
 		return false, err
 	}
-	reste, seuil := int64(0), x.Seuil
+	return true, courses.AjouterNom(ctx, q, c, x.Nom)
+}
+
+// stock : combien il reste de ce produit (tous endroits, toutes dates), et à
+// combien on le rachète (0 : pas choisi).
+func stock(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x donnees.Reserve) (reste, seuil int64, err error) {
+	l, err := q.ReservesFamille(ctx, c.Famille.ID)
+	if err != nil {
+		return 0, 0, err
+	}
+	seuil = x.Seuil
 	for _, y := range l {
 		if courses.Cle(y.Nom) == courses.Cle(x.Nom) {
 			reste += y.Nombre
@@ -63,10 +73,7 @@ func racheter(ctx context.Context, q *donnees.Queries, c *appli.Contexte, x donn
 			}
 		}
 	}
-	if seuil == 0 || reste != seuil { // pas encore, ou déjà ajouté la fois d'avant
-		return false, nil
-	}
-	return true, courses.AjouterNom(ctx, q, c, x.Nom)
+	return reste, seuil, nil
 }
 
 // noterSortie : une ligne du bilan. La valeur vient du dernier prix connu
