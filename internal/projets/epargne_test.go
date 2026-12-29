@@ -11,6 +11,7 @@ import (
 	"familycocon/internal/appli"
 	"familycocon/internal/budget"
 	"familycocon/internal/essai"
+	"familycocon/internal/repetition"
 	"familycocon/internal/suivi"
 )
 
@@ -46,7 +47,7 @@ func TestEpargneProjet(t *testing.T) {
 	}
 
 	marie.Get("/projets/nouveau")
-	_, page := marie.Post("/projets", map[string]string{"nom": "Bretagne", "epargne": "1000", "objectif": auj.AddDate(1, 0, 0).Format("2006-01-02")})
+	_, page := marie.Post("/projets", map[string]string{"nom": "Bretagne", "epargne": "1000", "objectif": repetition.CleJour(repetition.AjouterMois(auj, 12))})
 	id := essai.Trouver(t, page, `action="/projets/(\d+)/epargne"`)
 	if !strings.Contains(page, "Encore 1\u202f000,00\u00a0€") && !strings.Contains(page, "Encore 1") || !strings.Contains(page, "par mois pendant 12 mois") {
 		t.Fatalf("carte Épargne :\n%s", page)

@@ -166,7 +166,10 @@ func TestRevueTermineeNeRepartPas(t *testing.T) {
 	marie := essai.Famille(t, srv)
 	ctx := context.Background()
 	auj := essai.Maintenant()
-	cle := func(mois, jours int) string { return repetition.CleJour(auj.AddDate(0, mois, jours)) }
+	// AjouterMois : le 31 décembre, il y a six mois, c'est le 30 juin.
+	cle := func(mois, jours int) string {
+		return repetition.CleJour(repetition.AjouterMois(auj, mois).AddDate(0, 0, jours))
+	}
 	compter := func() int {
 		t.Helper()
 		ops, err := a.Q.OperationsPeriode(ctx, donnees.OperationsPeriodeParams{FamilleID: 1, Du: "2000-01-01", Au: "2999-01-01"})

@@ -229,3 +229,13 @@ SELECT titre FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
 -- Categorie devenue " Parents seulement " : ses taches pas privees.
 -- name: TachesDeCategorie :many
 SELECT * FROM taches WHERE categorie_id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND privee = 0;
+
+-- Un membre quitte la famille : les taches dont il fait le tour.
+-- name: TachesDuTour :many
+SELECT * FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
+  AND instr(',' || tour || ',', ',' || CAST(sqlc.arg(membre_id) AS INTEGER) || ',') > 0;
+
+-- Le tour change de membres : decalage pour garder celui dont c'est le tour.
+-- passe_le = 0 : pas un tour passe a la main, pas dans l'historique.
+-- name: DecalerTour :exec
+INSERT INTO taches_tours_passes (tache_id, numero, crans, passe_le) VALUES (?, ?, ?, 0);

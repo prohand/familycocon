@@ -71,6 +71,9 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}/commentaires", mod, appli.Membre, m.commenter)
 	a.Route("POST /taches/{id}/commentaires/{commentaire}/supprimer", mod, appli.Membre, m.retirerCommentaire)
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
+		if err := departTour(ctx, q, famille, membre); err != nil {
+			return err
+		}
 		return q.SupprimerModelesPrivesMembre(ctx, donnees.SupprimerModelesPrivesMembreParams{FamilleID: famille,
 			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
 	})
@@ -1154,6 +1157,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		s.assigne, s.tour, s.pourParents = t.CreePar, "", 0
 	}
 	regle := s.regle
+	membres, err := m.a.Membres(r.Context(), c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
 		if err := q.ModifierTache(r.Context(), donnees.ModifierTacheParams{
 			Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour, Repetition: regle.String(),
@@ -1162,8 +1170,23 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		}); err != nil {
 			return err
 		}
-		// Autre répétition : le report d'une fois ne veut plus rien dire.
-		if t.ReporteAu != "" && regle.String() != t.Repetition {
+		// Autres membres dans le tour : celui dont c'est le tour le garde
+		// (une autre répétition, elle, redistribue les tours).
+		if regle.String() == t.Repetition && s.tour != t.Tour {
+			parID := appli.MembresParID(membres)
+			if err := garderTour(r.Context(), q, t, idsTour(t.Tour, parID), idsTour(s.tour, parID), c.Maintenant()); err != nil {
+				return err
+			}
+		}
+		// « Une fois », déjà faite, à refaire à une nouvelle date.
+		if !regle.Repete() && s.dateRappel != t.DateRappel && s.dateRappel >= repetition.CleJour(c.Maintenant()) {
+			if err := q.AnnulerFaite(r.Context(), donnees.AnnulerFaiteParams{TacheID: t.ID, Occurrence: repetition.CleUnique}); err != nil {
+				return err
+			}
+		}
+		// Autre répétition (ou autre heure que « Ce soir », pour une tâche
+		// « une fois ») : le report ne veut plus rien dire.
+		if (t.ReporteAu != "" && regle.String() != t.Repetition) || (t.ReporteCle == cleSoir && (regle.Repete() || s.rappel != t.Rappel)) {
 			if err := q.ReporterTache(r.Context(), donnees.ReporterTacheParams{DateRappel: s.dateRappel, Rappel: s.rappel, ID: t.ID, FamilleID: c.Famille.ID}); err != nil {
 				return err
 			}

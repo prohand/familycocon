@@ -108,6 +108,36 @@ func foisModifiee(e donnees.Evenement, lieu *time.Location, x ligneModifiee) (fo
 		jour: x.Jour, modifiee: true}, true
 }
 
+// suivreSerie : la série change d'heure. Une fois modifiée pour autre chose
+// (le lieu, le titre), à la même heure que les autres, suit la nouvelle heure.
+func suivreSerie(ctx context.Context, q *donnees.Queries, avant, apres donnees.Evenement, lieu *time.Location) error {
+	if avant.Repetition == "" || apres.Repetition == "" {
+		return nil
+	}
+	l, err := q.ExceptionsEvenement(ctx, avant.ID)
+	if err != nil {
+		return err
+	}
+	for _, x := range l {
+		if x.Modifiee == 0 {
+			continue
+		}
+		d, ok := foisDu(avant, lieu, x.Jour)
+		if !ok || x.NouvelleJournee != avant.Journee || x.NouveauDebut != d[0].Unix() || x.NouveauFin != d[1].Unix() {
+			continue // déplacée, ou à une autre heure : elle y reste
+		}
+		n, ok := foisDu(apres, lieu, x.Jour)
+		if !ok || (n[0].Equal(d[0]) && n[1].Equal(d[1]) && avant.Journee == apres.Journee) {
+			continue
+		}
+		if err := q.SuivreSerie(ctx, donnees.SuivreSerieParams{NouveauDebut: n[0].Unix(), NouveauFin: n[1].Unix(), NouvelleJournee: apres.Journee,
+			EvenementID: avant.ID, Jour: x.Jour}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // foisDu : le début et la fin de la fois qui commence le jour cle
 // (2026-12-01), si l'événement qui revient a bien lieu ce jour-là.
 func foisDu(e donnees.Evenement, lieu *time.Location, cle string) ([2]time.Time, bool) {

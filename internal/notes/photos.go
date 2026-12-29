@@ -121,6 +121,7 @@ func (m *Module) photo(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	defer f.Close()
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Content-Length", strconv.FormatInt(p.Taille, 10))
+	appli.EnvoiLong(w)
 	_, _ = io.Copy(w, f)
 }
 

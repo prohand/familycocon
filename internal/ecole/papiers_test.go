@@ -65,7 +65,7 @@ func TestPapiersARendre(t *testing.T) {
 	}
 	// Rappel de la veille : une fois, à 18 h.
 	note := func() string { b, _ := a.Q.LireServeur(ctx, "papiers-ecole:1"); return string(b) }
-	a18h := debut.Add(18 * time.Hour)
+	a18h := time.Date(auj.Year(), auj.Month(), auj.Day(), 18, 0, 0, 0, lieu)
 	if m.rappelerPapiers(ctx, a18h.Add(-time.Minute)); note() != "" {
 		t.Errorf("avant 18 h : %q", note())
 	}

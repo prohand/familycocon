@@ -33,3 +33,9 @@ DELETE FROM absences WHERE famille_id = ? AND voyage_id = ?;
 
 -- name: CompterAbsencesVoyage :one
 SELECT count(*) FROM absences WHERE famille_id = ? AND voyage_id = ?;
+
+-- name: AbsencesVoyage :many
+SELECT membre_id FROM absences WHERE famille_id = ? AND voyage_id = ?;
+
+-- name: RenommerAbsencesVoyage :exec
+UPDATE absences SET motif = ? WHERE famille_id = ? AND voyage_id = ?;

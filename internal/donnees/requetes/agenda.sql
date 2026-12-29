@@ -220,3 +220,7 @@ DELETE FROM evenements_conducteurs WHERE conducteur_id = ?;
 -- name: OublierConducteursPartis :exec
 DELETE FROM evenements_conducteurs WHERE evenement_id = ?
   AND conducteur_id IN (SELECT m.id FROM membres m WHERE m.actif = 0);
+
+-- La serie change d'heure : une fois modifiee qui avait la meme suit.
+-- name: SuivreSerie :exec
+UPDATE evenements_exceptions SET nouveau_debut = ?, nouveau_fin = ?, nouvelle_journee = ? WHERE evenement_id = ? AND jour = ? AND modifiee = 1;

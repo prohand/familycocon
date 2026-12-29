@@ -122,6 +122,7 @@ func TestRappelChangementDHeure(t *testing.T) {
 	m := &Module{a: a}
 	marie.Post("/taches", map[string]string{"titre": "Four", "repetition": "jour", "rappel": "02:30"})
 	marie.Post("/taches", map[string]string{"titre": "Volets", "repetition": "jour", "rappel": "18:00", "rappel_avant": "1h"})
+	a.DB.Exec("UPDATE taches SET cree_le = 1700000000") // l'essai marche encore après 2027
 	paris, _ := time.LoadLocation("Europe/Paris")
 	for _, x := range []struct {
 		jour string

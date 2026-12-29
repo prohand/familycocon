@@ -82,6 +82,38 @@ func (q *Queries) AbsencesDepuis(ctx context.Context, arg AbsencesDepuisParams) 
 	return items, nil
 }
 
+const absencesVoyage = `-- name: AbsencesVoyage :many
+SELECT membre_id FROM absences WHERE famille_id = ? AND voyage_id = ?
+`
+
+type AbsencesVoyageParams struct {
+	FamilleID int64
+	VoyageID  sql.NullInt64
+}
+
+func (q *Queries) AbsencesVoyage(ctx context.Context, arg AbsencesVoyageParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, absencesVoyage, arg.FamilleID, arg.VoyageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var membre_id int64
+		if err := rows.Scan(&membre_id); err != nil {
+			return nil, err
+		}
+		items = append(items, membre_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const compterAbsences = `-- name: CompterAbsences :one
 SELECT count(*) FROM absences WHERE famille_id = ? AND au >= ?
 `
@@ -178,6 +210,21 @@ func (q *Queries) ExportAbsences(ctx context.Context, familleID int64) ([]Absenc
 		return nil, err
 	}
 	return items, nil
+}
+
+const renommerAbsencesVoyage = `-- name: RenommerAbsencesVoyage :exec
+UPDATE absences SET motif = ? WHERE famille_id = ? AND voyage_id = ?
+`
+
+type RenommerAbsencesVoyageParams struct {
+	Motif     string
+	FamilleID int64
+	VoyageID  sql.NullInt64
+}
+
+func (q *Queries) RenommerAbsencesVoyage(ctx context.Context, arg RenommerAbsencesVoyageParams) error {
+	_, err := q.db.ExecContext(ctx, renommerAbsencesVoyage, arg.Motif, arg.FamilleID, arg.VoyageID)
+	return err
 }
 
 const supprimerAbsence = `-- name: SupprimerAbsence :exec

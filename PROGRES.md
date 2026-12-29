@@ -104,6 +104,7 @@
 | Revue du 29/12/2026 : 24 bugs corrigés, bibliothèques à jour, pages plus rapides, codes-barres lisibles en caisse (SPEC « Revue des bugs, bibliothèques, vitesse (29/12/2026) ») | **fait** (make verif, tests -race, govulncheck ; essai Chromium : 240 pages à 390 px sans erreur, 10 types de codes dessinés puis relus. Carte Intermarché pas essayée en vraie caisse) |
 | Revue du 29/12/2026, deuxième tour : bugs d'argent, de véhicules, d'école, de navigateur et 4 régressions du premier tour (SPEC « Revue des bugs, deuxième tour (29/12/2026) », migrations 0088 et 0089) | **fait** (make verif, tests -race, govulncheck ; essai Chromium de chaque correction d'affichage, 240 pages à 390 px) |
 | Restes de la revue : tâche qui sonnait tous les jours, compteurs changés le jour même, annuler et photos de l'éditeur, page rattrapée après un formulaire ouvert, catégorie cachée (SPEC « Restes corrigés (29/12/2026) », migration 0090) | **fait** (tests -race, 33 essais Chromium, restauration complète, passkey et scan simulés) |
+| Revue des bugs, troisième tour : rappels perdus, sauvegarde des photos, tour de rôle, réserves, voyages, éditeur des notes… 30 bugs (SPEC « Revue des bugs, troisième tour ») | **fait** (tests -race, 7 dates, 240 pages et l'éditeur dans Chromium) |
 
 ## Mesures
 
@@ -143,6 +144,7 @@
 | 29/12/2026 | revue du 29/12 (bugs, bibliothèques, requêtes gardées prêtes) | 26,9 Mo (amd64, `-s -w`), +48 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 53 Mio (RSS) au démarrage, base d'essai, contre 52 pour la v0.17.0 mesurée au même moment (3 démarrages chacune, de 51 à 54 et de 51 à 53) | 79 Mio juste après 73 pages d'affilée, contre 77 (de 78 à 80 et de 76 à 78) ; accueil 6,5 ms contre 11,7, tâches 8,8 contre 16,3 |
 | 29/12/2026 | revue du 29/12, deuxième tour | 26,9 Mo (amd64, `-s -w`), +28 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 50 Mio (RSS) au démarrage (les deux migrations comprises), contre 47 pour la version d'avant mesurée au même moment ; 77 contre 76 après 73 pages |
 | 29/12/2026 | restes de la revue (migration 0090) | 26,9 Mo (amd64, `-s -w`), +12 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, contre 50 pour la version d'avant mesurée au même moment ; 77 contre 77 après 73 pages |
+| 29/12/2026 | revue des bugs, troisième tour | 27,0 Mo (amd64, `-s -w`), +53 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage, contre 56 pour la version d'avant mesurée au même moment ; 80 contre 81 après 73 pages |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme

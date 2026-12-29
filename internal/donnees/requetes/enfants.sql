@@ -234,3 +234,17 @@ SELECT * FROM poche WHERE famille_id = ?;
 
 -- name: ExportReglesPoche :many
 SELECT * FROM poche_regles WHERE famille_id = ?;
+
+-- La repetition d'une mission change : ce qui est deja coche, valide ou
+-- marque " pas fait " compte pour la periode en cours de la nouvelle regle.
+-- name: MissionFaitePeriode :one
+SELECT coche_le FROM missions_faites WHERE mission_id = ? AND occurrence = ? AND etat <> 'refusee';
+
+-- name: ChangerPeriodeFaite :exec
+UPDATE OR IGNORE missions_faites SET occurrence = sqlc.arg(nouvelle) WHERE mission_id = sqlc.arg(mission_id) AND occurrence = sqlc.arg(ancienne);
+
+-- name: PasFaitePeriode :one
+SELECT le FROM etoiles_bonus WHERE mission_id = ? AND occurrence = ?;
+
+-- name: ChangerPeriodePasFaite :exec
+UPDATE OR IGNORE etoiles_bonus SET occurrence = sqlc.arg(nouvelle) WHERE mission_id = sqlc.arg(mission_id) AND occurrence = sqlc.arg(ancienne);

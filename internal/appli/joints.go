@@ -424,6 +424,9 @@ func messageJoint(err error) (int, string) {
 	case errors.Is(err, errJointDisparu):
 		return http.StatusNotFound, "Cet élément a été supprimé pendant l'envoi : pièce non enregistrée."
 	}
+	if errors.Is(err, http.ErrNotMultipart) || errors.Is(err, http.ErrMissingBoundary) {
+		return http.StatusBadRequest, "Envoi invalide : aucun fichier reçu."
+	}
 	return http.StatusInternalServerError, "Pièce jointe non enregistrée (erreur du serveur)."
 }
 
@@ -528,6 +531,7 @@ func (a *App) telechargerJoint(w http.ResponseWriter, r *http.Request, c *Contex
 		h.Set("Content-Security-Policy", "default-src 'none'; object-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'")
 	}
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": p.Nom}))
+	EnvoiLong(w)
 	http.ServeContent(w, r, "", time.Unix(p.CreeLe, 0), f)
 }
 
@@ -653,6 +657,7 @@ func (a *App) pieceCourriel(w http.ResponseWriter, r *http.Request, c *Contexte)
 			h.Set("Content-Type", "application/octet-stream")
 			h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": nom}))
 		}
+		EnvoiLong(w)
 		_, err := io.Copy(w, io.LimitReader(br, 2*JointMax))
 		return err
 	})

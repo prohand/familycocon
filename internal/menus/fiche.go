@@ -105,6 +105,7 @@ func (m *Module) voirPhoto(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	}
 	defer f.Close()
 	w.Header().Set("Content-Type", "image/jpeg")
+	appli.EnvoiLong(w)
 	_, _ = io.Copy(w, f)
 }
 

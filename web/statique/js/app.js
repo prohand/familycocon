@@ -118,7 +118,9 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     var choix = b.getAttribute("data-maj-prudent");
     if (choix) return !!b.querySelector(choix);
     var actif = document.activeElement;
-    var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName);
+    // Une case qui s'envoie dès qu'on la touche (note à cases) n'est pas une saisie.
+    var ecrit = actif && b.contains(actif) && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName) &&
+      !actif.matches("input[type=checkbox][hx-post]");
     return ecrit || deplie(b);
   }
   document.addEventListener("htmx:beforeRequest", function (e) {
@@ -197,6 +199,18 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     if (x && x.getResponseHeader("HX-Trigger")) return;
     if (x && x.status >= 500) toast("Serveur indisponible : réessayez dans un instant", true);
   });
+
+  // Case cochée mais pas enregistrée (pas de réseau, refus du serveur) : elle
+  // revient comme avant. Refusée parce que la note a changé : on la relit.
+  function decocher(e) {
+    var c = e.detail && e.detail.elt, x = e.detail && e.detail.xhr;
+    if (!c || !c.matches || !c.matches("input[type=checkbox][hx-post]")) return;
+    c.checked = c.defaultChecked;
+    if (x && x.status === 409 && c.closest("#cases-note")) htmx.trigger(document.body, "maj-notes");
+  }
+  document.addEventListener("htmx:sendError", decocher);
+  document.addEventListener("htmx:timeout", decocher);
+  document.addEventListener("htmx:responseError", decocher);
 
   // Notification demandée par le serveur (en-tête HX-Trigger : « fc-toast »).
   document.addEventListener("fc-toast", function (e) {
@@ -440,6 +454,11 @@ document.addEventListener("submit", function (e) {
   if (f.hasAttribute("data-demande")) { f.removeAttribute("data-demande"); return; }
   if (window.fcPerdSaisie(f)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
+// Un lien suivi (« ＋ Créer » une catégorie, le menu du bas) la perdrait aussi.
+document.addEventListener("htmx:beforeRequest", function (e) {
+  var d = e.detail;
+  if (d.boosted && d.elt && d.elt.tagName === "A" && window.fcPerdSaisie()) e.preventDefault();
+});
 
 // Formulaires d'ajout rapide (data-vider) : vidés après l'envoi, le curseur
 // reste dans le champ pour enchaîner (« pain », « lait », « œufs »…).
@@ -1445,10 +1464,32 @@ if ("serviceWorker" in navigator) {
     var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(dedans);
     return m[2] ? m[1] + signe + m[2] + signe + m[3] : dedans;
   }
+  // Italique au milieu d'un mot (« c_ami_on ») : le signe ne serait pas compris
+  // (comme dans « un_nom_de_fichier »). Le mot entier passe en italique.
+  // suivre : le texte s, puis celui de l'élément c.
+  function suivre(s, c) {
+    var m = inl(c), avant = c.previousSibling, q;
+    while (avant && avant.nodeType === 3 && avant.nodeValue === "") avant = avant.previousSibling;
+    if (italique(c) && /^_[\s\S]*_$/.test(m) && (q = /[\p{L}\p{Nd}]+$/u.exec(s))) {
+      return s.slice(0, -q[0].length) + "_" + q[0] + m.slice(1);
+    }
+    if (avant && italique(avant) && /_$/.test(s) && (q = /^[\p{L}\p{Nd}]+/u.exec(m))) {
+      return s.slice(0, -1) + q[0] + "_" + m.slice(q[0].length);
+    }
+    return s + m;
+  }
+  function italique(n) { return n.tagName === "I" || n.tagName === "EM"; }
   function enLigne(n) {
     var s = "";
-    n.childNodes.forEach(function (c) { s += inl(c); });
+    n.childNodes.forEach(function (c) { s = suivre(s, c); });
     return s;
+  }
+  // Une adresse avec des « _ » dans un texte en italique : elle reste à côté
+  // (« _voir_ https://…/Jean_Dupont »), sinon ses « _ » fermeraient l'italique.
+  function enItalique(dedans) {
+    var l = dedans.split(/(\[(?:\\.|[^\]\\])*\]\([^)\s]*\)|https?:\/\/[^\s]+)/);
+    if (!l.some(function (x, i) { return i % 2 && /_/.test(x.replace(/\\_/g, "")); })) return entoure("_", dedans);
+    return l.map(function (x, i) { return i % 2 ? x : entoure("_", x); }).join("");
   }
   function inl(c) {
     if (c.nodeType === 3) return echap(c.nodeValue.replace(/[\r\n]+/g, " ").replace(/\u00a0/g, " "));
@@ -1457,7 +1498,7 @@ if ("serviceWorker" in navigator) {
     if (t === "BR") return " ";
     if (t === "INPUT" || c.classList.contains("coche-note") || c.classList.contains("bulle-lien")) return "";
     if (t === "B" || t === "STRONG") return entoure("**", enLigne(c));
-    if (t === "I" || t === "EM") return entoure("_", enLigne(c));
+    if (t === "I" || t === "EM") return enItalique(enLigne(c));
     if (t === "U" || t === "INS") return entoure("++", enLigne(c));
     if (t === "S" || t === "STRIKE" || t === "DEL") return entoure("~~", enLigne(c));
     if (t === "CODE" || t === "KBD") { var x = c.textContent.replace(/`/g, "'").replace(/\s+/g, " "); return x.trim() ? "`" + x + "`" : x; }
@@ -1467,7 +1508,8 @@ if ("serviceWorker" in navigator) {
       if (!c.textContent.trim()) return ""; // lien vidé : il ne revient pas
       return c.textContent.trim() === h ? h : "[" + txt + "](" + h + ")";
     }
-    return enLigne(c);
+    // Deux lignes dans un titre : pas de mots collés.
+    return BLOCS.test(t) ? (c.previousSibling ? " " : "") + enLigne(c) + (c.nextSibling ? " " : "") : enLigne(c);
   }
   // Le texte d'une ligne de liste ; les listes du dedans vont dans « listes »
   // (écrites après, une ligne par élément), les paragraphes sont séparés.
@@ -1478,7 +1520,7 @@ if ("serviceWorker" in navigator) {
       if (bloc && s && !/\s$/.test(s)) s += " ";
       if (bloc && /^[UO]L$/.test(c.tagName)) listes.push(c);
       else if (bloc) s += ligneListe(c, listes) + " ";
-      else s += inl(c);
+      else s = suivre(s, c);
     });
     return s;
   }
@@ -1488,7 +1530,7 @@ if ("serviceWorker" in navigator) {
     Array.prototype.forEach.call(n.children, function (li) {
       if (/^[UO]L$/.test(li.tagName)) { liste(li, out); return; }
       var dedans = [], l = ligneListe(li, dedans).trim();
-      if (l || !dedans.length) out.push((n.tagName === "UL" ? "- " : (k++) + ". ") + l);
+      if (l) out.push((n.tagName === "UL" ? "- " : (k++) + ". ") + l);
       dedans.forEach(function (d) { liste(d, out); });
     });
   }
@@ -1498,11 +1540,12 @@ if ("serviceWorker" in navigator) {
     function finir() { if (ligne !== null) { out.push(debut(ligne)); ligne = null; } }
     racine.childNodes.forEach(function (n) {
       if (n.nodeType === 3) {
-        if (n.nodeValue.replace(/[\r\n]/g, "") !== "") ligne = (ligne || "") + inl(n);
+        if (n.nodeValue.replace(/[\r\n]/g, "") !== "") ligne = suivre(ligne || "", n);
         return;
       }
       if (n.nodeType !== 1) return;
       var t = n.tagName;
+      if (n.classList.contains("photo-attente")) { finir(); return; } // photo en route
       if (n.hasAttribute("data-photo")) { finir(); out.push("[photo " + n.getAttribute("data-photo") + "]"); return; }
       if (n.hasAttribute("data-case")) {
         finir();
@@ -1511,7 +1554,12 @@ if ("serviceWorker" in navigator) {
       }
       if (t === "BR") { if (ligne === null) out.push(""); else finir(); return; }
       if (t === "HR") { finir(); out.push("---"); return; }
-      if (/^H[1-6]$/.test(t)) { finir(); out.push("###".slice(0, Math.min(3, +t[1])) + " " + enLigne(n).trim()); return; }
+      if (/^H[1-6]$/.test(t)) {
+        finir();
+        var titre = enLigne(n).trim();
+        out.push(titre && "###".slice(0, Math.min(3, +t[1])) + " " + titre);
+        return;
+      }
       if (t === "UL" || t === "OL") {
         finir();
         liste(n, out);
@@ -1521,7 +1569,11 @@ if ("serviceWorker" in navigator) {
         finir();
         var sous = [];
         blocs(n, sous);
-        sous.forEach(function (l) { out.push(l ? "> " + l : ">"); });
+        // Un titre, une liste, une photo n'existent pas dans une citation : ils
+        // en sortent (« \ » devant : du texte qui y ressemble seulement).
+        sous.forEach(function (l) {
+          out.push(/^(#{1,3} |- |\d+\. |\[[ x]\] |\[photo \d+\]|---$)/.test(l) ? l : l ? "> " + l : ">");
+        });
         return;
       }
       if (BLOCS.test(t)) {
@@ -1532,7 +1584,7 @@ if ("serviceWorker" in navigator) {
         d.forEach(function (l) { out.push(l); });
         return;
       }
-      ligne = (ligne || "") + inl(n);
+      ligne = suivre(ligne || "", n);
     });
     finir();
   }
@@ -1803,6 +1855,7 @@ if ("serviceWorker" in navigator) {
       ou += sens;
       bulle = null; // partie avec le contenu
       ed.innerHTML = e.h;
+      e.h = contenu(); // relu, le navigateur l'écrit parfois autrement
       remettreCurseur(e.c);
       derniere = null;
       derniereFrappe = 0;
@@ -1810,6 +1863,7 @@ if ("serviceWorker" in navigator) {
     }
     // Chaque étape garde le dernier curseur qu'on y a eu : ↶ le remet là.
     function noterCurseur() {
+      if (!ed.isConnected) { document.removeEventListener("selectionchange", noterCurseur); return; } // page quittée
       var c = etapes[ou] && placeCurseur();
       if (c) etapes[ou].c = c;
     }
@@ -1834,6 +1888,16 @@ if ("serviceWorker" in navigator) {
     ed.addEventListener("keyup", memo);
     ed.addEventListener("mouseup", memo);
     ed.addEventListener("blur", maj);
+    // « Enregistrer » pendant l'envoi d'une photo : elle manquerait. On prévient ;
+    // un second appui enregistre sans elle (réseau trop lent).
+    var prevenu = false;
+    t.form.addEventListener("submit", function (e) {
+      if (!ed.querySelector(".photo-attente") || prevenu) return;
+      prevenu = true;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.fcToast("Photo en cours d'envoi : attendez un peu, ou touchez encore pour enregistrer sans elle", true);
+    }, true);
     t.form.addEventListener("submit", maj);
     try { document.execCommand("defaultParagraphSeparator", false, "div"); } catch (_) { /* rien */ }
     try { document.execCommand("styleWithCSS", false, false); } catch (_) { /* rien */ }
@@ -1844,13 +1908,14 @@ if ("serviceWorker" in navigator) {
       if (!cd) return;
       var images = Array.prototype.filter.call(cd.files || [], function (f) { return /^image\//.test(f.type); });
       e.preventDefault();
-      if (images.length) { memo(); images.forEach(function (f) { envoyer(f); }); return; }
       var html = cd.getData("text/html"), brut = cd.getData("text/plain");
+      var src = html && new DOMParser().parseFromString(html, "text/html").body;
+      // Excel, Word… : du texte, et son image à côté. Le texte d'abord.
+      if (images.length && !(src && src.textContent.trim())) { memo(); images.forEach(function (f) { envoyer(f); }); return; }
       // Texte qui porte des signes ou des balises écrits en clair (Méli-Mélo :
       // « **<u>Pneu :</u>** », « ![](attachment:680) ») : le serveur le met en forme.
       var aSignes = function (t) { return SIGNES.test(t) || BALISES.test(t) || /!\[[^\]\n]*\]\(/.test(t); };
       if (html) {
-        var src = new DOMParser().parseFromString(html, "text/html").body;
         var propre = document.createElement("div");
         nettoyer(src, propre);
         // Seulement les photos de cette note, et pas deux fois la même.
@@ -1863,17 +1928,33 @@ if ("serviceWorker" in navigator) {
           if (aSignes(lignes)) { collerSignes(lignes); return; }
         }
         if (propre.querySelector("[data-case], [data-photo]")) collerBlocs(propre);
-        else document.execCommand("insertHTML", false, propre.innerHTML);
+        else {
+          if (propre.querySelectorAll("div, h1, h2, h3, ul, ol, blockquote, hr").length > 1) ligneLibre();
+          document.execCommand("insertHTML", false, propre.innerHTML);
+        }
         aplatir(ed);
         garantirLignes(ed);
         maj();
       } else if (aSignes(brut)) {
         collerSignes(brut);
       } else {
+        if (/\n./.test(brut)) ligneLibre();
         document.execCommand("insertText", false, brut);
         maj();
       }
     });
+    // Plusieurs lignes à coller par-dessus tout le texte (ou sur une ligne vide) :
+    // si celle qui reste est un titre, une liste, une citation ou une case, elle
+    // redevient une ligne simple, sinon tout prendrait sa forme.
+    function ligneLibre() {
+      if (!window.getSelection().isCollapsed) document.execCommand("delete", false, null);
+      var b = blocCurseur(ed);
+      if (!b || b.nodeType !== 1 || b.parentNode !== ed || figee(b) || b.textContent.trim() !== "") return;
+      if (b.tagName === "DIV" && !b.hasAttribute("data-case")) return;
+      var v = ligneVide();
+      ed.replaceChild(v, b);
+      curseurAuBout(v);
+    }
     // Des cases ou des photos : posées ligne par ligne sous le curseur
     // (« insertHTML » les collerait toutes dans la même ligne).
     function collerBlocs(propre) {
@@ -1906,8 +1987,14 @@ if ("serviceWorker" in navigator) {
           ed.focus();
           if (r) { var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
           // Une seule ligne de texte : collée dans la ligne en cours.
-          var une = /^<div>(?:(?!<div|<\/div>)[\s\S])*<\/div>$/.test(h) ? h.slice(5, -6) : h;
-          document.execCommand("insertHTML", false, une);
+          var une = /^<div>(?:(?!<div|<\/div>)[\s\S])*<\/div>$/.test(h);
+          var recu = document.createElement("div");
+          recu.innerHTML = h;
+          if (recu.querySelector("[data-case], [data-photo]")) collerBlocs(recu);
+          else {
+            if (!une) ligneLibre();
+            document.execCommand("insertHTML", false, une ? h.slice(5, -6) : h);
+          }
           aplatir(ed);
           garantirLignes(ed);
           maj();
@@ -2039,15 +2126,13 @@ if ("serviceWorker" in navigator) {
       switch (o) {
         case "h1": case "h2": case "h3": case "blockquote":
           var deja = bl && bl.nodeType === 1 && (bl.tagName === o.toUpperCase() || (o === "blockquote" && bl.closest && bl.closest("blockquote")));
+          // Une ligne de liste en sort d'abord (un titre dans une puce serait perdu).
+          if (bl && /^[UO]L$/.test(bl.tagName)) document.execCommand(bl.tagName === "UL" ? "insertUnorderedList" : "insertOrderedList", false, null);
           document.execCommand("formatBlock", false, deja ? "div" : o);
           break;
         case "case":
           if (bl && bl.nodeType === 1 && bl.hasAttribute("data-case")) {
-            var p = document.createElement("div");
-            enfants(bl, p);
-            if (!p.firstChild) p.appendChild(document.createElement("br"));
-            ed.replaceChild(p, bl);
-            curseurAuBout(p);
+            ligneSimple(bl);
           } else if (bl && bl.parentNode === ed && bl.nodeType === 1 && (/^[UO]L$/.test(bl.tagName) || bl.querySelector("ul, ol"))) {
             // Liste à puces : une case par puce (celles du dessous aussi).
             var ici = window.getSelection().anchorNode, but = null;
@@ -2111,6 +2196,10 @@ if ("serviceWorker" in navigator) {
           memo();
           return;
         default:
+          // Un titre ou une case devient une puce : d'abord une ligne simple
+          // (sinon la liste se met dedans, et n'est pas enregistrée).
+          if (/List$/.test(o) && bl && bl.nodeType === 1 && bl.parentNode === ed && window.getSelection().isCollapsed &&
+              (/^H[1-6]$/.test(bl.tagName) || bl.hasAttribute("data-case"))) ligneSimple(bl);
           document.execCommand(o, false, null);
       }
       maj();
@@ -2130,6 +2219,14 @@ if ("serviceWorker" in navigator) {
         }
         ligne.appendChild(x);
       });
+    }
+    // ligneSimple : un titre ou une case redevient une ligne de texte.
+    function ligneSimple(l) {
+      var p = document.createElement("div");
+      enfants(l, p);
+      if (!p.firstChild) p.appendChild(document.createElement("br"));
+      ed.replaceChild(p, l);
+      curseurAuBout(p);
     }
     function enfants(de, vers) {
       Array.prototype.slice.call(de.childNodes).forEach(function (x) {
@@ -2206,6 +2303,13 @@ if ("serviceWorker" in navigator) {
     var f = e.target.closest && e.target.closest("form.note-edition");
     if (f) f.setAttribute("data-saisie", "");
   });
+  // Aussi ce qui a changé sans être tapé (☑, une photo placée, ↶).
+  function enSaisie(f) { return f.hasAttribute("data-saisie") || window.fcChange(f); }
+  // Une saisie commencée pendant que le formulaire arrivait : on la garde.
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var c = e.detail.target, f = c && c.matches && c.matches("details.modifier-liste") && c.querySelector("form.note-edition");
+    if (f && enSaisie(f)) { e.detail.shouldSwap = false; demandee = ""; }
+  });
   document.addEventListener("htmx:afterSettle", function () {
     var bloc = document.getElementById("cases-note");
     var form = document.querySelector("form.note-edition");
@@ -2214,7 +2318,7 @@ if ("serviceWorker" in navigator) {
     if (!bloc || !champ || !d) return;
     var v = bloc.getAttribute("data-version");
     if (!v || v === champ.value || v === demandee) return;
-    if (form.hasAttribute("data-saisie")) return;
+    if (enSaisie(form)) return;
     demandee = v;
     var ouvert = d.open;
     htmx.ajax("GET", location.pathname + location.search, { target: "details.modifier-liste", select: "details.modifier-liste", swap: "outerHTML" })

@@ -49,6 +49,7 @@ func (a *App) servirOCR(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	EnvoiLong(w) // plusieurs Mo
 	racine, _ := fs.Sub(web.Fichiers, "ocr")
 	h := w.Header()
 	h.Set("Content-Security-Policy", cspOCR)

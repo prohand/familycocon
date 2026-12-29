@@ -959,6 +959,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := m.enregistrerMembres(ctx, q, e.ID, s); err != nil {
 			return err
 		}
+		apres := e
+		apres.Debut, apres.Fin, apres.Journee, apres.Repetition, apres.RepetitionFin = s.debut.Unix(), s.fin.Unix(), bool01(s.journee), s.repetition, s.repetitionFin
+		if err := suivreSerie(ctx, q, e, apres, c.Lieu); err != nil {
+			return err
+		}
 		// Plus de répétition : les fois annulées ou modifiées n'ont plus de
 		// sens (l'une d'elles pouvait cacher l'événement lui-même).
 		if s.repetition == "" && e.Repetition != "" {

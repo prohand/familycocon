@@ -396,6 +396,15 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		if sortie, err = noterSortie(ctx, q, c, x, x.Nombre, false); err != nil || !c.Voit("courses") {
 			return err
 		}
+		// Il en reste d'autres, avec « Racheter quand il n'en reste que… » :
+		// c'est ce nombre qui décide, sauf « Fini, à racheter » (menu « ⋯ »).
+		if r.PostFormValue("racheter") != "1" {
+			if reste, seuil, err := stock(ctx, q, c, x); err != nil {
+				return err
+			} else if reste > 0 && seuil > 0 && (reste > seuil || reste+x.Nombre <= seuil) {
+				return nil
+			}
+		}
 		ajoute = true
 		return courses.AjouterNom(ctx, q, c, x.Nom)
 	})
