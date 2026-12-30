@@ -347,9 +347,10 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	// Recette connue : on reprend ses ingrédients si le champ est vide, s'il
 	// contient encore ceux du plat d'avant (nom changé et enregistré avant que
 	// la page ait reçu les nouveaux : ils écrasaient la recette), ou s'il
-	// contient ceux de la recette (à adapter au nombre de personnes du repas).
+	// contient ceux de la recette, remis par la page (à adapter au nombre de
+	// personnes du repas) ; écrits à la main, ils restent tels quels.
 	avant := strings.Join(lignes(r.PostFormValue("ingredients_avant")), "\n")
-	if connue && (ingr == "" || !memePlat && ingr == avant && rec.Ingredients != "" || memePlat && ingr == rec.Ingredients) {
+	if connue && (ingr == "" || !memePlat && ingr == avant && rec.Ingredients != "" || memePlat && ingr == avant && ingr == rec.Ingredients) {
 		ingr = rec.Ingredients
 		if memePlat { // prévu pour 8 : les quantités de la recette, pour 8
 			ingr = adapter(ingr, rec.Personnes, ancien.Personnes)

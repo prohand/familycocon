@@ -14,7 +14,7 @@
   </div>
 </section>
 {{end}}
-<form class="carte bloc" method="post" action="/inventaire{{if not .Nouveau}}/{{.X.ID}}{{end}}">
+<form data-garde-saisie class="carte bloc" method="post" action="/inventaire{{if not .Nouveau}}/{{.X.ID}}{{end}}">
   {{template "jeton" $c.CSRF}}
   <div class="rangee">
     <label class="champ"><span>Quoi ?</span><input name="nom" value="{{.X.Nom}}" maxlength="{{.NomMax}}" placeholder="Télé, vélo, bague…" autocomplete="off" required{{if .Nouveau}} autofocus{{end}}></label>

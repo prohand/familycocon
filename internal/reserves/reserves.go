@@ -333,17 +333,36 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if x.Lieu != "congelateur" {
 		x.CongeleLe = "" // sorti du congélateur
 	}
+	texte := "Enregistré ✓"
 	if err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
-		if err := ecrire(r.Context(), q, c, x); err != nil || x.Seuil == ancien.Seuil {
+		if err := ecrire(r.Context(), q, c, x); err != nil {
 			return err
 		}
-		return retenir(r.Context(), q, c, cleNom(x.Nom), x)
+		if x.Seuil != ancien.Seuil {
+			if err := retenir(r.Context(), q, c, cleNom(x.Nom), x); err != nil {
+				return err
+			}
+		}
+		// Moins qu'avant : comme le bouton « − », le produit va aux courses
+		// s'il passe au nombre choisi, ou dessous.
+		if x.Nombre >= ancien.Nombre || !c.Voit("courses") {
+			return nil
+		}
+		reste, seuil, err := stock(r.Context(), q, c, x)
+		if err != nil || seuil == 0 || reste > seuil || reste+ancien.Nombre-x.Nombre <= seuil {
+			return err
+		}
+		texte = "Bientôt fini : " + x.Nom + " ajouté aux courses 🛒"
+		return courses.AjouterNom(r.Context(), q, c, x.Nom)
 	}); err != nil {
-		m.a.ErreurInterne(w, r, err)
+		m.echec(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, "Enregistré ✓")
+	if texte != "Enregistré ✓" {
+		m.a.Publier(c, "courses", "")
+	}
+	m.a.Flash(w, texte)
 	m.a.Rediriger(w, r, "/reserves")
 }
 
@@ -401,7 +420,7 @@ func (m *Module) fini(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		if r.PostFormValue("racheter") != "1" {
 			if reste, seuil, err := stock(ctx, q, c, x); err != nil {
 				return err
-			} else if reste > 0 && seuil > 0 && (reste > seuil || reste+x.Nombre <= seuil) {
+			} else if seuil > 0 && reste > seuil {
 				return nil
 			}
 		}
@@ -540,7 +559,8 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 }
 
 // Noms : les produits en réserve de la famille (clé des courses), pour les
-// menus : un ingrédient déjà à la maison n'est pas proposé aux courses.
+// menus : un ingrédient déjà à la maison n'est pas proposé aux courses. Date
+// dépassée : il n'est pas compté (à racheter).
 func Noms(ctx context.Context, a *appli.App, c *appli.Contexte) map[string]bool {
 	if !c.Voit(mod) {
 		return nil
@@ -551,8 +571,11 @@ func Noms(ctx context.Context, a *appli.App, c *appli.Contexte) map[string]bool 
 		return nil
 	}
 	out := map[string]bool{}
+	auj := repetition.CleJour(c.Maintenant())
 	for _, x := range l {
-		out[courses.Cle(x.Nom)] = true
+		if x.Limite == "" || x.Limite >= auj {
+			out[courses.Cle(x.Nom)] = true
+		}
 	}
 	return out
 }

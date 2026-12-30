@@ -194,9 +194,10 @@ var unites = map[string]bool{
 
 // Analyser sépare la quantité du nom : « 2 baguettes » → (« Baguettes », « 2 »),
 // « 1 kg de pommes » → (« Pommes », « 1 kg »), « lait x3 » → (« Lait », « 3 »),
-// « 1 1/2 oignon » → (« Oignon », « 1 1/2 »), « 500g de riz » → (« Riz », « 500 g »).
+// « 1 1/2 oignon » → (« Oignon », « 1 1/2 »), « 500g de riz » → (« Riz », « 500 g »),
+// « 2 à 3 oignons » → (« Oignons », « 3 »), « 2 kg 500 de veau » → (« Veau », « 2,5 kg »).
 func Analyser(saisie string) (nom, quantite string) {
-	mots := strings.Fields(reCollee.ReplaceAllString(Milliers(saisie), "$1 $2$3"))
+	mots := strings.Fields(reCollee.ReplaceAllString(unSeulNombre(Milliers(saisie)), "$1 $2$3"))
 	if len(mots) == 0 {
 		return "", ""
 	}

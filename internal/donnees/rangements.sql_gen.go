@@ -94,7 +94,8 @@ func (q *Queries) CreerRangement(ctx context.Context, arg CreerRangementParams) 
 
 const deplacerRangements = `-- name: DeplacerRangements :execrows
 UPDATE rangements SET lieu = ?1, modifie_le = ?2
-WHERE famille_id = ?3 AND lieu = ?4 AND (parents = 0 OR ?5 = 1)
+WHERE rangements.famille_id = ?3 AND rangements.lieu = ?4
+  AND (?5 = 1 OR EXISTS (SELECT 1 FROM rangements r WHERE r.famille_id = ?3 AND r.lieu = ?4 AND r.parents = 0))
 `
 
 type DeplacerRangementsParams struct {
@@ -105,7 +106,8 @@ type DeplacerRangementsParams struct {
 	Parent    any
 }
 
-// Tout un endroit change de nom, ou un carton change de place.
+// Tout un endroit change de nom, ou un carton change de place : ce qui est
+// cache aux enfants suit, si le membre y voit au moins un objet.
 func (q *Queries) DeplacerRangements(ctx context.Context, arg DeplacerRangementsParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deplacerRangements,
 		arg.Nouveau,

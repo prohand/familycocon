@@ -442,6 +442,41 @@ func (q *Queries) DernierVersementPoche(ctx context.Context, arg DernierVersemen
 	return column_1, err
 }
 
+const derniereMissionFaite = `-- name: DerniereMissionFaite :one
+SELECT occurrence, coche_le FROM missions_faites WHERE mission_id = ? AND etat <> 'refusee' ORDER BY coche_le DESC, id DESC LIMIT 1
+`
+
+type DerniereMissionFaiteRow struct {
+	Occurrence string
+	CocheLe    int64
+}
+
+// La repetition d'une mission change : ce qui est deja coche, valide ou
+// marque " pas fait " compte pour la periode en cours de la nouvelle regle.
+// La derniere fois compte, meme faite un autre jour que celui en cours.
+func (q *Queries) DerniereMissionFaite(ctx context.Context, missionID int64) (DerniereMissionFaiteRow, error) {
+	row := q.db.QueryRowContext(ctx, derniereMissionFaite, missionID)
+	var i DerniereMissionFaiteRow
+	err := row.Scan(&i.Occurrence, &i.CocheLe)
+	return i, err
+}
+
+const dernierePasFaite = `-- name: DernierePasFaite :one
+SELECT occurrence, le FROM etoiles_bonus WHERE mission_id = ? AND occurrence IS NOT NULL ORDER BY le DESC, id DESC LIMIT 1
+`
+
+type DernierePasFaiteRow struct {
+	Occurrence sql.NullString
+	Le         int64
+}
+
+func (q *Queries) DernierePasFaite(ctx context.Context, missionID sql.NullInt64) (DernierePasFaiteRow, error) {
+	row := q.db.QueryRowContext(ctx, dernierePasFaite, missionID)
+	var i DernierePasFaiteRow
+	err := row.Scan(&i.Occurrence, &i.Le)
+	return i, err
+}
+
 const echangeEnAttente = `-- name: EchangeEnAttente :one
 SELECT count(*) FROM echanges WHERE recompense_id = ? AND enfant_id = ? AND etat = 'attente'
 `
@@ -831,24 +866,6 @@ func (q *Queries) MarquerPasFaite(ctx context.Context, arg MarquerPasFaiteParams
 	return result.RowsAffected()
 }
 
-const missionFaitePeriode = `-- name: MissionFaitePeriode :one
-SELECT coche_le FROM missions_faites WHERE mission_id = ? AND occurrence = ? AND etat <> 'refusee'
-`
-
-type MissionFaitePeriodeParams struct {
-	MissionID  int64
-	Occurrence string
-}
-
-// La repetition d'une mission change : ce qui est deja coche, valide ou
-// marque " pas fait " compte pour la periode en cours de la nouvelle regle.
-func (q *Queries) MissionFaitePeriode(ctx context.Context, arg MissionFaitePeriodeParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, missionFaitePeriode, arg.MissionID, arg.Occurrence)
-	var coche_le int64
-	err := row.Scan(&coche_le)
-	return coche_le, err
-}
-
 const missionIdentiqueRecente = `-- name: MissionIdentiqueRecente :one
 SELECT count(*) FROM missions
 WHERE famille_id = ? AND enfant_id = ? AND titre = ? AND etoiles = ? AND categorie = ? AND repetition = ? AND sans_verification = ?
@@ -1215,22 +1232,6 @@ type NoterReglePocheParams struct {
 func (q *Queries) NoterReglePoche(ctx context.Context, arg NoterReglePocheParams) error {
 	_, err := q.db.ExecContext(ctx, noterReglePoche, arg.Dernier, arg.EnfantID, arg.FamilleID)
 	return err
-}
-
-const pasFaitePeriode = `-- name: PasFaitePeriode :one
-SELECT le FROM etoiles_bonus WHERE mission_id = ? AND occurrence = ?
-`
-
-type PasFaitePeriodeParams struct {
-	MissionID  sql.NullInt64
-	Occurrence sql.NullString
-}
-
-func (q *Queries) PasFaitePeriode(ctx context.Context, arg PasFaitePeriodeParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, pasFaitePeriode, arg.MissionID, arg.Occurrence)
-	var le int64
-	err := row.Scan(&le)
-	return le, err
 }
 
 const pasFaitesOccurrences = `-- name: PasFaitesOccurrences :many

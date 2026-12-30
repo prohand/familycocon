@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
 	"familycocon/internal/repetition"
 )
@@ -87,6 +88,7 @@ type envoiAvant struct {
 	evt     int64
 	texte   string
 	url     string
+	valide  appli.Validite // « Demain » : jusqu'à minuit ; « Dans 15 min » : jusqu'au début
 	// « Qui emmène ? » : le conducteur (0 : personne) et son texte à lui.
 	conducteur      int64
 	texteConducteur string
@@ -183,6 +185,10 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 			}
 			o := Occurrence{Evt: f.evt, Debut: f.debut, Jour: f.jour}
 			e := envoiAvant{famille: fam.ID, evt: f.evt.ID, texte: texteRappelAvant(f, ici), url: o.Lien()}
+			e.valide = appli.Validite{Jusqua: f.debut}
+			if f.evt.RappelAvant == rappelVeille || f.evt.Journee == 1 {
+				e.valide = appli.FinDeJour(ici)
+			}
 			// « Qui emmène ? » : un membre encore dans la famille seulement.
 			if id := f.evt.ConducteurID; id.Valid {
 				if mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: id.Int64, FamilleID: fam.ID}); err == nil {
@@ -203,10 +209,10 @@ func (m *Module) envoyerRappelsAvant(ctx context.Context, maintenant time.Time) 
 		// L'origine (agenda) : pas de rappel à un enfant à qui l'agenda est caché.
 		if e.conducteur != 0 {
 			// Le conducteur a son texte à lui ; les autres, le texte commun.
-			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texteConducteur, e.url, []int64{e.conducteur})
-			m.a.RappelerSauf(ctx, e.famille, moduleRappels, mod, e.texte, e.url, []int64{e.conducteur})
+			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texteConducteur, e.url, []int64{e.conducteur}, e.valide)
+			m.a.RappelerSauf(ctx, e.famille, moduleRappels, mod, e.texte, e.url, []int64{e.conducteur}, e.valide)
 		} else {
-			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texte, e.url, nil)
+			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texte, e.url, nil, e.valide)
 		}
 		m.a.Journal.Info("rappel d'un événement envoyé", "evenement", e.evt)
 	}

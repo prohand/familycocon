@@ -66,13 +66,17 @@ func Brancher(a *appli.App) {
 // changement d'heure a une heure de plus ou de moins. 0 : pas encore partie.
 func minutes(jour, arrivee, depart string, lieu *time.Location) int {
 	a, err1 := time.ParseInLocation(formatJour+" "+formatHeure, jour+" "+arrivee, lieu)
-	d, err2 := time.ParseInLocation(formatJour+" "+formatHeure, jour+" "+depart, lieu)
+	h, err2 := time.Parse(formatHeure, depart)
 	if err1 != nil || err2 != nil {
 		return 0
 	}
+	apres := 0
 	if depart < arrivee {
-		d = time.Date(a.Year(), a.Month(), a.Day()+1, d.Hour(), d.Minute(), 0, 0, lieu)
+		apres = 1
 	}
+	// L'heure de départ est lue sans jour : 2 h 30 n'existe pas la nuit du
+	// passage à l'heure d'été, mais existe le lendemain.
+	d := time.Date(a.Year(), a.Month(), a.Day()+apres, h.Hour(), h.Minute(), 0, 0, lieu)
 	return max(0, int(d.Sub(a).Minutes()))
 }
 

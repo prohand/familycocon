@@ -4,6 +4,8 @@ package courses
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -120,7 +122,17 @@ func (m *Module) versBudget(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.Publier(c, "courses", "")
 		remettre := m.remettre(c, pris)
 		m.a.NotifierAnnulable(w, c, "courses", appli.Montant(montant, c.Famille.Devise)+" au budget ✓", func(ctx context.Context) error {
-			if err := m.a.Q.SupprimerOperation(ctx, donnees.SupprimerOperationParams{ID: op.ID, FamilleID: op.FamilleID}); err != nil {
+			// Relue avant : retirée entre-temps, son numéro a pu être redonné à
+			// une autre dépense.
+			if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+				x, err := q.OperationParID(ctx, donnees.OperationParIDParams{ID: op.ID, FamilleID: op.FamilleID})
+				if errors.Is(err, sql.ErrNoRows) || err == nil && (x.CreeLe != op.CreeLe || x.Montant != op.Montant || x.Libelle != op.Libelle) {
+					return nil
+				} else if err != nil {
+					return err
+				}
+				return q.SupprimerOperation(ctx, donnees.SupprimerOperationParams{ID: op.ID, FamilleID: op.FamilleID})
+			}); err != nil {
 				return err
 			}
 			m.a.Publier(c, "budget", "")

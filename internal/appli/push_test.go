@@ -597,8 +597,8 @@ func TestHeuresCalmes(t *testing.T) {
 	}
 	cMarie := contexteDe(t, a, "marie")
 	famille := cMarie.Famille.ID
-	a.Publier(cMarie, "agenda", "Marie a ajouté « Piscine »")               // activité : rien
-	a.Rappeler(ctx, famille, "agenda", "Dentiste dans 1 h", "/agenda", nil) // rappel : oui
+	a.Publier(cMarie, "agenda", "Marie a ajouté « Piscine »")                           // activité : rien
+	a.Rappeler(ctx, famille, "agenda", "Dentiste dans 1 h", "/agenda", nil, Validite{}) // rappel : oui
 	for i := 0; i < 200; i++ {
 		mu.Lock()
 		n := len(envois)

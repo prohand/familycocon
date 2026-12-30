@@ -279,7 +279,11 @@ func (m *Module) deplacer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.a.Flash(w, appli.Pluriel(int(n), "objet déplacé", "objets déplacés")+" ✓")
+	texte := appli.Pluriel(int(n), "objet déplacé", "objets déplacés")
+	if !c.EstParent() {
+		texte = "Déplacé" // sans le nombre : il dirait qu'il y a des objets cachés
+	}
+	m.a.Flash(w, texte+" ✓")
 	m.a.Rediriger(w, r, adresse(x))
 }
 

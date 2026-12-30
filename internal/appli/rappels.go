@@ -347,7 +347,7 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, aLHeure
 				continue
 			}
 			texte, url := texteRappels(ech, lignes)
-			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, pour: []int64{membre}})
+			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, pour: []int64{membre}, valide: FinDeJour(local)})
 		}
 		for membre, mc := range caches {
 			if slices.Contains(avecPrives, membre) {
@@ -356,16 +356,16 @@ func (a *App) envoyerRappelsA(ctx context.Context, maintenant time.Time, aLHeure
 			avecPrives = append(avecPrives, membre) // pas la notification commune
 			if ech, lignes := sansCaches(tous, lignesTous, mc); len(ech) > 0 {
 				texte, url := texteRappels(ech, lignes)
-				a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, pour: []int64{membre}})
+				a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, pour: []int64{membre}, valide: FinDeJour(local)})
 			}
 		}
 		if len(parents) > 0 {
 			texte, url := texteRappels(parents, lignesParents)
-			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, parents: true, sauf: avecPrives})
+			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, parents: true, sauf: avecPrives, valide: FinDeJour(local)})
 		}
 		if len(tous) > 0 {
 			texte, url := texteRappels(tous, lignesTous)
-			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, sansParents: true, sauf: avecPrives})
+			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleRappels, texte: texte, url: url, sansParents: true, sauf: avecPrives, valide: FinDeJour(local)})
 		}
 	}
 	if n > 0 {

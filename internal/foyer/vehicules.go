@@ -74,11 +74,11 @@ func (m *Module) brancherVehicules() {
 			}
 			return v.Budget, v.BudgetPersoDe
 		},
-		NoterKm: func(ctx context.Context, famille, id, km int64) error {
-			return a.Q.NoterKilometrage(ctx, donnees.NoterKilometrageParams{Kilometrage: km, ID: id, FamilleID: famille, Kilometrage_2: km})
+		NoterKm: func(ctx context.Context, famille, id, km int64, jour string, decalage int64) error {
+			return a.Q.NoterKilometrage(ctx, donnees.NoterKilometrageParams{Km: km, ID: id, FamilleID: famille, Jour: jour, Decalage: decalage})
 		},
-		CorrigerKm: func(ctx context.Context, famille, id, ancien int64) error {
-			return a.Q.CorrigerKilometrage(ctx, donnees.CorrigerKilometrageParams{FamilleID: famille, ID: id, Ancien: ancien})
+		CorrigerKm: func(ctx context.Context, famille, id, ancien, decalage int64) error {
+			return a.Q.CorrigerKilometrage(ctx, donnees.CorrigerKilometrageParams{FamilleID: famille, ID: id, Ancien: ancien, Decalage: decalage})
 		},
 	})
 	a.AjouterResume(modVehicules, func(ctx context.Context, c *appli.Contexte) appli.Resume {

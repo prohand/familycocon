@@ -59,7 +59,7 @@ func TestPapiersARendre(t *testing.T) {
 	mb, _ := a.Q.MembresDeFamille(ctx, 1)
 	for _, x := range mb {
 		l, _ := m.demain(ctx, a.NouveauContexte(x, f, "", nil), debut.AddDate(0, 0, 1), debut.AddDate(0, 0, 2))
-		if (len(l) == 1) != (x.Nom != "Tom") {
+		if (len(l) == 1) != (x.Nom == "Léa") { // Marie : dans ses échéances
 			t.Errorf("résumé du soir de %s : %v", x.Nom, l)
 		}
 	}

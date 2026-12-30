@@ -60,6 +60,11 @@ UPDATE medicaments SET rappele = sqlc.arg(quand) WHERE id = sqlc.arg(id) AND rap
 -- name: PriseNotee :one
 SELECT count(*) FROM medicaments_prises WHERE medicament_id = ? AND jour = ? AND heure = ?;
 
+-- L'heure du traitement est corrigee : la prise deja donnee suit.
+-- name: DeplacerPrise :exec
+UPDATE OR IGNORE medicaments_prises SET heure = sqlc.arg(nouvelle)
+WHERE medicament_id = sqlc.arg(medicament_id) AND jour = sqlc.arg(jour) AND heure = sqlc.arg(heure);
+
 -- name: OublierPrises :exec
 DELETE FROM medicaments_prises WHERE jour < ?;
 

@@ -741,16 +741,17 @@ func changerPeriode(ctx context.Context, q *donnees.Queries, mi donnees.Mission,
 		cle, _ := regle.Occurrence(time.Unix(le, 0).In(maintenant.Location()))
 		return cle == nouvelle
 	}
-	if le, err := q.MissionFaitePeriode(ctx, donnees.MissionFaitePeriodeParams{MissionID: mi.ID, Occurrence: ancienne}); err == nil && dedans(le) {
-		if err := q.ChangerPeriodeFaite(ctx, donnees.ChangerPeriodeFaiteParams{Nouvelle: nouvelle, MissionID: mi.ID, Ancienne: ancienne}); err != nil {
+	// La dernière fois faite, même hier : « chaque jour » devenu « chaque mois ».
+	if x, err := q.DerniereMissionFaite(ctx, mi.ID); err == nil && dedans(x.CocheLe) {
+		if err := q.ChangerPeriodeFaite(ctx, donnees.ChangerPeriodeFaiteParams{Nouvelle: nouvelle, MissionID: mi.ID, Ancienne: x.Occurrence}); err != nil {
 			return err
 		}
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	id, avant, apres := sql.NullInt64{Int64: mi.ID, Valid: true}, sql.NullString{String: ancienne, Valid: true}, sql.NullString{String: nouvelle, Valid: true}
-	if le, err := q.PasFaitePeriode(ctx, donnees.PasFaitePeriodeParams{MissionID: id, Occurrence: avant}); err == nil && dedans(le) {
-		return q.ChangerPeriodePasFaite(ctx, donnees.ChangerPeriodePasFaiteParams{Nouvelle: apres, MissionID: id, Ancienne: avant})
+	id := sql.NullInt64{Int64: mi.ID, Valid: true}
+	if x, err := q.DernierePasFaite(ctx, id); err == nil && dedans(x.Le) {
+		return q.ChangerPeriodePasFaite(ctx, donnees.ChangerPeriodePasFaiteParams{Nouvelle: sql.NullString{String: nouvelle, Valid: true}, MissionID: id, Ancienne: x.Occurrence})
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}

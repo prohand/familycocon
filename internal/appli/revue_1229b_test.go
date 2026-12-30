@@ -47,8 +47,10 @@ func TestRevuePushReessaye(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 9 h : rappel du matin, l'envoi échoue. Puis les heures suivantes, jusqu'à 19 h.
+	// Demain : un rappel d'hier ne serait plus réessayé.
+	j := time.Now().In(lieuFamille(f)).AddDate(0, 0, 1)
 	for h := 9; h < 20; h++ {
-		a.envoyerRappelsA(ctx, time.Date(2027, 1, 5, h, 0, 0, 0, lieuFamille(f)), true)
+		a.envoyerRappelsA(ctx, time.Date(j.Year(), j.Month(), j.Day(), h, 0, 0, 0, lieuFamille(f)), true)
 	}
 	for range 300 {
 		if essais.Load() >= 2 {

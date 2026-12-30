@@ -2779,3 +2779,39 @@ d'heure, 31 décembre…). Chaque bug a un test, ou un essai dans Chromium pour 
 - Lien suivi (« ＋ Créer » une catégorie, menu) avec un texte pas enregistré : on demande d'abord.
 
 **Tests** : six ne marchaient plus à certaines dates (en 2027, l'été, les jours de changement d'heure, le 31 décembre, le 29 février). Corrigés.
+
+## Revue des bugs, quatrième tour (30/12/2026)
+
+Quatre relectures par zone (code récent, petits modules, rappels et santé, argent et courses). Chaque bug a un test
+(`revue_1230_test.go`). Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Rappels** : chaque rappel a une fin de validité (`Validite`). Après, il n'est plus envoyé ni gardé par le service de notifications. Avant
+  chaque nouvel essai, le texte est refait : un médicament déjà donné, une tâche cochée ou une note supprimée ne sont plus redemandés.
+- **Dépenses reliées** (carnet, frais) : seul ce qui change dans la fiche est recopié dans Budget. Avant : ajouter une note au carnet remettait
+  l'ancien montant, corrigé entre-temps dans Budget.
+- **Compteur d'un véhicule** : baissé à la main (compteur remplacé), une ligne datée d'avant ne ramène plus l'ancien kilométrage.
+  `km_saisi_le` = création de la fiche, ou dernière baisse.
+- **Réserves** : un produit dont la date est dépassée ne compte plus comme « à la maison » pour « Semaine aux courses ». Le nombre baissé dans
+  le formulaire ajoute aux courses, comme « − ». « Fini » ajoute dès que le stock est au nombre choisi ou dessous.
+- **Courses** : « 2 à 3 oignons » → 3 oignons (le plus grand), « 2 kg 500 de veau » → 2,5 kg de veau.
+- **Rangements** : un enfant qui déplace un carton déplace aussi ce qui lui est caché ; le message ne dit pas combien.
+- **Covoiturage** : « Le prochain, c'est… » choisi quand les trajets du jour sont passés : le tour repart de demain. Un trajet échangé après
+  19 h, qui passe à nous : rappel tout de suite.
+- **Résumé du soir** : colis et papiers de l'école n'y sont plus écrits deux fois (parents).
+
+**Corrigé aussi**
+- « Ce qui s'est passé » : cacher une tâche ne change plus les nouvelles d'une autre tâche du même nom (un enfant pouvait en voir une réservée
+  aux parents).
+- Médicaments : heure de prise corrigée après avoir donné : la prise suit la nouvelle heure.
+- Mission validée hier, puis passée à « chaque semaine » ou « chaque mois » : pas d'étoiles deux fois.
+- Repas pour 8, quantité écrite à la main : gardée telle quelle.
+- Opérations régulières : un nouveau montant dont la date est arrivée compte dans la ligne et la moyenne.
+- « Annuler » une dépense des courses déjà retirée : n'efface plus une autre dépense qui a repris son numéro.
+- Contacts importés : fiche sans nom (société, e-mail ou numéro à la place), fax en note, note coupée signalée.
+- Nounou : départ la nuit du passage à l'heure d'été. Poubelles : ramassage une fois par mois, plus jamais « Vide ». Sondage à plusieurs
+  réponses : l'avis ne dit plus de gagnant trop tôt. Inventaire : on demande avant de quitter une fiche pas enregistrée.
+
+**Laissé tel quel**
+- Corbeille : véhicule remis avant son garage : le lien entre les deux est à refaire à la main (rare).
+- Les nouveaux essais d'un rappel sont en mémoire : un redémarrage les oublie.

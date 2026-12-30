@@ -1221,7 +1221,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	if apres, err := m.tache(r, c); err == nil {
+	if apres, err := m.tache(r, c); err == nil && m.restreinte(r.Context(), t, apres) {
 		if err := m.reserverActivite(r.Context(), c, apres, t.Titre); err != nil {
 			m.a.Journal.Warn("tâches : nouvelles pas cachées", "erreur", err)
 		}

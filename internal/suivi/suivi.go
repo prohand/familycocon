@@ -53,11 +53,13 @@ type Objet struct {
 	// requête (rappels : pas une requête par échéance).
 	Noms func(ctx context.Context, famille int64) (map[int64]string, error)
 	// NoterKm (facultatif) : un kilométrage saisi au carnet met la fiche à jour.
-	NoterKm func(ctx context.Context, famille, id, km int64) error
+	// jour : la date de la ligne ; decalage : l'heure locale, en secondes (une
+	// vieille facture ne change pas un compteur écrit à la main depuis).
+	NoterKm func(ctx context.Context, famille, id, km int64, jour string, decalage int64) error
 	// CorrigerKm (facultatif) : la ligne du carnet qui donnait le compteur
 	// (ancien) est corrigée ou supprimée : il revient au plus haut
 	// kilométrage encore noté au carnet.
-	CorrigerKm func(ctx context.Context, famille, id, ancien int64) error
+	CorrigerKm func(ctx context.Context, famille, id, ancien, decalage int64) error
 	// Categorie : catégorie du budget des dépenses du carnet (« transport »…) ;
 	// vide : pas de case « Ajouter aussi au budget ».
 	Categorie string
@@ -600,9 +602,10 @@ func (s *Suivi) ecrireCarnet(ctx context.Context, q *donnees.Queries, c *appli.C
 
 // noterKm : un kilométrage saisi met la fiche à jour (hors transaction).
 // La ligne du carnet est déjà écrite : une erreur ici va au journal.
-func (s *Suivi) noterKm(ctx context.Context, c *appli.Contexte, o Objet, objet, km int64) {
+func (s *Suivi) noterKm(ctx context.Context, c *appli.Contexte, o Objet, objet, km int64, jour string) {
 	if km > 0 && o.NoterKm != nil {
-		if err := o.NoterKm(ctx, c.Famille.ID, objet, km); err != nil {
+		_, decalage := c.Maintenant().Zone()
+		if err := o.NoterKm(ctx, c.Famille.ID, objet, km, jour, int64(decalage)); err != nil {
 			s.a.Journal.Error("suivi : kilométrage non noté", "module", o.Module, "objet", objet, "erreur", err)
 		}
 	}
@@ -612,7 +615,8 @@ func (s *Suivi) noterKm(ctx context.Context, c *appli.Contexte, o Objet, objet, 
 // compteur un kilométrage faux (« 850 000 » tapé au lieu de « 85 000 »).
 func (s *Suivi) corrigerKm(ctx context.Context, c *appli.Contexte, o Objet, objet, ancien int64) {
 	if ancien > 0 && o.CorrigerKm != nil {
-		if err := o.CorrigerKm(ctx, c.Famille.ID, objet, ancien); err != nil {
+		_, decalage := c.Maintenant().Zone()
+		if err := o.CorrigerKm(ctx, c.Famille.ID, objet, ancien, int64(decalage)); err != nil {
 			s.a.Journal.Error("suivi : compteur non corrigé", "module", o.Module, "objet", objet, "erreur", err)
 		}
 	}
@@ -673,7 +677,7 @@ func (s *Suivi) ajouterCarnet(w http.ResponseWriter, r *http.Request, c *appli.C
 	if t := r.PostFormValue("ticket"); t != "" && ligne > 0 && c.EstParent() {
 		ticketJoint = s.joindreTicket(ctx, c, ligne, t)
 	}
-	s.noterKm(ctx, c, o, objet, x.km)
+	s.noterKm(ctx, c, o, objet, x.km, x.jour)
 	s.publier(c, o)
 	if x.budget {
 		s.a.Publier(c, "budget", "")
@@ -746,11 +750,11 @@ func (s *Suivi) faite(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		s.a.ErreurInterne(w, r, err)
 		return
 	case e.RepetitionMois > 0:
-		s.noterKm(ctx, c, o, e.ObjetID, km)
+		s.noterKm(ctx, c, o, e.ObjetID, km, x.jour)
 		s.publier(c, o)
 		s.a.Flash(w, fmt.Sprintf("Fait ✓ Prochaine fois : %s", appli.Minuscule(appli.DateLongueAn(suivante, c.Maintenant()))))
 	default:
-		s.noterKm(ctx, c, o, e.ObjetID, km)
+		s.noterKm(ctx, c, o, e.ObjetID, km, x.jour)
 		s.publier(c, o)
 		s.a.Flash(w, "Fait ✓")
 	}
@@ -907,8 +911,25 @@ func (s *Suivi) modifierCarnet(w http.ResponseWriter, r *http.Request, c *appli.
 			}
 			return q.SupprimerOperation(ctx, donnees.SupprimerOperationParams{ID: l.OperationID.Int64, FamilleID: c.Famille.ID})
 		}
-		return q.ModifierOperationCarnet(ctx, donnees.ModifierOperationCarnetParams{Montant: x.montant, Libelle: libelleBudget(x.libelle, x.nom), Jour: x.jour,
-			ID: l.OperationID.Int64, FamilleID: c.Famille.ID})
+		// Seulement ce qui change ici : un montant, un libellé ou un jour
+		// corrigé dans Budget n'est pas remis comme avant.
+		op, err := q.OperationParID(ctx, donnees.OperationParIDParams{ID: l.OperationID.Int64, FamilleID: c.Famille.ID})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // retirée du budget à l'instant
+		} else if err != nil {
+			return err
+		}
+		if x.montant != l.Montant {
+			op.Montant = x.montant
+		}
+		if x.libelle != l.Libelle {
+			op.Libelle = libelleBudget(x.libelle, x.nom)
+		}
+		if x.jour != l.Jour {
+			op.Jour = x.jour
+		}
+		return q.ModifierOperationCarnet(ctx, donnees.ModifierOperationCarnetParams{Montant: op.Montant, Libelle: op.Libelle, Jour: op.Jour,
+			ID: op.ID, FamilleID: c.Famille.ID})
 	})
 	if err != nil {
 		s.a.ErreurInterne(w, r, err)
@@ -916,8 +937,8 @@ func (s *Suivi) modifierCarnet(w http.ResponseWriter, r *http.Request, c *appli.
 	}
 	if x.km != l.Km {
 		s.corrigerKm(ctx, c, o, l.ObjetID, l.Km)
+		s.noterKm(ctx, c, o, l.ObjetID, x.km, x.jour) // pas changé : le compteur non plus
 	}
-	s.noterKm(ctx, c, o, l.ObjetID, x.km)
 	s.publier(c, o)
 	if suit || auto {
 		s.a.Publier(c, "budget", "")

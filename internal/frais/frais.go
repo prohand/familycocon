@@ -12,6 +12,7 @@ package frais
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -409,8 +410,24 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			Secu: x.Secu, Mutuelle: x.Mutuelle, Rappel: x.Rappel, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil || !ancien.OperationID.Valid {
 			return err
 		}
-		return q.SuivreOperation(ctx, donnees.SuivreOperationParams{Montant: x.Montant, Libelle: x.Titre, Jour: x.Jour,
-			ID: ancien.OperationID.Int64, FamilleID: c.Famille.ID})
+		// Seulement ce qui change ici : ce qui a été corrigé dans Budget reste.
+		op, err := q.OperationParID(ctx, donnees.OperationParIDParams{ID: ancien.OperationID.Int64, FamilleID: c.Famille.ID})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil // retirée du budget à l'instant
+		} else if err != nil {
+			return err
+		}
+		if x.Montant != ancien.Montant {
+			op.Montant = x.Montant
+		}
+		if x.Titre != ancien.Titre {
+			op.Libelle = x.Titre
+		}
+		if x.Jour != ancien.Jour {
+			op.Jour = x.Jour
+		}
+		return q.SuivreOperation(ctx, donnees.SuivreOperationParams{Montant: op.Montant, Libelle: op.Libelle, Jour: op.Jour,
+			ID: op.ID, FamilleID: c.Famille.ID})
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

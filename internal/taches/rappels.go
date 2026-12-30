@@ -4,6 +4,8 @@ package taches
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"strings"
 	"time"
 
@@ -215,10 +217,17 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			dern = l[t.ID]
 		}
 		if p, du := rappelDu(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, repetition.CleJour(ici), ici)
+			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, repetition.CleJour(ici), ici, time.Time{})
 		}
 		if p, cle, quand, jour, du := rappelAvance(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, jour, ici)
+			// « Demain » ne dit vrai que jusqu'à minuit, « À 18:00 » jusqu'à l'heure.
+			jusqua := appli.FinDeJour(ici).Jusqua
+			if j, err := time.ParseInLocation(formatDate, jour, lieu); err == nil && t.RappelAvant != avantVeille {
+				if cible, ok := heureLe(tache, p, j); ok {
+					jusqua = cible
+				}
+			}
+			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, jour, ici, jusqua)
 		}
 	}
 	// Une fois par jour : les traces de plus de 60 jours sont oubliées.
@@ -231,8 +240,9 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 
 // envoyerRappel : le rappel de la fois p, à ceux qui doivent la faire, si elle
 // n'est pas faite. ici : maintenant, à l'heure de la famille. cle : ce rappel-là, envoyé une seule fois.
-// jour : celui où elle est à faire (demain pour « la veille »).
-func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte, jour string, ici time.Time) {
+// jour : celui où elle est à faire (demain pour « la veille »). jusqua : après,
+// le texte est faux (zéro : pas de limite).
+func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRow, tache donnees.Tache, p passage, cle, texte, jour string, ici, jusqua time.Time) {
 	// Déjà faite ?
 	if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
 		return
@@ -262,7 +272,16 @@ func (m *Module) envoyerRappel(ctx context.Context, t donnees.TachesAvecRappelRo
 	if !ok {
 		return
 	}
-	m.a.Rappeler(ctx, t.FamilleID, mod, texte, "/taches", pour)
+	m.a.Rappeler(ctx, t.FamilleID, mod, texte, "/taches", pour, appli.Validite{Jusqua: jusqua, Texte: func(ctx context.Context) string {
+		// Cochée ou supprimée avant que l'envoi réussisse : plus rien à rappeler.
+		if _, err := m.a.Q.TacheParID(ctx, donnees.TacheParIDParams{ID: t.ID, FamilleID: t.FamilleID}); errors.Is(err, sql.ErrNoRows) {
+			return ""
+		}
+		if _, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: p.Cle}); err == nil {
+			return ""
+		}
+		return texte
+	}})
 	m.a.Journal.Info("rappel d'une tâche : à l'heure, remis aux notifications", "tache", t.ID)
 }
 

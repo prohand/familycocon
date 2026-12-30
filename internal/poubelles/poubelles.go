@@ -360,7 +360,7 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
 	maintenant := c.Maintenant()
-	l, err := m.passages(ctx, c, maintenant, maintenant.AddDate(0, 0, 45))
+	l, err := m.passages(ctx, c, maintenant, maintenant.AddDate(0, 0, 100)) // bac du mois, sauf un jour férié : plus de deux mois
 	if err != nil {
 		return appli.Resume{}
 	}
@@ -430,7 +430,7 @@ func (m *Module) rappelerFamille(ctx context.Context, bacs []donnees.Poubelle, m
 		if qui == 0 {
 			dest = m.a.Parents(ctx, c)
 		}
-		m.a.RappelerDepuis(ctx, c.Famille.ID, "rappels", mod, "À sortir ce soir : "+noms(l), "/poubelles", dest)
+		m.a.RappelerDepuis(ctx, c.Famille.ID, "rappels", mod, "À sortir ce soir : "+noms(l), "/poubelles", dest, appli.FinDeJour(maintenant.In(c.Lieu)))
 	}
 	return err
 }

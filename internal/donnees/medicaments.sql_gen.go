@@ -118,6 +118,29 @@ func (q *Queries) CreerMedicament(ctx context.Context, arg CreerMedicamentParams
 	return err
 }
 
+const deplacerPrise = `-- name: DeplacerPrise :exec
+UPDATE OR IGNORE medicaments_prises SET heure = ?1
+WHERE medicament_id = ?2 AND jour = ?3 AND heure = ?4
+`
+
+type DeplacerPriseParams struct {
+	Nouvelle     string
+	MedicamentID int64
+	Jour         string
+	Heure        string
+}
+
+// L'heure du traitement est corrigee : la prise deja donnee suit.
+func (q *Queries) DeplacerPrise(ctx context.Context, arg DeplacerPriseParams) error {
+	_, err := q.db.ExecContext(ctx, deplacerPrise,
+		arg.Nouvelle,
+		arg.MedicamentID,
+		arg.Jour,
+		arg.Heure,
+	)
+	return err
+}
+
 const dernieresPrises = `-- name: DernieresPrises :many
 SELECT p.medicament_id, CAST(max(p.pris_le) AS INTEGER) AS pris_le FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
 WHERE m.famille_id = ? AND m.heures = '' GROUP BY p.medicament_id

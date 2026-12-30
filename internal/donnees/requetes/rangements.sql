@@ -19,10 +19,12 @@ UPDATE rangements SET quoi = ?, lieu = ?, note = ?, parents = ?, modifie_le = ? 
 -- name: SupprimerRangement :exec
 DELETE FROM rangements WHERE id = ? AND famille_id = ?;
 
--- Tout un endroit change de nom, ou un carton change de place.
+-- Tout un endroit change de nom, ou un carton change de place : ce qui est
+-- cache aux enfants suit, si le membre y voit au moins un objet.
 -- name: DeplacerRangements :execrows
 UPDATE rangements SET lieu = sqlc.arg(nouveau), modifie_le = sqlc.arg(modifie_le)
-WHERE famille_id = sqlc.arg(famille_id) AND lieu = sqlc.arg(ancien) AND (parents = 0 OR sqlc.arg(parent) = 1);
+WHERE rangements.famille_id = sqlc.arg(famille_id) AND rangements.lieu = sqlc.arg(ancien)
+  AND (sqlc.arg(parent) = 1 OR EXISTS (SELECT 1 FROM rangements r WHERE r.famille_id = sqlc.arg(famille_id) AND r.lieu = sqlc.arg(ancien) AND r.parents = 0));
 
 -- name: ExportRangements :many
 SELECT * FROM rangements WHERE famille_id = ? ORDER BY id;

@@ -456,12 +456,29 @@ func (m *Module) changerFois(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	// Celui de demain passe à nous après l'heure du rappel : il repart ce soir.
+	demain := minuit(c.Maintenant()).AddDate(0, 0, 1)
+	if t.Jour == demain.Format(formatJour) && p.Rappele == t.Jour && !t.Nous {
+		if p, ok = m.un(w, r, c); !ok { // relu, avec l'échange
+			return
+		}
+		if t, ok = m.unTrajet(w, r, c, p); !ok {
+			return
+		}
+		if t.Nous {
+			if err := m.a.Q.CovoiturageRappele(ctx, donnees.CovoiturageRappeleParams{ID: p.ID}); err != nil {
+				m.a.ErreurInterne(w, r, err)
+				return
+			}
+		}
+	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Trajet changé ✓ La suite ne bouge pas.")
 	m.a.Rediriger(w, r, adresse(p.ID))
 }
 
 // recaler : le tour repart d'aujourd'hui (ou du lundi) avec cette famille ;
+// un jour chacun et les trajets du jour déjà faits : il repart de demain ;
 // pas encore commencé, il garde son premier jour.
 func (m *Module) recaler(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
@@ -478,6 +495,8 @@ func (m *Module) recaler(w http.ResponseWriter, r *http.Request, c *appli.Contex
 	depuis := c.Maintenant()
 	if p.Rotation == parSemaine {
 		depuis = repetition.Lundi(depuis)
+	} else if max(p.Aller, p.Retour) < depuis.Format("15:04") {
+		depuis = depuis.AddDate(0, 0, 1)
 	}
 	x, n := p.Covoiturage, len(p.Familles)
 	x.Depuis = max(x.Depuis, depuis.Format(formatJour))
@@ -602,7 +621,7 @@ func (m *Module) rappeler(ctx context.Context, maintenant time.Time) {
 			m.a.Journal.Error("covoiturage : rappels", "famille", l[0].FamilleID, "erreur", err)
 		}
 		for _, t := range textes {
-			m.a.RappelerDepuis(ctx, c.Famille.ID, "rappels", mod, t.texte, t.url, m.a.Parents(ctx, c))
+			m.a.RappelerDepuis(ctx, c.Famille.ID, "rappels", mod, t.texte, t.url, m.a.Parents(ctx, c), appli.FinDeJour(maintenant.In(c.Lieu)))
 		}
 		l = l[n:]
 	}
