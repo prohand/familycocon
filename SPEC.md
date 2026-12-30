@@ -2815,3 +2815,23 @@ Quatre relectures par zone (code récent, petits modules, rappels et santé, arg
 **Laissé tel quel**
 - Corbeille : véhicule remis avant son garage : le lien entre les deux est à refaire à la main (rare).
 - Les nouveaux essais d'un rappel sont en mémoire : un redémarrage les oublie.
+
+## Revue des bugs, cinquième tour (30/12/2026)
+
+Relecture en travers des modules, par type de défaut : ce que chacun a le droit de voir, les dates, les envois en double, le navigateur.
+Chaque bug a un test (`revue_1230b_test.go`). Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Voyage caché à un enfant** (module Voyages fermé pour lui, ou coupé) : son absence se voit toujours à l'agenda, mais plus le nom du voyage.
+- **Contacts cités** (animaux, garanties, activités) : même droit que dans le carnet. Avec Prestataires seul, seuls les contacts « pro » sont
+  proposés et montrés. Un contact que ce membre ne voit pas n'est pas effacé quand il enregistre la fiche.
+- **Modèles de tâches** : cacher une tâche (ou sa catégorie) cache aussi le modèle du même nom. Case « Parents seulement » dans « Modifier ».
+- **Où c'est rangé** : la tuile d'un enfant ne compte que ce qu'il voit.
+- **Événement commencé la veille** (réveillon, 20 h à 3 h) : « Jusqu'à 03:00 » le lendemain, « Journée » s'il dure tout ce jour-là. Avant :
+  « 20:00 », comme s'il avait lieu le soir même. Plus de 24 h : l'heure de fin n'est plus écrite le premier jour.
+
+**Corrigé aussi**
+- Année écrite quand ce n'est pas la nôtre : opérations régulières, étapes de projet en retard, calendriers, clés d'accès.
+- Valise : « Annuler » une affaire retirée quand le voyage vient d'être supprimé : plus d'erreur.
+- Nounou : départ noté après minuit le 1er du mois : on revient au mois de l'arrivée.
+- Page de la baby-sitter : un événement commencé un autre jour n'a plus son heure de début.
