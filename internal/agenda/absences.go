@@ -36,11 +36,16 @@ type absent struct {
 	Membre *donnees.Membre
 }
 
-// absents : avec le membre (celui qui a quitté la famille est sauté).
-func absents(l []donnees.Absence, parID map[int64]*donnees.Membre) []absent {
+// absents : avec le membre (celui qui a quitté la famille est sauté). Le nom
+// d'un voyage n'est pas dit si le module Voyages est caché à ce membre (une
+// surprise pour un enfant) ou coupé.
+func absents(c *appli.Contexte, l []donnees.Absence, parID map[int64]*donnees.Membre) []absent {
 	var out []absent
 	for _, x := range l {
 		if mb := parID[x.MembreID]; mb != nil {
+			if x.VoyageID.Valid && !c.Voit("voyages") {
+				x.Motif = ""
+			}
 			out = append(out, absent{Absence: x, Membre: mb})
 		}
 	}
@@ -104,7 +109,7 @@ func (m *Module) pageAbsences(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	for _, x := range absents(l, parID) {
+	for _, x := range absents(c, l, parID) {
 		if x.ID == 0 {
 			continue // garde alternée : montrée à part
 		}

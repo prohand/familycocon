@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -115,7 +116,8 @@ func (m *Module) contactsChoix(ctx context.Context, c *appli.Contexte) []donnees
 	if err != nil {
 		m.a.Journal.Error("foyer : liste des contacts", "erreur", err)
 	}
-	return l
+	// Prestataires seul : les contacts « pro », comme dans le carnet.
+	return slices.DeleteFunc(l, func(x donnees.ContactsChoixRow) bool { return !contacts.PeutVoir(c, x.Pro) })
 }
 
 // ObjetsMax : véhicules ou animaux par famille (garde-fou).
@@ -123,21 +125,23 @@ const ObjetsMax = 100
 
 // montreCarnet : un module qui montre le carnet de contacts est-il ouvert ?
 func montreCarnet(c *appli.Contexte) bool {
-	return c.Actif("contacts") || c.Actif("adresses") || c.Actif("prestataires")
+	return contacts.PeutVoir(c, 1)
 }
 
 // lireContact : le contact choisi dans le champ (seulement de la famille).
-// Pas de champ dans le formulaire (carnet fermé à ce membre) : l'ancien
-// contact est gardé.
+// Pas de champ dans le formulaire (carnet fermé à ce membre), ou ancien
+// contact que ce membre ne voit pas (absent de sa liste) : l'ancien est gardé.
 func (m *Module) lireContact(r *http.Request, c *appli.Contexte, champ string, ancien sql.NullInt64) sql.NullInt64 {
 	if _, envoye := r.PostForm[champ]; !envoye || !montreCarnet(c) {
 		return ancien
 	}
 	id, _ := strconv.ParseInt(r.PostFormValue(champ), 10, 64)
-	if id <= 0 {
-		return sql.NullInt64{}
-	}
-	if _, err := m.a.Q.ContactParID(r.Context(), donnees.ContactParIDParams{ID: id, FamilleID: c.Famille.ID}); err != nil {
+	if x, err := m.a.Q.ContactParID(r.Context(), donnees.ContactParIDParams{ID: id, FamilleID: c.Famille.ID}); err != nil || !contacts.PeutVoir(c, x.Pro) {
+		if ancien.Valid {
+			if y, err := m.a.Q.ContactParID(r.Context(), donnees.ContactParIDParams{ID: ancien.Int64, FamilleID: c.Famille.ID}); err == nil && !contacts.PeutVoir(c, y.Pro) {
+				return ancien
+			}
+		}
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: id, Valid: true}
@@ -150,7 +154,7 @@ func (m *Module) citer(ctx context.Context, c *appli.Contexte, role string, id s
 		return ContactCite{}, false
 	}
 	x, err := m.a.Q.ContactParID(ctx, donnees.ContactParIDParams{ID: id.Int64, FamilleID: c.Famille.ID})
-	if err != nil {
+	if err != nil || !contacts.PeutVoir(c, x.Pro) {
 		return ContactCite{}, false
 	}
 	tel := contacts.PremierTel(x.Telephone, x.TelFixe, x.TelTravail)

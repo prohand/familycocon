@@ -114,6 +114,10 @@ func peutVoir(c *appli.Contexte, ct donnees.Contact) bool {
 	return carnetActif(c) || (ct.Pro == 1 && c.Actif(modPrestataires))
 }
 
+// PeutVoir : pour les autres modules (listes de choix, contact cité sur une
+// fiche). Seuls pro et les modules ouverts comptent.
+func PeutVoir(c *appli.Contexte, pro int64) bool { return peutVoir(c, donnees.Contact{Pro: pro}) }
+
 // carnetActif : un module qui montre tout le carnet (ou ses fiches) est activé.
 func carnetActif(c *appli.Contexte) bool {
 	return c.Actif(modContacts) || c.Actif(modAdresses) || c.Actif(modAnniv)

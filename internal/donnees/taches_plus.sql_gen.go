@@ -31,6 +31,33 @@ func (q *Queries) AjouterCommentaireTache(ctx context.Context, arg AjouterCommen
 	return err
 }
 
+const cacherModelesTache = `-- name: CacherModelesTache :exec
+UPDATE taches_modeles SET
+  privee = CASE WHEN CAST(?1 AS INTEGER) = 1 THEN 1 ELSE privee END,
+  parents = CASE WHEN CAST(?1 AS INTEGER) = 1 THEN parents ELSE 1 END
+WHERE famille_id = ?2 AND titre = ?3 AND privee = 0
+  AND (CAST(?1 AS INTEGER) = 0 OR cree_par = ?4)
+`
+
+type CacherModelesTacheParams struct {
+	Privee    int64
+	FamilleID int64
+	Titre     string
+	Createur  sql.NullInt64
+}
+
+// Une tache vient d'etre cachee : le modele du meme nom aussi (il en est
+// presque toujours la copie). Privee : seulement le modele de son createur.
+func (q *Queries) CacherModelesTache(ctx context.Context, arg CacherModelesTacheParams) error {
+	_, err := q.db.ExecContext(ctx, cacherModelesTache,
+		arg.Privee,
+		arg.FamilleID,
+		arg.Titre,
+		arg.Createur,
+	)
+	return err
+}
+
 const commentaireTache = `-- name: CommentaireTache :one
 SELECT id, tache_id, membre_id, texte, cree_le FROM taches_commentaires WHERE id = ? AND tache_id = ?
 `
@@ -217,12 +244,13 @@ func (q *Queries) ModelesTaches(ctx context.Context, arg ModelesTachesParams) ([
 }
 
 const modifierModeleTache = `-- name: ModifierModeleTache :exec
-UPDATE taches_modeles SET titre = ?, etapes = ? WHERE id = ? AND famille_id = ?
+UPDATE taches_modeles SET titre = ?, etapes = ?, parents = ? WHERE id = ? AND famille_id = ?
 `
 
 type ModifierModeleTacheParams struct {
 	Titre     string
 	Etapes    string
+	Parents   int64
 	ID        int64
 	FamilleID int64
 }
@@ -231,6 +259,7 @@ func (q *Queries) ModifierModeleTache(ctx context.Context, arg ModifierModeleTac
 	_, err := q.db.ExecContext(ctx, modifierModeleTache,
 		arg.Titre,
 		arg.Etapes,
+		arg.Parents,
 		arg.ID,
 		arg.FamilleID,
 	)

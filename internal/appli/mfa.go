@@ -481,9 +481,9 @@ func (a *App) afficherSecurite(w http.ResponseWriter, r *http.Request, c *Contex
 		return
 	}
 	for _, p := range cles {
-		l := ligneCle{Passkey: p, Cree: Minuscule(DateLongue(c.Heure(p.CreeLe)))}
+		l := ligneCle{Passkey: p, Cree: Minuscule(DateLongueAn(c.Heure(p.CreeLe), c.Maintenant()))}
 		if p.UtiliseLe > 0 {
-			l.Utilise = Minuscule(DateLongue(c.Heure(p.UtiliseLe)))
+			l.Utilise = Minuscule(DateLongueAn(c.Heure(p.UtiliseLe), c.Maintenant()))
 		}
 		d.Passkeys = append(d.Passkeys, l)
 	}

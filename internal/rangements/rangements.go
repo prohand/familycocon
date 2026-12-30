@@ -212,7 +212,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	n, err := m.a.Q.CompterRangements(ctx, c.Famille.ID)
+	n, err := m.a.Q.CompterRangements(ctx, donnees.CompterRangementsParams{FamilleID: c.Famille.ID, Parent: 1})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -302,7 +302,7 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 }
 
 func (m *Module) resume(ctx context.Context, c *appli.Contexte) appli.Resume {
-	n, err := m.a.Q.CompterRangements(ctx, c.Famille.ID)
+	n, err := m.a.Q.CompterRangements(ctx, donnees.CompterRangementsParams{FamilleID: c.Famille.ID, Parent: parent(c)})
 	if err != nil {
 		return appli.Resume{}
 	}

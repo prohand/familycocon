@@ -158,6 +158,9 @@ type Occurrence struct {
 	Conducteur *donnees.Membre
 	// AutreConducteur : choisi pour cette fois seulement.
 	AutreConducteur bool
+	// Vu : le jour où elle est montrée (minuit), quand elle en touche
+	// plusieurs (voir duJour) ; zéro : sans jour précis.
+	Vu time.Time
 }
 
 // ContactEvt : un contact cité par un événement.
@@ -179,17 +182,25 @@ func (o Occurrence) Lien() string {
 	return u
 }
 
-// Heure : « 10:00 », « Journée ».
+// Heure : « 10:00 », « Journée ». Commencée la veille (réveillon) : « Jusqu'à
+// 03:00 », pas l'heure d'hier.
 func (o Occurrence) Heure() string {
 	if o.Evt.Journee == 1 {
 		return "Journée"
 	}
+	if o.Debut.Before(o.Vu) {
+		if !o.Fin.Before(o.Vu.AddDate(0, 0, 1)) {
+			return "Journée"
+		}
+		return "Jusqu'à " + o.Fin.Format("15:04")
+	}
 	return o.Debut.Format("15:04")
 }
 
-// HeureFin : « 11:30 » (vide pour un événement d'une journée).
+// HeureFin : « 11:30 » (vide pour un événement d'une journée, ou s'il finit
+// un autre jour que le lendemain).
 func (o Occurrence) HeureFin() string {
-	if o.Evt.Journee == 1 || o.Fin.Equal(o.Debut) {
+	if o.Evt.Journee == 1 || o.Fin.Equal(o.Debut) || o.Debut.Before(o.Vu) || !o.Vu.IsZero() && o.Fin.Sub(o.Debut) >= 24*time.Hour {
 		return ""
 	}
 	return o.Fin.Format("15:04")
@@ -335,6 +346,7 @@ func duJour(occ []Occurrence, j time.Time) []Occurrence {
 	fin := j.AddDate(0, 0, 1)
 	for _, o := range occ {
 		if chevauche(o.Debut, o.Fin, j, fin) {
+			o.Vu = j
 			out = append(out, o)
 		}
 	}
@@ -466,7 +478,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, r *http.Request, ta
 		cle := repetition.CleJour(j)
 		jour := Jour{Date: j, Cle: cle, Titre: appli.TitreJour(j), Aujourdhui: j.Equal(aujourdhui),
 			DansMois: v.Vue == "semaine" || j.Month() == ref.Month(), Occurrences: duJour(occ, j), Elements: elements[cle],
-			Ferie: Ferie(j, c.Famille.Feries), Vacances: vacances[cle], Absents: absents(absences.Du(cle), parID)}
+			Ferie: Ferie(j, c.Famille.Feries), Vacances: vacances[cle], Absents: absents(c, absences.Du(cle), parID)}
 		jour.Passe = enCours && j.Before(aujourdhui)
 		v.Jours = append(v.Jours, jour)
 	}
@@ -1027,7 +1039,7 @@ func (m *Module) duJourMeme(ctx context.Context, c *appli.Contexte) ([]Occurrenc
 	return m.aujourdhui.Lire(c, func() ([]Occurrence, error) {
 		j := minuit(c.Maintenant())
 		occ, err := m.Occurrences(ctx, c, j, j.AddDate(0, 0, 1))
-		return sansPartis(occ), err
+		return sansPartis(duJour(occ, j)), err
 	})
 }
 

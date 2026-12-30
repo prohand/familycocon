@@ -30,7 +30,7 @@ func (m *Module) programme(ctx context.Context, c *appli.Contexte, debut, fin ti
 		if o.Debut.Before(debut) {
 			l.Quand = debut // déjà commencé
 		}
-		if o.Evt.Journee == 0 {
+		if o.Evt.Journee == 0 && !o.Debut.Before(minuit(debut)) { // commencé un autre jour : sans heure
 			l.Heure = heureLongue(o.Debut)
 		}
 		var noms []string

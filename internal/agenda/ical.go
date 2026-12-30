@@ -52,10 +52,10 @@ func (m *Module) afficherCalendrier(w http.ResponseWriter, r *http.Request, c *a
 	v := vueCalendrier{Securise: m.a.Config.URLPublique.Scheme == "https"}
 	if x, err := m.a.Q.IcalMembre(r.Context(), c.Membre.ID); err == nil {
 		v.Existe = true
-		v.CreeLe = appli.Minuscule(appli.DateLongue(c.Heure(x.CreeLe)))
+		v.CreeLe = appli.Minuscule(appli.DateLongueAn(c.Heure(x.CreeLe), c.Maintenant()))
 		if x.LuLe > 0 {
 			t := c.Heure(x.LuLe)
-			v.LuLe = appli.Minuscule(appli.DateLongue(t)) + " à " + t.Format("15:04")
+			v.LuLe = appli.Minuscule(appli.DateLongueAn(t, c.Maintenant())) + " à " + t.Format("15:04")
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		m.a.ErreurInterne(w, r, err)
