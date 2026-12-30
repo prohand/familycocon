@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -247,18 +248,36 @@ func prochaine(maintenant time.Time, hhmm string) time.Time {
 // sont gardées.
 func (a *App) sauvegardesAuto(ctx context.Context) {
 	dossier := filepath.Join(a.Config.Donnees, "sauvegardes")
-	for {
-		attente := time.Until(prochaine(time.Now(), a.Config.SauvegardeA))
-		a.Journal.Debug("prochaine sauvegarde automatique", "dans", attente.Round(time.Minute).String())
-		minuteur := time.NewTimer(attente)
-		select {
-		case <-ctx.Done():
-			minuteur.Stop()
-			return
-		case <-minuteur.C:
+	for quand := a.premiereSauvegarde(ctx, time.Now()); ; quand = prochaine(time.Now(), a.Config.SauvegardeA) {
+		a.Journal.Debug("prochaine sauvegarde automatique", "dans", time.Until(quand).Round(time.Minute).String())
+		// Par morceaux : une machine mise en veille n'avance pas son minuteur.
+		for reste := time.Until(quand); reste > 0; reste = time.Until(quand) {
+			minuteur := time.NewTimer(min(reste, 5*time.Minute))
+			select {
+			case <-ctx.Done():
+				minuteur.Stop()
+				return
+			case <-minuteur.C:
+			}
 		}
 		a.sauvegarder(ctx, dossier)
 	}
+}
+
+// premiereSauvegarde : après un démarrage, à l'heure réglée. Celle d'avant n'a pas eu lieu (serveur
+// éteint à cette heure) : dans deux minutes, le temps que tout démarre.
+func (a *App) premiereSauvegarde(ctx context.Context, maintenant time.Time) time.Time {
+	quand := prochaine(maintenant, a.Config.SauvegardeA)
+	if e, ok := a.DerniereSauvegarde(ctx); ok && e.Le >= quand.AddDate(0, 0, -1).Unix() {
+		return quand
+	}
+	if l, err := a.Q.ToutesFamilles(ctx); err != nil || len(l) == 0 {
+		return quand // serveur tout neuf : rien à garder
+	}
+	if bientot := maintenant.Add(2 * time.Minute); bientot.Before(quand) {
+		return bientot
+	}
+	return quand
 }
 
 // sauvegarder : la sauvegarde du jour (base, photos, copie distante), puis
@@ -271,7 +290,7 @@ func (a *App) sauvegarder(ctx context.Context, dossier string) {
 		a.Journal.Error("sauvegarde automatique ratée", "erreur", err)
 		// Montrée aux parents et à la supervision (sans le chemin).
 		a.noterSauvegarde(ctx, EtatSauvegarde{Le: time.Now().Unix(), Erreur: "la sauvegarde a échoué : voir le journal du serveur"})
-		a.prevenirParents(ctx, "⚠️ La sauvegarde de cette nuit a échoué")
+		a.prevenirParents(ctx, "⚠️ La dernière sauvegarde a échoué")
 		return
 	}
 	etat := EtatSauvegarde{Le: time.Now().Unix(), OK: true}
@@ -281,14 +300,23 @@ func (a *App) sauvegarder(ctx context.Context, dossier string) {
 	// Copie chiffrée hors de la maison (stockage S3), si réglée.
 	nomDistant := ""
 	if a.Config.S3 != nil {
+		avant, _ := a.DerniereSauvegarde(ctx)
 		etat.Distant, nomDistant = a.envoyerDistant(ctx, chemin, dossier)
+		if nomDistant == "" {
+			etat.DistantRates = avant.DistantRates + 1
+			// Pas au premier : une coupure d'internet se répare seule. Puis une
+			// fois par semaine tant que ça dure.
+			if etat.DistantRates%7 == ratesAvantAlerte {
+				a.prevenirParents(ctx, fmt.Sprintf("⚠️ Copie hors de la maison ratée %d fois de suite : voir Ma famille", etat.DistantRates))
+			}
+		}
 	}
 	// Les photos jointes (tickets) sont des fichiers à côté de la base :
 	// les nouvelles sont copiées dans sauvegardes/pieces.
 	if n, err := CopierNouveaux(a.DossierPieces(), filepath.Join(dossier, "pieces")); err != nil {
 		a.Journal.Error("sauvegarde des photos ratée", "erreur", err)
 		etat.OK, etat.Erreur = false, "la base est sauvegardée, mais pas toutes les photos et documents : voir le journal du serveur"
-		a.prevenirParents(ctx, "⚠️ Des photos ou documents n'ont pas été sauvegardés cette nuit")
+		a.prevenirParents(ctx, "⚠️ Des photos ou documents n'ont pas été sauvegardés")
 	} else if n > 0 {
 		a.Journal.Info("photos sauvegardées", "nouvelles", n)
 	}
@@ -304,6 +332,9 @@ func (a *App) sauvegarder(ctx context.Context, dossier string) {
 	a.Journal.Info("sauvegarde automatique faite", "fichier", chemin, "duree_ms", time.Since(debut).Milliseconds())
 	a.essayerSiBesoin(ctx, dossier, chemin, nomDistant)
 }
+
+// ratesAvantAlerte : copies distantes ratées de suite avant d'avertir.
+const ratesAvantAlerte = 3
 
 // envoyerDistant : copie la sauvegarde de la base vers le stockage S3.
 // Renvoie « ok » ou un message court (montré aux parents, sans secret), et le
@@ -514,6 +545,14 @@ type MinuteFunc func(ctx context.Context, maintenant time.Time)
 // aussi : un rappel tombé pendant un arrêt part à la reprise).
 func (a *App) AjouterMinute(f MinuteFunc) { a.minutes = append(a.minutes, f) }
 
+// AjouterJour : une tâche de ménage, une fois par jour : à 3 h, ou plus tard
+// si le serveur était éteint à cette heure (NAS arrêté la nuit). Repasser deux
+// fois le même jour (redémarrage) ne doit rien changer.
+func (a *App) AjouterJour(f MinuteFunc) { a.jours = append(a.jours, f) }
+
+// heureMenage : les tâches de chaque jour partent à partir de cette heure.
+const heureMenage = 3
+
 func (a *App) chaqueMinute(ctx context.Context) {
 	minuteur := time.NewTicker(time.Minute)
 	defer minuteur.Stop()
@@ -529,7 +568,12 @@ func (a *App) chaqueMinute(ctx context.Context) {
 
 // TachesMinute : lance les tâches de chaque minute (appelée aussi par les tests).
 func (a *App) TachesMinute(ctx context.Context, maintenant time.Time) {
-	for _, f := range a.minutes {
+	fs := a.minutes
+	if jour := maintenant.Format("2006-01-02"); maintenant.Hour() >= heureMenage && jour != a.jourMenage {
+		a.jourMenage = jour
+		fs = slices.Concat(a.minutes, a.jours) // les rappels d'abord
+	}
+	for _, f := range fs {
 		func() {
 			defer a.rattraper("tâche de chaque minute")
 			f(ctx, maintenant)

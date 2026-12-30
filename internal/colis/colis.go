@@ -53,7 +53,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /colis/{id}/supprimer", mod, appli.Membre, m.supprimer)
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📦", Texte: "Un colis attendu", URL: "/colis/nouveau"})
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
@@ -348,9 +348,6 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 
 // menage : une fois par jour, les colis reçus depuis longtemps.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 25 {
-		return
-	}
 	if err := m.a.Q.OublierColis(ctx, repetition.CleJour(maintenant.AddDate(0, 0, -joursGardes))); err != nil {
 		m.a.Journal.Warn("colis : ménage", "erreur", err)
 	}

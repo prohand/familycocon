@@ -47,7 +47,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /prets/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /prets/{id}/rendu", mod, appli.Membre, m.rendu)
 	a.Route("POST /prets/{id}/supprimer", mod, appli.Membre, m.supprimer)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
 	a.AjouterRecherche(mod, m.chercher)
@@ -262,9 +262,6 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 
 // menage : une fois par jour, les objets rendus depuis longtemps.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 10 {
-		return
-	}
 	if err := m.a.Q.OublierPrets(ctx, repetition.CleJour(maintenant.AddDate(0, -moisGardes, 0))); err != nil {
 		m.a.Journal.Warn("prêts : ménage", "erreur", err)
 	}

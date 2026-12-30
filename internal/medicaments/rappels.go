@@ -125,9 +125,6 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 
 // menage : une fois par jour, les vieilles prises.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 15 {
-		return
-	}
 	if err := m.a.Q.OublierPrises(ctx, repetition.CleJour(maintenant.AddDate(0, 0, -joursPrises))); err != nil {
 		m.a.Journal.Warn("médicaments : ménage", "erreur", err)
 	}

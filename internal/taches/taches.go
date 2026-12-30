@@ -78,6 +78,7 @@ func Brancher(a *appli.App) {
 			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
 	})
 	a.AjouterMinute(m.envoyerRappels)
+	a.AjouterJour(m.menageRappels)
 	// Corbeille : la tâche reste dans sa table (l'historique « Qui a fait
 	// quoi » la cite), seulement cachée.
 	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "✅", Nom: "Tâche", Module: mod, Table: "taches", Max: tachesMax, Douce: true,

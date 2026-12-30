@@ -428,9 +428,6 @@ func (m *Module) chercherDevoirs(ctx context.Context, c *appli.Contexte, q strin
 
 // menage : une fois par jour, les vieux devoirs et les vieux sacs.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 5 {
-		return
-	}
 	if err := m.a.Q.OublierDevoirs(ctx, repetition.CleJour(maintenant.AddDate(0, 0, -joursGardes))); err != nil {
 		m.a.Journal.Warn("devoirs : ménage", "erreur", err)
 	}
