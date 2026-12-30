@@ -27,6 +27,10 @@
     <input type="password" maxlength="128" name="mdp" autocomplete="current-password" required></label>
   <button class="bouton large">Se connecter</button>
 </form>
+<details class="bloc">
+  <summary class="lien-ajout">Mot de passe oublié ?</summary>
+  <p class="aide">La personne qui gère le serveur peut vous en donner un nouveau :<br><code>docker exec familycocon /familycocon -nouveau-mot-de-passe IDENTIFIANT</code></p>
+</details>
 
 {{if .PasskeyOK}}
 <p class="separateur">ou</p>

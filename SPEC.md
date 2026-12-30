@@ -2877,6 +2877,10 @@ Chaque bug a un test (`revue_1230c` à `revue_1230f_test.go`). Pas de migration,
 - Carnet de plus de 100 lignes : la page le dit. Voyage supprimé : la question dit que le budget reste. Lien vers Abonnements : seulement
   si le module est ouvert.
 
+**Ajouté**
+- **Mot de passe oublié** : `familycocon -nouveau-mot-de-passe IDENTIFIANT` en donne un au hasard. Il faut l'accès au serveur ; rien
+  n'est possible par le site (pas d'e-mail dans l'appli). La page de connexion donne la commande.
+
 **Laissé tel quel**
 - Habitudes : un rappel d'avant minuit n'est pas rattrapé après (il compterait pour le mauvais jour).
 - Véhicule réglé sur le budget perso d'un parent parti : le réglage est à changer à la main.
