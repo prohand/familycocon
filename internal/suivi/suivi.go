@@ -173,12 +173,16 @@ type LigneEcheance struct {
 	Proche bool
 }
 
+// carnetLignes : lignes montrées (la limite de CarnetObjet et EntretienObjet).
+const carnetLignes = 100
+
 // Bloc : échéances et carnet d'un objet (affichés sur sa fiche).
 type Bloc struct {
 	Module        string
 	ObjetID       int64
 	Echeances     []LigneEcheance
 	Carnet        []donnees.Carnet
+	CarnetTronque bool // plus de lignes que la page n'en montre
 	TotalAnnee    int64
 	Total         int64 // depuis le début (tout le carnet, pas seulement les lignes affichées)
 	SansEcheances bool
@@ -226,7 +230,7 @@ func (s *Suivi) Bloc(ctx context.Context, c *appli.Contexte, module string, obje
 		l.Quand, l.Retard, l.Proche = quand(e.Jour, c)
 		b.Echeances = append(b.Echeances, l)
 	}
-	// La liste montre les 100 dernières lignes ; les totaux comptent tout.
+	// La liste montre les carnetLignes dernières lignes ; les totaux comptent tout.
 	// Véhicules : le carnet d'entretien sans les pleins (onglet à part).
 	if o.AvecKm {
 		b.Onglets = true
@@ -243,6 +247,7 @@ func (s *Suivi) Bloc(ctx context.Context, c *appli.Contexte, module string, obje
 	} else if b.Carnet, err = s.a.Q.CarnetObjet(ctx, donnees.CarnetObjetParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet}); err != nil {
 		return nil, err
 	}
+	b.CarnetTronque = len(b.Carnet) >= carnetLignes
 	t, err := s.a.Q.TotauxCarnetObjet(ctx, donnees.TotauxCarnetObjetParams{FamilleID: c.Famille.ID, Module: module, ObjetID: objet,
 		DebutAnnee: fmt.Sprintf("%04d-01-01", auj.Year()), FinAnnee: fmt.Sprintf("%04d-01-01", auj.Year()+1)})
 	if err != nil {

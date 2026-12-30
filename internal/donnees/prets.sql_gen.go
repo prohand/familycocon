@@ -13,7 +13,7 @@ import (
 const chercherPrets = `-- name: ChercherPrets :many
 SELECT id, famille_id, objet, emprunte, qui, depuis, retour, rendu_le, cree_par, cree_le FROM prets WHERE famille_id = ?1
   AND (instr(plier(objet), plier(?2)) > 0 OR instr(plier(qui), plier(?2)) > 0)
-ORDER BY rendu_le <> '', id DESC LIMIT 8
+ORDER BY rendu_le <> '', id DESC LIMIT 9
 `
 
 type ChercherPretsParams struct {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -127,10 +128,24 @@ func LireMontant(s string) (int64, error) {
 	return c, nil
 }
 
+var (
+	reDeviseMilieu = regexp.MustCompile(`^([\d ]*\d) ?[€$£] ?(\d{2})$`)
+	reMilliers     = regexp.MustCompile(`^\d{1,3}(?: \d{3})+(?: ?[.,] ?\d{0,2})?$|^\d+ ?[.,] ?\d{0,2}$`)
+)
+
 // LireMontantOuZero : comme LireMontant, mais « 0 » est accepté (il veut dire
 // « aucun » : pas de budget pour un projet, intervention gratuite).
 func LireMontantOuZero(s string) (int64, error) {
-	s = strings.NewReplacer(" ", "", " ", "", " ", "", "€", "", "$", "", "£", "").Replace(strings.TrimSpace(s))
+	s = strings.Join(strings.Fields(s), " ") // aussi les espaces insécables
+	// « 12€50 », « 12 € 50 » : douze euros cinquante, pas mille deux cent cinquante.
+	s = reDeviseMilieu.ReplaceAllString(s, "$1,$2")
+	s = strings.TrimSpace(strings.Trim(s, "€$£ "))
+	// Des espaces : seulement entre les milliers (« 1 234,56 »), sinon « 12 50 »
+	// ferait 1 250.
+	if strings.Contains(s, " ") && !reMilliers.MatchString(s) {
+		return 0, errMontant
+	}
+	s = strings.ReplaceAll(s, " ", "")
 	s = strings.Replace(s, ",", ".", 1)
 	if s == "" || strings.Count(s, ".") > 1 || strings.HasPrefix(s, "-") || strings.HasPrefix(s, "+") {
 		return 0, errMontant

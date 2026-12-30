@@ -25,6 +25,7 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
+	"familycocon/internal/texte"
 )
 
 // --- Export ---------------------------------------------------------------------
@@ -414,9 +415,9 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 			prenomNom = strings.TrimSpace(prenom + " " + strings.TrimSpace(c[0]))
 		case "TEL":
 			num := texteVCard(strings.TrimPrefix(p.valeur, "tel:"))
-			n := LienTel(num)
+			n := NumeroCompare(num)
 			switch {
-			case num == "" || n != "" && (n == LienTel(s.tel) || n == LienTel(s.fixe) || n == LienTel(s.travail)):
+			case num == "" || n != "" && (n == NumeroCompare(s.tel) || n == NumeroCompare(s.fixe) || n == NumeroCompare(s.travail)):
 				// vide, ou déjà noté
 			case utf8.RuneCountInString(num) > 30:
 				autre("Autre numéro : " + num)
@@ -444,7 +445,7 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 				autre("Autre e-mail : " + v)
 			}
 		case "ADR":
-			if s.adresse == "" {
+			{
 				c := composants(p.valeur, ';') // bp;complément;rue;ville;région;code postal;pays
 				for len(c) < 7 {
 					c = append(c, "")
@@ -455,7 +456,11 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 						parts = append(parts, x)
 					}
 				}
-				s.adresse = strings.Join(parts, "\n")
+				if a := strings.Join(parts, "\n"); s.adresse == "" {
+					s.adresse = a
+				} else if a != "" && a != s.adresse {
+					autre("Autre adresse : " + strings.Join(parts, ", "))
+				}
 			}
 		case "BDAY":
 			s.naissance = naissanceVCard(p.valeur)
@@ -501,7 +506,7 @@ func siteVCard(v string) string {
 	return site
 }
 
-// noterAutres : les numéros et e-mails sans case vont dans les notes, tant
+// noterAutres : les numéros, e-mails et adresses sans case vont dans les notes, tant
 // qu'il y a la place (sinon : perdu, dit à la fin de l'import).
 func (s *saisie) noterAutres(autres []string) {
 	for _, l := range autres {
@@ -587,7 +592,7 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	cle := func(nom, tel string) string { return strings.ToLower(strings.TrimSpace(nom)) + "|" + LienTel(tel) }
+	cle := func(nom, tel string) string { return texte.Plier(strings.TrimSpace(nom)) + "|" + NumeroCompare(tel) }
 	deja := map[string]bool{}
 	for _, ct := range existants {
 		deja[cle(ct.Nom, PremierTel(ct.Telephone, ct.TelFixe, ct.TelTravail))] = true
@@ -641,7 +646,7 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		msg += fmt.Sprintf(" ; carnet plein (%d contacts au plus) : %d non ajouté(s)", ContactsMax, refuses)
 	}
 	if perdus > 0 {
-		msg += " ; notes pleines : numéro ou e-mail en trop laissé de côté pour " + appli.Pluriel(perdus, "contact", "contacts")
+		msg += " ; notes pleines : numéro, e-mail ou adresse en trop laissé de côté pour " + appli.Pluriel(perdus, "contact", "contacts")
 	}
 	if coupees > 0 {
 		msg += " ; notes trop longues, coupées pour " + appli.Pluriel(coupees, "contact", "contacts")

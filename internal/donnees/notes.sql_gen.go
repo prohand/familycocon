@@ -117,7 +117,7 @@ const categoriesNotes = `-- name: CategoriesNotes :many
 SELECT c.id, c.nom, c.emoji, c.parents,
   (SELECT count(*) FROM notes n WHERE n.categorie_id = c.id AND (n.auteur_id = ?1 OR (n.privee = 0 AND (CAST(?2 AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))) AS nombre
 FROM categories_notes c WHERE c.famille_id = ?3 AND (CAST(?2 AS INTEGER) = 1 OR c.parents = 0)
-ORDER BY c.nom COLLATE NOCASE
+ORDER BY plier(c.nom)
 `
 
 type CategoriesNotesParams struct {
@@ -683,7 +683,7 @@ const notesModeles = `-- name: NotesModeles :many
 SELECT n.id, n.titre FROM notes n
 WHERE n.famille_id = ?1 AND n.modele = 1
   AND (n.auteur_id = ?2 OR (n.privee = 0 AND (CAST(?3 AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
-ORDER BY n.titre COLLATE NOCASE LIMIT 30
+ORDER BY plier(n.titre) LIMIT 30
 `
 
 type NotesModelesParams struct {

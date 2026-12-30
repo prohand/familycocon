@@ -523,7 +523,13 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	}
 	// Réservations, valise et absences partent avec lui (ON DELETE CASCADE) ;
 	// les pièces jointes avec le ménage de l'heure.
-	if err := m.a.Q.SupprimerVoyage(r.Context(), donnees.SupprimerVoyageParams{ID: v.ID, FamilleID: c.Famille.ID}); err != nil {
+	ctx := r.Context()
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := appli.DetacherActivite(ctx, q, c.Famille.ID, mod, adresse(v.ID)); err != nil {
+			return err
+		}
+		return q.SupprimerVoyage(ctx, donnees.SupprimerVoyageParams{ID: v.ID, FamilleID: c.Famille.ID})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

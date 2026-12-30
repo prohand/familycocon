@@ -156,7 +156,7 @@ SELECT c.id, c.nom, c.emoji, c.parents,
       SELECT 1 FROM taches_faites f
       WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < sqlc.arg(depuis)))) AS nombre
 FROM categories_taches c WHERE c.famille_id = sqlc.arg(famille_id) AND (CAST(sqlc.arg(parent) AS INTEGER) = 1 OR c.parents = 0)
-ORDER BY c.nom COLLATE NOCASE;
+ORDER BY plier(c.nom);
 
 -- name: CompterCategoriesTaches :one
 SELECT count(*) FROM categories_taches WHERE famille_id = ?;
@@ -230,9 +230,10 @@ SELECT titre FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
 -- name: TachesDeCategorie :many
 SELECT * FROM taches WHERE categorie_id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND privee = 0;
 
--- Un membre quitte la famille : les taches dont il fait le tour.
+-- Un membre quitte la famille : les taches dont il fait le tour (celles de la
+-- corbeille aussi : remises, elles doivent revenir a la meme personne).
 -- name: TachesDuTour :many
-SELECT * FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
+SELECT * FROM taches WHERE famille_id = sqlc.arg(famille_id)
   AND instr(',' || tour || ',', ',' || CAST(sqlc.arg(membre_id) AS INTEGER) || ',') > 0;
 
 -- Le tour change de membres : decalage pour garder celui dont c'est le tour.

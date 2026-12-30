@@ -101,7 +101,7 @@ SELECT c.id, c.nom, c.emoji, c.parents,
       SELECT 1 FROM taches_faites f
       WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < ?3))) AS nombre
 FROM categories_taches c WHERE c.famille_id = ?4 AND (CAST(?2 AS INTEGER) = 1 OR c.parents = 0)
-ORDER BY c.nom COLLATE NOCASE
+ORDER BY plier(c.nom)
 `
 
 type CategoriesTachesParams struct {
@@ -1237,7 +1237,7 @@ func (q *Queries) TachesDeCategorie(ctx context.Context, arg TachesDeCategoriePa
 }
 
 const tachesDuTour = `-- name: TachesDuTour :many
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches WHERE famille_id = ?1 AND active = 1
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches WHERE famille_id = ?1
   AND instr(',' || tour || ',', ',' || CAST(?2 AS INTEGER) || ',') > 0
 `
 
@@ -1246,7 +1246,8 @@ type TachesDuTourParams struct {
 	MembreID  int64
 }
 
-// Un membre quitte la famille : les taches dont il fait le tour.
+// Un membre quitte la famille : les taches dont il fait le tour (celles de la
+// corbeille aussi : remises, elles doivent revenir a la meme personne).
 func (q *Queries) TachesDuTour(ctx context.Context, arg TachesDuTourParams) ([]Tache, error) {
 	rows, err := q.db.QueryContext(ctx, tachesDuTour, arg.FamilleID, arg.MembreID)
 	if err != nil {

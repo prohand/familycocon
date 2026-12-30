@@ -11,7 +11,7 @@ import (
 
 const chercherReserves = `-- name: ChercherReserves :many
 SELECT id, famille_id, nom, lieu, nombre, detail, limite, cree_le, ouvert_le, congele_le, seuil FROM reserves WHERE famille_id = ?1 AND instr(plier(nom), plier(?2)) > 0
-ORDER BY limite = '', limite, id LIMIT 8
+ORDER BY limite = '', limite, id LIMIT 9
 `
 
 type ChercherReservesParams struct {

@@ -107,6 +107,7 @@
 | Revue des bugs, troisième tour : rappels perdus, sauvegarde des photos, tour de rôle, réserves, voyages, éditeur des notes… 30 bugs (SPEC « Revue des bugs, troisième tour ») | **fait** (tests -race, 7 dates, 240 pages et l'éditeur dans Chromium) |
 | Revue des bugs, quatrième tour : rappels périmés, dépenses reliées, compteur des véhicules, courses et réserves, nouvelles réservées… (SPEC « Revue des bugs, quatrième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 7 dates, éditeur et formulaires dans Chromium ; les notifications, pas sur un vrai téléphone) |
 | Revue des bugs, cinquième tour : voyage caché, contacts cités, modèles de tâches, événement commencé la veille… (SPEC « Revue des bugs, cinquième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, formulaires envoyés deux fois en même temps, Chromium) |
+| Revue des bugs, sixième tour : serveur éteint la nuit, ajout rapide, montants, imports, tours de rôle… (SPEC « Revue des bugs, sixième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, Chromium) |
 
 ## Mesures
 

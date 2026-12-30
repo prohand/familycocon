@@ -39,6 +39,24 @@ func (q *Queries) AjouterJournal(ctx context.Context, arg AjouterJournalParams) 
 	return err
 }
 
+const detacherJournal = `-- name: DetacherJournal :exec
+UPDATE journal SET url = '' WHERE famille_id = ?1 AND module = ?2
+  AND (url = ?3 OR instr(url, ?3 || '/') = 1 OR instr(url, ?3 || '?') = 1)
+`
+
+type DetacherJournalParams struct {
+	FamilleID int64
+	Module    string
+	Adresse   string
+}
+
+// Objet supprime : ses nouvelles restent, sans adresse (SQLite redonne son
+// numero au suivant, qui s'ouvrirait a sa place).
+func (q *Queries) DetacherJournal(ctx context.Context, arg DetacherJournalParams) error {
+	_, err := q.db.ExecContext(ctx, detacherJournal, arg.FamilleID, arg.Module, arg.Adresse)
+	return err
+}
+
 const lireJournal = `-- name: LireJournal :many
 SELECT id, famille_id, membre_id, module, texte, url, pour, le FROM journal WHERE famille_id = ? AND le >= ? ORDER BY le DESC, id DESC LIMIT 500
 `

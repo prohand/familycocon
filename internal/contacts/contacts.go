@@ -123,6 +123,18 @@ func carnetActif(c *appli.Contexte) bool {
 	return c.Actif(modContacts) || c.Actif(modAdresses) || c.Actif(modAnniv)
 }
 
+// NumeroCompare : le numéro pour chercher ou comparer. « +33 6 12… » et
+// « 0033 6 12… » sont le « 06 12… » d'un autre carnet.
+func NumeroCompare(t string) string {
+	n := LienTel(t)
+	for _, p := range []string{"+33", "0033"} {
+		if s, ok := strings.CutPrefix(n, p); ok {
+			return "0" + strings.TrimPrefix(s, "0")
+		}
+	}
+	return n
+}
+
 // LienTel : « 06 12 34 56 78 » → « 0612345678 » (chiffres et + au début).
 // « +33 (0)6 12… » : le (0) ne se compose pas depuis un numéro international.
 func LienTel(t string) string {

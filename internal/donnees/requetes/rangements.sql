@@ -32,4 +32,4 @@ SELECT * FROM rangements WHERE famille_id = ? ORDER BY id;
 -- name: ChercherRangements :many
 SELECT * FROM rangements WHERE famille_id = sqlc.arg(famille_id) AND (parents = 0 OR sqlc.arg(parent) = 1)
   AND (instr(plier(quoi), plier(sqlc.arg(motif))) > 0 OR instr(plier(lieu), plier(sqlc.arg(motif))) > 0 OR instr(plier(note), plier(sqlc.arg(motif))) > 0)
-ORDER BY plier(quoi), id LIMIT 8;
+ORDER BY plier(quoi), id LIMIT 9;

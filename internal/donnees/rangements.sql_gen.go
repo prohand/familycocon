@@ -13,7 +13,7 @@ import (
 const chercherRangements = `-- name: ChercherRangements :many
 SELECT id, famille_id, quoi, lieu, note, parents, cree_par, modifie_le FROM rangements WHERE famille_id = ?1 AND (parents = 0 OR ?2 = 1)
   AND (instr(plier(quoi), plier(?3)) > 0 OR instr(plier(lieu), plier(?3)) > 0 OR instr(plier(note), plier(?3)) > 0)
-ORDER BY plier(quoi), id LIMIT 8
+ORDER BY plier(quoi), id LIMIT 9
 `
 
 type ChercherRangementsParams struct {

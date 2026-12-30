@@ -29,7 +29,7 @@ SELECT * FROM reserves WHERE famille_id = sqlc.arg(famille_id) AND limite >= sql
 
 -- name: ChercherReserves :many
 SELECT * FROM reserves WHERE famille_id = sqlc.arg(famille_id) AND instr(plier(nom), plier(sqlc.arg(motif))) > 0
-ORDER BY limite = '', limite, id LIMIT 8;
+ORDER BY limite = '', limite, id LIMIT 9;
 
 -- Memoire : nom d'un code-barres, endroit d'un produit.
 -- name: MemoireReserve :one

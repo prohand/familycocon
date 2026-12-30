@@ -103,6 +103,8 @@ var (
 	reDebutNombre = regexp.MustCompile(`^(\d{1,2})(h\d{0,2})?$`)
 	// Un jour écrit dans le titre, donc pas compris.
 	reReste = regexp.MustCompile(`\b` + unJour + `s?\b|\bdemain\b|\bweek[- ]?ends?\b|\b\d{1,2} ` + unMois + `\b|\b\d{1,2}/\d{1,2}\b` +
+		// « 12.01 », « 12-01 », « le 12 à la mairie », « la semaine prochaine ».
+		`|\b\d{1,2}[.-](?:0[1-9]|1[0-2])\b|\ble (?:1er|\d{1,2})(?: |$)|\b(?:semaine|mois|annee) prochaine?\b|\bquinzaine\b` +
 		`|\b(?:chaque|tous les|toutes les) (?:\w+ )?(?:jour|semaine|mois|an|annee|nuit|` + unMoment + `)s?\b|\bdans \w+ (?:jours?|semaines?|mois|ans?)\b`)
 )
 
@@ -434,10 +436,15 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 	// Les mêmes mots, sans majuscules, accents, apostrophe courbe, tiret long ni
 	// virgule.
 	plies := make([]string, len(mots))
-	simples := strings.NewReplacer("’", "'", "–", "-", "—", "-")
+	simples := strings.NewReplacer("–", "-", "—", "-")
 	for i, m := range mots {
 		plies[i] = strings.TrimRight(texte.Plier(simples.Replace(m)), ",")
 	}
+	// Le point final d'une phrase dictée (« demain à 14h30. »).
+	if n := len(plies); n > 0 {
+		plies[n-1] = strings.TrimRight(plies[n-1], ".")
+	}
+	enEntier(plies, mots)
 	retirer := func(i, n int) {
 		mots = append(mots[:i:i], mots[i+n:]...)
 		plies = append(plies[:i:i], plies[i+n:]...)
@@ -558,7 +565,25 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		return t
 	}
 	t.Titre = strings.TrimRight(strings.Join(mots, " "), " ,-–—")
-	t.completer(maintenant, strings.Join(plies, " "))
+	// « Lundi 14h : dentiste » : le signe allait avec le jour.
+	if n := len(pliesDepart) - len(plies); n > 0 {
+		t.Titre = strings.TrimLeft(t.Titre, " ,:-–—")
+	}
+	if len(mots) < len(motsEntier) {
+		t.Titre = strings.TrimRight(t.Titre, " :")
+	}
+	if t.Titre == "" {
+		t = entier
+		t.Titre = strings.Join(motsEntier, " ")
+		return t
+	}
+	reste := strings.Join(plies, " ")
+	// « Coiffeur sam 14h » : samedi, sans doute ; pas aujourd'hui. (« Sam », avec
+	// sa majuscule, est un prénom ; « à la mer » n'est pas mercredi.)
+	if n := len(mots); n > 1 && joursCourts[mots[n-1]] != "" && !articles[plies[n-2]] {
+		reste += " " + joursCourts[mots[n-1]]
+	}
+	t.completer(maintenant, reste)
 	// Une tâche avec une heure et un jour pas compris (« Judo lundi et mercredi
 	// 17h ») sonnerait tous les jours : le texte reste entier, sans rappel.
 	if !options.Agenda && t.Heure != "" && t.Date == "" && !t.Regle.Repete() {
@@ -566,6 +591,52 @@ func Lire(ecrit string, maintenant time.Time, membres []donnees.Membre, options 
 		t.Titre = strings.Join(motsEntier, " ")
 	}
 	return t
+}
+
+// joursCourts, moisCourts : les abréviations (sans leur point).
+var (
+	joursCourts = map[string]string{"lun": "lundi", "mar": "mardi", "mer": "mercredi", "jeu": "jeudi", "ven": "vendredi", "sam": "samedi", "dim": "dimanche"}
+	moisCourts  = map[string]string{"janv": "janvier", "jan": "janvier", "fevr": "fevrier", "fev": "fevrier", "avr": "avril", "juil": "juillet",
+		"sept": "septembre", "oct": "octobre", "nov": "novembre", "dec": "decembre"}
+)
+
+// articles : devant « mer », « jeu », « sam » : pas un jour abrégé.
+var articles = map[string]bool{"la": true, "le": true, "un": true, "du": true, "de": true, "en": true, "au": true, "ce": true}
+
+// enEntier : les abréviations, en entier dans plies : « 12 janv. » →
+// « 12 janvier », « sam. » → « samedi ». Sans son point, « jeu » ou « mer » est
+// aussi un vrai mot, et « Sam » un prénom : ils ne sont des jours que devant
+// une date (« mar 12 janvier »). « dès » et « d'ici » se lisent comme « pour ».
+func enEntier(plies, mots []string) {
+	numero := func(i int) bool {
+		if i < 0 || i >= len(plies) {
+			return false
+		}
+		n, err := strconv.Atoi(strings.TrimSuffix(plies[i], "er"))
+		return err == nil && n >= 1 && n <= 31
+	}
+	for i, p := range plies {
+		court := strings.TrimSuffix(p, ".")
+		if m := moisCourts[court]; m != "" && numero(i-1) {
+			plies[i] = m
+		}
+		if p == "d'ici" || p == "des" && strings.EqualFold(mots[i], "dès") {
+			plies[i] = "pour"
+		}
+	}
+	for i, p := range plies {
+		court := strings.TrimSuffix(p, ".")
+		j := joursCourts[court]
+		if j == "" {
+			continue
+		}
+		date := numero(i+1) && i+2 < len(plies) && numerosMois[plies[i+2]] > 0 || i+1 < len(plies) && reNumerique.MatchString(plies[i+1])
+		// Le point final a déjà été retiré de plies : relu dans mots.
+		point := strings.HasSuffix(strings.TrimRight(mots[i], ","), ".") && i > 0
+		if date || point || court == "lun" || court == "ven" || court == "dim" {
+			plies[i] = j
+		}
+	}
 }
 
 // liaisons : signes entre deux jours ou deux heures (« 14h - 16h »).

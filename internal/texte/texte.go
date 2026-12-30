@@ -20,7 +20,8 @@ var sansAccents = map[rune]string{
 
 // Plier : le texte en minuscules et sans accents, pour chercher sans
 // se soucier ni des majuscules ni des accents (« ÉCOLE » = « ecole »,
-// « Noël » = « noel »).
+// « Noël » = « noel »). L'apostrophe courbe des téléphones (« l’école ») et le
+// tiret qui ne se coupe pas deviennent les signes du clavier.
 func Plier(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -28,6 +29,10 @@ func Plier(s string) string {
 		r = unicode.ToLower(r)
 		if rempl, ok := sansAccents[r]; ok {
 			b.WriteString(rempl)
+		} else if r == '’' || r == '‘' || r == 'ʼ' {
+			b.WriteByte('\'')
+		} else if r == '\u2011' {
+			b.WriteByte('-')
 		} else if r < 0x300 || r > 0x36f { // accent décomposé (« e » puis « ´ ») : retiré
 			b.WriteRune(r)
 		}

@@ -28,7 +28,7 @@ func (q *Queries) BougerStock(ctx context.Context, arg BougerStockParams) error 
 
 const chercherMedicaments = `-- name: ChercherMedicaments :many
 SELECT m.id, m.nom, m.dose, mb.nom AS prenom FROM medicaments m JOIN membres mb ON mb.id = m.membre_id
-WHERE m.famille_id = ?1 AND instr(plier(m.nom), plier(?2)) > 0 ORDER BY m.id LIMIT 8
+WHERE m.famille_id = ?1 AND instr(plier(m.nom), plier(?2)) > 0 ORDER BY m.id LIMIT 9
 `
 
 type ChercherMedicamentsParams struct {

@@ -201,12 +201,20 @@ func Analyser(saisie string) (nom, quantite string) {
 	if len(mots) == 0 {
 		return "", ""
 	}
-	// « lait x3 » ou « lait ×3 »
-	if dernier := mots[len(mots)-1]; len(mots) > 1 && (strings.HasPrefix(dernier, "x") || strings.HasPrefix(dernier, "×")) {
-		reste := strings.TrimPrefix(strings.TrimPrefix(dernier, "x"), "×")
-		if estNombre(reste) {
-			return majuscule(strings.Join(mots[:len(mots)-1], " ")), reste
+	// « lait x3 », « lait X3 », « lait ×3 » ou « lait x 3 »
+	if n := len(mots); n > 1 {
+		if q := strings.TrimLeft(mots[n-1], "xX×"); q != mots[n-1] && estNombre(q) {
+			return majuscule(strings.Join(mots[:n-1], " ")), q
 		}
+		if n > 2 && estFois(mots[n-2]) && estNombre(mots[n-1]) {
+			return majuscule(strings.Join(mots[:n-2], " ")), mots[n-1]
+		}
+	}
+	// « 3 x lait », « 3x lait »
+	if len(mots) > 2 && estNombre(mots[0]) && estFois(mots[1]) {
+		mots = append(mots[:1:1], mots[2:]...)
+	} else if q := strings.TrimRight(mots[0], "xX×"); len(mots) > 1 && q != mots[0] && estNombre(q) {
+		mots[0] = q
 	}
 	if len(mots) > 1 && estNombre(mots[0]) {
 		q := []string{mots[0]}
@@ -234,6 +242,9 @@ func Analyser(saisie string) (nom, quantite string) {
 	}
 	return majuscule(strings.Join(mots, " ")), ""
 }
+
+// estFois : le signe « fois » entre un nombre et un produit.
+func estFois(s string) bool { return s == "x" || s == "X" || s == "×" }
 
 func estNombre(s string) bool {
 	if s == "" {

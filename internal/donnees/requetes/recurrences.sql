@@ -61,7 +61,7 @@ SELECT a.id, a.emoji, a.engagement_fin, a.site, a.notes, a.prevenir, r.id AS rec
   r.membre_id, r.frequence, r.debut, r.fin, r.faites, r.perso_de, r.nouveau_montant, r.nouveau_le
 FROM abonnements a JOIN recurrences r ON r.id = a.recurrence_id
 WHERE a.famille_id = sqlc.arg(famille_id) AND (sqlc.arg(membre) = -1 OR r.perso_de IN (0, sqlc.arg(membre)))
-ORDER BY r.libelle COLLATE NOCASE;
+ORDER BY plier(r.libelle);
 
 -- name: AbonnementParID :one
 SELECT * FROM abonnements WHERE id = ? AND famille_id = ?;

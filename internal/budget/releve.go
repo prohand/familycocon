@@ -141,7 +141,8 @@ func tableau(s string) (lignes [][]string, debut int, col colonnes, ok bool) {
 // dateReleve : les formats des banques françaises (et l'ISO).
 func dateReleve(s string) (string, bool) {
 	s = strings.TrimSpace(s)
-	for _, f := range []string{"02/01/2006", "2006-01-02", "02-01-2006", "02.01.2006", "02/01/06", "2006/01/02", "2/1/2006"} {
+	for _, f := range []string{"02/01/2006", "2006-01-02", "02-01-2006", "02.01.2006", "02/01/06", "2006/01/02", "2/1/2006",
+		"02-01-06", "02.01.06", "2/1/06", "20060102"} {
 		if t, err := time.Parse(f, s); err == nil && t.Year() >= 1990 && t.Year() <= 2200 {
 			return t.Format("2006-01-02"), true
 		}
@@ -156,7 +157,7 @@ func dateReleve(s string) (string, bool) {
 // montantReleve : « -1 234,56 », « 1.234,56 », « 1,234.56 », « +12.5 € »
 // → centimes signés. ok faux si ce n'est pas un montant.
 func montantReleve(s string) (int64, bool) {
-	s = strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "", "€", "", "EUR", "", "'", "").Replace(strings.TrimSpace(s))
+	s = strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "", "€", "", "EUR", "", "'", "", "−", "-").Replace(strings.TrimSpace(s))
 	if s == "" {
 		return 0, false
 	}
@@ -368,6 +369,7 @@ func lireReleve(r io.Reader) (ops []ligneReleve, ignorees int, msg string) {
 		}
 		return strings.TrimSpace(l[j])
 	}
+	sens := colonneSens(lignes[debut:], col)
 	for _, l := range lignes[debut:] {
 		jour, ok := dateReleve(cellule(l, col.date))
 		if !ok {
@@ -389,6 +391,9 @@ func lireReleve(r io.Reader) (ops []ligneReleve, ignorees int, msg string) {
 				montant, lu = abs(c), true
 			}
 		}
+		if sens >= 0 && sensReleve(cellule(l, sens)) < 0 {
+			montant = -abs(montant)
+		}
 		if !lu || montant == 0 {
 			ignorees++
 			continue
@@ -405,6 +410,54 @@ func lireReleve(r io.Reader) (ops []ligneReleve, ignorees int, msg string) {
 	// Les plus récentes d'abord (les banques rangent dans un sens ou l'autre).
 	trierReleve(ops)
 	return ops, ignorees, ""
+}
+
+// sensReleve : -1 pour « D » ou « Débit », 1 pour « C » ou « Crédit », 0 sinon.
+func sensReleve(s string) int {
+	switch strings.TrimSuffix(txt.Plier(strings.TrimSpace(s)), ".") {
+	case "d", "db", "debit", "debiteur", "-":
+		return -1
+	case "c", "cr", "credit", "crediteur", "+":
+		return 1
+	}
+	return 0
+}
+
+// colonneSens : la colonne qui dit « Débit » ou « Crédit » à côté d'un montant
+// toujours écrit sans signe (-1 : aucune). Sans elle, tout passerait en revenus.
+func colonneSens(lignes [][]string, col colonnes) int {
+	if col.montant < 0 {
+		return -1
+	}
+	remplies, debits := map[int]int{}, map[int]int{} // par colonne
+	n := 0
+	for _, l := range lignes {
+		if col.montant >= len(l) || col.date >= len(l) {
+			continue
+		}
+		m, ok := montantReleve(l[col.montant])
+		if _, date := dateReleve(l[col.date]); !date || !ok || m == 0 {
+			continue
+		}
+		if m < 0 {
+			return -1 // montants signés
+		}
+		n++
+		for j, x := range l {
+			if s := sensReleve(x); s != 0 {
+				remplies[j]++
+				if s < 0 {
+					debits[j]++
+				}
+			}
+		}
+	}
+	for j := range releveColonnes {
+		if n > 0 && remplies[j] == n && debits[j] > 0 {
+			return j
+		}
+	}
+	return -1
 }
 
 func abs(n int64) int64 {

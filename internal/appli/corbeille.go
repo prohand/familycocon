@@ -245,7 +245,10 @@ func (a *App) Jeter(ctx context.Context, q *donnees.Queries, c *Contexte, j Jete
 	}
 	bd, famille := q.Brut(), c.Famille.ID
 	if g.Douce {
-		return a.jeterDouce(ctx, q, c, g, j)
+		return a.jeterDouce(ctx, q, c, g, j) // garde son numéro
+	}
+	if err := DetacherActivite(ctx, q, famille, g.Module, fmt.Sprintf("/%s/%d", g.Module, j.ID)); err != nil {
+		return err
 	}
 	t := nouvellesTables(bd)
 	objet, err := lireLignes(ctx, bd, `SELECT * FROM "`+g.Table+`" WHERE id = ? AND famille_id = ?`, j.ID, famille)

@@ -12,7 +12,7 @@ import (
 
 const chercherFrais = `-- name: ChercherFrais :many
 SELECT id, famille_id, membre_id, titre, jour, montant, secu, mutuelle, clos, rappel, operation_id, cree_par, cree_le FROM frais WHERE famille_id = ?1 AND instr(plier(titre), plier(?2)) > 0
-ORDER BY jour DESC, id DESC LIMIT 8
+ORDER BY jour DESC, id DESC LIMIT 9
 `
 
 type ChercherFraisParams struct {
@@ -60,7 +60,7 @@ func (q *Queries) ChercherFrais(ctx context.Context, arg ChercherFraisParams) ([
 const chercherPartages = `-- name: ChercherPartages :many
 SELECT l.id, l.partage_id, l.membre_id, l.jour, l.libelle, l.montant, l.par_nous, l.reglement, l.part, l.cree_par, l.cree_le FROM partages_lignes l JOIN partages p ON p.id = l.partage_id
 WHERE p.famille_id = ?1 AND instr(plier(l.libelle), plier(?2)) > 0
-ORDER BY l.jour DESC, l.id DESC LIMIT 8
+ORDER BY l.jour DESC, l.id DESC LIMIT 9
 `
 
 type ChercherPartagesParams struct {

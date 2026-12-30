@@ -197,7 +197,7 @@ const modelesTaches = `-- name: ModelesTaches :many
 SELECT id, famille_id, titre, description, etapes, important, privee, parents, cree_par, cree_le FROM taches_modeles
 WHERE famille_id = ?1
   AND (cree_par = ?2 OR (privee = 0 AND (parents = 0 OR CAST(?3 AS INTEGER) = 1)))
-ORDER BY titre COLLATE NOCASE, id
+ORDER BY plier(titre), id
 `
 
 type ModelesTachesParams struct {

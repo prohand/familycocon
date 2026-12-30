@@ -12,7 +12,7 @@ import (
 const chercherCours = `-- name: ChercherCours :many
 SELECT c.id, c.nom, c.jour, c.debut, c.membre_id, m.nom AS prenom FROM ecole_cours c JOIN membres m ON m.id = c.membre_id
 WHERE c.famille_id = ?1 AND instr(plier(c.nom), plier(?2)) > 0
-ORDER BY c.membre_id, c.jour, c.debut LIMIT 8
+ORDER BY c.membre_id, c.jour, c.debut LIMIT 9
 `
 
 type ChercherCoursParams struct {
@@ -63,7 +63,7 @@ const chercherDevoirs = `-- name: ChercherDevoirs :many
 SELECT d.id, d.matiere, d.texte, d.jour, d.membre_id, m.nom AS prenom FROM ecole_devoirs d JOIN membres m ON m.id = d.membre_id
 WHERE d.famille_id = ?1 AND (d.membre_id = ?2 OR ?2 = 0)
   AND (instr(plier(d.texte), plier(?3)) > 0 OR instr(plier(d.matiere), plier(?3)) > 0)
-ORDER BY d.jour DESC LIMIT 8
+ORDER BY d.jour DESC LIMIT 9
 `
 
 type ChercherDevoirsParams struct {

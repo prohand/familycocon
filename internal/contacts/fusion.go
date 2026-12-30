@@ -98,7 +98,7 @@ func (m *Module) doublons(ctx context.Context, c *appli.Contexte, ct donnees.Con
 	}
 	tels := map[string]bool{}
 	for _, t := range []string{ct.Telephone, ct.TelFixe, ct.TelTravail} {
-		if n := LienTel(t); len(n) >= 6 {
+		if n := NumeroCompare(t); len(n) >= 6 {
 			tels[n] = true
 		}
 	}
@@ -110,7 +110,7 @@ func (m *Module) doublons(ctx context.Context, c *appli.Contexte, ct donnees.Con
 		}
 		pareil := texte.Plier(strings.TrimSpace(x.Nom)) == nom
 		for _, t := range []string{x.Telephone, x.TelFixe, x.TelTravail} {
-			if n := LienTel(t); n != "" && tels[n] {
+			if n := NumeroCompare(t); n != "" && tels[n] {
 				pareil = true
 			}
 		}
@@ -128,7 +128,7 @@ func numerosFusion(g *donnees.Contact, ancien donnees.Contact) (reste []string) 
 	cases := []*string{&g.Telephone, &g.TelFixe, &g.TelTravail}
 	// Un texte sans numéro (« voir Marie ») est comparé tel quel.
 	cle := func(t string) string {
-		if n := LienTel(t); n != "" {
+		if n := NumeroCompare(t); n != "" {
 			return n
 		}
 		return strings.ToLower(strings.TrimSpace(t))

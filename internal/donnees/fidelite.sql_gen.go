@@ -54,7 +54,7 @@ func (q *Queries) CarteUtilisee(ctx context.Context, arg CarteUtiliseeParams) er
 
 const cartesFamille = `-- name: CartesFamille :many
 
-SELECT id, famille_id, enseigne, numero, format, couleur, titulaire, notes, cree_le, utilisee_le, couleur_enseigne FROM cartes WHERE famille_id = ? ORDER BY utilisee_le DESC, enseigne COLLATE NOCASE
+SELECT id, famille_id, enseigne, numero, format, couleur, titulaire, notes, cree_le, utilisee_le, couleur_enseigne FROM cartes WHERE famille_id = ? ORDER BY utilisee_le DESC, plier(enseigne)
 `
 
 // Cartes de fidelite (les plus utilisees en premier).

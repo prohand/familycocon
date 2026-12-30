@@ -50,7 +50,7 @@ const chercherVoyages = `-- name: ChercherVoyages :many
 SELECT id, famille_id, nom, emoji, du, au, adresse, notes, budget, cree_par, cree_le FROM voyages WHERE famille_id = ?1
   AND (instr(plier(nom), plier(?2)) > 0 OR instr(plier(adresse), plier(?2)) > 0
     OR EXISTS (SELECT 1 FROM voyages_resas r WHERE r.voyage_id = voyages.id AND instr(plier(r.titre), plier(?2)) > 0))
-ORDER BY du DESC LIMIT 8
+ORDER BY du DESC LIMIT 9
 `
 
 type ChercherVoyagesParams struct {

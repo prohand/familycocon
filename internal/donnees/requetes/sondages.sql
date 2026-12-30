@@ -60,4 +60,4 @@ DELETE FROM sondages_votes WHERE membre_id = ?;
 SELECT s.id, s.question, s.clos_le FROM sondages s WHERE s.famille_id = sqlc.arg(famille_id)
   AND (instr(plier(s.question), plier(sqlc.arg(motif))) > 0
     OR EXISTS (SELECT 1 FROM sondages_choix c WHERE c.sondage_id = s.id AND instr(plier(c.texte), plier(sqlc.arg(motif))) > 0))
-ORDER BY s.id DESC LIMIT 8;
+ORDER BY s.id DESC LIMIT 9;

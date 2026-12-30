@@ -39,7 +39,7 @@ func (q *Queries) AnimalParID(ctx context.Context, arg AnimalParIDParams) (Anima
 }
 
 const animauxFamille = `-- name: AnimauxFamille :many
-SELECT id, famille_id, nom, espece, race, naissance, puce, veterinaire, notes, cree_le, veterinaire_id FROM animaux WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, famille_id, nom, espece, race, naissance, puce, veterinaire, notes, cree_le, veterinaire_id FROM animaux WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 func (q *Queries) AnimauxFamille(ctx context.Context, familleID int64) ([]Animal, error) {
@@ -360,7 +360,7 @@ func (q *Queries) GarantieParID(ctx context.Context, arg GarantieParIDParams) (G
 
 const garantiesFamille = `-- name: GarantiesFamille :many
 
-SELECT id, famille_id, nom, marque, achat, prix, garantie_mois, magasin, magasin_id, facture, notes, cree_le FROM garanties WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, famille_id, nom, marque, achat, prix, garantie_mois, magasin, magasin_id, facture, notes, cree_le FROM garanties WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 // Garanties : appareils.
@@ -715,7 +715,7 @@ func (q *Queries) VehiculeParID(ctx context.Context, arg VehiculeParIDParams) (V
 
 const vehiculesFamille = `-- name: VehiculesFamille :many
 
-SELECT id, famille_id, nom, genre, immatriculation, modele, kilometrage, notes, cree_le, garage_id, assureur_id, vendu_le, budget, budget_perso_de, km_saisi, km_saisi_le FROM vehicules WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, famille_id, nom, genre, immatriculation, modele, kilometrage, notes, cree_le, garage_id, assureur_id, vendu_le, budget, budget_perso_de, km_saisi, km_saisi_le FROM vehicules WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 // Vehicules, animaux, prestataires.

@@ -82,6 +82,7 @@
   {{- else}}
   <p class="aide">Rien pour l'instant.</p>
   {{- end}}
+  {{if $s.CarnetTronque}}<p class="aide">Les {{len $s.Carnet}} lignes les plus récentes. Les totaux comptent tout.</p>{{end}}
   <details class="ajout-echeance">
     <summary class="lien-ajout">＋ Ajouter au carnet</summary>
     <form method="post" action="/suivi/{{$s.Module}}/{{$s.ObjetID}}/carnet">

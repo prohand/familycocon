@@ -1,10 +1,10 @@
 -- Contacts : carnet central (adresses, anniversaires, prestataires).
 
 -- name: ContactsFamille :many
-SELECT * FROM contacts WHERE famille_id = ? ORDER BY favori DESC, nom COLLATE NOCASE;
+SELECT * FROM contacts WHERE famille_id = ? ORDER BY favori DESC, plier(nom);
 
 -- name: PrestatairesFamille :many
-SELECT * FROM contacts WHERE famille_id = ? AND pro = 1 ORDER BY metier COLLATE NOCASE, nom COLLATE NOCASE;
+SELECT * FROM contacts WHERE famille_id = ? AND pro = 1 ORDER BY plier(metier), plier(nom);
 
 -- name: ContactsAvecNaissance :many
 SELECT * FROM contacts WHERE famille_id = ? AND naissance <> '';
@@ -39,7 +39,7 @@ SELECT count(*) FROM contacts WHERE famille_id = ? AND adresse <> '';
 
 -- Listes de choix (veterinaire, garage...) : le strict necessaire.
 -- name: ContactsChoix :many
-SELECT id, nom, pro, metier FROM contacts WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
+SELECT id, nom, pro, metier FROM contacts WHERE famille_id = ? ORDER BY plier(nom);
 
 -- name: NomsPrestataires :many
 SELECT id, nom FROM contacts WHERE famille_id = ? AND pro = 1;
@@ -53,7 +53,7 @@ SELECT nom, telephone, tel_fixe, tel_travail FROM contacts WHERE famille_id = ?;
 -- name: ContactsEvenementsFamille :many
 SELECT ec.evenement_id, c.id, c.nom, c.telephone
 FROM evenements_contacts ec JOIN contacts c ON c.id = ec.contact_id
-WHERE c.famille_id = ? ORDER BY c.nom COLLATE NOCASE;
+WHERE c.famille_id = ? ORDER BY plier(c.nom);
 
 -- name: AjouterContactEvenement :exec
 INSERT OR IGNORE INTO evenements_contacts (evenement_id, contact_id) VALUES (?, ?);
