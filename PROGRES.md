@@ -150,6 +150,7 @@
 | 29/12/2026 | revue des bugs, troisième tour | 27,0 Mo (amd64, `-s -w`), +53 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage, contre 56 pour la version d'avant mesurée au même moment ; 80 contre 81 après 73 pages |
 | 30/12/2026 | revue des bugs, quatrième tour | 27,1 Mo (amd64, `-s -w`), +28 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage, contre 55 pour la v0.17.2 mesurée au même moment (3 démarrages chacune) ; 80 contre 80 après 73 pages |
 | 30/12/2026 | revue des bugs, cinquième tour | 27,1 Mo (amd64, `-s -w`), +16 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 58 Mio (RSS) au démarrage, contre 59 pour la v0.17.3 mesurée au même moment ; 82 contre 82 après 73 pages |
+| 30/12/2026 | revue des bugs, sixième tour | 27,1 Mo (amd64, `-s -w`), pas plus gros, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 52 Mio (RSS) au démarrage ; 78 après 73 pages |
 
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
