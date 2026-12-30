@@ -150,8 +150,9 @@ func (q *Queries) CompterVehicules(ctx context.Context, familleID int64) (int64,
 
 const corrigerKilometrage = `-- name: CorrigerKilometrage :exec
 UPDATE vehicules SET kilometrage = max(km_saisi, (SELECT CAST(coalesce(max(c.km), 0) AS INTEGER) FROM carnet c
-  WHERE c.famille_id = ?1 AND c.module = 'vehicules' AND c.objet_id = ?2 AND c.cree_le >= vehicules.km_saisi_le))
-WHERE vehicules.id = ?2 AND vehicules.famille_id = ?1 AND vehicules.kilometrage = ?3
+  WHERE c.famille_id = ?1 AND c.module = 'vehicules' AND c.objet_id = ?2 AND c.cree_le >= vehicules.km_saisi_le
+    AND (vehicules.km_saisi_le <= vehicules.cree_le + 60 OR c.jour >= date(vehicules.km_saisi_le + CAST(?3 AS INTEGER), 'unixepoch'))))
+WHERE vehicules.id = ?2 AND vehicules.famille_id = ?1 AND vehicules.kilometrage = ?4
   AND (vehicules.km_saisi_le > 0 OR EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = ?1 AND d.module = 'vehicules'
     AND d.objet_id = ?2 AND d.km > 0))
 `
@@ -159,6 +160,7 @@ WHERE vehicules.id = ?2 AND vehicules.famille_id = ?1 AND vehicules.kilometrage 
 type CorrigerKilometrageParams struct {
 	FamilleID int64
 	ID        int64
+	Decalage  int64
 	Ancien    int64
 }
 
@@ -166,7 +168,12 @@ type CorrigerKilometrageParams struct {
 // au plus haut entre le dernier ecrit a la main et ce qui a ete note au carnet
 // depuis (rien ne change si on ne sait pas).
 func (q *Queries) CorrigerKilometrage(ctx context.Context, arg CorrigerKilometrageParams) error {
-	_, err := q.db.ExecContext(ctx, corrigerKilometrage, arg.FamilleID, arg.ID, arg.Ancien)
+	_, err := q.db.ExecContext(ctx, corrigerKilometrage,
+		arg.FamilleID,
+		arg.ID,
+		arg.Decalage,
+		arg.Ancien,
+	)
 	return err
 }
 
@@ -594,28 +601,35 @@ func (q *Queries) NomsVehicules(ctx context.Context, familleID int64) ([]NomsVeh
 }
 
 const noterKilometrage = `-- name: NoterKilometrage :exec
-UPDATE vehicules SET kilometrage = ? WHERE id = ? AND famille_id = ? AND kilometrage < ?
+UPDATE vehicules SET kilometrage = ?1 WHERE id = ?2 AND famille_id = ?3 AND kilometrage < ?1
+  AND (km_saisi_le <= cree_le + 60 OR CAST(?4 AS TEXT) >= date(km_saisi_le + CAST(?5 AS INTEGER), 'unixepoch'))
 `
 
 type NoterKilometrageParams struct {
-	Kilometrage   int64
-	ID            int64
-	FamilleID     int64
-	Kilometrage_2 int64
+	Km        int64
+	ID        int64
+	FamilleID int64
+	Jour      string
+	Decalage  int64
 }
 
+// Compteur baisse a la main (remplace) : une ligne datee d'avant (vieille
+// facture) ne le ramene pas a l'ancien. km_saisi_le dit quand ; la date de
+// creation de la fiche ne compte pas. decalage : heure locale, en secondes.
 func (q *Queries) NoterKilometrage(ctx context.Context, arg NoterKilometrageParams) error {
 	_, err := q.db.ExecContext(ctx, noterKilometrage,
-		arg.Kilometrage,
+		arg.Km,
 		arg.ID,
 		arg.FamilleID,
-		arg.Kilometrage_2,
+		arg.Jour,
+		arg.Decalage,
 	)
 	return err
 }
 
 const saisirKilometrage = `-- name: SaisirKilometrage :exec
-UPDATE vehicules SET kilometrage = ?1, km_saisi = ?1, km_saisi_le = ?2
+UPDATE vehicules SET kilometrage = ?1, km_saisi = ?1,
+  km_saisi_le = CASE WHEN km_saisi_le = 0 OR ?1 < kilometrage THEN ?2 ELSE km_saisi_le END
 WHERE id = ?3 AND famille_id = ?4
 `
 
@@ -627,6 +641,7 @@ type SaisirKilometrageParams struct {
 }
 
 // Kilometrage ecrit a la main sur la fiche (il peut baisser : compteur change).
+// km_saisi_le : la premiere fois, ou la derniere fois qu'il a baisse.
 func (q *Queries) SaisirKilometrage(ctx context.Context, arg SaisirKilometrageParams) error {
 	_, err := q.db.ExecContext(ctx, saisirKilometrage,
 		arg.Km,

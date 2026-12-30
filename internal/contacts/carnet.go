@@ -429,6 +429,7 @@ type saisie struct {
 	societe, metier, site, groupes, notes, idees                 string
 	favori, pro                                                  int64
 	perdu                                                        bool // import : un numéro ou un e-mail n'a pas trouvé de place
+	coupee                                                       bool // import : note trop longue, coupée
 }
 
 func lire(r *http.Request, c *appli.Contexte) (saisie, string) {

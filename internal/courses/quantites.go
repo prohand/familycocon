@@ -24,6 +24,11 @@ var (
 	reMilliers = regexp.MustCompile(`(?i)^\s*(\d{1,3}(?:[ \x{a0}\x{202f}]\d{3})+)([.,]\d+)?[ \x{a0}\x{202f}]?(?:kg|gr?|mg|[dc]?l|ml|grammes?|litres?)\b`)
 	// Unité collée au nombre, avant un nom : « 500g de farine ».
 	reCollee = regexp.MustCompile(`(?i)^\s*(` + MotifNombre + `)(kg|gr|g|mg|cl|dl|ml|l)([ \x{a0}]+\S)`)
+	// Deux nombres (« 2 à 3 oignons », « 200 g à 250 g de farine », « 2-3 kg ») :
+	// le premier et son unité, puis le second.
+	reFourchette = regexp.MustCompile(`(?i)^\s*(?:` + MotifNombre + `)(?:[ \x{a0}]*(kg|gr?|mg|[dc]?l|ml|grammes?|kilos?|litres?))?[ \x{a0}]*(?:à|ou|-|–)[ \x{a0}]*(` + MotifNombre + `)([ \x{a0}]*(?:kg|gr?|mg|[dc]?l|ml|grammes?|kilos?|litres?))?([ \x{a0}]+\S)`)
+	// « 2 kg 500 de veau », « 1 l 500 », « 1 kg 200 g ».
+	reReste  = regexp.MustCompile(`(?i)^\s*(\d+)[ \x{a0}]*(kg|kilos?|l|litres?)[ \x{a0}]+(\d{3})(?:[ \x{a0}]*(?:g|ml))?([ \x{a0}]+[^\s%])`)
 	reMesure = regexp.MustCompile(`^(` + MotifNombre + `)[ \x{a0}]*([^\s\d]*)$`)
 )
 
@@ -35,6 +40,23 @@ func Milliers(s string) string {
 		return s
 	}
 	return strings.NewReplacer(" ", "", "\u00a0", "", "\u202f", "").Replace(s[:m[3]]) + s[m[3]:]
+}
+
+// unSeulNombre : une quantité écrite en deux nombres, en un seul. « 2 à 3
+// oignons » : « 3 oignons » (assez pour la recette) ; « 2 kg 500 de veau » :
+// « 2,5 kg de veau ».
+func unSeulNombre(s string) string {
+	if m := reFourchette.FindStringSubmatch(s); m != nil {
+		unite := m[3]
+		if unite == "" && m[1] != "" {
+			unite = " " + m[1] // « 200 g à 250 de farine »
+		}
+		return m[2] + unite + m[4] + s[len(m[0]):]
+	}
+	if m := reReste.FindStringSubmatch(s); m != nil {
+		return strings.TrimRight(m[1]+","+strings.TrimRight(m[3], "0"), ",") + " " + m[2] + m[4] + s[len(m[0]):]
+	}
+	return s
 }
 
 // Nombre : la valeur d'un nombre (voir MotifNombre).

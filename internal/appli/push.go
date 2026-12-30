@@ -43,6 +43,30 @@ type Pousseur struct {
 	attentes []time.Duration // rappel non parti : attente avant chaque nouvel essai
 }
 
+// Validite : jusqu'à quand un rappel dit vrai (« Dans 15 min », « Demain »).
+// Zéro : 12 heures, sans vérifier.
+type Validite struct {
+	Jusqua time.Time // après, il n'est plus montré : ni gardé par Google ou Apple (téléphone éteint), ni réessayé
+	// Texte : relu avant un nouvel essai ; vide : plus la peine (tâche cochée,
+	// médicament donné entre-temps).
+	Texte func(context.Context) string
+}
+
+// FinDeJour : pour un texte qui dit « Aujourd'hui » ou « Demain ».
+func FinDeJour(t time.Time) Validite { return Validite{Jusqua: minuitDe(t).AddDate(0, 0, 1)} }
+
+// dureePush : le temps qu'un service de push garde un message.
+const dureePush = 12 * time.Hour
+
+// reste : combien de temps garder le message ; faux : trop tard.
+func (v Validite) reste() (time.Duration, bool) {
+	if v.Jusqua.IsZero() {
+		return dureePush, true
+	}
+	d := time.Until(v.Jusqua)
+	return min(d, dureePush), d >= time.Second
+}
+
 type annonce struct {
 	famille, auteur int64
 	module, texte   string
@@ -53,7 +77,8 @@ type annonce struct {
 	sauf            []int64 // membres exclus (ils ont reçu leur propre version)
 	toujours        bool    // même aux membres qui ont l'appli ouverte (rappel à une heure dite)
 	voulu           bool    // même aux membres qui n'ont pas choisi ce module (appel voulu, voir Appeler)
-	origine         string  // module d'où vient un rappel (agenda) : pas envoyé à un enfant à qui il est caché
+	valide          Validite
+	origine         string // module d'où vient un rappel (agenda) : pas envoyé à un enfant à qui il est caché
 }
 
 // tailleFile : au-delà, les annonces sont perdues (elles restent visibles
@@ -233,6 +258,9 @@ func (p *Pousseur) diffuser(ctx context.Context, an annonce) {
 	places := make(chan struct{}, envoisSimultanes)
 	nonChoisi, envoyes := 0, 0 // appareils (pour le journal)
 	options := webpush.Options{Cle: p.cle, Sujet: p.a.Config.ContactPush, Groupe: groupeNotif, Urgent: an.urgente()}
+	// Le premier envoi suit l'heure prévue : une minute au moins.
+	duree, _ := an.valide.reste()
+	options.Duree = max(duree, time.Minute)
 	var verrou sync.Mutex
 	var rates []int64 // abonnements à qui renvoyer plus tard
 	for _, ab := range abos {
@@ -329,6 +357,15 @@ func (p *Pousseur) reessayer(ctx context.Context, an annonce, rates []int64, cor
 			return
 		case <-time.After(attente):
 		}
+		var ok bool
+		if o.Duree, ok = an.valide.reste(); ok && an.valide.Texte != nil {
+			texte := an.valide.Texte(ctx)
+			corps, ok = corpsNotification(texte, an.url, o.Groupe), texte != ""
+		}
+		if !ok {
+			p.a.Journal.Info("rappel pas arrivé à temps, ou plus la peine : abandonné", "module", an.module, "famille", an.famille)
+			return
+		}
 		abos, err := p.a.Q.AbonnementsFamille(ctx, donnees.AbonnementsFamilleParams{FamilleID: an.famille, Auteur: an.auteur})
 		if err != nil {
 			p.a.Journal.Error("notifications : lecture des abonnements", "erreur", err)
@@ -403,30 +440,30 @@ func cache(caches, module, origine string) bool {
 // RappelerDepuis : comme Rappeler, pour une notification « Rappels » qui
 // vient d'un module (origine) : un enfant à qui ce module est caché ne la
 // reçoit pas (l'agenda caché ne doit pas se montrer par ses rappels).
-func (a *App) RappelerDepuis(ctx context.Context, famille int64, module, origine, texte, url string, pour []int64) {
+func (a *App) RappelerDepuis(ctx context.Context, famille int64, module, origine, texte, url string, pour []int64, v Validite) {
 	if a.Push == nil {
 		return
 	}
-	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, origine: origine, texte: texte, url: url, pour: pour, toujours: true})
+	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, origine: origine, texte: texte, url: url, pour: pour, toujours: true, valide: v})
 }
 
 // Rappeler : une notification à l'heure demandée (rappel d'une liste…),
 // envoyée même aux membres qui ont l'appli ouverte. pour : membres visés
 // (vide : toute la famille). Tâches de fond seulement (attend une place).
-func (a *App) Rappeler(ctx context.Context, famille int64, module, texte, url string, pour []int64) {
+func (a *App) Rappeler(ctx context.Context, famille int64, module, texte, url string, pour []int64, v Validite) {
 	if a.Push == nil {
 		return
 	}
-	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, texte: texte, url: url, pour: pour, toujours: true})
+	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, texte: texte, url: url, pour: pour, toujours: true, valide: v})
 }
 
 // RappelerSauf : comme RappelerDepuis, à toute la famille sauf ces membres
 // (ils ont reçu leur propre version : « 🚗 C'est toi qui emmènes »).
-func (a *App) RappelerSauf(ctx context.Context, famille int64, module, origine, texte, url string, sauf []int64) {
+func (a *App) RappelerSauf(ctx context.Context, famille int64, module, origine, texte, url string, sauf []int64, v Validite) {
 	if a.Push == nil {
 		return
 	}
-	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, origine: origine, texte: texte, url: url, sauf: sauf, toujours: true})
+	a.Push.annoncerEnAttendant(ctx, annonce{famille: famille, module: module, origine: origine, texte: texte, url: url, sauf: sauf, toujours: true, valide: v})
 }
 
 // envoisSimultanes : envois vers les services de push en même temps.

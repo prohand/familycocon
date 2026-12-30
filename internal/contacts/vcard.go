@@ -307,7 +307,7 @@ func texteVCard(s string) string { return strings.TrimSpace(composants(s, 0)[0])
 // (année inconnue chez Apple), avec ou sans heure → « 2018-03-05 » ou « 0000-03-05 ».
 func naissanceVCard(s string) string {
 	s = strings.TrimSpace(s)
-	if i := strings.IndexByte(s, 'T'); i > 0 {
+	if i := strings.IndexAny(s, "T "); i > 0 {
 		s = s[:i]
 	}
 	s = strings.ReplaceAll(s, "-", "")
@@ -379,8 +379,16 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 					s.nom = prenomNom
 				}
 				// Coupées tout de suite : 3000 cartes ne gardent pas 3000 longues notes.
-				s.notes = borner(strings.Join(notes, "\n"), notesMax)
+				n := strings.Join(notes, "\n")
+				s.coupee = utf8.RuneCountInString(n) > notesMax
+				s.notes = borner(n, notesMax)
 				s.noterAutres(autres)
+				// Sans nom : la société, sinon l'e-mail ou le numéro.
+				for _, x := range []string{s.societe, s.email, PremierTel(s.tel, s.fixe, s.travail)} {
+					if s.nom == "" {
+						s.nom = x
+					}
+				}
 				if s.nom != "" {
 					if len(out) == CartesMax {
 						return errTropDeCartes
@@ -412,6 +420,8 @@ func lireVCards(ctx context.Context, r io.Reader) ([]saisie, error) {
 				// vide, ou déjà noté
 			case utf8.RuneCountInString(num) > 30:
 				autre("Autre numéro : " + num)
+			case p.a("FAX"): // jamais dans une case : le bouton appellerait le fax
+				autre("Fax : " + num)
 			case p.a("WORK") && s.travail == "":
 				s.travail = num
 			case p.a("HOME") && !p.a("CELL") && s.fixe == "":
@@ -582,7 +592,7 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	for _, ct := range existants {
 		deja[cle(ct.Nom, PremierTel(ct.Telephone, ct.TelFixe, ct.TelTravail))] = true
 	}
-	ajoutes, doublons, refuses, perdus := 0, 0, 0, 0
+	ajoutes, doublons, refuses, perdus, coupees := 0, 0, 0, 0, 0
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		t := time.Now().Unix()
 		for _, s := range cartes {
@@ -612,6 +622,9 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			if s.perdu {
 				perdus++
 			}
+			if s.coupee {
+				coupees++
+			}
 		}
 		return nil
 	})
@@ -629,6 +642,9 @@ func (m *Module) importer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	if perdus > 0 {
 		msg += " ; notes pleines : numéro ou e-mail en trop laissé de côté pour " + appli.Pluriel(perdus, "contact", "contacts")
+	}
+	if coupees > 0 {
+		msg += " ; notes trop longues, coupées pour " + appli.Pluriel(coupees, "contact", "contacts")
 	}
 	if ajoutes > 0 {
 		m.a.Publier(c, modContacts, "")

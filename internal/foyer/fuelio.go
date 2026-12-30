@@ -306,6 +306,7 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 	}
 	ids := make([]int64, len(v.Lignes)) // ligne du carnet créée pour chaque ligne Fuelio (0 : aucune)
 	var kmMax int64
+	var kmJour string // le jour de ce kilométrage
 	auteur := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
 	maintenant := time.Now().Unix()
 	// Doublons : une ligne n'est comparée qu'aux lignes qui étaient là
@@ -402,7 +403,9 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 			ajouts[k]++
 			ids[i] = ligne.ID
 			ret.lignes = append(ret.lignes, ligne.ID)
-			kmMax = max(kmMax, l.Km)
+			if l.Km > kmMax || l.Km == kmMax && l.Jour > kmJour {
+				kmMax, kmJour = l.Km, l.Jour
+			}
 			if l.Plein {
 				ret.pleins++
 			} else {
@@ -443,7 +446,8 @@ func (m *Module) reprendre(ctx context.Context, c *appli.Contexte, x donnees.Veh
 	// suite (sinon le serveur la garde plusieurs minutes).
 	debug.FreeOSMemory()
 	if kmMax > 0 {
-		if err := m.a.Q.NoterKilometrage(ctx, donnees.NoterKilometrageParams{Kilometrage: kmMax, ID: x.ID, FamilleID: c.Famille.ID, Kilometrage_2: kmMax}); err != nil {
+		_, decalage := c.Maintenant().Zone()
+		if err := m.a.Q.NoterKilometrage(ctx, donnees.NoterKilometrageParams{Km: kmMax, ID: x.ID, FamilleID: c.Famille.ID, Jour: kmJour, Decalage: int64(decalage)}); err != nil {
 			m.a.Journal.Error("fuelio : kilométrage non noté", "erreur", err)
 		}
 	}

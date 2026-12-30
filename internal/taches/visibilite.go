@@ -91,6 +91,15 @@ func (m *Module) annoncerLien(ctx context.Context, c *appli.Contexte, t donnees.
 	m.a.PublierLien(c, mod, texte, url, pour)
 }
 
+// restreinte : la modification a-t-elle caché la tâche à des membres qui la
+// voyaient ? Sinon ses nouvelles sont déjà écrites pour les bonnes personnes.
+func (m *Module) restreinte(ctx context.Context, avant, apres donnees.Tache) bool {
+	if avant.Privee == 1 {
+		return false
+	}
+	return apres.Privee == 1 || m.cachee(ctx, apres) && !m.cachee(ctx, avant)
+}
+
 // reserverActivite : la tâche vient d'être modifiée. Si elle est cachée, ses
 // nouvelles déjà écrites (« Ce qui s'est passé ») le sont aussi. ancien : le
 // titre écrit dans ces nouvelles.

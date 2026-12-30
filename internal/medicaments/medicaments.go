@@ -563,14 +563,66 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if v, connu := r.PostForm["stock_avant"]; connu && v[0] == r.PostFormValue("stock") {
 		garder = 1
 	}
-	if err := m.a.Q.ModifierMedicament(r.Context(), donnees.ModifierMedicamentParams{GarderStock: garder, MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose, Heures: x.Heures,
-		TousLes: x.TousLes, Du: x.Du, Au: x.Au, Stock: x.Stock, Note: x.Note, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
+	err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
+		if err := m.suivrePrises(r.Context(), q, c, ancien, x); err != nil {
+			return err
+		}
+		return q.ModifierMedicament(r.Context(), donnees.ModifierMedicamentParams{GarderStock: garder, MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose, Heures: x.Heures,
+			TousLes: x.TousLes, Du: x.Du, Au: x.Au, Stock: x.Stock, Note: x.Note, ID: ancien.ID, FamilleID: c.Famille.ID})
+	})
+	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Enregistré ✓")
 	m.a.Rediriger(w, r, "/medicaments")
+}
+
+// suivrePrises : une heure est corrigée (08:00 → 08:30). La prise déjà donnée
+// aujourd'hui (ou hier, après minuit) passe à la nouvelle heure la plus proche :
+// sinon la dose serait redemandée. Moins de prises qu'avant : rien ne bouge
+// (celle de midi, retirée, ne doit pas compter pour celle du soir).
+func (m *Module) suivrePrises(ctx context.Context, q *donnees.Queries, c *appli.Contexte, ancien, x donnees.Medicament) error {
+	avant, apres := heuresDe(ancien.Heures), heuresDe(x.Heures)
+	if ancien.Heures == x.Heures || len(avant) == 0 || len(apres) < len(avant) {
+		return nil
+	}
+	hier := repetition.CleJour(c.Maintenant().AddDate(0, 0, -1))
+	faites, err := q.PrisesDepuis(ctx, donnees.PrisesDepuisParams{FamilleID: c.Famille.ID, Depuis: hier})
+	if err != nil {
+		return err
+	}
+	libres := map[string][]string{} // jour → nouvelles heures pas encore données
+	for _, f := range faites {
+		if f.MedicamentID == ancien.ID && libres[f.Jour] == nil {
+			libres[f.Jour] = slices.Clone(apres)
+		}
+	}
+	for _, f := range faites {
+		if f.MedicamentID == ancien.ID {
+			libres[f.Jour] = slices.DeleteFunc(libres[f.Jour], func(h string) bool { return h == f.Heure })
+		}
+	}
+	for _, f := range faites {
+		l := libres[f.Jour]
+		if f.MedicamentID != ancien.ID || !slices.Contains(avant, f.Heure) || slices.Contains(apres, f.Heure) || len(l) == 0 {
+			continue
+		}
+		proche := slices.MinFunc(l, func(a, b string) int { return ecartHeures(a, f.Heure) - ecartHeures(b, f.Heure) })
+		if err := q.DeplacerPrise(ctx, donnees.DeplacerPriseParams{Nouvelle: proche, MedicamentID: ancien.ID, Jour: f.Jour, Heure: f.Heure}); err != nil {
+			return err
+		}
+		libres[f.Jour] = slices.DeleteFunc(l, func(h string) bool { return h == proche })
+	}
+	return nil
+}
+
+// ecartHeures : minutes entre « 08:00 » et « 08:30 ».
+func ecartHeures(a, b string) int {
+	x, _ := time.Parse("15:04", a)
+	y, _ := time.Parse("15:04", b)
+	return int(x.Sub(y).Abs().Minutes())
 }
 
 func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

@@ -580,7 +580,12 @@ func (m *Module) pageRecurrences(w http.ResponseWriter, r *http.Request, c *appl
 		recs = append(recs, virements...)
 	}
 	var revAn, depAn int64
+	auj := repetition.CleJour(c.Maintenant())
 	for _, x := range recs {
+		// Nouveau montant dont la date est arrivée : c'est lui qui compte.
+		if x.NouveauLe != "" && x.NouveauLe <= auj {
+			x.Montant, x.NouveauLe = MontantDu(x, auj), ""
+		}
 		l := ligneRecurrence(x, abonnees, c.Maintenant())
 		l.SansLien = recus[x.ID]
 		_, active := Prochaine(x)

@@ -53,7 +53,6 @@ func Brancher(a *appli.App) {
 	a.Route("POST /colis/{id}/supprimer", mod, appli.Membre, m.supprimer)
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
-	a.AjouterDemain(mod, 6, m.demain)
 	a.AjouterMinute(m.menage)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📦", Texte: "Un colis attendu", URL: "/colis/nouveau"})
@@ -330,17 +329,6 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 			e.Pour = x.CreePar.Int64
 		}
 		out = append(out, e)
-	})
-	return out, err
-}
-
-// demain : le résumé du soir dit surtout le dernier jour pour retirer.
-func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, fin time.Time) ([]string, error) {
-	var out []string
-	err := m.dates(ctx, c.Famille.ID, debut, fin, func(x donnees.Colis, _ string, limite bool) {
-		if x.Prive == 0 || x.CreePar == moi(c.Membre.ID) {
-			out = append(out, "📦 "+texte(x, limite))
-		}
 	})
 	return out, err
 }

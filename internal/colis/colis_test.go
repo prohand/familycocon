@@ -65,9 +65,11 @@ func TestColis(t *testing.T) {
 		if (len(l) == 1) != (x.ID == 1) {
 			t.Errorf("recherche de %s : %v", x.Nom, l)
 		}
-		d, _ := m.demain(ctx, c, debut.AddDate(0, 0, 2), debut.AddDate(0, 0, 3))
-		if (len(d) == 1) != (x.ID == 1) {
-			t.Errorf("résumé du soir de %s : %v", x.Nom, d)
+		// Résumé du soir : une seule ligne, et la surprise à son auteur seulement.
+		demain := debut.AddDate(0, 0, 2)
+		d := a.TexteSoir(ctx, c, demain, a.Echeances(ctx, f, demain, demain.AddDate(0, 0, 1)))
+		if n := strings.Count(d, "Vélo"); (n == 1) != (x.ID == 1) || n > 1 {
+			t.Errorf("résumé du soir de %s : %q", x.Nom, d)
 		}
 	}
 	// Léa : coche les chaussures, mais ne modifie que les siens.

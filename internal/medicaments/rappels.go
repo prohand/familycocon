@@ -46,6 +46,24 @@ func aRappeler(x donnees.Medicament, ici time.Time) (jour, heure string, ok bool
 	return jour, heure, ok
 }
 
+// priseDue : une prise à rappeler, et la ligne de sa notification.
+type priseDue struct {
+	texte string
+	cle   donnees.PriseNoteeParams
+}
+
+// aDonner : les lignes des prises pas encore cochées. Relu avant un nouvel
+// essai : un médicament donné entre-temps n'est jamais redemandé.
+func (m *Module) aDonner(ctx context.Context, l []priseDue) string {
+	var t []string
+	for _, x := range l {
+		if n, err := m.a.Q.PriseNotee(ctx, x.cle); err != nil || n == 0 {
+			t = append(t, x.texte)
+		}
+	}
+	return strings.Join(t, "\n")
+}
+
 // envoyerRappels : chaque minute, les prises arrivées à leur heure et pas
 // encore cochées, aux parents. Une seule notification par famille.
 func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
@@ -55,7 +73,7 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 		return
 	}
 	lieux := map[string]*time.Location{}
-	textes := map[int64][]string{}
+	prises := map[int64][]priseDue{}
 	for _, x := range l {
 		lieu, ok := lieux[x.Fuseau]
 		if !ok {
@@ -84,9 +102,9 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 		if x.Dose != "" {
 			t += " (" + x.Dose + ")"
 		}
-		textes[x.FamilleID] = append(textes[x.FamilleID], t)
+		prises[x.FamilleID] = append(prises[x.FamilleID], priseDue{texte: t, cle: donnees.PriseNoteeParams{MedicamentID: x.ID, Jour: jour, Heure: heure}})
 	}
-	for famille, t := range textes {
+	for famille, l := range prises {
 		membres, err := m.a.Q.MembresDeFamille(ctx, famille)
 		if err != nil {
 			m.a.Journal.Error("rappel des médicaments : parents illisibles", "erreur", err)
@@ -99,7 +117,8 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			}
 		}
 		if len(parents) > 0 { // jamais une liste vide : elle voudrait dire « toute la famille »
-			m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, strings.Join(t, "\n"), "/medicaments", parents)
+			m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, m.aDonner(ctx, l), "/medicaments", parents,
+				appli.Validite{Texte: func(ctx context.Context) string { return m.aDonner(ctx, l) }})
 		}
 	}
 }

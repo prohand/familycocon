@@ -14,12 +14,18 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 UPDATE vehicules SET nom = ?, genre = ?, immatriculation = ?, modele = ?, notes = ?, garage_id = ?, assureur_id = ?
 WHERE id = ? AND famille_id = ?;
 
+-- Compteur baisse a la main (remplace) : une ligne datee d'avant (vieille
+-- facture) ne le ramene pas a l'ancien. km_saisi_le dit quand ; la date de
+-- creation de la fiche ne compte pas. decalage : heure locale, en secondes.
 -- name: NoterKilometrage :exec
-UPDATE vehicules SET kilometrage = ? WHERE id = ? AND famille_id = ? AND kilometrage < ?;
+UPDATE vehicules SET kilometrage = sqlc.arg(km) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND kilometrage < sqlc.arg(km)
+  AND (km_saisi_le <= cree_le + 60 OR CAST(sqlc.arg(jour) AS TEXT) >= date(km_saisi_le + CAST(sqlc.arg(decalage) AS INTEGER), 'unixepoch'));
 
 -- Kilometrage ecrit a la main sur la fiche (il peut baisser : compteur change).
+-- km_saisi_le : la premiere fois, ou la derniere fois qu'il a baisse.
 -- name: SaisirKilometrage :exec
-UPDATE vehicules SET kilometrage = sqlc.arg(km), km_saisi = sqlc.arg(km), km_saisi_le = sqlc.arg(le)
+UPDATE vehicules SET kilometrage = sqlc.arg(km), km_saisi = sqlc.arg(km),
+  km_saisi_le = CASE WHEN km_saisi_le = 0 OR sqlc.arg(km) < kilometrage THEN sqlc.arg(le) ELSE km_saisi_le END
 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
 
 -- Une ligne du carnet corrigee ou supprimee donnait le compteur : il revient
@@ -27,7 +33,8 @@ WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
 -- depuis (rien ne change si on ne sait pas).
 -- name: CorrigerKilometrage :exec
 UPDATE vehicules SET kilometrage = max(km_saisi, (SELECT CAST(coalesce(max(c.km), 0) AS INTEGER) FROM carnet c
-  WHERE c.famille_id = sqlc.arg(famille_id) AND c.module = 'vehicules' AND c.objet_id = sqlc.arg(id) AND c.cree_le >= vehicules.km_saisi_le))
+  WHERE c.famille_id = sqlc.arg(famille_id) AND c.module = 'vehicules' AND c.objet_id = sqlc.arg(id) AND c.cree_le >= vehicules.km_saisi_le
+    AND (vehicules.km_saisi_le <= vehicules.cree_le + 60 OR c.jour >= date(vehicules.km_saisi_le + CAST(sqlc.arg(decalage) AS INTEGER), 'unixepoch'))))
 WHERE vehicules.id = sqlc.arg(id) AND vehicules.famille_id = sqlc.arg(famille_id) AND vehicules.kilometrage = sqlc.arg(ancien)
   AND (vehicules.km_saisi_le > 0 OR EXISTS (SELECT 1 FROM carnet d WHERE d.famille_id = sqlc.arg(famille_id) AND d.module = 'vehicules'
     AND d.objet_id = sqlc.arg(id) AND d.km > 0));

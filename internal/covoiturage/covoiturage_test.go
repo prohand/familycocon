@@ -153,8 +153,9 @@ func TestCovoiturage(t *testing.T) {
 	}
 	// Recaler : Martin commence.
 	marie.Post("/covoiturage/1/recaler", map[string]string{"qui": "2"})
-	l, _ = m.periode(ctx, c, minuit(auj), minuit(auj).AddDate(0, 0, 1))
-	if l[0].Trajets[0].Nom != "Martin" {
+	// Le soir, trajets du jour passés : il commence demain.
+	l, _ = m.periode(ctx, c, minuit(auj), minuit(auj).AddDate(0, 0, 2))
+	if len(l) == 0 || l[0].Trajets[0].Nom != "Martin" {
 		t.Error("tour non recalé")
 	}
 	// Modifier : la ligne vidée part, « nous » reste.

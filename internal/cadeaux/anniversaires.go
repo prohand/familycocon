@@ -88,6 +88,6 @@ func (m *Module) rappelerAnniversaires(ctx context.Context, maintenant time.Time
 			m.a.Journal.Error("cadeaux : anniversaires", "erreur", err)
 			continue
 		}
-		m.a.RappelerSauf(ctx, x.FamilleID, moduleRappels, mod, texteAnniv(x.Nom, jours, int(x.Idees), int(x.Reserves)), adresse(x.ID), []int64{x.ID})
+		m.a.RappelerSauf(ctx, x.FamilleID, moduleRappels, mod, texteAnniv(x.Nom, jours, int(x.Idees), int(x.Reserves)), adresse(x.ID), []int64{x.ID}, appli.FinDeJour(ici))
 	}
 }

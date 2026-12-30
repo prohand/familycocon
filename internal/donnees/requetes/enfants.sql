@@ -237,14 +237,15 @@ SELECT * FROM poche_regles WHERE famille_id = ?;
 
 -- La repetition d'une mission change : ce qui est deja coche, valide ou
 -- marque " pas fait " compte pour la periode en cours de la nouvelle regle.
--- name: MissionFaitePeriode :one
-SELECT coche_le FROM missions_faites WHERE mission_id = ? AND occurrence = ? AND etat <> 'refusee';
+-- La derniere fois compte, meme faite un autre jour que celui en cours.
+-- name: DerniereMissionFaite :one
+SELECT occurrence, coche_le FROM missions_faites WHERE mission_id = ? AND etat <> 'refusee' ORDER BY coche_le DESC, id DESC LIMIT 1;
 
 -- name: ChangerPeriodeFaite :exec
 UPDATE OR IGNORE missions_faites SET occurrence = sqlc.arg(nouvelle) WHERE mission_id = sqlc.arg(mission_id) AND occurrence = sqlc.arg(ancienne);
 
--- name: PasFaitePeriode :one
-SELECT le FROM etoiles_bonus WHERE mission_id = ? AND occurrence = ?;
+-- name: DernierePasFaite :one
+SELECT occurrence, le FROM etoiles_bonus WHERE mission_id = ? AND occurrence IS NOT NULL ORDER BY le DESC, id DESC LIMIT 1;
 
 -- name: ChangerPeriodePasFaite :exec
 UPDATE OR IGNORE etoiles_bonus SET occurrence = sqlc.arg(nouvelle) WHERE mission_id = sqlc.arg(mission_id) AND occurrence = sqlc.arg(ancienne);

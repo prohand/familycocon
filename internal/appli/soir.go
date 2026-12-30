@@ -152,7 +152,7 @@ func (a *App) envoyerSoirA(ctx context.Context, maintenant time.Time, seulSoir b
 				url = "/agenda?date=" + debut.Format("2006-01-02")
 			}
 			a.Push.annoncerEnAttendant(ctx, annonce{famille: f.ID, module: moduleSoir, texte: texte, url: url,
-				pour: []int64{mb.ID}, toujours: true})
+				pour: []int64{mb.ID}, toujours: true, valide: FinDeJour(local)})
 			n++
 		}
 	}

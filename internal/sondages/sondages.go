@@ -326,7 +326,12 @@ func (m *Module) voter(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		}
 	}
 	if avis == 1 {
-		m.a.PublierPour(c, mod, "Tout le monde a voté : « "+s.Question+" » → "+strings.Join(k.gagnants(), ", ")+" 🗳️", []int64{k.Auteur.ID})
+		texte := "Tout le monde a voté : « " + s.Question + " »"
+		// Plusieurs réponses : le dernier est peut-être encore en train de cocher.
+		if s.Plusieurs == 0 {
+			texte += " → " + strings.Join(k.gagnants(), ", ")
+		}
+		m.a.PublierPour(c, mod, texte+" 🗳️", []int64{k.Auteur.ID})
 	} else {
 		m.a.Publier(c, mod, "")
 	}

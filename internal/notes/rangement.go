@@ -4,6 +4,8 @@ package notes
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -350,7 +352,14 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 		if n.ModuleActif == 0 {
 			continue // module Notes retiré : la notification ouvrirait une page absente
 		}
-		m.a.Rappeler(ctx, n.FamilleID, mod, "⏰ "+apercu(n.Titre, n.Texte), "/notes/"+strconv.FormatInt(n.ID, 10), pour)
+		texte := "⏰ " + apercu(n.Titre, n.Texte)
+		m.a.Rappeler(ctx, n.FamilleID, mod, texte, "/notes/"+strconv.FormatInt(n.ID, 10), pour, appli.Validite{Texte: func(ctx context.Context) string {
+			_, err := m.a.Q.NoteParID(ctx, donnees.NoteParIDParams{ID: n.ID, FamilleID: n.FamilleID})
+			if errors.Is(err, sql.ErrNoRows) {
+				return "" // supprimée entre-temps
+			}
+			return texte
+		}})
 		m.a.Journal.Info("rappel d'une note envoyé", "note", n.ID)
 	}
 }

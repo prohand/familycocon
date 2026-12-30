@@ -242,6 +242,9 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, _ time.Ti
 		}
 		out = append(out, t+d.Titre())
 	}
+	if c.EstParent() {
+		return out, nil // les papiers sont déjà dans les échéances des parents
+	}
 	papiers, err := m.papiers(ctx, c, p)
 	if err != nil {
 		return nil, err

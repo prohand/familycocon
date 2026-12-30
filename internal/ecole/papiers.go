@@ -254,10 +254,10 @@ func (m *Module) rappelerPapiersFamille(ctx context.Context, famille int64, main
 		return nil
 	}
 	parents := m.a.Parents(ctx, c)
-	m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "📝 À rendre demain à l'école : "+strings.Join(tous, ", "), "/ecole/papiers", parents)
+	m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "📝 À rendre demain à l'école : "+strings.Join(tous, ", "), "/ecole/papiers", parents, appli.FinDeJour(ici))
 	for id, quoi := range enfants {
 		if !slices.Contains(parents, id) {
-			m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "📝 À rendre demain : "+strings.Join(quoi, ", "), adressePapiers(id), []int64{id})
+			m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "📝 À rendre demain : "+strings.Join(quoi, ", "), adressePapiers(id), []int64{id}, appli.FinDeJour(ici))
 		}
 	}
 	return nil

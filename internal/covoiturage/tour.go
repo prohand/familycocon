@@ -85,7 +85,11 @@ func (p *plan) trajets(du, au time.Time, conges map[string]string) []trajet {
 			out = append(out, p.trajet(cle, aller, p.Aller, rang%n))
 		}
 		if p.Retour != "" {
-			out = append(out, p.trajet(cle, retour, p.Retour, (rang+int(p.Alterne))%n))
+			r := rang
+			if p.Aller != "" { // sans aller, « le retour par la suivante » ne veut rien dire
+				r += int(p.Alterne)
+			}
+			out = append(out, p.trajet(cle, retour, p.Retour, r%n))
 		}
 	}
 	return out

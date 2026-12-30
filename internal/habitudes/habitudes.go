@@ -683,7 +683,14 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			}
 			continue
 		}
-		m.a.RappelerDepuis(ctx, h.FamilleID, moduleRappels, mod, "⏰ "+h.Emoji+" "+h.Nom, "/habitudes", []int64{h.MembreID})
+		texte := "⏰ " + h.Emoji + " " + h.Nom
+		m.a.RappelerDepuis(ctx, h.FamilleID, moduleRappels, mod, texte, "/habitudes", []int64{h.MembreID},
+			appli.Validite{Jusqua: appli.FinDeJour(ici).Jusqua, Texte: func(ctx context.Context) string {
+				if m.nombre(ctx, h.ID, jour) >= h.Cible {
+					return "" // faite entre-temps
+				}
+				return texte
+			}})
 	}
 }
 

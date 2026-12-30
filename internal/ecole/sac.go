@@ -170,9 +170,9 @@ func (m *Module) rappelerSac(ctx context.Context, famille int64, maintenant time
 			continue
 		}
 		texte := strings.Join(e.Affaires, ", ")
-		m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "🎒 Pour demain : "+texte, "/ecole", []int64{e.Membre.ID})
+		m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "🎒 Pour demain : "+texte, "/ecole", []int64{e.Membre.ID}, appli.FinDeJour(ici))
 		if autres := slices.DeleteFunc(slices.Clone(parents), func(id int64) bool { return id == e.Membre.ID }); len(autres) > 0 {
-			m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "🎒 "+e.Membre.Nom+", pour demain : "+texte, adresse(e.Membre.ID), autres)
+			m.a.RappelerDepuis(ctx, famille, moduleRappels, mod, "🎒 "+e.Membre.Nom+", pour demain : "+texte, adresse(e.Membre.ID), autres, appli.FinDeJour(ici))
 		}
 	}
 	return nil

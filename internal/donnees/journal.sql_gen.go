@@ -111,7 +111,8 @@ func (q *Queries) PurgerJournal(ctx context.Context, le int64) (int64, error) {
 const reserverJournal = `-- name: ReserverJournal :exec
 UPDATE journal SET pour = ?1 WHERE famille_id = ?2 AND module = ?3
   AND (pour = '' OR CAST(?4 AS INTEGER) = 1)
-  AND (url = ?5 OR instr(url, ?5 || '/') = 1 OR (CAST(?6 AS TEXT) <> '' AND instr(texte, ?6) > 0))
+  AND (url = ?5 OR instr(url, ?5 || '/') = 1
+    OR (CAST(?6 AS TEXT) <> '' AND instr(texte, ?6) > 0 AND (pour = '' OR instr(pour, ?1) > 0)))
 `
 
 type ReserverJournalParams struct {
@@ -125,7 +126,8 @@ type ReserverJournalParams struct {
 
 // Tache ou note cachee apres coup : ses nouvelles deja ecrites (son adresse,
 // ou son titre) ne sont plus montrees qu'a " pour ". seul = 1 : meme celles qui
-// etaient deja reservees a quelques membres.
+// etaient deja reservees a quelques membres ; trouvees par le titre seul (une
+// autre tache peut porter le meme), seulement si " pour " les voyait deja.
 func (q *Queries) ReserverJournal(ctx context.Context, arg ReserverJournalParams) error {
 	_, err := q.db.ExecContext(ctx, reserverJournal,
 		arg.Pour,
