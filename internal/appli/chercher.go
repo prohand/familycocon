@@ -33,6 +33,7 @@ const resultatsMax = 8
 type groupeResultats struct {
 	Module    ModuleDef
 	Resultats []Resultat
+	Tronquee  bool // il y en a d'autres
 }
 
 type donneesChercher struct {
@@ -60,11 +61,13 @@ func (a *App) pageChercher(w http.ResponseWriter, r *http.Request, c *Contexte) 
 				a.Journal.Error("recherche", "module", m.Cle, "erreur", err)
 				continue
 			}
-			if len(l) > resultatsMax {
+			// Les requêtes en rendent un de plus : on sait s'il en reste.
+			trop := len(l) > resultatsMax
+			if trop {
 				l = l[:resultatsMax]
 			}
 			if len(l) > 0 {
-				d.Groupes = append(d.Groupes, groupeResultats{Module: m, Resultats: l})
+				d.Groupes = append(d.Groupes, groupeResultats{Module: m, Resultats: l, Tronquee: trop})
 			}
 		}
 	}

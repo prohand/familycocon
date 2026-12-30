@@ -73,6 +73,8 @@ type App struct {
 	corbeille       map[string]GenreCorbeille // genres d'objets de la corbeille (AjouterCorbeille)
 	apres           sync.Map                  // transaction → ce qui suit sa réussite (voir ApresTransaction)
 	minutes         []MinuteFunc              // tâches de chaque minute (AjouterMinute)
+	jours           []MinuteFunc              // ménages de chaque jour (AjouterJour)
+	jourMenage      string                    // dernier jour où ils sont passés
 	semaines        []partSemaine             // phrases du résumé de la semaine (AjouterSemaine)
 	demains         []partDemain              // lignes du résumé du soir (AjouterDemain)
 	usages          usagesVus                 // modules déjà notés « ouverts » aujourd'hui (tri.go)

@@ -315,7 +315,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		return
 	}
 	nom := strings.TrimSpace(r.PostFormValue("nom"))
-	desc := strings.TrimSpace(r.PostFormValue("description"))
+	desc := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("description"), "\r\n", "\n"))
 	if n := utf8.RuneCountInString(nom); n < 1 || n > 80 || utf8.RuneCountInString(desc) > 2000 {
 		m.a.Echec(w, r, http.StatusBadRequest, "Nom (80 caractères) ou description (2000) invalide.")
 		return
@@ -453,6 +453,9 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	// Les étapes partent avec le projet (ON DELETE CASCADE), le carnet à part.
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		if err := q.SupprimerProjet(ctx, donnees.SupprimerProjetParams{ID: p.ID, FamilleID: c.Famille.ID}); err != nil {
+			return err
+		}
+		if err := appli.DetacherActivite(ctx, q, c.Famille.ID, mod, fmt.Sprintf("/projets/%d", p.ID)); err != nil {
 			return err
 		}
 		return m.s.SupprimerObjet(ctx, q, c.Famille.ID, mod, p.ID)

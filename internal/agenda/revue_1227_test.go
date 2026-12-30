@@ -10,7 +10,7 @@ import (
 	"familycocon/internal/essai"
 )
 
-// Judo passe du mardi au mercredi : le mardi annulé n'est plus une fois, il
+// Judo passe de chaque semaine à chaque mois : le jour annulé n'est plus une fois, il
 // n'est plus proposé à « Rétablir » ; ni « Annuler cette fois » un jour sans judo.
 func TestFoisQuiNExistentPlus(t *testing.T) {
 	_, srv := essai.NouvelleApp(t, Brancher)
@@ -30,7 +30,7 @@ func TestFoisQuiNExistentPlus(t *testing.T) {
 	if _, p := marie.Get("/agenda/1?jour=" + cle(1)); strings.Contains(p, annuler) {
 		t.Error("« Annuler cette fois » un jour sans judo")
 	}
-	marie.Post("/agenda/1", map[string]string{"titre": "Judo", "date": cle(1), "heure_debut": "17:00", "repetition": "semaine"})
+	marie.Post("/agenda/1", map[string]string{"titre": "Judo", "date": cle(0), "heure_debut": "17:00", "repetition": "mois"})
 	if _, p := marie.Get("/agenda/1"); strings.Contains(p, "annulée</small>") {
 		t.Error("un jour qui n'est plus une fois est encore à rétablir")
 	}

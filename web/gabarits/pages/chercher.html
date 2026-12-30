@@ -20,6 +20,9 @@
     <a class="ligne" href="{{.URL}}"><span class="p-emoji">{{emoji .Emoji}}</span><span class="quoi">{{.Titre}}{{if .Detail}}<small>{{.Detail}}</small>{{end}}</span><span class="fleche-droite">›</span></a>
     {{- end}}
   </div>
+  {{- if .Tronquee}}
+  <p class="aide">Seuls les {{len .Resultats}} premiers sont montrés : ajoutez un mot pour trouver les autres.</p>
+  {{- end}}
 </section>
 {{- else}}
 <div class="carte vide bloc"><span class="emoji">🔎</span>Rien trouvé pour « {{.Q}} ».</div>

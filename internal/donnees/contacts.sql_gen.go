@@ -359,7 +359,7 @@ func (q *Queries) ContactsAvecNaissance(ctx context.Context, familleID int64) ([
 }
 
 const contactsChoix = `-- name: ContactsChoix :many
-SELECT id, nom, pro, metier FROM contacts WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, nom, pro, metier FROM contacts WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 type ContactsChoixRow struct {
@@ -402,7 +402,7 @@ const contactsEvenementsFamille = `-- name: ContactsEvenementsFamille :many
 
 SELECT ec.evenement_id, c.id, c.nom, c.telephone
 FROM evenements_contacts ec JOIN contacts c ON c.id = ec.contact_id
-WHERE c.famille_id = ? ORDER BY c.nom COLLATE NOCASE
+WHERE c.famille_id = ? ORDER BY plier(c.nom)
 `
 
 type ContactsEvenementsFamilleRow struct {
@@ -443,7 +443,7 @@ func (q *Queries) ContactsEvenementsFamille(ctx context.Context, familleID int64
 
 const contactsFamille = `-- name: ContactsFamille :many
 
-SELECT id, famille_id, nom, relation, naissance, telephone, email, adresse, notes, idees, cree_le, modifie_le, tel_fixe, tel_travail, societe, metier, site, favori, pro, groupes FROM contacts WHERE famille_id = ? ORDER BY favori DESC, nom COLLATE NOCASE
+SELECT id, famille_id, nom, relation, naissance, telephone, email, adresse, notes, idees, cree_le, modifie_le, tel_fixe, tel_travail, societe, metier, site, favori, pro, groupes FROM contacts WHERE famille_id = ? ORDER BY favori DESC, plier(nom)
 `
 
 // Contacts : carnet central (adresses, anniversaires, prestataires).
@@ -792,7 +792,7 @@ func (q *Queries) NomsPrestataires(ctx context.Context, familleID int64) ([]Noms
 }
 
 const prestatairesFamille = `-- name: PrestatairesFamille :many
-SELECT id, famille_id, nom, relation, naissance, telephone, email, adresse, notes, idees, cree_le, modifie_le, tel_fixe, tel_travail, societe, metier, site, favori, pro, groupes FROM contacts WHERE famille_id = ? AND pro = 1 ORDER BY metier COLLATE NOCASE, nom COLLATE NOCASE
+SELECT id, famille_id, nom, relation, naissance, telephone, email, adresse, notes, idees, cree_le, modifie_le, tel_fixe, tel_travail, societe, metier, site, favori, pro, groupes FROM contacts WHERE famille_id = ? AND pro = 1 ORDER BY plier(metier), plier(nom)
 `
 
 func (q *Queries) PrestatairesFamille(ctx context.Context, familleID int64) ([]Contact, error) {

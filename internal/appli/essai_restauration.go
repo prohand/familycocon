@@ -67,6 +67,9 @@ func (a *App) essayerSiBesoin(ctx context.Context, dossier, chemin, nomDistant s
 		a.prevenirParents(ctx, "⚠️ La sauvegarde n'a pas pu être relue : voir Ma famille")
 	} else {
 		a.Journal.Info("essai de restauration réussi", "duree_ms", time.Since(debut).Milliseconds())
+		if a.Config.S3 != nil && nomDistant == "" {
+			return // copie distante pas partie, donc pas relue : essai refait demain
+		}
 	}
 	b, _ := json.Marshal(e)
 	if err := a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: cleEssai, Valeur: b}); err != nil {

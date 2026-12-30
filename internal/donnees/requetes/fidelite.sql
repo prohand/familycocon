@@ -1,7 +1,7 @@
 -- Cartes de fidelite (les plus utilisees en premier).
 
 -- name: CartesFamille :many
-SELECT * FROM cartes WHERE famille_id = ? ORDER BY utilisee_le DESC, enseigne COLLATE NOCASE;
+SELECT * FROM cartes WHERE famille_id = ? ORDER BY utilisee_le DESC, plier(enseigne);
 
 -- name: CarteParID :one
 SELECT * FROM cartes WHERE id = ? AND famille_id = ?;

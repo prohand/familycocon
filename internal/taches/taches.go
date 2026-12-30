@@ -78,6 +78,7 @@ func Brancher(a *appli.App) {
 			CreePar: sql.NullInt64{Int64: membre, Valid: true}})
 	})
 	a.AjouterMinute(m.envoyerRappels)
+	a.AjouterJour(m.menageRappels)
 	// Corbeille : la tâche reste dans sa table (l'historique « Qui a fait
 	// quoi » la cite), seulement cachée.
 	a.AjouterCorbeille(appli.GenreCorbeille{Cle: mod, Emoji: "✅", Nom: "Tâche", Module: mod, Table: "taches", Max: tachesMax, Douce: true,
@@ -914,6 +915,27 @@ func (f *formTache) lireTour() {
 	}
 }
 
+// tourSeul : il ne reste qu'une personne du tour (les autres ont quitté la
+// famille) : le formulaire la propose, elle seule. « À tour de rôle » avec une
+// seule case cochée était refusé à l'enregistrement.
+func (f *formTache) tourSeul() {
+	if f.Tache.Tour == "" {
+		return
+	}
+	var reste []int64
+	for _, mb := range f.Membres {
+		if f.DansTour[mb.ID] {
+			reste = append(reste, mb.ID)
+		}
+	}
+	if len(reste) < 2 {
+		f.Tache.Tour, f.Tache.AssigneA = "", sql.NullInt64{}
+		if len(reste) == 1 {
+			f.Tache.AssigneA = sql.NullInt64{Int64: reste[0], Valid: true}
+		}
+	}
+}
+
 func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	f := &formTache{Nouvelle: r.PathValue("id") == "", DansTour: map[int64]bool{}, PeutPriver: true, PeutCacher: c.EstParent()}
 	if f.Nouvelle {
@@ -959,6 +981,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	f.tourSeul()
 	if f.Categories, err = m.categories(r.Context(), c); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -1002,7 +1025,8 @@ func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte, ancienne rep
 	if n := utf8.RuneCountInString(s.titre); n < 1 || n > 80 {
 		return s, "Le titre doit faire entre 1 et 80 caractères."
 	}
-	s.description = strings.TrimSpace(r.PostForm.Get("description"))
+	// Le navigateur envoie « \r\n » : un seul signe par fin de ligne, comme il compte.
+	s.description = strings.TrimSpace(strings.ReplaceAll(r.PostForm.Get("description"), "\r\n", "\n"))
 	if utf8.RuneCountInString(s.description) > descriptionMax {
 		return s, fmt.Sprintf("Description : %d caractères au plus.", descriptionMax)
 	}

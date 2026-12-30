@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -110,6 +111,8 @@ func foisModifiee(e donnees.Evenement, lieu *time.Location, x ligneModifiee) (fo
 
 // suivreSerie : la série change d'heure. Une fois modifiée pour autre chose
 // (le lieu, le titre), à la même heure que les autres, suit la nouvelle heure.
+// Elle change de jour dans la semaine (le mercredi devient le jeudi) : les fois
+// annulées, modifiées ou avec un autre conducteur suivent (voir memeSemaine).
 func suivreSerie(ctx context.Context, q *donnees.Queries, avant, apres donnees.Evenement, lieu *time.Location) error {
 	if avant.Repetition == "" || apres.Repetition == "" {
 		return nil
@@ -119,6 +122,10 @@ func suivreSerie(ctx context.Context, q *donnees.Queries, avant, apres donnees.E
 		return err
 	}
 	for _, x := range l {
+		jour := x.Jour
+		if j := memeSemaine(avant, apres, lieu, x.Jour); j != "" {
+			jour = j
+		}
 		if x.Modifiee == 0 {
 			continue
 		}
@@ -126,7 +133,7 @@ func suivreSerie(ctx context.Context, q *donnees.Queries, avant, apres donnees.E
 		if !ok || x.NouvelleJournee != avant.Journee || x.NouveauDebut != d[0].Unix() || x.NouveauFin != d[1].Unix() {
 			continue // déplacée, ou à une autre heure : elle y reste
 		}
-		n, ok := foisDu(apres, lieu, x.Jour)
+		n, ok := foisDu(apres, lieu, jour)
 		if !ok || (n[0].Equal(d[0]) && n[1].Equal(d[1]) && avant.Journee == apres.Journee) {
 			continue
 		}
@@ -135,7 +142,72 @@ func suivreSerie(ctx context.Context, q *donnees.Queries, avant, apres donnees.E
 			return err
 		}
 	}
-	return nil
+	return deplacerFois(ctx, q, avant, apres, lieu, l)
+}
+
+// deplacerFois : les fois particulières prennent la date de leur semaine dans
+// la nouvelle série. En deux temps (voir PoserExceptions) ; une ancienne ligne
+// déjà à cette date ne servait plus (la série n'y passait pas) : retirée.
+func deplacerFois(ctx context.Context, q *donnees.Queries, avant, apres donnees.Evenement, lieu *time.Location, l []donnees.ExceptionsEvenementRow) error {
+	for _, x := range l {
+		if j := memeSemaine(avant, apres, lieu, x.Jour); j != "" {
+			if err := q.RetirerException(ctx, donnees.RetirerExceptionParams{EvenementID: avant.ID, Jour: j}); err != nil {
+				return err
+			}
+			if err := q.DeplacerException(ctx, donnees.DeplacerExceptionParams{Nouveau: j, EvenementID: avant.ID, Jour: x.Jour}); err != nil {
+				return err
+			}
+		}
+	}
+	if err := q.PoserExceptions(ctx, avant.ID); err != nil {
+		return err
+	}
+	conducteurs, err := q.ConducteursEvenement(ctx, avant.ID)
+	if err != nil {
+		return err
+	}
+	for _, x := range conducteurs {
+		if j := memeSemaine(avant, apres, lieu, x.Jour); j != "" {
+			if err := q.RetirerConducteurFois(ctx, donnees.RetirerConducteurFoisParams{EvenementID: avant.ID, Jour: j}); err != nil {
+				return err
+			}
+			if err := q.DeplacerConducteurFois(ctx, donnees.DeplacerConducteurFoisParams{Nouveau: j, EvenementID: avant.ID, Jour: x.Jour}); err != nil {
+				return err
+			}
+		}
+	}
+	return q.PoserConducteursFois(ctx, avant.ID)
+}
+
+// memeSemaine : une série de chaque semaine (ou une sur deux) change de jour :
+// la nouvelle date de la fois qui avait lieu le jour cle. Même écart que la
+// première date (samedi → lundi : deux jours après) ; série avancée ou reculée
+// de plus d'une semaine : le nouveau jour de la même semaine. Vide : rien à
+// déplacer.
+func memeSemaine(avant, apres donnees.Evenement, lieu *time.Location, cle string) string {
+	if avant.Repetition != apres.Repetition || (avant.Repetition != "semaine" && avant.Repetition != "2semaines") {
+		return ""
+	}
+	d0, d1 := time.Unix(avant.Debut, 0).In(lieu), time.Unix(apres.Debut, 0).In(lieu)
+	if d0.Weekday() == d1.Weekday() {
+		return ""
+	}
+	ecart := int(math.Round(minuit(d1).Sub(minuit(d0)).Hours() / 24)) // arrondi : changement d'heure
+	if ecart > 6 || ecart < -6 {
+		ecart = int(d1.Weekday()+6)%7 - int(d0.Weekday()+6)%7 // du lundi au dimanche
+	}
+	if _, ok := foisDu(avant, lieu, cle); !ok {
+		return ""
+	}
+	j, err := time.ParseInLocation("2006-01-02", cle, lieu)
+	if err != nil {
+		return ""
+	}
+	cible := repetition.CleJour(j.AddDate(0, 0, ecart))
+	if _, ok := foisDu(apres, lieu, cible); !ok {
+		return ""
+	}
+	return cible
 }
 
 // foisDu : le début et la fin de la fois qui commence le jour cle

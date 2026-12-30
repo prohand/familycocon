@@ -14,7 +14,7 @@ const chercherSondages = `-- name: ChercherSondages :many
 SELECT s.id, s.question, s.clos_le FROM sondages s WHERE s.famille_id = ?1
   AND (instr(plier(s.question), plier(?2)) > 0
     OR EXISTS (SELECT 1 FROM sondages_choix c WHERE c.sondage_id = s.id AND instr(plier(c.texte), plier(?2)) > 0))
-ORDER BY s.id DESC LIMIT 8
+ORDER BY s.id DESC LIMIT 9
 `
 
 type ChercherSondagesParams struct {

@@ -60,7 +60,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /medicaments/{id}/prise", mod, appli.Parent, m.prise)
 	a.Route("POST /medicaments/{id}/supprimer", mod, appli.Parent, m.supprimer)
 	a.AjouterMinute(m.envoyerRappels)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterResume(mod, m.resume)
 	a.AjouterProgramme(mod, m.programme)
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 1, Rendre: m.blocAccueil})

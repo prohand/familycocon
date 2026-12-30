@@ -57,7 +57,7 @@ SELECT r.* FROM frais_retours r JOIN frais f ON f.id = r.frais_id WHERE f.famill
 
 -- name: ChercherFrais :many
 SELECT * FROM frais WHERE famille_id = sqlc.arg(famille_id) AND instr(plier(titre), plier(sqlc.arg(motif))) > 0
-ORDER BY jour DESC, id DESC LIMIT 8;
+ORDER BY jour DESC, id DESC LIMIT 9;
 
 -- name: PartagesFamille :many
 SELECT * FROM partages WHERE famille_id = ? ORDER BY id;
@@ -90,4 +90,4 @@ SELECT l.* FROM partages_lignes l JOIN partages p ON p.id = l.partage_id WHERE p
 -- name: ChercherPartages :many
 SELECT l.* FROM partages_lignes l JOIN partages p ON p.id = l.partage_id
 WHERE p.famille_id = sqlc.arg(famille_id) AND instr(plier(l.libelle), plier(sqlc.arg(motif))) > 0
-ORDER BY l.jour DESC, l.id DESC LIMIT 8;
+ORDER BY l.jour DESC, l.id DESC LIMIT 9;

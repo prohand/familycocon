@@ -77,7 +77,7 @@ func Brancher(a *appli.App) {
 	a.AjouterResume(mod, m.resume)
 	a.AjouterEcheances(mod, m.echeances)
 	a.AjouterRecherche(mod, m.chercher)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🎉", Texte: "Une fête", URL: "/fetes/nouvelle", Parents: true})
 }
 
@@ -643,9 +643,6 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 
 // menage : une fois par jour, ce que les invités ont écrit il y a longtemps.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 35 {
-		return
-	}
 	if err := m.a.Q.OublierInvites(ctx, maintenant.AddDate(0, 0, -joursGardes).Format(formatJour)); err != nil {
 		m.a.Journal.Warn("fêtes : ménage", "erreur", err)
 	}

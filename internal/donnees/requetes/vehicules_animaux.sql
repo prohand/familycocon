@@ -1,7 +1,7 @@
 -- Vehicules, animaux, prestataires.
 
 -- name: VehiculesFamille :many
-SELECT * FROM vehicules WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
+SELECT * FROM vehicules WHERE famille_id = ? ORDER BY plier(nom);
 
 -- name: VehiculeParID :one
 SELECT * FROM vehicules WHERE id = ? AND famille_id = ?;
@@ -40,7 +40,7 @@ WHERE vehicules.id = sqlc.arg(id) AND vehicules.famille_id = sqlc.arg(famille_id
     AND d.objet_id = sqlc.arg(id) AND d.km > 0));
 
 -- name: AnimauxFamille :many
-SELECT * FROM animaux WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
+SELECT * FROM animaux WHERE famille_id = ? ORDER BY plier(nom);
 
 -- name: AnimalParID :one
 SELECT * FROM animaux WHERE id = ? AND famille_id = ?;
@@ -76,7 +76,7 @@ SELECT count(*) FROM animaux WHERE famille_id = ?;
 -- Garanties : appareils.
 
 -- name: GarantiesFamille :many
-SELECT * FROM garanties WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
+SELECT * FROM garanties WHERE famille_id = ? ORDER BY plier(nom);
 
 -- name: GarantieParID :one
 SELECT * FROM garanties WHERE id = ? AND famille_id = ?;

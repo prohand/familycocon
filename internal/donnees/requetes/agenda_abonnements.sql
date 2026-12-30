@@ -1,7 +1,7 @@
 -- Abonnements a un agenda externe (.ics).
 
 -- name: AbonnementsIcs :many
-SELECT * FROM agenda_abonnements WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
+SELECT * FROM agenda_abonnements WHERE famille_id = ? ORDER BY plier(nom);
 
 -- name: AbonnementIcsParID :one
 SELECT * FROM agenda_abonnements WHERE id = ? AND famille_id = ?;

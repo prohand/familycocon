@@ -8,7 +8,7 @@ WHERE evenements.famille_id = sqlc.arg(famille_id)
        OR instr(plier(note), plier(sqlc.arg(motif))) > 0)
   -- Vieilles vacances : gardees pour le tour des covoiturages, pas montrees.
   AND NOT (fin < sqlc.arg(vieux) AND EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances'))
-ORDER BY debut DESC LIMIT 8;
+ORDER BY debut DESC LIMIT 9;
 
 -- Comme TachesActives : sans les taches " une fois " faites avant
 -- aujourd'hui (depuis = minuit, heure de la famille).
@@ -26,36 +26,36 @@ WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
   AND NOT (taches.repetition = '' AND EXISTS (
     SELECT 1 FROM taches_faites f
     WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < sqlc.arg(depuis)))
-ORDER BY id DESC LIMIT 8;
+ORDER BY id DESC LIMIT 9;
 
 -- Habitudes : les siennes, et celles des enfants pour un parent.
 -- name: ChercherHabitudes :many
 SELECT h.id, h.nom, h.emoji, h.membre_id, m.nom AS prenom FROM habitudes h JOIN membres m ON m.id = h.membre_id
 WHERE h.famille_id = sqlc.arg(famille_id) AND instr(plier(h.nom), plier(sqlc.arg(motif))) > 0
   AND (h.membre_id = sqlc.arg(membre_id) OR (CAST(sqlc.arg(parent) AS INTEGER) = 1 AND m.role = 'enfant'))
-ORDER BY m.role = 'enfant', h.id DESC LIMIT 8;
+ORDER BY m.role = 'enfant', h.id DESC LIMIT 9;
 
 -- name: ChercherProjets :many
 SELECT id, nom, emoji, termine_le FROM projets
 WHERE famille_id = sqlc.arg(famille_id) AND perso_de IN (0, sqlc.arg(membre))
   AND (instr(plier(nom), plier(sqlc.arg(motif))) > 0 OR instr(plier(description), plier(sqlc.arg(motif))) > 0)
-ORDER BY termine_le, id DESC LIMIT 8;
+ORDER BY termine_le, id DESC LIMIT 9;
 
 -- name: ChercherProduits :many
 SELECT produits.id, produits.nom, produits.quantite, produits.emoji, produits.liste_id, listes.nom AS liste
 FROM produits JOIN listes ON listes.id = produits.liste_id
 WHERE listes.famille_id = sqlc.arg(famille_id) AND produits.pris = 0
   AND instr(plier(produits.nom), plier(sqlc.arg(motif))) > 0
-ORDER BY produits.id DESC LIMIT 8;
+ORDER BY produits.id DESC LIMIT 9;
 
 -- name: ChercherRecettes :many
 SELECT cle, nom FROM recettes
 WHERE famille_id = sqlc.arg(famille_id)
   AND (instr(plier(nom), plier(sqlc.arg(motif))) > 0 OR instr(plier(ingredients), plier(sqlc.arg(motif))) > 0)
-ORDER BY compte DESC, vu_le DESC LIMIT 8;
+ORDER BY compte DESC, vu_le DESC LIMIT 9;
 
 -- name: ChercherRepas :many
 SELECT jour, moment, nom FROM repas
 WHERE famille_id = sqlc.arg(famille_id)
   AND (instr(plier(nom), plier(sqlc.arg(motif))) > 0 OR instr(plier(ingredients), plier(sqlc.arg(motif))) > 0)
-ORDER BY jour DESC LIMIT 8;
+ORDER BY jour DESC LIMIT 9;

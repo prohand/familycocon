@@ -465,7 +465,7 @@ SELECT p.id, p.nom, p.emoji, p.couleur, p.objectif, p.budget, p.termine_le, p.pe
   CAST((SELECT coalesce(sum(k.montant), 0) FROM carnet k WHERE k.famille_id = p.famille_id AND k.module = 'projets' AND k.objet_id = p.id) AS INTEGER) AS depense,
   p.epargne, CAST((SELECT coalesce(sum(v.montant), 0) FROM projet_versements v WHERE v.projet_id = p.id) AS INTEGER) AS epargnes
 FROM projets p WHERE p.famille_id = ? AND p.perso_de IN (0, ?)
-ORDER BY p.termine_le > 0, p.termine_le DESC, p.objectif = '', p.objectif, p.nom COLLATE NOCASE
+ORDER BY p.termine_le > 0, p.termine_le DESC, p.objectif = '', p.objectif, plier(p.nom)
 `
 
 type ProjetsFamilleParams struct {

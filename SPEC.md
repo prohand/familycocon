@@ -2841,3 +2841,47 @@ Chaque bug a un test (`revue_1230b_test.go`). Pas de migration, pas de dépendan
 - Blocs dépliés (à venir, terminés, filtres, menu « ⋯ » des réserves) : ils restent ouverts quand un autre change quelque chose
   (`data-garder-ouvert`). Tout nouveau bloc replié d'une page mise à jour en direct doit l'avoir.
 - Covoiturage : enregistrer un trajet sans rien changer ne le note plus « changé pour cette fois ».
+
+## Revue des bugs, sixième tour (30/12/2026)
+
+Trois angles : les tâches de fond, ce qui entre dans l'appli (saisies, imports), la vie des données (corbeille, départs).
+Chaque bug a un test (`revue_1230c` à `revue_1230f_test.go`). Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Serveur éteint la nuit** : la sauvegarde manquée se fait deux minutes après le démarrage. Les ménages de chaque jour s'inscrivent avec
+  `AjouterJour` (plus d'heure à tester soi-même) : à 3 h, ou au démarrage si le serveur était éteint.
+- **Carte Serveur** : ❌ si la dernière sauvegarde a deux jours ou plus. Avant : ✅ même dix jours après.
+- **Copie hors de la maison** (S3) ratée : les parents sont prévenus à la troisième fois de suite, puis chaque semaine. L'essai de la semaine
+  n'est pas noté réussi sans cette copie.
+- **Ajout rapide** : « ven 14h », « sam. », « 12 janv. », « d'ici vendredi », « dès le 13 février » sont compris. Un jour écrit mais pas
+  compris (« 12.01 », « la semaine prochaine », « le 12 à la mairie », « sam » sans point) : le jour est demandé, jamais aujourd'hui à la
+  place. « Sam » avec une majuscule reste un prénom.
+- **Montants** (`LireMontant`) : « 12€50 » fait 12,50 €. « 12 50 » est refusé : les espaces ne vont qu'entre les milliers.
+- **Relevé de banque** : une colonne « D / C » ou « Débit / Crédit » donne le sens quand tous les montants sont sans signe.
+- **Recherche** (`texte.Plier`) : l'apostrophe courbe des téléphones vaut celle du clavier. Les requêtes d'un module rendent 9 réponses, la page
+  en montre 8 et dit s'il en reste.
+- **Téléphones** : pour chercher et comparer, `contacts.NumeroCompare` (« +33 6 » = « 0033 6 » = « 06 »). Pour appeler, toujours `LienTel`.
+- **Objet supprimé** : ses nouvelles dans « Ce qui s'est passé » n'ouvrent plus que le module (`DetacherActivite`). SQLite redonne son numéro
+  au suivant, qui s'ouvrait à sa place. À appeler dans toute nouvelle suppression d'un objet dont une nouvelle donne l'adresse.
+- **Tri par nom** : toujours `ORDER BY plier(nom)`, plus de `COLLATE NOCASE` (« Éclair » allait après « Zoé »).
+
+**Corrigé aussi**
+- Agenda : série déplacée à un autre jour de la semaine : ses fois annulées ou modifiées suivent. Frais : fiche mise à jour en direct.
+- Rappel de tâche de 23:55, serveur revenu juste après minuit : il part.
+- Tour de rôle : s'il ne reste qu'une personne, la fiche la propose seule (elle refusait d'être enregistrée). Une tâche à la corbeille garde
+  son tour quand un membre part.
+- Contacts importés : « Hélène » écrite par un Mac n'est plus en double ; une deuxième adresse va dans les notes.
+- Description d'une tâche ou d'un projet : un retour à la ligne compte pour un signe, comme dans le champ.
+- Recette pour moins de monde : les petites quantités ne montent plus (« 1/4 de chou », « 0,1 g de safran »).
+- Courses : « 3 x lait », « 3x lait », « lait x 3 ». Recherche : la recette avant les repas qui portent son nom.
+- Carnet de plus de 100 lignes : la page le dit. Voyage supprimé : la question dit que le budget reste. Lien vers Abonnements : seulement
+  si le module est ouvert.
+
+**Ajouté**
+- **Mot de passe oublié** : `familycocon -nouveau-mot-de-passe IDENTIFIANT` en donne un au hasard. Il faut l'accès au serveur ; rien
+  n'est possible par le site (pas d'e-mail dans l'appli). La page de connexion donne la commande.
+
+**Laissé tel quel**
+- Habitudes : un rappel d'avant minuit n'est pas rattrapé après (il compterait pour le mauvais jour).
+- Véhicule réglé sur le budget perso d'un parent parti : le réglage est à changer à la main.
+- Courses : « 1,5 » sans unité ne multiplie pas le prix.

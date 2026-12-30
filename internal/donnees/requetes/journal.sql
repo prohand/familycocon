@@ -13,6 +13,12 @@ UPDATE journal SET pour = sqlc.arg(pour) WHERE famille_id = sqlc.arg(famille_id)
   AND (url = sqlc.arg(adresse) OR instr(url, sqlc.arg(adresse) || '/') = 1
     OR (CAST(sqlc.arg(titre) AS TEXT) <> '' AND instr(texte, sqlc.arg(titre)) > 0 AND (pour = '' OR instr(pour, sqlc.arg(pour)) > 0)));
 
+-- Objet supprime : ses nouvelles restent, sans adresse (SQLite redonne son
+-- numero au suivant, qui s'ouvrirait a sa place).
+-- name: DetacherJournal :exec
+UPDATE journal SET url = '' WHERE famille_id = sqlc.arg(famille_id) AND module = sqlc.arg(module)
+  AND (url = sqlc.arg(adresse) OR instr(url, sqlc.arg(adresse) || '/') = 1 OR instr(url, sqlc.arg(adresse) || '?') = 1);
+
 -- name: OublierJournal :exec
 DELETE FROM journal WHERE famille_id = ? AND le < ?;
 

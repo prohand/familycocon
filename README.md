@@ -212,6 +212,16 @@ docker exec familycocon /familycocon -reinitialiser-mfa IDENTIFIANT
 
 Le second facteur (application, codes de secours, passkeys) est retiré et le membre est déconnecté partout. Le mot de passe ne change pas : reconnectez-vous avec, puis remettez un second facteur. Les notifications et le lien de l'agenda sont aussi à réactiver.
 
+### Mot de passe oublié
+
+Sur le serveur (il peut rester lancé) :
+
+```bash
+docker exec familycocon /familycocon -nouveau-mot-de-passe IDENTIFIANT
+```
+
+Un nouveau mot de passe, tiré au hasard, s'affiche une seule fois. Le membre se connecte avec, puis en choisit un autre dans la page **Moi**. Il est déconnecté partout et ses notifications sont à réactiver ; la double authentification ne change pas. Si l'appli répond « Trop d'essais », attendez la durée affichée ou relancez le serveur.
+
 ## Configuration
 
 Variables d'environnement, dans le fichier `.env` (modèle : [`.env.exemple`](.env.exemple)).
@@ -376,7 +386,7 @@ Prérequis : Go 1.27.
 | `make image` | image Docker locale |
 
 ```
-cmd/familycocon/      point d'entrée (serveur, -sante, -sauvegarde, -restaurer, -reinitialiser-mfa)
+cmd/familycocon/      point d'entrée (serveur, -sante, -sauvegarde, -restaurer, -reinitialiser-mfa, -nouveau-mot-de-passe)
 internal/appli/       cœur : sessions, CSRF, gabarits, temps réel, push, comptes, réglages
 internal/base/        SQLite (WAL), migrations embarquées, sauvegarde, restauration
 internal/donnees/     requêtes SQL (requetes/*.sql) et code généré par sqlc

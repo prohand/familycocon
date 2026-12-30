@@ -5,6 +5,7 @@ package appli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"familycocon/internal/config"
@@ -28,6 +29,8 @@ type EtatSauvegarde struct {
 	// Copie hors de la maison (S3) : « ok », un message d'erreur court, ou
 	// vide si elle n'est pas réglée.
 	Distant string `json:"distant,omitempty"`
+	// DistantRates : copies distantes ratées de suite.
+	DistantRates int `json:"distant_rates,omitempty"`
 }
 
 // noterSauvegarde : retient le résultat de la sauvegarde automatique.
@@ -88,12 +91,16 @@ func (a *App) etatServeur(ctx context.Context, c *Contexte) *carteServeur {
 		DistantRegle: a.Config.S3 != nil}
 	if e, ok := a.DerniereSauvegarde(ctx); ok {
 		t := time.Unix(e.Le, 0).In(c.Lieu)
-		cs.Sauvegarde = DateLongue(t) + " à " + t.Format("15:04")
+		cs.Sauvegarde = DateLongueAn(t, c.Maintenant()) + " à " + t.Format("15:04")
 		cs.SauvegardeOK, cs.Erreur = e.OK, e.Erreur
+		// Réussie, mais vieille : la sauvegarde ne tourne plus.
+		if j := int(time.Since(t).Hours() / 24); e.OK && j >= 2 && !cs.SansAuto {
+			cs.SauvegardeOK, cs.Erreur = false, fmt.Sprintf("Pas de sauvegarde depuis %d jours. Si le serveur vient de redémarrer, elle se fait dans quelques minutes.", j)
+		}
 		cs.Distant = e.Distant
 	}
 	if e, ok := a.dernierEssai(ctx); ok {
-		cs.Essai, cs.EssaiOK, cs.EssaiErreur = DateLongue(time.Unix(e.Le, 0).In(c.Lieu)), e.OK, e.Erreur
+		cs.Essai, cs.EssaiOK, cs.EssaiErreur = DateLongueAn(time.Unix(e.Le, 0).In(c.Lieu), c.Maintenant()), e.OK, e.Erreur
 	}
 	return cs
 }

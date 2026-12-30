@@ -163,7 +163,7 @@ func (q *Queries) ConducteursFamille(ctx context.Context, familleID int64) ([]Ev
 }
 
 const contactsChoixAgenda = `-- name: ContactsChoixAgenda :many
-SELECT id, nom, metier FROM contacts WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, nom, metier FROM contacts WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 type ContactsChoixAgendaRow struct {
@@ -199,7 +199,7 @@ func (q *Queries) ContactsChoixAgenda(ctx context.Context, familleID int64) ([]C
 const contactsDesEvenements = `-- name: ContactsDesEvenements :many
 SELECT ec.evenement_id, c.id, c.nom, c.telephone
 FROM evenements_contacts ec JOIN contacts c ON c.id = ec.contact_id
-WHERE ec.evenement_id IN (/*SLICE:evenements*/?) ORDER BY c.nom COLLATE NOCASE
+WHERE ec.evenement_id IN (/*SLICE:evenements*/?) ORDER BY plier(c.nom)
 `
 
 type ContactsDesEvenementsRow struct {

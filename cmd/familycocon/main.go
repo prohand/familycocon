@@ -13,6 +13,9 @@
 //	familycocon -reinitialiser-mfa IDENTIFIANT
 //	                                  retire la double authentification et les passkeys
 //	                                  d'un compte bloqué (serveur lancé ou non)
+//	familycocon -nouveau-mot-de-passe IDENTIFIANT
+//	                                  mot de passe oublié : en donne un nouveau, au hasard
+//	                                  (serveur lancé ou non)
 //	familycocon -version              affiche la version
 //
 // La configuration est lue dans les variables d'environnement (voir .env.exemple).
@@ -20,6 +23,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
 	"errors"
@@ -52,6 +56,7 @@ func main() {
 	afficherVersion := flag.Bool("version", false, "affiche la version")
 	dechiffrer := flag.String("dechiffrer", "", "déchiffre une copie distante (.db.gz.fcsav) avec FC_SAUVEGARDE_CLE")
 	reinitialiser := flag.String("reinitialiser-mfa", "", "retire la double authentification et les passkeys de ce compte (identifiant de connexion)")
+	motDePasse := flag.String("nouveau-mot-de-passe", "", "donne un nouveau mot de passe, au hasard, à ce compte (identifiant de connexion)")
 	flag.Parse()
 	if *dechiffrer != "" {
 		// Sans le reste de la configuration : on peut être sur une machine neuve.
@@ -89,6 +94,16 @@ func main() {
 			fmt.Fprintln(os.Stderr, "réinitialisation :", err)
 			os.Exit(1)
 		}
+		return
+	case *motDePasse != "":
+		mdp, err := nouveauMotDePasse(cfg, *motDePasse)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "mot de passe :", err)
+			os.Exit(1)
+		}
+		fmt.Println("nouveau mot de passe :", mdp)
+		fmt.Println("à changer ensuite dans l'appli, page Moi. Le membre est déconnecté partout ; ses notifications sont à réactiver.")
+		fmt.Println("« Trop d'essais » à la connexion : attendez, ou relancez le serveur.")
 		return
 	case *sauvegarde != "":
 		if err := sauvegarder(cfg, *sauvegarde); err != nil {
@@ -272,43 +287,77 @@ func sauvegarder(cfg *config.Config, cible string) error {
 // de la page Ma famille. Peut tourner serveur lancé : SQLite attend son tour
 // (WAL), et le serveur relit les sessions en base à chaque page.
 func reinitialiserMFA(cfg *config.Config, identifiant string) error {
-	// Ouvrir créerait une base vide au mauvais endroit.
-	if _, err := os.Stat(filepath.Join(cfg.Donnees, base.NomFichier)); err != nil {
-		return err
-	}
-	db, err := ouvrirBase(cfg)
+	m, err := modifierCompte(cfg, identifiant, func(ctx context.Context, q *donnees.Queries, m donnees.Membre) error {
+		return appli.ReinitialiserSecurite(ctx, q, m.ID)
+	})
 	if err != nil {
-		return err
-	}
-	defer db.Close()
-	ctx, annuler := context.WithTimeout(context.Background(), time.Minute)
-	defer annuler()
-	if v, err := base.Version(ctx, db); err != nil {
-		return err
-	} else if v != base.VersionAttendue() {
-		return fmt.Errorf("base en version %d, %d attendue : lancez d'abord le serveur une fois", v, base.VersionAttendue())
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := donnees.New(tx)
-	m, err := q.MembreParIdentifiant(ctx, sql.NullString{String: strings.TrimSpace(identifiant), Valid: true})
-	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("aucun compte « %s »", identifiant)
-	} else if err != nil {
-		return err
-	}
-	if err := appli.ReinitialiserSecurite(ctx, q, m.ID); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
 		return err
 	}
 	fmt.Printf("double authentification et passkeys de « %s » retirées, sessions fermées.\n", m.Identifiant.String)
 	fmt.Println("la connexion se fait avec le mot de passe : remettez ensuite un second facteur (page Moi), les notifications et le lien de l'agenda.")
 	return nil
+}
+
+// nouveauMotDePasse : mot de passe oublié. Tiré au hasard (80 bits), et pas
+// demandé en argument : il resterait dans l'historique du terminal. Le second
+// facteur ne change pas.
+func nouveauMotDePasse(cfg *config.Config, identifiant string) (string, error) {
+	h := strings.ToLower(rand.Text()) // lettres et chiffres de 2 à 7 : ni 0, ni 1
+	mdp := strings.Join([]string{h[:4], h[4:8], h[8:12], h[12:16]}, "-")
+	_, err := modifierCompte(cfg, identifiant, func(ctx context.Context, q *donnees.Queries, m donnees.Membre) error {
+		if !m.Mdp.Valid {
+			return errors.New("ce compte n'a pas de mot de passe (code PIN : un parent le change dans Ma famille)")
+		}
+		empreinte, err := appli.Empreinte(mdp)
+		if err != nil {
+			return err
+		}
+		if err := q.ModifierMdp(ctx, donnees.ModifierMdpParams{Mdp: sql.NullString{String: empreinte, Valid: true}, ID: m.ID}); err != nil {
+			return err
+		}
+		// Comme un changement dans l'appli : les appareils sont déconnectés.
+		if err := q.SupprimerAbonnementsPushMembre(ctx, m.ID); err != nil {
+			return err
+		}
+		return q.SupprimerSessionsMembre(ctx, m.ID)
+	})
+	return mdp, err
+}
+
+// modifierCompte : f change ce compte, dans une transaction.
+func modifierCompte(cfg *config.Config, identifiant string, f func(context.Context, *donnees.Queries, donnees.Membre) error) (m donnees.Membre, err error) {
+	// Ouvrir créerait une base vide au mauvais endroit.
+	if _, err := os.Stat(filepath.Join(cfg.Donnees, base.NomFichier)); err != nil {
+		return m, err
+	}
+	db, err := ouvrirBase(cfg)
+	if err != nil {
+		return m, err
+	}
+	defer db.Close()
+	ctx, annuler := context.WithTimeout(context.Background(), time.Minute)
+	defer annuler()
+	if v, err := base.Version(ctx, db); err != nil {
+		return m, err
+	} else if v != base.VersionAttendue() {
+		return m, fmt.Errorf("base en version %d, %d attendue : lancez d'abord le serveur une fois", v, base.VersionAttendue())
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return m, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := donnees.New(tx)
+	m, err = q.MembreParIdentifiant(ctx, sql.NullString{String: strings.TrimSpace(identifiant), Valid: true})
+	if errors.Is(err, sql.ErrNoRows) {
+		return m, fmt.Errorf("aucun compte « %s »", identifiant)
+	} else if err != nil {
+		return m, err
+	}
+	if err := f(ctx, q, m); err != nil {
+		return m, err
+	}
+	return m, tx.Commit()
 }
 
 // dechiffrerCopie : FICHIER.db.gz.fcsav → FICHIER.db, à côté.

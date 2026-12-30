@@ -64,7 +64,7 @@ func (q *Queries) AbonnementIcsParID(ctx context.Context, arg AbonnementIcsParID
 
 const abonnementsIcs = `-- name: AbonnementsIcs :many
 
-SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre, empreinte FROM agenda_abonnements WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT id, famille_id, nom, url, lu_le, erreur, nb, cree_par, cree_le, genre, empreinte FROM agenda_abonnements WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 // Abonnements a un agenda externe (.ics).

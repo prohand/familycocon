@@ -97,6 +97,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /agenda/{id}/conducteur", mod, appli.Membre, m.conducteurFois)
 	// Rappel juste avant (15 min, 1 h, la veille à 18 h) : vérifié chaque minute.
 	a.AjouterMinute(m.envoyerRappelsAvant)
+	a.AjouterJour(m.menage)
 	// « Qui emmène ? » : un membre qui quitte la famille n'emmène plus personne.
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
 		lui := sql.NullInt64{Int64: membre, Valid: true}

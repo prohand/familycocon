@@ -13,7 +13,7 @@ import (
 const chercherColis = `-- name: ChercherColis :many
 SELECT id, famille_id, quoi, de, lieu, prevu, limite, code, lien, arrive, prive, recu_le, cree_par, cree_le FROM colis WHERE famille_id = ?1 AND (prive = 0 OR cree_par = ?2)
   AND (instr(plier(quoi), plier(?3)) > 0 OR instr(plier(de), plier(?3)) > 0)
-ORDER BY recu_le <> '', id DESC LIMIT 8
+ORDER BY recu_le <> '', id DESC LIMIT 9
 `
 
 type ChercherColisParams struct {

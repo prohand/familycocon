@@ -60,7 +60,7 @@ func Brancher(a *appli.App) {
 	a.AjouterCalendrier(mod, m.calendrier)
 	a.AjouterDemain(mod, 4, m.demain)
 	a.AjouterMinute(m.rappeler)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🗑️", Texte: "Un bac à sortir", URL: "/poubelles/nouveau", Parents: true})
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
 		return q.LibererPoubelles(ctx, donnees.LibererPoubellesParams{FamilleID: famille, MembreID: sql.NullInt64{Int64: membre, Valid: true}})
@@ -499,9 +499,6 @@ func (m *Module) aRappeler(ctx context.Context, bacs []donnees.Poubelle, mainten
 
 // menage : une fois par jour, les vieilles sorties.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 20 {
-		return
-	}
 	if err := m.a.Q.OublierSorties(ctx, cle(maintenant.AddDate(0, 0, -joursGardes))); err != nil {
 		m.a.Journal.Warn("poubelles : ménage", "erreur", err)
 	}

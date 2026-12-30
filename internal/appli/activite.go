@@ -61,6 +61,13 @@ func destinataires(pour []int64) string {
 	return b.String()
 }
 
+// DetacherActivite : un objet qu'on supprime (adresse « /notes/3 »). Ses
+// nouvelles n'ouvrent plus que le module : SQLite redonne son numéro au
+// prochain objet, qui s'ouvrirait à sa place.
+func DetacherActivite(ctx context.Context, q *donnees.Queries, famille int64, module, adresse string) error {
+	return q.DetacherJournal(ctx, donnees.DetacherJournalParams{FamilleID: famille, Module: module, Adresse: adresse})
+}
+
 // ReserverActivite : une tâche ou une note qu'on vient de cacher (adresse
 // « /taches/3 », titre) : ses nouvelles déjà écrites ne sont plus montrées
 // qu'à ces membres. seul : elle est devenue privée.

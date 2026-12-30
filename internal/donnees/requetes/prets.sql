@@ -35,4 +35,4 @@ SELECT * FROM prets WHERE famille_id = ? ORDER BY id;
 -- name: ChercherPrets :many
 SELECT * FROM prets WHERE famille_id = sqlc.arg(famille_id)
   AND (instr(plier(objet), plier(sqlc.arg(motif))) > 0 OR instr(plier(qui), plier(sqlc.arg(motif))) > 0)
-ORDER BY rendu_le <> '', id DESC LIMIT 8;
+ORDER BY rendu_le <> '', id DESC LIMIT 9;

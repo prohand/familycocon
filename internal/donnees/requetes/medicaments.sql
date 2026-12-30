@@ -73,4 +73,4 @@ SELECT p.* FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_i
 
 -- name: ChercherMedicaments :many
 SELECT m.id, m.nom, m.dose, mb.nom AS prenom FROM medicaments m JOIN membres mb ON mb.id = m.membre_id
-WHERE m.famille_id = sqlc.arg(famille_id) AND instr(plier(m.nom), plier(sqlc.arg(motif))) > 0 ORDER BY m.id LIMIT 8;
+WHERE m.famille_id = sqlc.arg(famille_id) AND instr(plier(m.nom), plier(sqlc.arg(motif))) > 0 ORDER BY m.id LIMIT 9;

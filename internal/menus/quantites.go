@@ -34,16 +34,23 @@ var (
 // arrondir : une quantité facile à lire et à acheter. Grammes et
 // millilitres : entiers (de 5 en 5 à partir de 100) ; autres unités : deux
 // chiffres après la virgule ; ce qui se compte (œufs, oignons) : entier à
-// partir de 3, sinon au demi.
+// partir de 3, sinon au demi (et le quart).
 func arrondir(v float64, unite string) string {
+	// Moins d'un gramme (« 0,1 g de safran ») : comme les autres unités.
+	if v < 1 && unite != "" {
+		unite = "kg"
+	}
 	switch unite {
 	case "g", "ml", "mg":
 		if v >= 100 {
 			v = math.Round(v/5) * 5
 		} else {
-			v = max(1, math.Round(v))
+			v = math.Round(v)
 		}
 	case "":
+		if v < 0.375 {
+			return "1/4"
+		}
 		if v >= 3 {
 			v = math.Round(v)
 		} else {
@@ -80,6 +87,10 @@ func adapterLigne(ligne string, de, pour int64) string {
 	facteur := float64(pour) / float64(de)
 	a, ok := courses.Nombre(m[1])
 	if !ok {
+		return ligne
+	}
+	// « 1/8 de chou » pour moins de monde : le plus petit écrit est « 1/4 ».
+	if unite == "" && a < 0.25 && facteur < 1 {
 		return ligne
 	}
 	// « 2 kg 500 de veau » : deux kilos et demi.

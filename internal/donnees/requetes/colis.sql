@@ -36,4 +36,4 @@ DELETE FROM colis WHERE famille_id = ? AND cree_par = ? AND prive = 1;
 -- name: ChercherColis :many
 SELECT * FROM colis WHERE famille_id = sqlc.arg(famille_id) AND (prive = 0 OR cree_par = sqlc.arg(membre))
   AND (instr(plier(quoi), plier(sqlc.arg(motif))) > 0 OR instr(plier(de), plier(sqlc.arg(motif))) > 0)
-ORDER BY recu_le <> '', id DESC LIMIT 8;
+ORDER BY recu_le <> '', id DESC LIMIT 9;

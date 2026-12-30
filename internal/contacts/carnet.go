@@ -114,9 +114,9 @@ func correspond(ct donnees.Contact, q string) bool {
 		return true
 	}
 	// Un numéro à la fois : collés, le « + » du deuxième se perdrait.
-	numero := LienTel(q)
+	numero := NumeroCompare(q)
 	return len(numero) >= 4 && slices.ContainsFunc([]string{ct.Telephone, ct.TelFixe, ct.TelTravail},
-		func(t string) bool { return strings.Contains(LienTel(t), numero) })
+		func(t string) bool { return strings.Contains(NumeroCompare(t), numero) })
 }
 
 func (m *Module) pageContacts(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

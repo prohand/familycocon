@@ -6,7 +6,7 @@
 SELECT * FROM taches_modeles
 WHERE famille_id = sqlc.arg(famille_id)
   AND (cree_par = sqlc.arg(membre_id) OR (privee = 0 AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1)))
-ORDER BY titre COLLATE NOCASE, id;
+ORDER BY plier(titre), id;
 
 -- name: ModeleTacheParID :one
 SELECT * FROM taches_modeles

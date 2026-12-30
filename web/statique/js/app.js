@@ -592,7 +592,7 @@ document.addEventListener("keydown", function (e) {
 // tant qu'on n'a pas touché soi-même une catégorie. Majuscules et accents
 // à part. Une catégorie cachée derrière « Voir toutes » apparaît alors (CSS).
 (function () {
-  function plier(t) { return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+  function plier(t) { return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘ʼ]/g, "'").toLowerCase().trim(); }
   document.addEventListener("change", function (e) {
     var r = e.target;
     if (r.matches && r.matches("input[name=categorie]") && e.isTrusted && r.form) r.form.setAttribute("data-cat-choisie", "");

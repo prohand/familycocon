@@ -216,10 +216,11 @@ func (m *Module) envoyerRappelsAvant(ctx context.Context, maintenant time.Time) 
 		}
 		m.a.Journal.Info("rappel d'un événement envoyé", "evenement", e.evt)
 	}
-	// Une fois par jour : les traces de plus de 60 jours sont oubliées.
-	if maintenant.Hour() == 3 && maintenant.Minute() == 0 {
-		if err := m.a.Q.OublierRappelsAvant(ctx, maintenant.AddDate(0, 0, -60).Unix()); err != nil {
-			m.a.Journal.Warn("agenda : nettoyage des rappels", "erreur", err)
-		}
+}
+
+// menage : une fois par jour, les traces de rappels de plus de 60 jours.
+func (m *Module) menage(ctx context.Context, maintenant time.Time) {
+	if err := m.a.Q.OublierRappelsAvant(ctx, maintenant.AddDate(0, 0, -60).Unix()); err != nil {
+		m.a.Journal.Warn("agenda : nettoyage des rappels", "erreur", err)
 	}
 }

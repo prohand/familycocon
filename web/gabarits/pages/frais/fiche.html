@@ -2,6 +2,8 @@
 {{$c := .C}}
 {{with .Donnees}}
 {{$f := .F}}{{$s := .S}}{{$propose := .Propose}}{{$devise := $c.Famille.Devise}}
+{{/* Rechargé tout seul, sauf pendant une saisie (data-maj-prudent, voir app.js). */}}
+<div id="maj" hx-get="/frais/{{$f.ID}}" hx-trigger="maj-frais from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
 <section class="titre-page">
   <a class="retour" href="/frais">‹ Frais</a>
   <h1>🩺 {{$f.Titre}}</h1>
@@ -53,5 +55,6 @@
     <div class="boutons"><button class="bouton danger">Supprimer</button></div>
   </form>
 </details>
+</div>
 {{end}}
 {{end}}

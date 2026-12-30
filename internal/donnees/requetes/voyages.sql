@@ -81,7 +81,7 @@ SELECT x.* FROM voyages_valise x JOIN voyages v ON v.id = x.voyage_id WHERE v.fa
 SELECT * FROM voyages WHERE famille_id = sqlc.arg(famille_id)
   AND (instr(plier(nom), plier(sqlc.arg(motif))) > 0 OR instr(plier(adresse), plier(sqlc.arg(motif))) > 0
     OR EXISTS (SELECT 1 FROM voyages_resas r WHERE r.voyage_id = voyages.id AND instr(plier(r.titre), plier(sqlc.arg(motif))) > 0))
-ORDER BY du DESC LIMIT 8;
+ORDER BY du DESC LIMIT 9;
 
 -- Valises d'autres voyages, a reprendre (les plus recents).
 -- name: ValisesAReprendre :many

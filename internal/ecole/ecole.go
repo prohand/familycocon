@@ -69,7 +69,7 @@ func Brancher(a *appli.App) {
 	a.AjouterDemain(mod, 1, m.demain)
 	a.AjouterCalendrier(mod, m.calendrier)
 	a.AjouterMinute(m.rappelerSacs)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterRecherche(mod, m.chercher)
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "🎒", Texte: "Un cours", URL: "/ecole/nouveau"})
 	a.AjouterAction(appli.Ajout{Module: mod, Emoji: "📚", Texte: "Un devoir", URL: "/ecole/devoirs"})

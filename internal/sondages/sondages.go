@@ -51,7 +51,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /sondages/{id}/voter", mod, appli.Membre, m.voter)
 	a.Route("POST /sondages/{id}/terminer", mod, appli.Membre, m.terminer)
 	a.Route("POST /sondages/{id}/supprimer", mod, appli.Membre, m.supprimer)
-	a.AjouterMinute(m.menage)
+	a.AjouterJour(m.menage)
 	a.AjouterResume(mod, m.resume)
 	a.AjouterBloc(appli.BlocAccueil{Module: mod, Ordre: 0, Rendre: m.blocAccueil})
 	a.AjouterRecherche(mod, m.chercher)
@@ -391,9 +391,6 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 
 // menage : une fois par jour, les sondages oubliés se terminent.
 func (m *Module) menage(ctx context.Context, maintenant time.Time) {
-	if maintenant.Hour() != 3 || maintenant.Minute() != 0 {
-		return
-	}
 	if err := m.a.Q.CloreVieuxSondages(ctx, donnees.CloreVieuxSondagesParams{Maintenant: maintenant.Unix(),
 		Limite: maintenant.AddDate(0, 0, -joursOuvert).Unix()}); err != nil {
 		m.a.Journal.Warn("sondages : ménage", "erreur", err)

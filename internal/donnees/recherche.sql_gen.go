@@ -18,7 +18,7 @@ WHERE evenements.famille_id = ?1
        OR instr(plier(note), plier(?2)) > 0)
   -- Vieilles vacances : gardees pour le tour des covoiturages, pas montrees.
   AND NOT (fin < ?3 AND EXISTS (SELECT 1 FROM agenda_abonnements a WHERE a.id = evenements.abonnement_id AND a.genre = 'vacances'))
-ORDER BY debut DESC LIMIT 8
+ORDER BY debut DESC LIMIT 9
 `
 
 type ChercherEvenementsParams struct {
@@ -76,7 +76,7 @@ const chercherHabitudes = `-- name: ChercherHabitudes :many
 SELECT h.id, h.nom, h.emoji, h.membre_id, m.nom AS prenom FROM habitudes h JOIN membres m ON m.id = h.membre_id
 WHERE h.famille_id = ?1 AND instr(plier(h.nom), plier(?2)) > 0
   AND (h.membre_id = ?3 OR (CAST(?4 AS INTEGER) = 1 AND m.role = 'enfant'))
-ORDER BY m.role = 'enfant', h.id DESC LIMIT 8
+ORDER BY m.role = 'enfant', h.id DESC LIMIT 9
 `
 
 type ChercherHabitudesParams struct {
@@ -134,7 +134,7 @@ SELECT produits.id, produits.nom, produits.quantite, produits.emoji, produits.li
 FROM produits JOIN listes ON listes.id = produits.liste_id
 WHERE listes.famille_id = ?1 AND produits.pris = 0
   AND instr(plier(produits.nom), plier(?2)) > 0
-ORDER BY produits.id DESC LIMIT 8
+ORDER BY produits.id DESC LIMIT 9
 `
 
 type ChercherProduitsParams struct {
@@ -185,7 +185,7 @@ const chercherProjets = `-- name: ChercherProjets :many
 SELECT id, nom, emoji, termine_le FROM projets
 WHERE famille_id = ?1 AND perso_de IN (0, ?2)
   AND (instr(plier(nom), plier(?3)) > 0 OR instr(plier(description), plier(?3)) > 0)
-ORDER BY termine_le, id DESC LIMIT 8
+ORDER BY termine_le, id DESC LIMIT 9
 `
 
 type ChercherProjetsParams struct {
@@ -233,7 +233,7 @@ const chercherRecettes = `-- name: ChercherRecettes :many
 SELECT cle, nom FROM recettes
 WHERE famille_id = ?1
   AND (instr(plier(nom), plier(?2)) > 0 OR instr(plier(ingredients), plier(?2)) > 0)
-ORDER BY compte DESC, vu_le DESC LIMIT 8
+ORDER BY compte DESC, vu_le DESC LIMIT 9
 `
 
 type ChercherRecettesParams struct {
@@ -273,7 +273,7 @@ const chercherRepas = `-- name: ChercherRepas :many
 SELECT jour, moment, nom FROM repas
 WHERE famille_id = ?1
   AND (instr(plier(nom), plier(?2)) > 0 OR instr(plier(ingredients), plier(?2)) > 0)
-ORDER BY jour DESC LIMIT 8
+ORDER BY jour DESC LIMIT 9
 `
 
 type ChercherRepasParams struct {
@@ -324,7 +324,7 @@ WHERE taches.famille_id = ?2 AND taches.active = 1
   AND NOT (taches.repetition = '' AND EXISTS (
     SELECT 1 FROM taches_faites f
     WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < ?5))
-ORDER BY id DESC LIMIT 8
+ORDER BY id DESC LIMIT 9
 `
 
 type ChercherTachesParams struct {

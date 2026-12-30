@@ -56,7 +56,7 @@ SELECT count(*) FROM recettes WHERE famille_id = ?;
 
 -- Page Recettes : toutes les recettes retenues.
 -- name: ToutesRecettes :many
-SELECT * FROM recettes WHERE famille_id = ? ORDER BY nom COLLATE NOCASE;
+SELECT * FROM recettes WHERE famille_id = ? ORDER BY plier(nom);
 
 -- name: ModifierRecette :exec
 UPDATE recettes SET nom = ?, ingredients = ? WHERE famille_id = ? AND cle = ?;

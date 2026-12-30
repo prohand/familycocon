@@ -112,10 +112,16 @@ func aLHeure(t donnees.Tache, prevu, maintenant time.Time) bool {
 // rappelDu : faut-il rappeler la tâche à cet instant (heure de la famille) ?
 // Renvoie la fois en cours (pour savoir si elle est faite, et à qui elle est).
 func rappelDu(t donnees.Tache, maintenant time.Time, d derniere) (passage, bool) {
+	return rappelLe(t, maintenant, maintenant, d)
+}
+
+// rappelLe : comme rappelDu, pour la fois du jour donné (hier : rappel de
+// 23:55, serveur revenu après minuit).
+func rappelLe(t donnees.Tache, jour, maintenant time.Time, d derniere) (passage, bool) {
 	regle := repetition.Lire(t.Repetition)
-	p := passageDuJour(t, regle, maintenant, d)
-	cible, ok := heureLe(t, p, maintenant)
-	return p, ok && aLHeure(t, cible, maintenant) && prevueLe(regle, p, maintenant)
+	p := passageDuJour(t, regle, jour, d)
+	cible, ok := heureLe(t, p, jour)
+	return p, ok && aLHeure(t, cible, maintenant) && prevueLe(regle, p, jour)
 }
 
 // --- Rappel en avance (colonne rappel_avant), en plus de celui du jour ---
@@ -216,8 +222,14 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			}
 			dern = l[t.ID]
 		}
-		if p, du := rappelDu(tache, ici, dern); du {
-			m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(ici), "⏰ "+t.Emoji+" "+t.Titre, repetition.CleJour(ici), ici, time.Time{})
+		for i := range 2 { // aujourd'hui, et hier juste après minuit
+			if i == 1 && ici.Hour() > 0 {
+				break
+			}
+			jour := ici.AddDate(0, 0, -i)
+			if p, du := rappelLe(tache, jour, ici, dern); du {
+				m.envoyerRappel(ctx, t, tache, p, repetition.CleJour(jour), "⏰ "+t.Emoji+" "+t.Titre, repetition.CleJour(jour), ici, time.Time{})
+			}
 		}
 		if p, cle, quand, jour, du := rappelAvance(tache, ici, dern); du {
 			// « Demain » ne dit vrai que jusqu'à minuit, « À 18:00 » jusqu'à l'heure.
@@ -230,11 +242,12 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			m.envoyerRappel(ctx, t, tache, p, cle, "⏰ "+quand+" : "+t.Emoji+" "+t.Titre, jour, ici, jusqua)
 		}
 	}
-	// Une fois par jour : les traces de plus de 60 jours sont oubliées.
-	if maintenant.Hour() == 3 && maintenant.Minute() == 0 {
-		if err := m.a.Q.OublierRappelsTaches(ctx, maintenant.AddDate(0, 0, -60).Unix()); err != nil {
-			m.a.Journal.Warn("rappels des tâches : nettoyage", "erreur", err)
-		}
+}
+
+// menageRappels : une fois par jour, les traces de plus de 60 jours.
+func (m *Module) menageRappels(ctx context.Context, maintenant time.Time) {
+	if err := m.a.Q.OublierRappelsTaches(ctx, maintenant.AddDate(0, 0, -60).Unix()); err != nil {
+		m.a.Journal.Warn("rappels des tâches : nettoyage", "erreur", err)
 	}
 }
 

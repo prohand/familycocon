@@ -536,7 +536,7 @@ func (q *Queries) RetenirRecette(ctx context.Context, arg RetenirRecetteParams) 
 }
 
 const toutesRecettes = `-- name: ToutesRecettes :many
-SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo, favori FROM recettes WHERE famille_id = ? ORDER BY nom COLLATE NOCASE
+SELECT famille_id, cle, nom, ingredients, compte, vu_le, preparation, personnes, minutes, source, photo, favori FROM recettes WHERE famille_id = ? ORDER BY plier(nom)
 `
 
 // Page Recettes : toutes les recettes retenues.
