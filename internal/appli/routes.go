@@ -105,7 +105,10 @@ func EstHtmx(r *http.Request) bool { return r.Header.Get("HX-Request") == "true"
 // EstFragment : htmx attend un morceau de page. Faux pour un formulaire
 // simple envoyé par htmx à la place du navigateur (« hx-boost ») : sa réponse
 // remplace toute la page, un morceau seul la laisserait sans menu ni titre.
-func EstFragment(r *http.Request) bool { return EstHtmx(r) && r.Header.Get("HX-Boosted") != "true" }
+// Faux aussi pour le bouton Retour : htmx redemande alors la page entière.
+func EstFragment(r *http.Request) bool {
+	return EstHtmx(r) && r.Header.Get("HX-Boosted") != "true" && r.Header.Get("HX-History-Restore-Request") != "true"
+}
 
 // Rediriger : redirection qui marche avec et sans htmx.
 func (a *App) Rediriger(w http.ResponseWriter, r *http.Request, url string) {
@@ -205,8 +208,14 @@ func (a *App) ErreurInterne(w http.ResponseWriter, r *http.Request, err error) {
 	a.Echec(w, r, http.StatusInternalServerError, "Erreur interne : réessayez dans un instant.")
 }
 
-// PageErreur : page d'erreur complète.
+// PageErreur : page d'erreur complète. Demandée pour un bloc (une fiche qui se
+// met à jour, supprimée par un autre) : seulement le message, la page reste.
+// Sinon le bloc serait vidé, sans rien dire.
 func (a *App) PageErreur(w http.ResponseWriter, r *http.Request, c *Contexte, statut int, titre, message string) {
+	if EstFragment(r) {
+		a.Echec(w, r, statut, message)
+		return
+	}
 	v := a.NouvelleVue(w, r, c, titre, "")
 	v.Donnees = message
 	if err := a.Gabarits.Executer(w, statut, "erreur", "base.html", v); err != nil {

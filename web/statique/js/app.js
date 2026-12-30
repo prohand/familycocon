@@ -131,6 +131,14 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       b.setAttribute("data-en-retard", "");
     } else b.removeAttribute("data-en-retard");
   });
+  // Occupé entre la demande et la réponse (réseau lent) : la réponse est
+  // laissée de côté, et redemandée quand le bloc est libre.
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var r = e.detail && e.detail.requestConfig, b = r && r.elt;
+    if (!e.detail.shouldSwap || !b || !b.hasAttribute || !b.hasAttribute("data-maj-prudent") || !document.contains(b) || !occupe(b)) return;
+    e.detail.shouldSwap = false;
+    b.setAttribute("data-en-retard", "");
+  });
   // « maj-tout » : écouté par tous ces blocs (comme après une coupure).
   function rattraper() {
     setTimeout(function () {

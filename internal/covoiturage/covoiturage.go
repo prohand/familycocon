@@ -449,6 +449,9 @@ func (m *Module) changerFois(w http.ResponseWriter, r *http.Request, c *appli.Co
 			m.a.Echec(w, r, http.StatusBadRequest, "Choisissez une famille.")
 			return
 		}
+		if id == t.Qui && !t.Change {
+			break // rien de changé : ce trajet suit toujours le tour
+		}
 		err = m.a.Q.ChangerFoisCovoiturage(ctx, donnees.ChangerFoisCovoiturageParams{CovoiturageID: p.ID, Jour: t.Jour, Sens: t.Sens,
 			Qui: sql.NullInt64{Int64: id, Valid: id > 0}})
 	}

@@ -27,7 +27,7 @@
 <div class="carte vide bloc"><span class="emoji">🎯</span>Aucun projet en cours. Les vacances d'été, la chambre du petit, le déménagement…</div>
 {{end}}
 {{if .Termines}}
-<details class="bloc termines">
+<details class="bloc termines" data-garder-ouvert="projets-termines">
   <summary class="sous-titre">🎉 Terminés ({{len .Termines}})</summary>
   <div class="carte">
     {{- range .Termines}}

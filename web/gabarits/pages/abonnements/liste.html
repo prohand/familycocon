@@ -17,7 +17,7 @@
 </section>
 {{/* Filtres : repliés, ouverts quand un filtre est choisi. */}}
 {{if .Filtres}}
-<details class="filtres-abo bloc"{{if .Filtre}} open{{end}}>
+<details class="filtres-abo bloc" data-garder-ouvert="abo-filtres"{{if .Filtre}} open{{end}}>
   <summary class="sous-titre">🔎 Filtrer{{with .Resume}} <small>· {{.}}</small>{{end}}</summary>
   {{- range .Filtres}}
   <nav class="pilules petites voir" aria-label="{{.Nom}}">
@@ -36,7 +36,7 @@
   <h2 class="titre-groupe">📅 30 prochains jours<small>{{montant .Total30 .Devise}}</small></h2>
   {{- range .Prochains}}{{template "ligne-prelevement" dict "P" . "Devise" $.Donnees.Devise}}{{end}}
   {{- with .Suite}}
-  <details class="suite-a-venir">
+  <details class="suite-a-venir" data-garder-ouvert="abo-suite">
     <summary><span class="si-ferme">Voir les {{len .}} autres ▾</span><span class="si-ouvert">Voir moins ▴</span></summary>
     {{- range .}}{{template "ligne-prelevement" dict "P" . "Devise" $.Donnees.Devise}}{{end}}
   </details>
@@ -68,7 +68,7 @@
 <div class="carte vide bloc"><span class="emoji">📺</span>Aucun abonnement. Ajoutez la box, les téléphones, la musique, les vidéos… pour voir ce qu'ils coûtent par an.</div>
 {{end}}
 {{if .Resilies}}
-<details class="bloc termines">
+<details class="bloc termines" data-garder-ouvert="abo-resilies">
   <summary class="sous-titre">Résiliés ({{len .Resilies}})</summary>
   <div class="carte">
     {{- range .Resilies}}

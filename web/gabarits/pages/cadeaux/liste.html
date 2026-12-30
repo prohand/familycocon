@@ -49,7 +49,7 @@
   </section>
   {{- end}}
   {{- with .Offerts}}
-  <details class="carte bloc partie">
+  <details class="carte bloc partie" data-garder-ouvert="cadeaux-recus">
     <summary><span>🎉 Déjà reçus<small>{{len .}}</small></span></summary>
     {{- range .}}
     <div class="ligne"><span class="quoi">{{.Titre}}<small>{{.Offert}}</small></span>

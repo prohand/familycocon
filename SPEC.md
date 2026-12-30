@@ -2835,3 +2835,9 @@ Chaque bug a un test (`revue_1230b_test.go`). Pas de migration, pas de dépendan
 - Valise : « Annuler » une affaire retirée quand le voyage vient d'être supprimé : plus d'erreur.
 - Nounou : départ noté après minuit le 1er du mois : on revient au mois de l'arrivée.
 - Page de la baby-sitter : un événement commencé un autre jour n'a plus son heure de début.
+- Fiche en direct (`data-maj-prudent`) : on vérifie aussi à l'arrivée de la réponse que personne n'y écrit (réseau lent : saisie effacée).
+- Bouton Retour vers les commentaires d'une tâche : la page entière, plus un morceau sans menu (`EstFragment`).
+- Fiche ouverte puis supprimée par un autre : elle reste, avec « … n'existe plus ». Avant : bloc vidé sans rien dire (`PageErreur`).
+- Blocs dépliés (à venir, terminés, filtres, menu « ⋯ » des réserves) : ils restent ouverts quand un autre change quelque chose
+  (`data-garder-ouvert`). Tout nouveau bloc replié d'une page mise à jour en direct doit l'avoir.
+- Covoiturage : enregistrer un trajet sans rien changer ne le note plus « changé pour cette fois ».

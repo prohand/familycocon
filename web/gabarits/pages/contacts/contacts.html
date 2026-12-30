@@ -68,7 +68,7 @@
   <p class="aide">Sur le téléphone : Contacts › Exporter › fichier .vcf, puis envoyez-le ici. Les contacts déjà présents ne sont pas ajoutés deux fois.</p>
   <form method="post" action="/contacts/import" enctype="multipart/form-data" class="rangee">
     {{template "jeton" $c.CSRF}}
-    <input type="file" name="fichier" accept=".vcf,text/vcard,text/x-vcard" required>
+    <input type="file" name="fichier" aria-label="Fichier de contacts (.vcf)" accept=".vcf,text/vcard,text/x-vcard" required>
     <button class="bouton petit">Importer</button>
   </form>
   <p><a class="bouton secondaire petit" href="/contacts/export.vcf" download hx-boost="false">⬇️ Exporter tout le carnet (.vcf)</a></p>

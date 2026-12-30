@@ -27,7 +27,7 @@
   <p class="aide centre-petit">En {{.Annee}} : {{montant .Paye $c.Famille.Devise}} payés, {{montant .Rendu $c.Famille.Devise}} remboursés.</p>
   {{- end}}
   {{- with .Finis}}
-  <details class="carte bloc partie">
+  <details class="carte bloc partie" data-garder-ouvert="frais-termines">
     <summary><span>✅ Terminés<small>{{len .}}</small></span></summary>
     {{- range .}}
     <a class="ligne" href="/frais/{{.ID}}"><span class="quoi">{{.Titre}}{{with .Pour}} <small class="aide">{{.}}</small>{{end}}
