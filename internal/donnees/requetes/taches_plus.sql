@@ -21,7 +21,16 @@ INSERT INTO taches_modeles (famille_id, titre, description, etapes, important, p
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ModifierModeleTache :exec
-UPDATE taches_modeles SET titre = ?, etapes = ? WHERE id = ? AND famille_id = ?;
+UPDATE taches_modeles SET titre = ?, etapes = ?, parents = ? WHERE id = ? AND famille_id = ?;
+
+-- Une tache vient d'etre cachee : le modele du meme nom aussi (il en est
+-- presque toujours la copie). Privee : seulement le modele de son createur.
+-- name: CacherModelesTache :exec
+UPDATE taches_modeles SET
+  privee = CASE WHEN CAST(sqlc.arg(privee) AS INTEGER) = 1 THEN 1 ELSE privee END,
+  parents = CASE WHEN CAST(sqlc.arg(privee) AS INTEGER) = 1 THEN parents ELSE 1 END
+WHERE famille_id = sqlc.arg(famille_id) AND titre = sqlc.arg(titre) AND privee = 0
+  AND (CAST(sqlc.arg(privee) AS INTEGER) = 0 OR cree_par = sqlc.arg(createur));
 
 -- name: SupprimerModeleTache :exec
 DELETE FROM taches_modeles WHERE id = ? AND famille_id = ?;

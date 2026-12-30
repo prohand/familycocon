@@ -180,7 +180,7 @@ func quand(jour string, c *appli.Contexte) (string, bool) {
 	auj := c.Maintenant()
 	minuit := time.Date(auj.Year(), auj.Month(), auj.Day(), 0, 0, 0, 0, c.Lieu)
 	if j.Before(minuit) {
-		return "En retard (" + appli.Minuscule(appli.DateLongue(j)) + ")", true
+		return "En retard (" + appli.Minuscule(appli.DateLongueAn(j, auj)) + ")", true
 	}
 	return appli.Quand(j, minuit), false
 }

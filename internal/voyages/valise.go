@@ -5,6 +5,7 @@ package voyages
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -246,7 +247,9 @@ func (m *Module) supprimerAffaire(w http.ResponseWriter, r *http.Request, c *app
 	famille := c.Famille.ID
 	m.a.NotifierAnnulable(w, c, mod, "« "+x.Texte+" » retiré", func(ctx context.Context) error {
 		// Voyage supprimé entre-temps : rien à remettre.
-		if _, err := m.a.Q.VoyageParID(ctx, donnees.VoyageParIDParams{ID: x.VoyageID, FamilleID: famille}); err != nil {
+		if _, err := m.a.Q.VoyageParID(ctx, donnees.VoyageParIDParams{ID: x.VoyageID, FamilleID: famille}); errors.Is(err, sql.ErrNoRows) {
+			return nil
+		} else if err != nil {
 			return err
 		}
 		return m.a.Q.RemettreAffaire(ctx, donnees.RemettreAffaireParams{VoyageID: x.VoyageID, MembreID: x.MembreID, Texte: x.Texte, Pret: x.Pret})

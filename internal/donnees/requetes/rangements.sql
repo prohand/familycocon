@@ -8,7 +8,7 @@ ORDER BY plier(lieu), lieu, plier(quoi), id LIMIT 2000;
 SELECT * FROM rangements WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR sqlc.arg(parent) = 1);
 
 -- name: CompterRangements :one
-SELECT count(*) FROM rangements WHERE famille_id = ?;
+SELECT count(*) FROM rangements WHERE famille_id = sqlc.arg(famille_id) AND (parents = 0 OR sqlc.arg(parent) = 1);
 
 -- name: CreerRangement :exec
 INSERT INTO rangements (famille_id, quoi, lieu, note, parents, cree_par, modifie_le) VALUES (?, ?, ?, ?, ?, ?, ?);

@@ -19,6 +19,10 @@
         {{template "jeton" $c.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="modifier">
         <label class="champ"><span>Titre</span><input name="titre" value="{{.Titre}}" maxlength="80" required></label>
         <label class="champ"><span>Sous-tâches <small class="aide">(une par ligne)</small></span><textarea name="etapes" rows="5" maxlength="4000">{{.Etapes}}</textarea></label>
+        {{- if and $c.EstParent (eq .Privee 0)}}
+        <input type="hidden" name="avec_parents" value="1">
+        <label class="case-a-cocher"><input type="checkbox" name="parents" value="1"{{if eq .Parents 1}} checked{{end}}> 👥 Parents seulement (caché aux enfants)</label>
+        {{- end}}
         <button class="bouton petit">Enregistrer</button>
       </form>
       <form method="post" action="/taches/modeles" hx-confirm="Supprimer le modèle « {{.Titre}} » ? Les tâches déjà créées restent.">

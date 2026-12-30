@@ -104,6 +104,12 @@ func (m *Module) restreinte(ctx context.Context, avant, apres donnees.Tache) boo
 // nouvelles déjà écrites (« Ce qui s'est passé ») le sont aussi. ancien : le
 // titre écrit dans ces nouvelles.
 func (m *Module) reserverActivite(ctx context.Context, c *appli.Contexte, t donnees.Tache, ancien string) error {
+	if t.Privee == 1 || m.cachee(ctx, t) {
+		// Gardée comme modèle avant d'être cachée : le modèle la montrerait encore.
+		if err := m.a.Q.CacherModelesTache(ctx, donnees.CacherModelesTacheParams{Privee: t.Privee, FamilleID: c.Famille.ID, Titre: ancien, Createur: t.CreePar}); err != nil {
+			return err
+		}
+	}
 	adresse := "/taches/" + strconv.FormatInt(t.ID, 10)
 	switch {
 	case t.Privee == 1:

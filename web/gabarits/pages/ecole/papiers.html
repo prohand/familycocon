@@ -21,7 +21,7 @@
   <div class="carte vide bloc"><span class="emoji">🎉</span>Rien à rendre.</div>
   {{- end}}
   {{- with .Rendus}}
-  <details class="carte bloc partie"><summary><span>✅ Rendus<small>{{len .}}, montrés deux semaines</small></span></summary>
+  <details class="carte bloc partie" data-garder-ouvert="papiers-rendus"><summary><span>✅ Rendus<small>{{len .}}, montrés deux semaines</small></span></summary>
     {{range .}}{{template "ligne-papier" dict "P" . "J" $c.CSRF "Prenom" false "Accueil" false}}{{end}}</details>
   {{- end}}
 </div>

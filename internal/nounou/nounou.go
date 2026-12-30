@@ -415,7 +415,7 @@ func (m *Module) depart(w http.ResponseWriter, r *http.Request, c *appli.Context
 	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Départ noté : "+Duree(minutes(x.Jour, x.Arrivee, heure, c.Lieu))+" ✓")
-	m.a.Rediriger(w, r, adresse(n.ID, ""))
+	m.a.Rediriger(w, r, adresse(n.ID, x.Jour)) // parti après minuit le 1er : le mois de l'arrivée
 }
 
 // lire : jour, heures et note saisis à la main. enCours : la personne est

@@ -14,7 +14,7 @@
   <div class="carte vide bloc"><span class="emoji">🧳</span>Pas de voyage prévu.{{if $.C.EstParent}} Dates, réservations et valise tiennent sur une seule page.{{end}}</div>
   {{- end}}
   {{- with .Passes}}
-  <details class="carte bloc partie">
+  <details class="carte bloc partie" data-garder-ouvert="voyages-passes">
     <summary><span>📷 Passés<small>{{len .}}</small></span></summary>
     {{range .}}{{template "ligne-voyage" .}}{{end}}
   </details>

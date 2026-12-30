@@ -77,7 +77,7 @@
 <div class="carte">
   {{- range .Donnees.Lignes}}{{template "ligne-a-venir" .}}{{end}}
   {{- with .Donnees.Suite}}
-  <details class="suite-a-venir">
+  <details class="suite-a-venir" data-garder-ouvert="a-venir">
     <summary><span class="si-ferme">Voir les {{len .}} autres ▾</span><span class="si-ouvert">Voir moins ▴</span></summary>
     {{- range .}}{{template "ligne-a-venir" .}}{{end}}
   </details>

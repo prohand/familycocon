@@ -17,7 +17,7 @@
   <section class="carte bloc"><h2>🎈 Bientôt</h2>{{range .}}{{template "ligne-fete" .}}{{end}}</section>
   {{- end}}
   {{- with .Passees}}
-  <details class="carte bloc partie" id="passees"><summary><span>📷 Passées<small>{{len .}}</small></span></summary>{{range .}}{{template "ligne-fete" .}}{{end}}</details>
+  <details class="carte bloc partie" id="passees" data-garder-ouvert="fetes-passees"><summary><span>📷 Passées<small>{{len .}}</small></span></summary>{{range .}}{{template "ligne-fete" .}}{{end}}</details>
   {{- end}}
 </div>
 {{end}}

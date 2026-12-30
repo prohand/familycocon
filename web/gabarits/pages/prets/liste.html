@@ -20,7 +20,7 @@
   <div class="carte vide bloc"><span class="emoji">🤝</span>Rien en ce moment. La perceuse prêtée au voisin, le livre de la bibliothèque…</div>
   {{- end}}
   {{- with .Rendus}}
-  <details class="carte bloc partie">
+  <details class="carte bloc partie" data-garder-ouvert="prets-rendus">
     <summary><span>✅ Rendus<small>{{len .}}</small></span></summary>
     {{range .}}{{template "ligne-pret" dict "P" . "J" $csrf}}{{end}}
   </details>

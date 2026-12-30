@@ -232,7 +232,11 @@ func (m *Module) modelesPost(w http.ResponseWriter, r *http.Request, c *appli.Co
 			return
 		}
 		bilan = "Modèle enregistré ✓"
-		err = m.a.Q.ModifierModeleTache(ctx, donnees.ModifierModeleTacheParams{Titre: titre, Etapes: strings.Join(etapes, "\n"), ID: x.ID, FamilleID: c.Famille.ID})
+		parents := x.Parents
+		if c.EstParent() && r.PostForm.Has("avec_parents") {
+			parents = lireParents(r, c)
+		}
+		err = m.a.Q.ModifierModeleTache(ctx, donnees.ModifierModeleTacheParams{Titre: titre, Parents: parents, Etapes: strings.Join(etapes, "\n"), ID: x.ID, FamilleID: c.Famille.ID})
 	default:
 		m.a.Echec(w, r, http.StatusBadRequest, "Action inconnue.")
 		return

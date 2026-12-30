@@ -55,11 +55,16 @@ func (q *Queries) ChercherRangements(ctx context.Context, arg ChercherRangements
 }
 
 const compterRangements = `-- name: CompterRangements :one
-SELECT count(*) FROM rangements WHERE famille_id = ?
+SELECT count(*) FROM rangements WHERE famille_id = ?1 AND (parents = 0 OR ?2 = 1)
 `
 
-func (q *Queries) CompterRangements(ctx context.Context, familleID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, compterRangements, familleID)
+type CompterRangementsParams struct {
+	FamilleID int64
+	Parent    any
+}
+
+func (q *Queries) CompterRangements(ctx context.Context, arg CompterRangementsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, compterRangements, arg.FamilleID, arg.Parent)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

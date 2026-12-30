@@ -240,7 +240,7 @@ func (m *Module) demain(ctx context.Context, c *appli.Contexte, debut, fin time.
 	if err != nil {
 		return nil, err
 	}
-	for _, x := range absents(abs.Du(repetition.CleJour(debut)), appli.MembresParID(membres)) {
+	for _, x := range absents(c, abs.Du(repetition.CleJour(debut)), appli.MembresParID(membres)) {
 		if x.Membre.ID != c.Membre.ID {
 			out = append(out, "🧳 "+x.Texte(debut))
 		}

@@ -49,7 +49,7 @@
   <div class="carte vide bloc"><span class="emoji">💊</span>Notez un traitement : les parents ont un rappel à chaque prise.</div>
   {{- end}}
   {{- with .Termines}}
-  <details class="carte bloc partie">
+  <details class="carte bloc partie" data-garder-ouvert="traitements-termines">
     <summary><span>✅ Terminés<small>{{len .}}</small></span></summary>
     {{- range .}}{{template "ligne-traitement" .}}{{end}}
   </details>

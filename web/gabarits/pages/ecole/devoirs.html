@@ -24,7 +24,7 @@
   <div class="carte vide bloc"><span class="emoji">🎉</span>Rien à faire.</div>
   {{- end}}
   {{- with .Faits}}
-  <details class="carte bloc partie">
+  <details class="carte bloc partie" data-garder-ouvert="devoirs-faits">
     <summary><span>✅ Faits<small>{{pluriel (len .) "devoir cette semaine" "devoirs cette semaine"}}</small></span></summary>
     {{- range .}}{{template "ligne-devoir" dict "D" . "J" $c.CSRF "Prenom" false "Accueil" false}}{{end}}
   </details>

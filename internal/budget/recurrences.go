@@ -177,7 +177,7 @@ func ValiderProchaine(prochaine string, rec *donnees.Recurrence, aujourdhui time
 	}
 	if derniere != "" && prochaine <= derniere {
 		d, _ := time.Parse("2006-01-02", derniere)
-		return "La prochaine date doit suivre la dernière déjà passée (" + appli.Minuscule(appli.DateLongue(d)) + ")."
+		return "La prochaine date doit suivre la dernière déjà passée (" + appli.Minuscule(appli.DateLongueAn(d, aujourdhui)) + ")."
 	}
 	return ""
 }
@@ -531,7 +531,7 @@ func ligneRecurrence(r donnees.Recurrence, abonnees map[int64]bool, aujourdhui t
 	}
 	l := LigneRecurrence{Recurrence: r, Cat: cat, Frequence: NomFrequence(r.Frequence), Prochaine: "Terminée"}
 	if j, ok := Prochaine(r); ok {
-		l.Prochaine = appli.DateLongue(j)
+		l.Prochaine = appli.DateLongueAn(j, aujourdhui)
 	}
 	l.Abonnement = abonnees[r.ID]
 	l.NouveauDes = DateNouveau(r.NouveauLe, aujourdhui)

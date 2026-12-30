@@ -20,7 +20,7 @@
   <section class="carte bloc"><h2>🚚 En route</h2>{{range .}}{{template "ligne-colis" dict "X" . "J" $c.CSRF}}{{end}}</section>
   {{- end}}
   {{- with .Recus}}
-  <details class="carte bloc partie" id="recus"><summary><span>✅ Reçus<small>{{len .}}, gardés 60 jours</small></span></summary>
+  <details class="carte bloc partie" id="recus" data-garder-ouvert="colis-recus"><summary><span>✅ Reçus<small>{{len .}}, gardés 60 jours</small></span></summary>
     {{range .}}{{template "ligne-colis" dict "X" . "J" $c.CSRF}}{{end}}</details>
   {{- end}}
 </div>
