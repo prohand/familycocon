@@ -179,21 +179,14 @@ func (m *Module) echeances(ctx context.Context, f donnees.Famille, debut, fin ti
 		return nil, err
 	}
 	auj := time.Now().In(debut.Location())
-	prises, err := m.a.Q.PrisesDepuis(ctx, donnees.PrisesDepuisParams{FamilleID: f.ID, Depuis: repetition.CleJour(auj)})
+	prises, err := m.a.Q.PrisesEtStock(ctx, donnees.PrisesEtStockParams{FamilleID: f.ID, Aujourdhui: repetition.CleJour(auj)})
 	if err != nil {
 		return nil, err
 	}
 	du, au := repetition.CleJour(debut), repetition.CleJour(fin)
 	var out []appli.Echeance
 	for _, x := range l {
-		n, heures := 0, prevues(x, repetition.CleJour(auj))
-		for _, p := range prises {
-			// Heure retirée du traitement : ne compte pas (comme la page).
-			if p.MedicamentID == x.ID && slices.Contains(heures, p.Heure) {
-				n++
-			}
-		}
-		dernier, ok := finStock(x, auj, n)
+		dernier, ok := finPrevue(x, auj, prises)
 		if !ok {
 			continue
 		}

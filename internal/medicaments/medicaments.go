@@ -127,6 +127,25 @@ func finStock(x donnees.Medicament, aujourdhui time.Time, prises int) (time.Time
 	return time.Time{}, false // assez pour des années
 }
 
+// finPrevue : finStock depuis le jour où le stock a été compté. Compté il y a
+// 3 jours et rien coché depuis : 3 jours de prises en moins, au lieu d'une fin
+// qui recule chaque jour. faites : les prises de ce jour-là (PrisesEtStock).
+func finPrevue(x donnees.Medicament, aujourdhui time.Time, faites []donnees.MedicamentPrise) (time.Time, bool) {
+	depuis := jourSeul(aujourdhui)
+	if j, err := time.Parse(formatJour, x.StockLe); err == nil && j.Before(depuis) {
+		depuis = j
+	}
+	cle := repetition.CleJour(depuis)
+	n, heures := 0, prevues(x, cle)
+	for _, p := range faites {
+		// Heure retirée du traitement : ne compte pas (comme la page).
+		if p.MedicamentID == x.ID && p.Jour == cle && slices.Contains(heures, p.Heure) {
+			n++
+		}
+	}
+	return finStock(x, depuis, n)
+}
+
 // ---------- Page ----------
 
 // prise : une prise du jour (ou « si besoin »).
@@ -198,7 +217,7 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte) (*vue, error) {
 	if len(l) == 0 {
 		return v, nil
 	}
-	faites, err := m.a.Q.PrisesDepuis(ctx, donnees.PrisesDepuisParams{FamilleID: c.Famille.ID, Depuis: auj})
+	faites, err := m.a.Q.PrisesEtStock(ctx, donnees.PrisesEtStockParams{FamilleID: c.Famille.ID, Aujourdhui: auj})
 	if err != nil {
 		return nil, err
 	}
@@ -244,9 +263,13 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte) (*vue, error) {
 			lg.Reste = "Reste " + appli.Pluriel(x.Stock, "prise", "prises")
 			if x.Heures == "" {
 				lg.Bas = x.Stock <= stockBas
-			} else if j, ok := finStock(x, maintenant, len(heures)-restantes(v.Prises, x.ID)); ok {
+			} else if j, ok := finPrevue(x, maintenant, faites); ok {
 				lg.Bas = repetition.CleJour(j) < repetition.CleJour(maintenant.AddDate(0, 0, joursAvantFin))
-				if j.Before(jourSeul(maintenant)) {
+				if fin := jourSeul(maintenant); j.Before(fin) && x.Stock > 0 && x.StockLe != "" && x.StockLe < auj {
+					// Prises pas cochées : la boîte est sans doute finie.
+					le, _ := time.Parse(formatJour, x.StockLe)
+					lg.Reste += " le " + appli.DateCourte(le, maintenant) + " : à recompter"
+				} else if j.Before(fin) {
 					lg.Reste += " : plus assez pour aujourd'hui"
 				} else {
 					lg.Reste += ", jusqu'au " + appli.DateCourte(j, maintenant)
@@ -274,17 +297,6 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte) (*vue, error) {
 	slices.SortStableFunc(v.Prises, parHeure)
 	slices.SortStableFunc(v.Libres, parHeure)
 	return v, nil
-}
-
-// restantes : les prises de ce médicament pas encore cochées aujourd'hui.
-func restantes(l []prise, id int64) int {
-	n := 0
-	for _, p := range l {
-		if p.ID == id && !p.Faite {
-			n++
-		}
-	}
-	return n
 }
 
 // jourSeul : le jour de t, sans heure ni fuseau (comme finStock).
@@ -387,7 +399,7 @@ func (m *Module) prise(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			if err != nil || len(l) == 0 || l[0] == 0 {
 				return err
 			}
-			return q.BougerStock(ctx, donnees.BougerStockParams{Delta: 1, ID: x.ID, FamilleID: c.Famille.ID})
+			return q.BougerStock(ctx, donnees.BougerStockParams{Delta: 1, Jour: auj, ID: x.ID, FamilleID: c.Famille.ID})
 		}
 		y, err := q.MedicamentParID(ctx, donnees.MedicamentParIDParams{ID: x.ID, FamilleID: c.Famille.ID})
 		if err != nil {
@@ -400,7 +412,7 @@ func (m *Module) prise(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		if n, err := q.NoterPrise(ctx, p); err != nil || n == 0 || p.Decompte == 0 {
 			return err
 		}
-		return q.BougerStock(ctx, donnees.BougerStockParams{Delta: -1, ID: x.ID, FamilleID: c.Famille.ID})
+		return q.BougerStock(ctx, donnees.BougerStockParams{Delta: -1, Jour: auj, ID: x.ID, FamilleID: c.Famille.ID})
 	})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -422,6 +434,7 @@ type formMedicament struct {
 	Heures                   []string // toujours heuresMax cases
 	Membres                  []donnees.Membre
 	Stock                    string
+	Compte                   string // le jour où le stock a été compté (vide : aujourd'hui)
 	NomMax, DoseMax, NoteMax int
 	TousLesMax, StockMax     int
 }
@@ -447,6 +460,9 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 	}
 	if f.M.Stock >= 0 {
 		f.Stock = strconv.FormatInt(f.M.Stock, 10)
+		if j, err := time.Parse(formatJour, f.M.StockLe); err == nil && f.M.StockLe < repetition.CleJour(c.Maintenant()) {
+			f.Compte = appli.DateCourte(j, c.Maintenant())
+		}
 	}
 	m.a.Afficher(w, r, c, "medicaments/formulaire", titre, mod, f)
 }
@@ -538,7 +554,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	if err := m.a.Q.CreerMedicament(ctx, donnees.CreerMedicamentParams{FamilleID: c.Famille.ID, MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose,
-		Heures: x.Heures, TousLes: x.TousLes, Du: x.Du, Au: x.Au, Stock: x.Stock, Note: x.Note, CreeLe: time.Now().Unix()}); err != nil {
+		Heures: x.Heures, TousLes: x.TousLes, Du: x.Du, Au: x.Au, Stock: x.Stock, StockLe: repetition.CleJour(c.Maintenant()), Note: x.Note, CreeLe: time.Now().Unix()}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -563,11 +579,15 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if v, connu := r.PostForm["stock_avant"]; connu && v[0] == r.PostFormValue("stock") {
 		garder = 1
 	}
+	garderDate := garder
+	if r.PostFormValue("stock_verifie") == "1" { // le même nombre, recompté aujourd'hui
+		garderDate = 0
+	}
 	err := m.a.Transaction(r.Context(), func(q *donnees.Queries) error {
 		if err := m.suivrePrises(r.Context(), q, c, ancien, x); err != nil {
 			return err
 		}
-		return q.ModifierMedicament(r.Context(), donnees.ModifierMedicamentParams{GarderStock: garder, MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose, Heures: x.Heures,
+		return q.ModifierMedicament(r.Context(), donnees.ModifierMedicamentParams{GarderStock: garder, GarderDate: garderDate, StockLe: repetition.CleJour(c.Maintenant()), MembreID: x.MembreID, Nom: x.Nom, Dose: x.Dose, Heures: x.Heures,
 			TousLes: x.TousLes, Du: x.Du, Au: x.Au, Stock: x.Stock, Note: x.Note, ID: ancien.ID, FamilleID: c.Famille.ID})
 	})
 	if err != nil {

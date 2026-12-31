@@ -110,6 +110,7 @@
 | Revue des bugs, sixième tour : serveur éteint la nuit, ajout rapide, montants, imports, tours de rôle… (SPEC « Revue des bugs, sixième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, Chromium) |
 | Revue des bugs, septième tour : pages restées ouvertes, tâches et missions dont la répétition change, recherche, papiers d'école, recettes d'un site, agendas externes… (SPEC « Revue des bugs, septième tour ») | **fait** (un test par bug, tests -race, Chromium : 873 affichages) |
 | Revue des bugs, huitième tour : page de la veille, étoiles en double, droits, passage du temps, contrastes (SPEC « Revue des bugs, huitième tour ») | **fait** (un test par bug, tests -race, Chromium) |
+| Médicaments : « Racheter » une seule fois même sans cocher les prises (migration 0091, SPEC « Médicaments : stock compté le… ») | **fait** |
 
 ## Mesures
 

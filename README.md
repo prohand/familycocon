@@ -185,6 +185,32 @@ Prérequis : Docker avec Docker Compose, et un nom de domaine en HTTPS (reverse 
 
 Le conteneur tourne sans privilège : utilisateur 65532, système de fichiers en lecture seule, `cap_drop: ALL`, 128 Mo de RAM au plus. Toutes les données sont dans le volume `familycocon-donnees` (`/donnees`).
 
+### Chiffrement post-quantique (facultatif)
+
+But : qu'un échange enregistré aujourd'hui ne puisse pas être déchiffré plus tard par un ordinateur quantique. Entre le navigateur et le serveur, c'est le reverse proxy qui s'en charge, avec l'échange de clés `X25519MLKEM768` (TLS 1.3). Il n'y a rien à régler dans FamilyCocon.
+
+- **Traefik** : actif par défaut dans les versions récentes (compilées avec Go 1.24 ou plus). Si vous avez réglé `curvePreferences`, retirez-le ou ajoutez-y `X25519MLKEM768`.
+- **Nginx** : actif par défaut avec OpenSSL 3.5 ou plus (`nginx -V` montre la version). Une ligne `ssl_ecdh_curve` recopiée d'un ancien guide le coupe : retirez-la.
+- **Appareils Apple** : à partir d'iOS 26, iPadOS 26 et macOS 26. Un appareil plus ancien se connecte comme avant.
+
+Pour vérifier, depuis une machine avec OpenSSL 3.5 ou plus :
+
+```bash
+openssl s_client -groups X25519MLKEM768 -tls1_3 -connect famille.exemple.fr:443 </dev/null 2>/dev/null | grep Negotiated
+# attendu : Negotiated TLS1.3 group: X25519MLKEM768
+```
+
+Déjà bon :
+
+- les sauvegardes envoyées en S3 (AES-256, clé de 32 octets) ;
+- les connexions sortantes de FamilyCocon, si le site d'en face l'accepte.
+
+Pas encore possible, car cela dépend des normes et des navigateurs :
+
+- **Passkeys** (P-256 ou Ed25519 le plus souvent) : le [NIST](https://csrc.nist.gov/projects/crypto-transitions) déconseille ces clés et les interdit après fin 2027. Elles seront à remplacer d'ici là, quand les navigateurs accepteront ML-DSA. En attendant, leur clé publique reste dans la base du serveur : protégez vos sauvegardes.
+- **Notifications** : la norme Web Push impose P-256. Leur texte est aussi protégé par un secret de 16 octets propre à chaque appareil, qui n'est pas envoyé avec le message.
+- **Certificat HTTPS** : il dépend de l'autorité qui le délivre (Let's Encrypt…).
+
 ## Premier lancement
 
 1. Ouvrez votre adresse : la page **Créer ma famille** s'affiche. Ensuite, la création de famille se ferme toute seule (`FC_INSCRIPTIONS=premiere`).

@@ -2950,6 +2950,10 @@ bug. Pas de migration, pas de dépendance en plus.
 - Recette d'un site : un accent coupé n'abîme plus les autres ; « < 100 °C puis > 40 °C » n'est pas une balise.
 - Texte collé : gras ou souligné sur plusieurs lignes, balises vides.
 
-**Laissé tel quel**
-- Médicament dont le stock est suivi mais pas les prises : « Racheter » peut revenir chaque matin. Le corriger demande de noter en base
-  que le rappel est parti (migration).
+## Médicaments : stock compté le… (migration 0091, 31/12/2026)
+- **Avant** : la date de fin repartait d'aujourd'hui. Sans cocher les prises, elle reculait d'un jour par jour, et « Racheter » pouvait
+  partir chaque matin, ou jamais.
+- **Maintenant** : `medicaments.stock_le` garde le jour où le stock a été compté (écrit à la main, ou changé par une prise cochée). La fin
+  est calculée depuis ce jour (`finPrevue`), comme si les prises prévues avaient été données : « Racheter » part une fois.
+- La boîte devrait être finie : la page demande de recompter. Même nombre après un rachat : « Recompté aujourd'hui » sur la fiche.
+- Modifier la note ou l'heure ne recompte rien. À la mise à jour, le stock connu est daté du jour.

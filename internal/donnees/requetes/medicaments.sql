@@ -10,15 +10,16 @@ SELECT * FROM medicaments WHERE id = ? AND famille_id = ?;
 SELECT count(*) FROM medicaments WHERE famille_id = ?;
 
 -- name: CreerMedicament :exec
-INSERT INTO medicaments (famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO medicaments (famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, stock_le, note, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- garder_stock = 1 : le stock n'a pas ete change dans le formulaire (il a pu
--- baisser depuis son ouverture).
+-- baisser depuis son ouverture). garder_date = 1 : ni recompte aujourd'hui.
 -- name: ModifierMedicament :exec
 UPDATE medicaments SET membre_id = sqlc.arg(membre_id), nom = sqlc.arg(nom), dose = sqlc.arg(dose), heures = sqlc.arg(heures),
   tous_les = sqlc.arg(tous_les), du = sqlc.arg(du), au = sqlc.arg(au), note = sqlc.arg(note),
-  stock = CASE WHEN CAST(sqlc.arg(garder_stock) AS INTEGER) = 1 THEN stock ELSE sqlc.arg(stock) END
+  stock = CASE WHEN CAST(sqlc.arg(garder_stock) AS INTEGER) = 1 THEN stock ELSE sqlc.arg(stock) END,
+  stock_le = CASE WHEN CAST(sqlc.arg(garder_date) AS INTEGER) = 1 THEN stock_le ELSE sqlc.arg(stock_le) END
 WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id);
 
 -- name: SupprimerMedicament :exec
@@ -30,6 +31,11 @@ DELETE FROM medicaments WHERE famille_id = ? AND membre_id = ?;
 -- name: PrisesDepuis :many
 SELECT p.* FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
 WHERE m.famille_id = sqlc.arg(famille_id) AND p.jour >= sqlc.arg(depuis) ORDER BY p.jour DESC, p.heure DESC;
+
+-- Les prises d'aujourd'hui, et celles du jour ou le stock a ete compte.
+-- name: PrisesEtStock :many
+SELECT p.* FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
+WHERE m.famille_id = sqlc.arg(famille_id) AND p.jour IN (m.stock_le, sqlc.arg(aujourdhui)) ORDER BY p.jour DESC, p.heure DESC;
 
 -- La derniere prise des medicaments " si besoin " (seuls a la montrer).
 -- name: DernieresPrises :many
@@ -44,7 +50,7 @@ DELETE FROM medicaments_prises WHERE medicament_id = ? AND jour = ? AND heure = 
 
 -- Stock suivi seulement, jamais sous 0.
 -- name: BougerStock :exec
-UPDATE medicaments SET stock = max(0, stock + sqlc.arg(delta)) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND stock >= 0;
+UPDATE medicaments SET stock = max(0, stock + sqlc.arg(delta)), stock_le = sqlc.arg(jour) WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND stock >= 0;
 
 -- Rappels de la minute : tous ceux qui ont des heures.
 -- name: MedicamentsARappeler :many
