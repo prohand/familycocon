@@ -8,6 +8,8 @@
 </section>
 <form data-garde-saisie class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
+  {{/* Ce que la page montrait : un champ pas touché n'écrase pas un report. */}}
+  {{if not .Nouvelle}}<input type="hidden" name="date_rappel_vu" value="{{.Tache.DateRappel}}"><input type="hidden" name="rappel_vu" value="{{.Tache.Rappel}}"><input type="hidden" name="etapes_vu" value="{{.Etapes}}">{{end}}
   <label class="champ"><span>Quoi ?</span>
     <input name="titre" value="{{.Tache.Titre}}" placeholder="Ex. : Sortir les poubelles" maxlength="80" required{{if .Nouvelle}} autofocus{{end}}></label>
   <label class="champ"><span>Description <small class="aide">(facultatif)</small></span><textarea name="description" rows="2" maxlength="2000" data-riche>{{.Tache.Description}}</textarea><template data-editeur-contenu>{{richeEdition .Tache.Description}}</template></label>

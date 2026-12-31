@@ -171,11 +171,30 @@ func (m *Module) creerAbsence(w http.ResponseWriter, r *http.Request, c *appli.C
 	}
 	p := donnees.CreerAbsenceParams{FamilleID: c.Famille.ID, MembreID: id, Du: repetition.CleJour(du), Au: repetition.CleJour(au), Motif: motif,
 		CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix()}
-	if err := m.a.Q.CreerAbsence(ctx, p); err != nil {
+	quand := appli.Minuscule(appli.Periode(p.Du, p.Au, maintenant))
+	// La même, déjà notée (réseau coupé, on touche de nouveau) : une seule.
+	deja := false
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		l, err := q.AbsencesDepuis(ctx, donnees.AbsencesDepuisParams{FamilleID: c.Famille.ID, Depuis: p.Du})
+		if err != nil {
+			return err
+		}
+		deja = slices.ContainsFunc(l, func(x donnees.Absence) bool {
+			return x.MembreID == id && x.Du == p.Du && x.Au == p.Au && x.Motif == motif && !x.VoyageID.Valid
+		})
+		if deja {
+			return nil
+		}
+		return q.CreerAbsence(ctx, p)
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	quand := appli.Minuscule(appli.Periode(p.Du, p.Au, maintenant))
+	if deja {
+		m.a.Flash(w, "Absence notée : "+quand+" ✓")
+		m.a.Rediriger(w, r, "/agenda/absences")
+		return
+	}
 	texte := membres[i].Nom + " n'est pas là " + quand
 	if motif != "" {
 		texte += " (" + motif + ")"

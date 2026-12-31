@@ -1349,18 +1349,19 @@ func (q *Queries) TachesFaitesOccurrences(ctx context.Context, arg TachesFaitesO
 }
 
 const titresTachesVisibles = `-- name: TitresTachesVisibles :many
-SELECT titre FROM taches WHERE famille_id = ?1 AND active = 1
-  AND (privee = 0 OR cree_par = ?2)
+SELECT titre FROM taches WHERE taches.famille_id = ?1 AND taches.active = 1
+  AND (taches.cree_par = ?2 OR (taches.privee = 0 AND (taches.assigne_a = ?2 OR instr(',' || taches.tour || ',', ',' || ?2 || ',') > 0 OR CAST(?3 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
 `
 
 type TitresTachesVisiblesParams struct {
 	FamilleID int64
 	MembreID  sql.NullInt64
+	Parent    int64
 }
 
 // Entretien de la maison : les titres des taches en cours.
 func (q *Queries) TitresTachesVisibles(ctx context.Context, arg TitresTachesVisiblesParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, titresTachesVisibles, arg.FamilleID, arg.MembreID)
+	rows, err := q.db.QueryContext(ctx, titresTachesVisibles, arg.FamilleID, arg.MembreID, arg.Parent)
 	if err != nil {
 		return nil, err
 	}

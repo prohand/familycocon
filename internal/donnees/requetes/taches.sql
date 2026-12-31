@@ -223,8 +223,8 @@ WHERE taches.categorie_id = sqlc.arg(id) AND taches.famille_id = sqlc.arg(famill
 
 -- Entretien de la maison : les titres des taches en cours.
 -- name: TitresTachesVisibles :many
-SELECT titre FROM taches WHERE famille_id = sqlc.arg(famille_id) AND active = 1
-  AND (privee = 0 OR cree_par = sqlc.arg(membre_id));
+SELECT titre FROM taches WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
+  AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))));
 
 -- Categorie devenue " Parents seulement " : ses taches pas privees.
 -- name: TachesDeCategorie :many

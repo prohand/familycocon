@@ -108,7 +108,7 @@
 | Revue des bugs, quatrième tour : rappels périmés, dépenses reliées, compteur des véhicules, courses et réserves, nouvelles réservées… (SPEC « Revue des bugs, quatrième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 7 dates, éditeur et formulaires dans Chromium ; les notifications, pas sur un vrai téléphone) |
 | Revue des bugs, cinquième tour : voyage caché, contacts cités, modèles de tâches, événement commencé la veille… (SPEC « Revue des bugs, cinquième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, formulaires envoyés deux fois en même temps, Chromium) |
 | Revue des bugs, sixième tour : serveur éteint la nuit, ajout rapide, montants, imports, tours de rôle… (SPEC « Revue des bugs, sixième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, Chromium) |
-| Revue des bugs, septième tour : pages restées ouvertes, tâches et missions dont la répétition change, recherche, papiers d'école… (SPEC « Revue des bugs, septième tour ») | **fait** (un test par bug, tests -race, Chromium : 873 affichages) |
+| Revue des bugs, septième tour : pages restées ouvertes, tâches et missions dont la répétition change, recherche, papiers d'école, recettes d'un site, agendas externes… (SPEC « Revue des bugs, septième tour ») | **fait** (un test par bug, tests -race, Chromium : 873 affichages) |
 
 ## Mesures
 

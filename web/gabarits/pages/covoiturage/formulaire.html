@@ -37,6 +37,7 @@
   <label class="case-a-cocher"><input type="checkbox" name="vacances" value="1"{{if eq .P.Vacances 1}} checked{{end}}><span>Aussi pendant les vacances et les jours fériés</span></label>
   <label class="case-a-cocher"><input type="checkbox" name="rappel" value="1"{{if eq .P.Rappel 1}} checked{{end}}><span>Prévenir les parents la veille de notre tour, à 19 h</span></label>
   <label class="champ"><span>À partir du</span><input type="date" name="depuis" value="{{.P.Depuis}}" required></label>
+  {{if not .Nouveau}}<input type="hidden" name="depuis_vu" value="{{.P.Depuis}}">{{end}}
   <label class="champ"><span>Note <small class="aide">(facultatif)</small></span><textarea name="note" rows="2" maxlength="{{.NoteMax}}" placeholder="Rendez-vous devant le portail, réhausseur dans le coffre…">{{.P.Note}}</textarea></label>
   <div class="boutons"><button class="bouton">Enregistrer</button></div>
 </form>

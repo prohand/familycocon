@@ -335,6 +335,13 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if r.PostFormValue("nombre_avant") == strconv.FormatInt(x.Nombre, 10) {
 		x.Nombre = ancien.Nombre
 	}
+	// De même s'il vient d'être congelé ou ouvert (endroit, date limite).
+	if appli.PasTouche(r, "lieu") {
+		x.Lieu = ancien.Lieu
+	}
+	if appli.PasTouche(r, "limite") {
+		x.Limite = ancien.Limite
+	}
 	if x.Lieu != "congelateur" {
 		x.CongeleLe = "" // sorti du congélateur
 	}

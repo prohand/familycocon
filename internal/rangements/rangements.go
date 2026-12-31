@@ -256,6 +256,10 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
+	// Endroit pas touché : le carton déplacé entre-temps garde sa nouvelle place.
+	if appli.PasTouche(r, "lieu") {
+		x.Lieu = ancien.Lieu
+	}
 	if err := m.a.Q.ModifierRangement(r.Context(), donnees.ModifierRangementParams{Quoi: x.Quoi, Lieu: x.Lieu, Note: x.Note, Parents: x.Parents,
 		ModifieLe: time.Now().Unix(), ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
 		m.a.ErreurInterne(w, r, err)

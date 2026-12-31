@@ -9,7 +9,7 @@
 </section>
 {{if and .R.Abonnement ($c.Voit "abonnements")}}<p class="aide bloc">C'est un abonnement : vous pouvez aussi le modifier depuis la page <a href="/abonnements">Abonnements</a>.</p>{{end}}
 <form class="carte" method="post" action="/recurrences/{{.R.ID}}">
-  {{template "jeton" $c.CSRF}}
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="fin_vu" value="{{.R.Fin}}">
   <label class="champ"><span>Montant ({{.Devise}})</span>
     <input class="gros-montant" name="montant" value="{{.Montant}}" inputmode="decimal" required></label>
   {{if or .R.Virement (eq .R.Categorie "virement") (eq .R.Categorie "virement-recu")}}

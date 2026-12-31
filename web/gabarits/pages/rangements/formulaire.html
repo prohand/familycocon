@@ -13,6 +13,7 @@
   {{else}}
   <label class="champ"><span>Quoi ?</span><input name="quoi" value="{{.X.Quoi}}" maxlength="{{.QuoiMax}}" autocomplete="off" required></label>
   {{end}}
+  {{if not .Nouveau}}<input type="hidden" name="lieu_vu" value="{{.X.Lieu}}">{{end}}
   <label class="champ"><span>Où ?</span><input name="lieu" value="{{.X.Lieu}}" list="lieux" maxlength="{{.LieuMax}}" placeholder="Garage, étagère 2" autocomplete="off" required></label>
   <datalist id="lieux">{{range .Lieux}}<option value="{{.}}">{{end}}</datalist>
   <label class="champ"><span>Note <small class="aide">(facultatif)</small></span><input name="note" value="{{.X.Note}}" maxlength="{{.NoteMax}}" placeholder="Dans la boîte bleue" autocomplete="off"></label>

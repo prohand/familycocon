@@ -2904,10 +2904,26 @@ Chaque bug a un test qui échouait avant. Pas de migration, pas de dépendance e
   disent aussi quand il reste des réponses (9 rendues, 8 montrées).
 - **Export JSON** : `membres` contient aussi les anciens membres (`Actif` : 0). Leurs notes et dépenses citaient un numéro sans nom.
 
+- **`champ_vu`** (suite) : un formulaire de modification envoie aussi, caché, ce que la page montrait. `appli.PasTouche(r, "champ")` : pas
+  changé, on garde la valeur actuelle ; changé exprès, elle est prise. À faire pour tout champ qu'un bouton rapide change aussi. Fait pour :
+  report et sous-tâches d'une tâche, échéances, réserves (endroit, date limite), courses (quantité, liste), covoiturage (tour recalé),
+  recettes, rangements. Une opération qui revient, arrêtée entre-temps, ne repart pas : la page demande à être rechargée.
+- **Recettes d'un site** : une page abîmée ou en Windows-1252 garde ses accents et ses « œ » (une alerte d'allergie en dépend). Les
+  étapes écrites « &lt;p&gt; » ou avec une liste vide sont lues.
+- **Agenda vers le téléphone** : la note part en texte simple, avec l'adresse des liens. Agenda venu d'ailleurs : ses balises (`<br>`,
+  `<b>`) sont mises en forme.
+- **Photos** : 25 millions de pixels au plus (le « 24 Mpx » des iPhone en fait 24,5). `MemoireMax` ne change pas.
+
 **Corrigé aussi**
+- Texte collé : une adresse avec « &section= » reste entière ; « #### » et « ***fort*** » sont compris.
+- « Qui emmène cette fois ? » : la nouvelle donne le titre de cette fois.
+- La même absence envoyée deux fois : une seule. Chercher « photo » ne trouve plus toutes les notes qui en ont une.
+- Entretien de la maison : une tâche « Parents seulement » n'est plus annoncée à un enfant.
 - Fête supprimée : la réponse d'un invité, dans « Ce qui s'est passé », n'ouvre plus la fête suivante (`DetacherActivite`).
 - Contacts : adresse d'une carte vCard 4 dont l'étiquette contient « : » ou « ; ».
 
 **Laissé tel quel**
 - Tâche régulière faite aujourd'hui, puis passée à « une fois » : elle est de nouveau à faire.
 - Le même prêt, colis ou contact envoyé deux fois par un réseau coupé : deux lignes, à supprimer à la main.
+- Affaires de sac ajoutées après 18 h pour demain : le rappel du soir ne repart pas (remplir l'emploi du temps un soir le renverrait).
+- `FC_S3_PREFIXE` sans « / » à la fin est collé au nom du fichier : un préfixe « maison- » peut être voulu.

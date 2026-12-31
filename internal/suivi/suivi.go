@@ -974,6 +974,10 @@ func (s *Suivi) modifierEcheance(w http.ResponseWriter, r *http.Request, c *appl
 		s.a.Echec(w, r, http.StatusBadRequest, "Indiquez quoi (80 caractères au plus) et une date.")
 		return
 	}
+	// Date pas touchée : l'échéance cochée ou reportée entre-temps garde la nouvelle.
+	if r.PostFormValue("vu") == jour {
+		jour = e.Jour
+	}
 	if err := s.a.Q.ModifierEcheance(r.Context(), donnees.ModifierEcheanceParams{Libelle: libelle, Jour: jour, RepetitionMois: mois,
 		ID: e.ID, FamilleID: c.Famille.ID}); err != nil {
 		s.a.ErreurInterne(w, r, err)

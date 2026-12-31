@@ -1160,6 +1160,14 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent (ou qui l'a créée) peut la modifier.")
 		return
 	}
+	// Champs pas touchés : la tâche reportée pendant que la page était ouverte
+	// garde sa nouvelle date (et son heure, pour « Ce soir »).
+	if appli.PasTouche(r, "date_rappel") {
+		r.PostForm.Set("date_rappel", t.DateRappel)
+	}
+	if appli.PasTouche(r, "rappel") {
+		r.PostForm.Set("rappel", t.Rappel)
+	}
 	s, msg := m.lireFormulaire(r, c, repetition.Lire(t.Repetition))
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
@@ -1237,6 +1245,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		// si celui de l'ancienne heure est déjà parti.
 		if maintenant := c.Maintenant(); s.rappel != t.Rappel && s.rappel > maintenant.Format(formatHeure) {
 			if err := q.OublierRappelTache(r.Context(), donnees.OublierRappelTacheParams{TacheID: t.ID, Jour: repetition.CleJour(maintenant)}); err != nil {
+				return err
+			}
+		}
+		if vu, ok := r.PostForm["etapes_vu"]; ok {
+			if s.etapes, err = suivreEtapes(r.Context(), q, t.ID, vu[0], s.etapes); err != nil {
 				return err
 			}
 		}

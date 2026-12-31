@@ -83,7 +83,7 @@ func (x entretien) Quand() string {
 
 // dejaLa : les titres des tâches que ce membre voit.
 func dejaLa(ctx context.Context, q *donnees.Queries, c *appli.Contexte) ([]string, error) {
-	return q.TitresTachesVisibles(ctx, donnees.TitresTachesVisiblesParams{FamilleID: c.Famille.ID, MembreID: moi(c)})
+	return q.TitresTachesVisibles(ctx, donnees.TitresTachesVisiblesParams{FamilleID: c.Famille.ID, MembreID: moi(c), Parent: estParent(c)})
 }
 
 func (m *Module) pageMaison(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

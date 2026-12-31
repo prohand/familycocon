@@ -112,7 +112,7 @@ func (m *Module) conducteurFois(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
-	debut := origine[0]
+	debut, titre := origine[0], e.Titre
 	for _, x := range exceptions {
 		if x.Jour != cle {
 			continue
@@ -122,6 +122,9 @@ func (m *Module) conducteurFois(w http.ResponseWriter, r *http.Request, c *appli
 			return
 		}
 		debut = time.Unix(x.NouveauDebut, 0).In(c.Lieu)
+		if x.NouveauTitre != "" {
+			titre = x.NouveauTitre // titre de cette fois seulement
+		}
 	}
 	deja, err := m.a.Q.ConducteursEvenement(ctx, e.ID)
 	if err != nil {
@@ -193,9 +196,9 @@ func (m *Module) conducteurFois(w http.ResponseWriter, r *http.Request, c *appli
 			}
 		}
 		o := Occurrence{Evt: e, Debut: debut, Jour: cle}
-		m.a.PublierLien(c, mod, fmt.Sprintf("« %s » %s : %s 🚗", e.Titre, jour, texte), o.Lien(), pour)
+		m.a.PublierLien(c, mod, fmt.Sprintf("« %s » %s : %s 🚗", titre, jour, texte), o.Lien(), pour)
 	}
-	m.a.Flash(w, "« "+e.Titre+" » "+jour+" : "+texte+" ✓")
+	m.a.Flash(w, "« "+titre+" » "+jour+" : "+texte+" ✓")
 	m.a.Rediriger(w, r, "/agenda?date="+repetition.CleJour(debut))
 }
 

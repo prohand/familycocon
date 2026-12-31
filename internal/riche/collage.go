@@ -35,6 +35,12 @@ var (
 		{regexp.MustCompile(`(?i)</?(s|strike|del)\b[^>]*>`), "~~"},
 		{regexp.MustCompile(`(?i)</?code\b[^>]*>`), "`"},
 	}
+	// Une entité entière (« &eacute; »). Sans « ; », html.UnescapeString en voit
+	// aussi dans les adresses : « ?a=1&section=2 » devenait « ?a=1§ion=2 ».
+	reEntite = regexp.MustCompile(`&#?[a-zA-Z0-9]+;`)
+	// Markdown que nous n'avons pas : « #### » (trois niveaux ici), « ***fort*** ».
+	reTitreMD   = regexp.MustCompile(`(?m)^([ \t]*)#{4,6} `)
+	reTroisEt   = regexp.MustCompile(`\*\*\*([^*\s](?:[^*\n]*[^*\s])?)\*\*\*`)
 	finsDeLigne = regexp.MustCompile(`(?i)<br\s*/?>|</(p|div|li|h[1-6]|blockquote|tr)\s*>`)
 )
 
@@ -68,8 +74,10 @@ func DepuisCollage(s string) string {
 	}
 	s = reAdresseSeule.ReplaceAllString(s, "$1")
 	s = reBalise.ReplaceAllString(s, "") // le reste (span, p, ul…) : seulement le texte
-	s = html.UnescapeString(s)
+	s = reEntite.ReplaceAllStringFunc(s, html.UnescapeString)
 	s = strings.ReplaceAll(s, " ", " ")
+	s = reTitreMD.ReplaceAllString(s, "$1### ")
+	s = reTroisEt.ReplaceAllString(s, "**_${1}_**")
 	// *italique* → _italique_ (deux fois : deux mots qui se suivent).
 	for range 2 {
 		s = reEtoile.ReplaceAllString(s, "${1}_${2}_${3}")

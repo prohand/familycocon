@@ -306,6 +306,12 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	}
 	reparti := ""
 	if x.ID = ancien.ID; x.ID != 0 {
+		// « Recaler le tour » pendant que la page était ouverte : le premier jour
+		// et l'ordre des familles restent les nouveaux.
+		if appli.PasTouche(r, "depuis") {
+			x.Depuis = ancien.Depuis
+		}
+		ancien.ranger(familles)
 		auj := minuit(c.Maintenant())
 		conges, err := m.conges(ctx, c, []plan{ancien}, auj.AddDate(0, 0, joursVus))
 		if err != nil {
