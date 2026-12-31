@@ -393,7 +393,9 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (v donnees.Voyage, par
 // noterVoyageurs : les voyageurs et leurs absences, refaits à neuf (dates
 // ou voyageurs changés). Un voyage déjà fini ne crée plus d'absence, mais
 // celles qu'il avait restent (retour avancé, noté le lendemain).
-func noterVoyageurs(ctx context.Context, q *donnees.Queries, c *appli.Contexte, v donnees.Voyage, partants []donnees.Membre) error {
+// deja : ceux qui partaient déjà, si les dates n'ont pas changé. Leur absence
+// retirée à la main dans l'agenda ne revient pas.
+func noterVoyageurs(ctx context.Context, q *donnees.Queries, c *appli.Contexte, v donnees.Voyage, partants []donnees.Membre, deja map[int64]bool) error {
 	id := sql.NullInt64{Int64: v.ID, Valid: true}
 	if err := q.OublierVoyageurs(ctx, v.ID); err != nil {
 		return err
@@ -409,7 +411,7 @@ func noterVoyageurs(ctx context.Context, q *donnees.Queries, c *appli.Contexte, 
 		if err := q.AjouterVoyageur(ctx, donnees.AjouterVoyageurParams{VoyageID: v.ID, MembreID: mb.ID}); err != nil {
 			return err
 		}
-		if v.Au < repetition.CleJour(c.Maintenant()) && !slices.Contains(absents, mb.ID) {
+		if (deja[mb.ID] || v.Au < repetition.CleJour(c.Maintenant())) && !slices.Contains(absents, mb.ID) {
 			continue
 		}
 		if err := q.CreerAbsence(ctx, donnees.CreerAbsenceParams{FamilleID: c.Famille.ID, MembreID: mb.ID, Du: v.Du, Au: v.Au, Motif: v.Nom,
@@ -463,7 +465,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 			Adresse: v.Adresse, Notes: v.Notes, Budget: v.Budget, CreePar: appli.IDMembre(c), CreeLe: time.Now().Unix()}); err != nil {
 			return err
 		}
-		return noterVoyageurs(ctx, q, c, v, partants)
+		return noterVoyageurs(ctx, q, c, v, partants, nil)
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -512,13 +514,16 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				partis[x.MembreID] = true
 			}
 		}
-		memes := v.Du == ancien.Du && v.Au == ancien.Au && len(partis) == len(partants) &&
+		if v.Du != ancien.Du || v.Au != ancien.Au {
+			partis = nil // nouvelles dates : toutes les absences sont refaites
+		}
+		memes := partis != nil && len(partis) == len(partants) &&
 			!slices.ContainsFunc(partants, func(mb donnees.Membre) bool { return !partis[mb.ID] })
 		if memes {
 			return q.RenommerAbsencesVoyage(ctx, donnees.RenommerAbsencesVoyageParams{Motif: v.Nom, FamilleID: c.Famille.ID,
 				VoyageID: sql.NullInt64{Int64: v.ID, Valid: true}})
 		}
-		return noterVoyageurs(ctx, q, c, v, partants)
+		return noterVoyageurs(ctx, q, c, v, partants, partis)
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

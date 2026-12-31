@@ -39,7 +39,7 @@
       <select name="categorie">{{range .Categories}}<option value="{{.Cle}}"{{if eq .Cle $.Donnees.R.Categorie}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}</select></label>
     <label class="champ"><span>Au nom de</span>
       <select name="membre"><option value="0">—</option>
-        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.R.MembreID.Valid (eq .ID $.Donnees.R.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}
+        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.R.MembreID.Valid (eq .ID $.Donnees.R.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}{{autreChoisi .Membres "parent" $.Donnees.R.MembreID}}
       </select></label>
   </div>
   <label class="champ"><span>Page pour gérer ou résilier (facultatif)</span><input name="site" value="{{.A.Site}}" inputmode="url" maxlength="300" placeholder="https://…"></label>

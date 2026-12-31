@@ -124,14 +124,14 @@
     <span class="piece"><a href="/suivi/pieces/{{.ID}}" target="_blank" rel="noopener"><img src="/suivi/pieces/{{.ID}}" alt="Photo jointe" loading="lazy"></a>
       <form method="post" action="/suivi/pieces/{{.ID}}/supprimer" hx-confirm="Retirer cette photo ?">{{template "jeton" $j}}<button class="crayon" aria-label="Retirer la photo">✕</button></form></span>
     {{- end}}
-    {{if not $.Plein}}<label class="ajout-piece"><input type="file" accept="image/*" data-piece="/suivi/carnet/{{$id}}/pieces" hidden><span>📎 Ticket, facture</span></label>{{end}}
+    {{if not $.Plein}}<label class="ajout-piece"><input type="file" accept="image/*" data-piece="/suivi/carnet/{{$id}}/pieces" class="sr"><span>📎 Ticket, facture</span></label>{{end}}
   </div>
   {{end}}
   {{/* Documents (facture en PDF…) : lignes d'entretien, parents seulement. */}}
   {{if and $p (or (index $s.Joints $id) (not $.Plein))}}{{template "joints-ligne" dict "L" (index $s.Joints $id) "ID" $id "J" $j "R" $s.Retour "Ajout" (not $.Plein)}}{{end}}
   <details class="corriger">
     <summary class="lien-ajout" aria-label="Corriger {{.Libelle}}">✏️ Corriger</summary>
-    {{if and $p $.Plein}}<label class="ajout-piece"><input type="file" accept="image/*" data-piece="/suivi/carnet/{{$id}}/pieces" hidden><span>📎 Ajouter le ticket</span></label>{{end}}
+    {{if and $p $.Plein}}<label class="ajout-piece"><input type="file" accept="image/*" data-piece="/suivi/carnet/{{$id}}/pieces" class="sr"><span>📎 Ajouter le ticket</span></label>{{end}}
     <form method="post" action="/suivi/carnet/{{.ID}}">
       {{template "jeton" $j}}
       <div class="rangee">
@@ -231,7 +231,7 @@
       <span class="piece"><a href="/suivi/pieces/{{.ID}}" target="_blank" rel="noopener"><img src="/suivi/pieces/{{.ID}}" alt="Photo jointe" loading="lazy"></a>
         <form method="post" action="/suivi/pieces/{{.ID}}/supprimer" hx-confirm="Retirer cette photo ?">{{template "jeton" $j}}<button class="crayon" aria-label="Retirer la photo">✕</button></form></span>
       {{- end}}
-      <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/suivi/carnet/{{.ID}}/pieces" hidden><span>📎 {{if $photos}}Autre photo{{else}}Ajouter le ticket{{end}}</span></label>
+      <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/suivi/carnet/{{.ID}}/pieces" class="sr"><span>📎 {{if $photos}}Autre photo{{else}}Ajouter le ticket{{end}}</span></label>
     </div>
     {{end}}
     <form method="post" action="/suivi/carnet/{{.ID}}">

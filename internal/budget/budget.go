@@ -675,7 +675,8 @@ type saisieOp struct {
 
 // lire : la saisie du formulaire. garder : la catégorie d'un virement
 // modifié (elle ne change pas), ou « » (catégorie choisie, jamais un virement).
-func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisieOp, string) {
+// ancien : qui était noté avant.
+func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string, ancien sql.NullInt64) (saisieOp, string) {
 	var s saisieOp
 	var err error
 	if s.montant, err = LireMontant(r.PostFormValue("montant")); err != nil {
@@ -706,11 +707,7 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte, garder string) (saisie
 		}
 		return s, "Date invalide."
 	}
-	if id, err := strconv.ParseInt(r.PostFormValue("membre"), 10, 64); err == nil && id > 0 {
-		if _, err := m.a.Q.MembreParID(r.Context(), donnees.MembreParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
-			s.membre = sql.NullInt64{Int64: id, Valid: true}
-		}
-	}
+	s.membre = m.a.MembreChoisi(r, c, ancien)
 	if f := r.PostFormValue("frequence"); FrequenceValide(f) {
 		s.frequence = f
 		s.fin = r.PostFormValue("fin")
@@ -766,7 +763,7 @@ func Ajouter(ctx context.Context, q *donnees.Queries, c *appli.Contexte, e Ecrit
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
-	s, msg := m.lire(r, c, "")
+	s, msg := m.lire(r, c, "", sql.NullInt64{})
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -842,7 +839,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if estVirement(o.Categorie) {
 		garder = o.Categorie
 	}
-	s, msg := m.lire(r, c, garder)
+	s, msg := m.lire(r, c, garder, o.MembreID)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return

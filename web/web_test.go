@@ -72,6 +72,15 @@ func TestNavigateurGardeFous(t *testing.T) {
 		{"statique/js/app.js", `b.querySelector(".en-glisse")`, "glisser-déposer : le bloc ne se recharge pas pendant le geste"},
 		{"statique/js/app.js", "if (plusieurs(o))", "éditeur : ☑ et titres sur chaque ligne sélectionnée"},
 		{"statique/js/app.js", `document.addEventListener("htmx:confirm"`, "« Ranger » : un élément modifié sans ✓ n'est plus perdu sans rien dire"},
+		{"statique/js/app.js", "if (!ailleurs && !ecrit) return;", "envoi lent terminé ailleurs : ce qu'on est en train d'écrire n'est pas remplacé"},
+		{"statique/js/app.js", "if (!ici || ecrit || photosEnRoute || photoRatee)", "photo envoyée : pas de rechargement pendant une saisie ou une autre photo"},
+		{"statique/js/app.js", "setTimeout(connecter, 30000)", "temps réel : nouvel essai après une réponse d'erreur (proxy en 502)"},
+		{"statique/js/app.js", `f.setAttribute("hx-sync", "this:replace")`, "recherche et filtres : le dernier choix gagne sur un réseau lent"},
+		{"statique/js/app.js", "if (x && x.status >= 400) decocher(e);", "case refusée (409, 403) : elle ne reste pas cochée à l'écran"},
+		{"statique/js/app.js", `querySelectorAll("input[type=file][data-envoi-auto]").forEach(function (c) { c.value = ""; })`, "pièce jointe ratée : le même fichier peut être choisi de nouveau"},
+		{"statique/js/app.js", "c.defaultValue = typeof envoye[c.name]", "note bien enregistrée : pas de question « pas encore enregistré » à tort"},
+		{"statique/js/app.js", `if (!e.key || e.key === CLE) dessiner();`, "minuteur : même affichage dans deux onglets"},
+		{"statique/app.css", "details.rayon:has(li:nth-child(16)) { break-inside: auto; }", "impression : pas de première feuille vide pour un rayon long"},
 		{"gabarits/base.html", `"attributesToSettle":["class","width","height"]`, "htmx ne remet pas l'attribut style (refusé par la CSP, et il déferait les colonnes serrées)"},
 		{"gabarits/pages/courses/liste.html", `data-maj-prudent=".edition-produit"`, "liste : pas de rechargement pendant une modification"},
 	}
@@ -83,5 +92,35 @@ func TestNavigateurGardeFous(t *testing.T) {
 		if !strings.Contains(string(b), c.morceau) {
 			t.Errorf("%s : %q absent (%s)", c.fichier, c.morceau, c.pourquoi)
 		}
+	}
+}
+
+// Clavier seul : un champ de fichier « hidden » ne se choisit pas avec Tab. Un
+// champ dont seul le nom du bouton est montré doit être invisible (.sr), pas
+// caché. (Ceux qu'un vrai bouton ouvre, « Scanner… », restent cachés.)
+func TestFichiersAuClavier(t *testing.T) {
+	balise := regexp.MustCompile(`<input type="file"[^>]*data-(?:piece|fuelio)=(?:"[^"]*"|[^ >]*)[^>]*>`)
+	n := 0
+	err := fs.WalkDir(Fichiers, "gabarits", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(Fichiers, p)
+		if err != nil {
+			return err
+		}
+		for _, m := range balise.FindAllString(string(b), -1) {
+			n++
+			if strings.HasSuffix(m, " hidden>") || !strings.Contains(m, `class="sr"`) {
+				t.Errorf("%s : champ de fichier hors d'atteinte au clavier : %s", p, m)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n == 0 {
+		t.Error("aucun champ de fichier trouvé : test à revoir")
 	}
 }

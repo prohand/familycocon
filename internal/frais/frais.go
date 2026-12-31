@@ -150,6 +150,8 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	for _, x := range l {
 		if mb := parID[x.MembreID.Int64]; mb != nil {
 			x.Pour = mb.Nom
+		} else if x.MembreID.Valid {
+			x.Pour = "Ancien membre"
 		}
 		if strings.HasPrefix(x.Jour, v.Annee) {
 			v.Paye += x.Montant
@@ -247,6 +249,8 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		Membres: membres, Aujourdhui: repetition.CleJour(maintenant), Budget: c.Voit("budget"), TitreMax: titreMax}}
 	if mb := appli.MembresParID(membres)[x.MembreID.Int64]; mb != nil {
 		v.S.Pour = mb.Nom
+	} else if x.MembreID.Valid {
+		v.S.Pour = "Ancien membre"
 	}
 	switch {
 	case x.Secu == 1 && v.S.NbSecu == 0:
@@ -280,18 +284,8 @@ func dansUnMois(jour string) string {
 	return repetition.CleJour(repetition.AjouterMois(j, attente))
 }
 
-// pourQui : le membre choisi (champ « membre »), s'il est de la famille.
-func (m *Module) pourQui(r *http.Request, c *appli.Contexte) (sql.NullInt64, error) {
-	membres, err := m.a.Membres(r.Context(), c)
-	if err != nil {
-		return sql.NullInt64{}, err
-	}
-	id, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64)
-	return sql.NullInt64{Int64: id, Valid: appli.MembresParID(membres)[id] != nil}, nil
-}
-
 // lire : les champs du formulaire ; msg : ce qui ne va pas.
-func (m *Module) lire(r *http.Request, c *appli.Contexte) (x donnees.Frais, msg string, err error) {
+func (m *Module) lire(r *http.Request, c *appli.Contexte, ancien donnees.Frais) (x donnees.Frais, msg string, err error) {
 	x.Titre = strings.Join(strings.Fields(r.PostFormValue("titre")), " ")
 	x.Jour = r.PostFormValue("jour")
 	if n := utf8.RuneCountInString(x.Titre); n < 1 || n > titreMax {
@@ -309,13 +303,13 @@ func (m *Module) lire(r *http.Request, c *appli.Contexte) (x donnees.Frais, msg 
 	if r.PostFormValue("mutuelle") == "1" {
 		x.Mutuelle = 1
 	}
-	x.MembreID, err = m.pourQui(r, c)
-	return x, "", err
+	x.MembreID = m.a.MembreChoisi(r, c, ancien.MembreID)
+	return x, "", nil
 }
 
 func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
-	x, msg, err := m.lire(r, c)
+	x, msg, err := m.lire(r, c, donnees.Frais{})
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -379,7 +373,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if !ok {
 		return
 	}
-	x, msg, err := m.lire(r, c)
+	x, msg, err := m.lire(r, c, ancien)
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return

@@ -225,16 +225,17 @@ func (m *Module) enregistrerActivite(w http.ResponseWriter, r *http.Request, c *
 	}
 	qui, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64)
 	membre := sql.NullInt64{Int64: qui, Valid: qui > 0}
-	if membre.Valid && nomMembre(membre, membres) == "" {
-		m.a.Echec(w, r, http.StatusBadRequest, "Choisissez un membre de la famille.")
-		return
-	}
 	var ancien donnees.Activite
 	if r.PathValue("id") != "" {
 		var ok bool
 		if ancien, ok = m.activite(w, r, c); !ok {
 			return
 		}
+	}
+	// Un membre parti reste accepté sur ses activités.
+	if membre.Valid && membre != ancien.MembreID && nomMembre(membre, membres) == "" {
+		m.a.Echec(w, r, http.StatusBadRequest, "Choisissez un membre de la famille.")
+		return
 	}
 	prix := ancien.Prix // réservé aux parents : celui déjà noté est gardé
 	if c.EstParent() {

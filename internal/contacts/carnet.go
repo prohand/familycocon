@@ -594,7 +594,7 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 	}
 	var out []appli.Resultat
 	for _, ct := range tous {
-		if correspond(ct, q) {
+		if peutVoir(c, ct) && correspond(ct, q) {
 			out = append(out, appli.Resultat{Emoji: "👤", Titre: ct.Nom, Detail: ligne(ct).Detail, URL: "/contacts/" + strconv.FormatInt(ct.ID, 10)})
 			if len(out) == 9 { // la page en montre 8 et dit s'il en reste
 				break

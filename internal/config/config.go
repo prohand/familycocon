@@ -161,7 +161,9 @@ func LireDepuis(env func(string) string) (*Config, error) {
 	}
 	c.DureeSession = time.Duration(j) * 24 * time.Hour
 
-	jm, err := strconv.Atoi(val("FC_SESSION_MAX_JOURS", "365"))
+	// Pas réglée : un an, ou plus si FC_DUREE_SESSION_JOURS (permise jusqu'à
+	// 400) le demande ; sinon le serveur ne démarrait pas.
+	jm, err := strconv.Atoi(val("FC_SESSION_MAX_JOURS", strconv.Itoa(max(365, min(j, 400)))))
 	if err != nil || jm < 1 || jm > 3650 || jm < j {
 		errs = append(errs, errors.New("FC_SESSION_MAX_JOURS : nombre entre FC_DUREE_SESSION_JOURS et 3650"))
 	}

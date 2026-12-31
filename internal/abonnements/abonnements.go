@@ -351,10 +351,11 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	_, okE := budget.LireJour(engagement, c.Maintenant())
 	// Abonnement déjà là : un résilié se modifie sans date (rien ne repart :
 	// « Reprendre » sert à ça).
-	var deja string // nouveau montant déjà prévu (date gardée même passée)
+	var ancien sql.NullInt64 // au nom de
+	var deja string          // nouveau montant déjà prévu (date gardée même passée)
 	if r.PathValue("id") != "" {
 		if _, rec, ok := m.abonnement(r, c); ok {
-			deja = rec.NouveauLe
+			deja, ancien = rec.NouveauLe, rec.MembreID
 			if _, actif := budget.Prochaine(rec); !actif {
 				// Résilié : rien ne repart (« Reprendre » sert à ça), la
 				// fréquence non plus (elle ferait repartir les fois).
@@ -403,12 +404,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	var membre sql.NullInt64
-	if id, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64); id > 0 {
-		if _, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
-			membre = sql.NullInt64{Int64: id, Valid: true}
-		}
-	}
+	membre := m.a.MembreChoisi(r, c, ancien)
 	emoji := image(appli.LireEmoji(r.PostFormValue("emoji"), imageDefaut), nom)
 	auteur := sql.NullInt64{Int64: c.Membre.ID, Valid: true}
 	// Privé : dans le budget perso de ce parent, que lui seul voit.

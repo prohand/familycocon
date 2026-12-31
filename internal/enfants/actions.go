@@ -787,12 +787,19 @@ func changerPeriode(ctx context.Context, q *donnees.Queries, mi donnees.Mission,
 		return err
 	}
 	id := sql.NullInt64{Int64: mi.ID, Valid: true}
-	if x, err := q.DernierePasFaite(ctx, id); err == nil && dedans(x.Le) {
-		return q.ChangerPeriodePasFaite(ctx, donnees.ChangerPeriodePasFaiteParams{Nouvelle: sql.NullString{String: nouvelle, Valid: true}, MissionID: id, Ancienne: x.Occurrence})
-	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	x, err := q.DernierePasFaite(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	} else if err != nil {
 		return err
 	}
-	return nil
+	vers := x.Occurrence
+	if dedans(x.Le) {
+		vers.String = nouvelle
+	} else if vers.String == repetition.CleUnique { // pareil : le jour du retrait
+		vers.String = repetition.CleJour(time.Unix(x.Le, 0).In(maintenant.Location()))
+	}
+	return q.ChangerPeriodePasFaite(ctx, donnees.ChangerPeriodePasFaiteParams{Nouvelle: vers, MissionID: id, Ancienne: x.Occurrence})
 }
 
 func (m *Module) supprimerMission(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
