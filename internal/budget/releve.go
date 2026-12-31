@@ -175,9 +175,19 @@ func montantReleve(s string) (int64, bool) {
 	case strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")"):
 		signe, s = -1, s[1:len(s)-1]
 	}
-	// Le dernier séparateur est celui des décimales s'il est suivi d'un ou
-	// deux chiffres ; les autres séparent les milliers.
+	// Le dernier séparateur est celui des décimales, sauf s'il est suivi de
+	// trois chiffres (« 1.234 ») ; les autres séparent les milliers.
 	der := strings.LastIndexAny(s, ".,")
+	arrondi := int64(0)
+	if n := len(s) - der - 1; der >= 0 && (n >= 4 || n == 3 && s[:der] == "0") { // « 12.5000 », « 0,005 »
+		if s[der+3] >= '5' && s[der+3] <= '9' {
+			arrondi = 1
+		}
+		if strings.Trim(s[der+1:], "0123456789") != "" {
+			return 0, false
+		}
+		s = s[:der+3]
+	}
 	if der >= 0 && len(s)-der-1 <= 2 && len(s)-der-1 >= 1 {
 		s = strings.NewReplacer(".", "", ",", "").Replace(s[:der]) + "." + s[der+1:]
 	} else {
@@ -187,7 +197,7 @@ func montantReleve(s string) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	return signe * c, true
+	return signe * (c + arrondi), true
 }
 
 // trouverTitres : la ligne des titres de colonnes, parmi les 15 premières.

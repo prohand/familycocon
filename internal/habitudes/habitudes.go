@@ -104,8 +104,9 @@ type Jour struct {
 type Ligne struct {
 	donnees.Habitude
 	Regle  repetition.Regle
-	Nombre int64 // fois faites aujourd'hui
-	Prevue bool  // prévue aujourd'hui
+	Auj    string // le jour montré, renvoyé par les boutons (« jour »)
+	Nombre int64  // fois faites ce jour-là
+	Prevue bool   // prévue ce jour-là
 	Faite  bool
 	Serie  int  // jours prévus faits à la suite
 	EtPlus bool // la série remonte plus loin que les jours lus (« 400 + »)
@@ -147,7 +148,7 @@ func calculer(h donnees.Habitude, p passe, maintenant time.Time, lieu *time.Loca
 	auj := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), 0, 0, 0, 0, lieu)
 	cree := repetition.CleJour(time.Unix(h.CreeLe, 0).In(lieu))
 	jours := p.jours
-	l := Ligne{Habitude: h, Regle: repetition.Lire(h.Repetition), Nombre: jours[repetition.CleJour(auj)], Taux: -1}
+	l := Ligne{Habitude: h, Regle: repetition.Lire(h.Repetition), Auj: repetition.CleJour(auj), Nombre: jours[repetition.CleJour(auj)], Taux: -1}
 	_, l.Prevue = l.Regle.Occurrence(auj)
 	l.Faite = l.Nombre >= h.Cible
 	// regleDu : prévue ce jour-là, et combien de fois ?
@@ -526,6 +527,9 @@ func (m *Module) plus(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 		return
 	}
 	jour := repetition.CleJour(c.Maintenant())
+	if m.autreJour(w, r, jour) {
+		return
+	}
 	avant := m.nombre(r.Context(), h.ID, jour)
 	if err := m.a.Q.AjouterJourHabitude(r.Context(), donnees.AjouterJourHabitudeParams{HabitudeID: h.ID, Jour: jour}); err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -538,7 +542,7 @@ func (m *Module) plus(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	// Depuis l'accueil : seule la ligne change.
 	if r.PostFormValue("depuis") == "accueil" && appli.EstFragment(r) {
 		n := m.nombre(r.Context(), h.ID, jour)
-		m.a.Fragment(w, r, c, "habitudes/liste", "accueil-habitude", ligneAccueil{Habitude: h, Nombre: n, Faite: n >= h.Cible})
+		m.a.Fragment(w, r, c, "habitudes/liste", "accueil-habitude", ligneAccueil{Habitude: h, Auj: jour, Nombre: n, Faite: n >= h.Cible})
 		return
 	}
 	m.contenu(w, r, c)
@@ -551,6 +555,9 @@ func (m *Module) moins(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	jour := repetition.CleJour(c.Maintenant())
+	if m.autreJour(w, r, jour) {
+		return
+	}
 	// Cible baissée depuis (8 verres, puis 6) : on repart de la nouvelle.
 	if err := m.noter(r.Context(), h.ID, jour, min(m.nombre(r.Context(), h.ID, jour), h.Cible)-1); err != nil {
 		m.a.ErreurInterne(w, r, err)
@@ -558,6 +565,16 @@ func (m *Module) moins(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	}
 	m.a.Publier(c, mod, "")
 	m.contenu(w, r, c)
+}
+
+// autreJour : la page montrait un autre jour (restée ouverte après minuit) : la
+// fois compterait pour aujourd'hui. Hier se note dans le calendrier de l'habitude.
+func (m *Module) autreJour(w http.ResponseWriter, r *http.Request, auj string) bool {
+	if x := r.PostFormValue("jour"); x == "" || x == auj {
+		return false
+	}
+	m.a.Echec(w, r, http.StatusConflict, "La page n'est plus à jour : rechargez-la.")
+	return true
 }
 
 func (m *Module) nombre(ctx context.Context, id int64, jour string) int64 {

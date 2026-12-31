@@ -1297,20 +1297,23 @@ func (q *Queries) TachesDuTour(ctx context.Context, arg TachesDuTourParams) ([]T
 const tachesFaitesOccurrences = `-- name: TachesFaitesOccurrences :many
 SELECT taches_faites.id, taches_faites.tache_id, taches_faites.occurrence, taches_faites.fait_par, taches_faites.fait_le FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = ?1 AND taches.active = 1
+  AND (taches_faites.occurrence <> 'unique' OR taches_faites.fait_le >= ?2)
   AND taches_faites.occurrence IN (/*SLICE:occurrences*/?)
-  AND (taches_faites.occurrence <> 'unique' OR taches_faites.fait_le >= ?3)
 `
 
 type TachesFaitesOccurrencesParams struct {
 	FamilleID   int64
-	Occurrences []string
 	Depuis      int64
+	Occurrences []string
 }
 
+// La liste (sqlc.slice) toujours en dernier : elle s'allonge a l'envoi, et un
+// argument ecrit apres elle ("?3") recevrait la 2e valeur de la liste.
 func (q *Queries) TachesFaitesOccurrences(ctx context.Context, arg TachesFaitesOccurrencesParams) ([]TacheFaite, error) {
 	query := tachesFaitesOccurrences
 	var queryParams []any
 	queryParams = append(queryParams, arg.FamilleID)
+	queryParams = append(queryParams, arg.Depuis)
 	if len(arg.Occurrences) > 0 {
 		for _, v := range arg.Occurrences {
 			queryParams = append(queryParams, v)
@@ -1319,7 +1322,6 @@ func (q *Queries) TachesFaitesOccurrences(ctx context.Context, arg TachesFaitesO
 	} else {
 		query = strings.Replace(query, "/*SLICE:occurrences*/?", "NULL", 1)
 	}
-	queryParams = append(queryParams, arg.Depuis)
 	rows, err := q.db.QueryContext(ctx, query, queryParams...)
 	if err != nil {
 		return nil, err

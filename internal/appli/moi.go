@@ -165,8 +165,9 @@ func (a *App) pageMonAccueil(w http.ResponseWriter, r *http.Request, c *Contexte
 		JourHaut: c.Membre.AccueilJourHaut == 1, Compact: c.Membre.AccueilCompact == 1})
 }
 
-// BlocsRepliables : les blocs de l'accueil qu'on peut replier.
-var BlocsRepliables = []string{"a-venir", "ecole", "agenda", "taches", "habitudes", "medicaments"}
+// BlocsRepliables : les blocs de l'accueil qu'on peut replier (tous les
+// data-bloc des gabarits).
+var BlocsRepliables = []string{"a-venir", "ecole", "agenda", "taches", "habitudes", "medicaments", "covoiturage", "poubelles", "souvenirs"}
 
 // blocReplie : POST /moi/accueil/replie (« bloc », « replie » = 1 ou 0),
 // envoyé par app.js quand on replie ou déplie un bloc de l'accueil.

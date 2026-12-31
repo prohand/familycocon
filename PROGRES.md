@@ -155,6 +155,7 @@
 | 30/12/2026 | revue des bugs, cinquième tour | 27,1 Mo (amd64, `-s -w`), +16 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 58 Mio (RSS) au démarrage, contre 59 pour la v0.17.3 mesurée au même moment ; 82 contre 82 après 73 pages |
 | 30/12/2026 | revue des bugs, sixième tour | 27,1 Mo (amd64, `-s -w`), pas plus gros, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 52 Mio (RSS) au démarrage ; 78 après 73 pages |
 | 31/12/2026 | design et revue des bugs, septième et huitième tours | 27,1 Mo (amd64, `-s -w`), +40 Ko pour les septième et huitième tours, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, contre 50 pour la version d'avant la revue mesurée au même moment (3 démarrages chacune) |
+| 31/12/2026 | revue des bugs, neuvième tour | 27,1 Mo (amd64, `-s -w`), +12 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, comme la version d'avant mesurée au même moment (3 démarrages chacune) |
 
 ## Design : pages plus calmes, barre en haut sur PC (31/12/2026)
 Demande de l'utilisateur : améliorer le design. Couleurs, police et logo gardés. Presque tout est dans `app.css`.

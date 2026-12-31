@@ -176,6 +176,10 @@ func (m *Module) cocherEtape(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	if autreFois(r, p) {
+		m.a.Echec(w, r, http.StatusConflict, "La page n'est plus à jour : rechargez-la.")
+		return
+	}
 	if !p.AFaire {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette tâche n'est pas prévue aujourd'hui.")
 		return

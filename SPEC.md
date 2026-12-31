@@ -2934,7 +2934,7 @@ bug. Pas de migration, pas de dépendance en plus.
 
 **Règles qui changent**
 - **Page de la veille** : la coche d'une tâche ou d'une mission envoie la fois montrée (`fois`). Après minuit, une page restée ouverte est
-  refusée (« La page n'est plus à jour »), comme pour les médicaments. Pas encore pour le minuteur ni les sous-tâches.
+  refusée (« La page n'est plus à jour »), comme pour les médicaments.
 - **Tâche « une fois » faite un autre jour, rendue régulière** : la coche prend la date de ce jour (historique et comptes gardés).
 - **Mission à valider passée à « une seule fois »** : c'est cette fois-là qui compte, pas d'étoiles en double.
 - **Sous-tâches** : 30 au plus, même quand deux personnes en ajoutent en même temps.
@@ -2957,3 +2957,29 @@ bug. Pas de migration, pas de dépendance en plus.
   est calculée depuis ce jour (`finPrevue`), comme si les prises prévues avaient été données : « Racheter » part une fois.
 - La boîte devrait être finie : la page demande de recompter. Même nombre après un rachat : « Recompté aujourd'hui » sur la fiche.
 - Modifier la note ou l'heure ne recompte rien. À la mise à jour, le stock connu est daté du jour.
+
+## Revue des bugs, neuvième tour (31/12/2026)
+Calculs comparés à un calcul fait à part, et comportement dans le navigateur (réseau lent, retour, appareil partagé). Pas de migration,
+pas de dépendance en plus.
+
+**Règles qui changent**
+- **Page de la veille** : les sous-tâches et le minuteur envoient aussi `fois`, les habitudes envoient `jour`. Après minuit : « La page
+  n'est plus à jour ».
+- **Requêtes avec une liste** (`sqlc.slice`) : la liste toujours en dernier. Un argument écrit après elle recevait la deuxième valeur de la
+  liste : une tâche « une fois » cochée restait montrée à faire. `internal/donnees/liste_test.go` le vérifie pour toutes les requêtes.
+- **La dernière page demandée gagne** : sur un réseau lent, la demande d'avant est arrêtée (`app.js`). Les envois ne sont pas touchés.
+- **Texte pas enregistré** : le bouton Retour et le mode « Ranger » d'une liste demandent aussi avant de le perdre.
+- **Minuteur** : le titre de la tâche n'est dit qu'à celui qui l'a lancé, « C'est fait » seulement sur la page de sa tâche.
+- **Éditeur** : ☑ et T1 à T3 se mettent sur chaque ligne sélectionnée ; « Code », sur une seule ligne à la fois.
+- **Budget, prochains mois** : un prélèvement déjà écrit puis repoussé compte dans son nouveau mois.
+- **Compteur neuf** : son départ noté après coup, le relevé suivant déjà coché « remplacé » en devient la suite.
+- **Relevé de banque** : 4 décimales et plus sont des décimales (« -12.5000 » = 12,50 €) ; trois chiffres restent des milliers, sauf après
+  un zéro seul (« 0,005 »).
+
+**Corrigé aussi**
+- Accueil : Covoiturage, Poubelles et Souvenirs restent repliés.
+- Glisser une étape pendant qu'un autre change la liste : elle garde sa place.
+- Éditeur : le curseur reste à sa place après • ou 1.
+
+**Laissé tel quel**
+- Compteur remplacé deux fois sans relevé entre les deux, noté dans le désordre : le second est pris pour la suite du premier.

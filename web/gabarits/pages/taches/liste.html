@@ -155,7 +155,7 @@
     {{- if $l.Etapes}}
     <details class="etapes-tache" data-garder-ouvert="etapes-{{$l.ID}}"><summary>☑️ {{$l.NbCochees}}/{{len $l.Etapes}}</summary>
       {{- range $l.Etapes}}
-      <button type="button" class="etape-tache{{if .Cochee}} cochee{{end}}"{{if and $l.AFaire (not $l.Faite)}} hx-post="/taches/{{$l.ID}}/etapes/{{.ID}}" hx-vals='{"cochee": "{{if .Cochee}}0{{else}}1{{end}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML"{{else}} disabled{{end}} role="checkbox" aria-checked="{{.Cochee}}"><i aria-hidden="true"></i><span>{{.Texte}}</span></button>
+      <button type="button" class="etape-tache{{if .Cochee}} cochee{{end}}"{{if and $l.AFaire (not $l.Faite)}} hx-post="/taches/{{$l.ID}}/etapes/{{.ID}}" hx-vals='{"fois": "{{$l.Cle}}", "cochee": "{{if .Cochee}}0{{else}}1{{end}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML"{{else}} disabled{{end}} role="checkbox" aria-checked="{{.Cochee}}"><i aria-hidden="true"></i><span>{{.Texte}}</span></button>
       {{- end}}
     </details>
     {{- end}}

@@ -92,18 +92,17 @@ func (m *Module) pageProchains(w http.ResponseWriter, r *http.Request, c *appli.
 			}
 			parMois[i][cle] += montant
 		}
-		if i == 0 {
-			// Le mois en cours : ce qui est déjà passé compte aussi
-			// (revenus, et prélèvements des opérations qui reviennent).
-			ops, err := m.operations(ctx, c, compte, premier, dernier)
-			if err != nil {
-				m.a.ErreurInterne(w, r, err)
-				return
-			}
-			for _, o := range ops {
-				if o.Sens == "revenu" || o.RecurrenceID.Valid {
-					ajouter(o.Sens, o.Libelle, o.Categorie, o.Montant)
-				}
+		// Le mois en cours : ce qui est déjà passé compte aussi (revenus, et
+		// prélèvements des opérations qui reviennent). Les suivants : une
+		// opération déjà écrite puis repoussée (« pris le 2 au lieu du 31 »).
+		ops, err := m.operations(ctx, c, compte, premier, dernier)
+		if err != nil {
+			m.a.ErreurInterne(w, r, err)
+			return
+		}
+		for _, o := range ops {
+			if o.RecurrenceID.Valid || i == 0 && o.Sens == "revenu" {
+				ajouter(o.Sens, o.Libelle, o.Categorie, o.Montant)
 			}
 		}
 		for _, p := range Prevues(recs, premier, dernier, maintenant) {

@@ -37,7 +37,7 @@ DELETE FROM compteurs_releves WHERE compteurs_releves.id = sqlc.arg(id) AND comp
   AND EXISTS (SELECT 1 FROM compteurs c WHERE c.id = sqlc.arg(compteur_id) AND c.famille_id = sqlc.arg(famille_id));
 
 -- name: ReleveNeuf :exec
-UPDATE OR IGNORE compteurs_releves SET neuf = 1 WHERE compteurs_releves.id = ? AND compteur_id = ?;
+UPDATE OR IGNORE compteurs_releves SET neuf = ? WHERE compteurs_releves.id = ? AND compteur_id = ?;
 
 -- Le dernier releve de chaque compteur (rappel du suivant).
 -- name: DerniersReleves :many
