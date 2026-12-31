@@ -66,16 +66,7 @@ var errPasDeRecette = errors.New("ce site ne donne pas sa recette dans un format
 
 // lireRecette : la première recette de la page.
 func lireRecette(page []byte, adresse string) (*recetteLue, error) {
-	texte := string(page)
-	if !utf8.ValidString(texte) { // vieille page en latin-1
-		var s strings.Builder
-		s.Grow(len(page) + len(page)/8)
-		for _, b := range page {
-			s.WriteRune(rune(b))
-		}
-		texte = s.String()
-	}
-	for _, m := range reScript.FindAllStringSubmatch(texte, 200) {
+	for _, m := range reScript.FindAllStringSubmatch(string(page), 200) {
 		if !strings.Contains(strings.ToLower(m[1]), "ld+json") {
 			continue
 		}
@@ -85,7 +76,7 @@ func lireRecette(page []byte, adresse string) (*recetteLue, error) {
 			continue
 		}
 		var v any
-		if err := json.Unmarshal([]byte(nettoyerJSON(m[2])), &v); err != nil {
+		if err := json.Unmarshal([]byte(nettoyerJSON(blocUTF8(m[2]))), &v); err != nil {
 			continue // un autre bloc de la page est peut-être bon
 		}
 		if o := trouverRecette(v, 0); o != nil {
@@ -96,6 +87,39 @@ func lireRecette(page []byte, adresse string) (*recetteLue, error) {
 	}
 	return nil, errPasDeRecette
 }
+
+// blocUTF8 : le bloc en UTF-8. Regardé seul : un caractère coupé ailleurs dans
+// la page (description, publicité) ne dit rien de lui. Pas de l'UTF-8 : vieille
+// page en Windows-1252 (Latin-1, avec « œ » et « ’ »), sauf si ses autres
+// accents sont de l'UTF-8 : le site a coupé un texte au milieu d'un « é ».
+func blocUTF8(s string) string {
+	bons, mauvais := 0, 0
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && n == 1 {
+			mauvais++
+		} else if n > 1 {
+			bons++
+		}
+		i += n
+	}
+	if bons >= mauvais {
+		return strings.ToValidUTF8(s, "")
+	}
+	var b strings.Builder
+	b.Grow(len(s) + len(s)/8)
+	for i := range len(s) {
+		if c := s[i]; c >= 0x80 && c <= 0x9F {
+			b.WriteRune(windows1252[c-0x80])
+		} else {
+			b.WriteRune(rune(c))
+		}
+	}
+	return b.String()
+}
+
+// windows1252 : les caractères 0x80 à 0x9F (le reste est comme latin-1).
+var windows1252 = []rune("€ ‚ƒ„…†‡ˆ‰Š‹Œ Ž  ‘’“”•–—˜™š›œ žŸ")
 
 // nettoyerJSON : des sites laissent de vrais retours à la ligne dans les
 // textes, ou entourent le bloc d'un commentaire.
@@ -154,7 +178,9 @@ func liste(v any) []any {
 	return []any{v}
 }
 
-var reBalise = regexp.MustCompile(`<[^<>]*>`)
+// reBalise : une vraie balise (une lettre après « < ») : « < 100 °C puis > 40 °C »
+// reste.
+var reBalise = regexp.MustCompile(`<!--.*?-->|</?[a-zA-Z!][^<>]*>`)
 
 // propre : texte simple sur une ligne, sans balise ni entité (« &eacute; »),
 // de n caractères au plus.
@@ -298,6 +324,7 @@ var (
 // (coupe : il a fallu la raccourcir).
 func ingredient(s string) (ligne string, coupe bool) {
 	s = strings.TrimSpace(strings.TrimLeft(s, "-•*·–— "))
+	s = strings.ReplaceAll(s, "\u2044", "/") // « 1⁄2 » écrit avec la barre des fractions
 	s = courses.Milliers(s)
 	s = reCollee.ReplaceAllString(s, "$1 $2")
 	if m := reDebut.FindString(s); m != "" && strings.ContainsAny(m, "½¼¾⅓⅔⅛/ \u00a0") {
@@ -381,8 +408,9 @@ func preparation(v any, n int) (texte string, coupee bool) {
 		}
 		switch x := v.(type) {
 		case string:
-			// Tout dans un seul texte : une étape par ligne ou paragraphe.
-			for _, l := range reLignes.Split(x, -1) {
+			// Tout dans un seul texte : une étape par ligne ou paragraphe
+			// (balises parfois écrites « &lt;p&gt; »).
+			for _, l := range reLignes.Split(html.UnescapeString(x), -1) {
 				etape(propre(l, 1500))
 			}
 		case []any:
@@ -390,7 +418,8 @@ func preparation(v any, n int) (texte string, coupee bool) {
 				lire(y, niveau+1)
 			}
 		case map[string]any:
-			if sous := x["itemListElement"]; sous != nil {
+			// Liste vide (« [] ») : une étape ordinaire, son texte est à côté.
+			if sous := x["itemListElement"]; len(liste(sous)) > 0 {
 				// Une seule section : son nom n'apprend rien (souvent celui du plat).
 				if nom := propre(x["name"], 120); nom != "" && !seule {
 					num = 0

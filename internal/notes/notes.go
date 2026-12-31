@@ -575,6 +575,9 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if !c.EstParent() {
 		s.parents = n.Parents
 	}
+	if appli.PasTouche(r, "epinglee") { // épinglée d'un doigt entre-temps
+		s.epinglee = n.Epinglee
+	}
 	// Catégorie : un enfant ne voit pas les catégories des parents ; une note
 	// qu'un parent y a rangée y reste.
 	categorie := m.lireCategorie(r, c)

@@ -54,6 +54,17 @@ func (m *Module) mission(r *http.Request, c *appli.Contexte) (donnees.Mission, e
 	return m.a.Q.MissionParID(r.Context(), donnees.MissionParIDParams{ID: id, FamilleID: c.Famille.ID})
 }
 
+// autreFois : la page montrait une autre fois que celle d'aujourd'hui (restée
+// ouverte après minuit) : les étoiles compteraient pour le mauvais jour.
+func (m *Module) autreFois(w http.ResponseWriter, r *http.Request, cle string) bool {
+	x := r.PostFormValue("fois")
+	if x == "" || x == cle {
+		return false
+	}
+	m.a.Echec(w, r, http.StatusConflict, "La page n'est plus à jour : recharge-la.")
+	return true
+}
+
 // faire : l'enfant coche sa mission (elle attend la validation d'un parent,
 // sauf si elle est « Pas besoin de vérifier » : validée tout de suite).
 func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -67,6 +78,9 @@ func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	cle, due := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	if m.autreFois(w, r, cle) {
+		return
+	}
 	if !due {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette mission n'est pas pour aujourd'hui.")
 		return
@@ -124,6 +138,9 @@ func (m *Module) validerDirect(w http.ResponseWriter, r *http.Request, c *appli.
 		return
 	}
 	cle, due := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	if m.autreFois(w, r, cle) {
+		return
+	}
 	if !due {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette mission n'est pas pour aujourd'hui.")
 		return
@@ -156,6 +173,9 @@ func (m *Module) pasFaite(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	cle, due := repetition.Lire(mi.Repetition).Occurrence(c.Maintenant())
+	if m.autreFois(w, r, cle) {
+		return
+	}
 	if !due {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette mission n'est pas pour aujourd'hui.")
 		return
@@ -738,15 +758,32 @@ func changerPeriode(ctx context.Context, q *donnees.Queries, mi donnees.Mission,
 		return nil
 	}
 	dedans := func(le int64) bool {
-		cle, _ := regle.Occurrence(time.Unix(le, 0).In(maintenant.Location()))
+		jour := time.Unix(le, 0).In(maintenant.Location())
+		// « Une seule fois » n'a pas de période : seul compte ce qui est fait
+		// aujourd'hui (sinon une mission faite avant était archivée aussitôt).
+		if !regle.Repete() {
+			return repetition.CleJour(jour) == repetition.CleJour(maintenant)
+		}
+		cle, _ := regle.Occurrence(jour)
 		return cle == nouvelle
 	}
 	// La dernière fois faite, même hier : « chaque jour » devenu « chaque mois ».
-	if x, err := q.DerniereMissionFaite(ctx, mi.ID); err == nil && dedans(x.CocheLe) {
-		if err := q.ChangerPeriodeFaite(ctx, donnees.ChangerPeriodeFaiteParams{Nouvelle: nouvelle, MissionID: mi.ID, Ancienne: x.Occurrence}); err != nil {
+	if x, err := q.DerniereMissionFaite(ctx, mi.ID); err == nil {
+		vers := x.Occurrence
+		switch {
+		// Cochée hier pour cette semaine, à valider ou validée aujourd'hui, et
+		// devenue « une seule fois » : c'est cette fois-là.
+		case dedans(x.CocheLe), !regle.Repete() && x.Occurrence == ancienne && (x.Etat == Attente || dedans(x.DecideLe.Int64)):
+			vers = nouvelle
+		// Restée « unique », elle ferait disparaître la mission si elle
+		// redevenait « une seule fois ».
+		case x.Occurrence == repetition.CleUnique:
+			vers = repetition.CleJour(time.Unix(x.CocheLe, 0).In(maintenant.Location()))
+		}
+		if err := q.ChangerPeriodeFaite(ctx, donnees.ChangerPeriodeFaiteParams{Nouvelle: vers, MissionID: mi.ID, Ancienne: x.Occurrence}); err != nil {
 			return err
 		}
-	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	id := sql.NullInt64{Int64: mi.ID, Valid: true}

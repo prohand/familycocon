@@ -7,19 +7,28 @@ import (
 
 	"modernc.org/sqlite"
 
+	"familycocon/internal/riche"
 	"familycocon/internal/texte"
 )
 
 // Fonction SQL « plier(x) » : le texte en minuscules et sans accents
 // (texte.Plier). lower() de SQLite ne change que les lettres sans accent :
 // « ÉCOLE » ne trouvait pas « école », ni « noel » « Noël ».
+//
+// « sans_signes(x) » : pareil, sans les signes de l'éditeur (riche.Simple) :
+// « la **clé** rouge » se trouve avec « la clé rouge », « REF\_12 » avec « ref_12 ».
 func init() {
-	err := sqlite.RegisterDeterministicScalarFunction("plier", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+	ajouter("plier", texte.Plier)
+	ajouter("sans_signes", func(s string) string { return texte.Plier(riche.Simple(s)) })
+}
+
+func ajouter(nom string, f func(string) string) {
+	err := sqlite.RegisterDeterministicScalarFunction(nom, 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 		switch v := args[0].(type) {
 		case string:
-			return texte.Plier(v), nil
+			return f(v), nil
 		case []byte:
-			return texte.Plier(string(v)), nil
+			return f(string(v)), nil
 		case nil:
 			return nil, nil
 		default:

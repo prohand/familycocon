@@ -306,11 +306,27 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	}
 	reparti := ""
 	if x.ID = ancien.ID; x.ID != 0 {
+		// « Recaler le tour » pendant que la page était ouverte : le premier jour
+		// et l'ordre des familles restent les nouveaux.
+		if appli.PasTouche(r, "depuis") {
+			x.Depuis = ancien.Depuis
+		}
+		ancien.ranger(familles)
 		auj := minuit(c.Maintenant())
 		conges, err := m.conges(ctx, c, []plan{ancien}, auj.AddDate(0, 0, joursVus))
 		if err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
+		}
+		// Un jour chacun, trajets du jour faits, et plus de trajet ce jour-là ou
+		// la famille qui les a faits s'en va : le tour repart de demain (comme
+		// « recaler »).
+		faits := ancien.trajets(auj, auj.AddDate(0, 0, 1), conges)
+		partie := len(faits) > 0 && faits[0].Qui != 0 &&
+			!slices.ContainsFunc(familles, func(f donnees.CovoiturageFamille) bool { return f.ID == faits[0].Qui })
+		if x.Rotation == parJour && ancien.aLieu(auj, conges) && (partie || !(&plan{Covoiturage: x}).aLieu(auj, conges)) &&
+			max(ancien.Aller, ancien.Retour) < c.Maintenant().Format("15:04") {
+			auj = auj.AddDate(0, 0, 1)
 		}
 		if depuis, ordre, ok := ancien.repartir(x, familles, auj, conges); ok {
 			x.Depuis, familles = depuis, ordre

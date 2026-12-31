@@ -610,12 +610,17 @@ func (m *Module) edition(w http.ResponseWriter, r *http.Request, c *appli.Contex
 func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
 	p, err := m.produit(r, c)
-	if err != nil {
-		m.a.Echec(w, r, http.StatusNotFound, "Produit introuvable.")
+	// « ne » : comme pour cocher, son numéro a pu servir à un autre produit.
+	if ne := r.PostFormValue("ne"); err != nil || (ne != "" && ne != strconv.FormatInt(p.CreeLe, 10)) {
+		m.a.Echec(w, r, http.StatusNotFound, "Produit introuvable (déjà retiré ?).")
 		return
 	}
 	nom := strings.TrimSpace(r.PostFormValue("nom"))
 	quantite := strings.TrimSpace(r.PostFormValue("quantite"))
+	// Pas touchée : « 2 laits » ajoutés entre-temps par un autre restent comptés.
+	if appli.PasTouche(r, "quantite") {
+		quantite = p.Quantite
+	}
 	if nom == "" || utf8.RuneCountInString(nom) > longueurMax || utf8.RuneCountInString(quantite) > quantiteMax {
 		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("Nom (%d caractères) ou quantité (%d) invalide.", longueurMax, quantiteMax))
 		return
@@ -643,7 +648,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	// Autre liste choisie (« Courses » → « Drive ») : elle doit être à la famille.
 	var vers *donnees.Liste
-	if id, err := strconv.ParseInt(r.PostFormValue("liste"), 10, 64); err == nil && id != p.ListeID {
+	if id, err := strconv.ParseInt(r.PostFormValue("liste"), 10, 64); err == nil && id != p.ListeID && !appli.PasTouche(r, "liste") {
 		l, err := m.a.Q.ListeParID(ctx, donnees.ListeParIDParams{ID: id, FamilleID: c.Famille.ID})
 		if err != nil {
 			m.a.Echec(w, r, http.StatusBadRequest, "Liste introuvable.")

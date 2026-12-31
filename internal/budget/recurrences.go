@@ -674,6 +674,11 @@ func (m *Module) modifierRecurrence(w http.ResponseWriter, r *http.Request, c *a
 	libelle := strings.TrimSpace(r.PostFormValue("libelle"))
 	freq := r.PostFormValue("frequence")
 	prochaine, fin := r.PostFormValue("prochaine"), r.PostFormValue("fin")
+	// Arrêtée pendant que la page était ouverte : elle ne repart pas.
+	if vu, ok := r.PostForm["fin_vu"]; ok && vu[0] != x.Fin {
+		m.a.Echec(w, r, http.StatusConflict, MessageModifiee)
+		return
+	}
 	_, okP := LireJour(prochaine, c.Maintenant())
 	if _, active := Prochaine(x); !active && prochaine == "" {
 		okP = true // terminée : la date reste vide, rien ne repart

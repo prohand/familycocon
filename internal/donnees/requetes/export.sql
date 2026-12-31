@@ -1,8 +1,9 @@
 -- Export complet d'une famille (Ma famille > Exporter) : toutes ses donnees,
 -- sans aucun secret (ni mot de passe, ni code PIN, ni cle, ni session).
 
+-- Les anciens membres aussi (actif = 0) : leurs notes, depenses et taches citent leur numero.
 -- name: ExportMembres :many
-SELECT id, nom, role, couleur, naissance, cree_le FROM membres WHERE famille_id = ? AND actif = 1 ORDER BY id;
+SELECT id, nom, role, couleur, naissance, cree_le, actif FROM membres WHERE famille_id = ? ORDER BY id;
 
 -- name: ExportListes :many
 SELECT * FROM listes WHERE famille_id = ?;

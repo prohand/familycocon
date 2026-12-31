@@ -86,9 +86,10 @@ type CarteMission struct {
 	donnees.Mission
 	Regle        repetition.Regle
 	Etat         string
-	FaiteID      int64 // pour valider directement depuis l'espace de l'enfant
-	JusteValidee bool  // validée il y a moins de 2 minutes : petite fête
-	Retirees     int64 // mission pas faite : étoiles retirées (nombre positif)
+	Cle          string // la fois montrée, renvoyée par les boutons (« fois »)
+	FaiteID      int64  // pour valider directement depuis l'espace de l'enfant
+	JusteValidee bool   // validée il y a moins de 2 minutes : petite fête
+	Retirees     int64  // mission pas faite : étoiles retirées (nombre positif)
 }
 
 // PeutPasFaite : un parent peut marquer la mission « pas faite » (elle
@@ -110,6 +111,7 @@ func (m *Module) missionsDuJour(ctx context.Context, c *appli.Contexte) ([]Carte
 	for _, mi := range missions {
 		ca := CarteMission{Mission: mi, Regle: repetition.Lire(mi.Repetition), Etat: PasAujourdhui}
 		cle, due := ca.Regle.Occurrence(maintenant)
+		ca.Cle = cle
 		if due {
 			ca.Etat = AFaire
 		}

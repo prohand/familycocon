@@ -359,7 +359,15 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	if !ok {
 		return
 	}
-	if err := m.a.Q.SupprimerFete(r.Context(), donnees.SupprimerFeteParams{ID: f.ID, FamilleID: c.Famille.ID}); err != nil {
+	// « Tom vient » reste dans l'activité, sans ouvrir la fête qui reprendra
+	// ce numéro.
+	ctx := r.Context()
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := appli.DetacherActivite(ctx, q, c.Famille.ID, mod, adresse(f.ID)); err != nil {
+			return err
+		}
+		return q.SupprimerFete(ctx, donnees.SupprimerFeteParams{ID: f.ID, FamilleID: c.Famille.ID})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

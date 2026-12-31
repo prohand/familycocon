@@ -443,12 +443,14 @@ func (q *Queries) DernierVersementPoche(ctx context.Context, arg DernierVersemen
 }
 
 const derniereMissionFaite = `-- name: DerniereMissionFaite :one
-SELECT occurrence, coche_le FROM missions_faites WHERE mission_id = ? AND etat <> 'refusee' ORDER BY coche_le DESC, id DESC LIMIT 1
+SELECT occurrence, coche_le, etat, decide_le FROM missions_faites WHERE mission_id = ? AND etat <> 'refusee' ORDER BY coche_le DESC, id DESC LIMIT 1
 `
 
 type DerniereMissionFaiteRow struct {
 	Occurrence string
 	CocheLe    int64
+	Etat       string
+	DecideLe   sql.NullInt64
 }
 
 // La repetition d'une mission change : ce qui est deja coche, valide ou
@@ -457,7 +459,12 @@ type DerniereMissionFaiteRow struct {
 func (q *Queries) DerniereMissionFaite(ctx context.Context, missionID int64) (DerniereMissionFaiteRow, error) {
 	row := q.db.QueryRowContext(ctx, derniereMissionFaite, missionID)
 	var i DerniereMissionFaiteRow
-	err := row.Scan(&i.Occurrence, &i.CocheLe)
+	err := row.Scan(
+		&i.Occurrence,
+		&i.CocheLe,
+		&i.Etat,
+		&i.DecideLe,
+	)
 	return i, err
 }
 

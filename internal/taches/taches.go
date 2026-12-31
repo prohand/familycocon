@@ -325,6 +325,8 @@ type ligneTache struct {
 	// tard) : dans « Les autres jours », pas dans celles du jour (accueil),
 	// mais on peut déjà la cocher.
 	AVenir bool
+	// Cle : la fois montrée, renvoyée par la coche (« fois »).
+	Cle string
 	// Retard : prévue un jour précis, déjà passé, et pas faite.
 	Retard     bool
 	Jour       string // jour prévu (« 2026-12-24 » ; vide : aucun)
@@ -488,7 +490,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 	for _, t := range taches {
 		l := ligneTache{Tache: t, Regle: repetition.Lire(t.Repetition)}
 		p := passageDuJour(t, l.Regle, maintenant, derns[t.ID])
-		l.AFaire, l.AVenir, l.Jour = p.AFaire, p.AVenir, p.Jour
+		l.AFaire, l.AVenir, l.Jour, l.Cle = p.AFaire, p.AVenir, p.Jour, p.Cle
 		cles[p.Cle] = true
 		passages = append(passages, p)
 		jour := jourFait(p, aujourdhui)
@@ -1160,6 +1162,14 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent (ou qui l'a créée) peut la modifier.")
 		return
 	}
+	// Champs pas touchés : la tâche reportée pendant que la page était ouverte
+	// garde sa nouvelle date (et son heure, pour « Ce soir »).
+	if appli.PasTouche(r, "date_rappel") {
+		r.PostForm.Set("date_rappel", t.DateRappel)
+	}
+	if appli.PasTouche(r, "rappel") {
+		r.PostForm.Set("rappel", t.Rappel)
+	}
 	s, msg := m.lireFormulaire(r, c, repetition.Lire(t.Repetition))
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
@@ -1208,7 +1218,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				return err
 			}
 		}
-		if regle.String() != t.Repetition && repetition.Lire(t.Repetition).Repete() {
+		if regle.String() != t.Repetition {
 			if err := garderCoche(r.Context(), q, t, regle, c.Maintenant()); err != nil {
 				return err
 			}
@@ -1240,8 +1250,16 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				return err
 			}
 		}
+		if vu, ok := r.PostForm["etapes_vu"]; ok {
+			if s.etapes, err = suivreEtapes(r.Context(), q, t.ID, vu[0], s.etapes); err != nil {
+				return err
+			}
+		}
 		return ecrireEtapes(r.Context(), q, t.ID, s.etapes)
-	}); err != nil {
+	}); errors.Is(err, errTropEtapes) {
+		m.a.Echec(w, r, http.StatusBadRequest, fmt.Sprintf("%d sous-tâches au plus, et quelqu'un vient d'en ajouter : rechargez la page.", etapesMax))
+		return
+	} else if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -1250,10 +1268,16 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 			m.a.Journal.Warn("tâches : nouvelles pas cachées", "erreur", err)
 		}
 	}
-	// Une tâche « une fois » qui devient régulière : sa coche « unique » est
-	// oubliée (sinon elle la ferait disparaître le jour où elle redeviendrait
-	// « une fois »).
+	// Une tâche « une fois » qui devient régulière : sa coche « unique » prend
+	// la date du jour où elle a été faite (historique et comptes gardés). Restée
+	// « unique », elle ferait disparaître la tâche le jour où elle redeviendrait
+	// « une fois » ; oubliée si une coche a déjà cette date.
 	if regle.Repete() && !repetition.Lire(t.Repetition).Repete() {
+		if x, err := m.a.Q.FaiteParOccurrence(r.Context(), donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: repetition.CleUnique}); err == nil {
+			if err := m.a.Q.ChangerPeriodeCoche(r.Context(), donnees.ChangerPeriodeCocheParams{Occurrence: repetition.CleJour(c.Heure(x.FaitLe)), ID: x.ID}); err != nil {
+				m.a.Journal.Warn("tâches : ancienne coche non datée", "erreur", err)
+			}
+		}
 		if err := m.a.Q.AnnulerFaite(r.Context(), donnees.AnnulerFaiteParams{TacheID: t.ID, Occurrence: repetition.CleUnique}); err != nil {
 			m.a.Journal.Warn("tâches : ancienne coche non effacée", "erreur", err)
 		}
@@ -1267,8 +1291,23 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 // cours de la nouvelle règle, elle le reste (« chaque jour » faite ce matin,
 // puis « chaque semaine »).
 func garderCoche(ctx context.Context, q *donnees.Queries, t donnees.Tache, regle repetition.Regle, maintenant time.Time) error {
-	if !regle.Repete() || regle.Type == repetition.Apres {
-		return nil // « … après la dernière fois » compte déjà depuis la dernière coche
+	if !regle.Repete() {
+		return nil
+	}
+	if regle.Type == repetition.Apres {
+		// Compte depuis la dernière coche. Celle d'une tâche « une fois » compte
+		// aussi : elle prend le numéro de sa fois (voir passageRegle).
+		x, err := q.DerniereCoche(ctx, t.ID)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && x.Occurrence != repetition.CleUnique) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		l, err := q.DernieresFaites(ctx, donnees.DernieresFaitesParams{FamilleID: t.FamilleID, TacheID: t.ID})
+		if err != nil || len(l) == 0 {
+			return err
+		}
+		return q.ChangerPeriodeCoche(ctx, donnees.ChangerPeriodeCocheParams{Occurrence: "a" + strconv.FormatInt(l[0].Nombre-1, 10), ID: x.ID})
 	}
 	p := passageRegle(t, regle, maintenant, derniere{})
 	if !p.AFaire || p.AVenir {
@@ -1287,6 +1326,13 @@ func garderCoche(ctx context.Context, q *donnees.Queries, t donnees.Tache, regle
 	return q.ChangerPeriodeCoche(ctx, donnees.ChangerPeriodeCocheParams{Occurrence: p.Cle, ID: x.ID})
 }
 
+// autreFois : la page montrait une autre fois que celle d'aujourd'hui (restée
+// ouverte après minuit) : la coche compterait pour le mauvais jour.
+func autreFois(r *http.Request, p passage) bool {
+	x := r.PostFormValue("fois")
+	return x != "" && x != p.Cle
+}
+
 func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	t, err := m.tache(r, c)
 	if err != nil {
@@ -1299,6 +1345,10 @@ func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return
 	}
 	cle := p.Cle
+	if autreFois(r, p) {
+		m.a.Echec(w, r, http.StatusConflict, "La page n'est plus à jour : rechargez-la.")
+		return
+	}
 	if !p.AFaire {
 		m.a.Echec(w, r, http.StatusBadRequest, "Cette tâche n'est pas prévue aujourd'hui.")
 		return
@@ -1359,6 +1409,10 @@ func (m *Module) defaire(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		return
 	}
 	cle := p.Cle
+	if autreFois(r, p) {
+		m.a.Echec(w, r, http.StatusConflict, "La page n'est plus à jour : rechargez-la.")
+		return
+	}
 	f, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: cle})
 	if err != nil {
 		m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c)) // déjà décochée

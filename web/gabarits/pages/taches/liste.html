@@ -142,9 +142,9 @@
 {{$l := .L}}
 <div class="ligne tache{{if $l.Faite}} faite{{end}}">
   {{- if $l.Faite}}
-  <button class="coche cochee" id="coche-tache-{{$l.ID}}"{{if $l.Decochable}} hx-post="/taches/{{$l.ID}}/defaire" hx-vals='{"pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="Décocher {{$l.Titre}}"{{else}} disabled aria-label="Fait"{{end}}></button>
+  <button class="coche cochee" id="coche-tache-{{$l.ID}}"{{if $l.Decochable}} hx-post="/taches/{{$l.ID}}/defaire" hx-vals='{"fois": "{{$l.Cle}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="Décocher {{$l.Titre}}"{{else}} disabled aria-label="Fait"{{end}}></button>
   {{- else if $l.AFaire}}
-  <button class="coche" id="coche-tache-{{$l.ID}}" hx-post="/taches/{{$l.ID}}/faire" hx-vals='{"pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="J'ai fait {{$l.Titre}}"></button>
+  <button class="coche" id="coche-tache-{{$l.ID}}" hx-post="/taches/{{$l.ID}}/faire" hx-vals='{"fois": "{{$l.Cle}}", "pour": "{{$.Pour}}", "cat": "{{$.Cat}}", "voir": "{{$.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="J'ai fait {{$l.Titre}}"></button>
   {{- else}}
   <span class="coche attente" role="img" aria-label="Pas aujourd'hui" title="Pas aujourd'hui"></span>
   {{- end}}
@@ -192,7 +192,7 @@
 <div class="carte">
   {{- range .Donnees}}
   <div class="ligne tache">
-    <button class="coche" hx-post="/taches/{{.ID}}/faire" hx-vals='{"depuis": "accueil"}' hx-target="closest .ligne" hx-swap="outerHTML" aria-label="J'ai fait {{.Titre}}"></button>
+    <button class="coche" hx-post="/taches/{{.ID}}/faire" hx-vals='{"depuis": "accueil", "fois": "{{.Cle}}"}' hx-target="closest .ligne" hx-swap="outerHTML" aria-label="J'ai fait {{.Titre}}"></button>
     <span>{{.Emoji}}</span>
     <span class="quoi">{{if eq .Important 1}}❗{{end}}{{.Titre}}<small>{{if .Retard}}<b class="titre-retard">En retard</b> · {{end}}{{.Regle.Texte}}{{if .Etapes}} · ☑️ {{.NbCochees}}/{{len .Etapes}}{{end}}</small></span>
     {{if and (not .Assigne) (eq .PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" .Assigne}}{{end}}

@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"io"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"unicode"
 
 	"familycocon/internal/repetition"
+	"familycocon/internal/riche"
 )
 
 // Lecture d'un fichier iCalendar (RFC 5545) venu d'ailleurs : l'agenda de
@@ -129,8 +131,22 @@ var echappementsICS = strings.NewReplacer(`\n`, "\n", `\N`, "\n", `\,`, ",", `\;
 
 // texteICS : enlève les échappements (« \n », « \, », « \; ») et les
 // caractères de contrôle, coupe à max caractères.
-func texteICS(s string, max int) string {
+func texteICS(s string, max int) string { return couperICS(echappementsICS.Replace(s), max) }
+
+// reBaliseICS : une description mise en forme (Google Agenda, Teams).
+var reBaliseICS = regexp.MustCompile(`(?i)</?(?:p|br|b|strong|i|em|u|a|ul|ol|li|div|span|html-blob)(?:\s[^<>]*)?/?>`)
+
+// noteICS : la description. Avec des balises (« <br> », « <b> »), elle est
+// ramenée aux signes de nos notes ; elles s'affichaient telles quelles.
+func noteICS(s string) string {
 	s = echappementsICS.Replace(s)
+	if reBaliseICS.MatchString(s) {
+		s = riche.DepuisCollage(s)
+	}
+	return couperICS(s, icsNoteMax)
+}
+
+func couperICS(s string, max int) string {
 	s = strings.Map(func(c rune) rune {
 		if c == '\n' {
 			return c
@@ -453,7 +469,7 @@ func lireICS(r io.Reader, lieu *time.Location, depuis, jusqua time.Time) ([]evtE
 		case "LOCATION":
 			e.Lieu = texteICS(l.valeur, icsLieuMax)
 		case "DESCRIPTION":
-			e.Note = texteICS(l.valeur, icsNoteMax)
+			e.Note = noteICS(l.valeur)
 		case "STATUS":
 			e.annule = strings.EqualFold(strings.TrimSpace(l.valeur), "CANCELLED")
 		case "DTSTART":

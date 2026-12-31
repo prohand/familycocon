@@ -28,7 +28,7 @@ import (
 // d'être décodée).
 const (
 	CoteMax   = 1600
-	PixelsMax = 24_000_000 // la mémoire est aussi bornée (voir MemoireMax)
+	PixelsMax = 25_000_000 // « 24 Mpx » d'un iPhone : 5 712 × 4 284 = 24,5 millions ; la mémoire est aussi bornée (voir MemoireMax)
 	qualite   = 80
 )
 

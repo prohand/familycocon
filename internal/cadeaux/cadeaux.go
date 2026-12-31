@@ -452,7 +452,8 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 	}
 	var out []appli.Resultat
 	for _, x := range l {
-		if len(out) < 8 && (texte.Contient(x.Titre, q) || texte.Contient(x.Detail, q)) {
+		// 9 au plus : la page en montre 8 et dit s'il en reste.
+		if len(out) < 9 && (texte.Contient(x.Titre, q) || texte.Contient(x.Detail, q)) {
 			out = append(out, appli.Resultat{Emoji: "🎁", Titre: x.Titre, Detail: "pour " + m.nom(ctx, c, x.PourID), URL: adresse(x.PourID)})
 		}
 	}

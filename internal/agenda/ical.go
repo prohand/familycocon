@@ -17,6 +17,7 @@ import (
 
 	"familycocon/internal/appli"
 	"familycocon/internal/donnees"
+	"familycocon/internal/riche"
 )
 
 // Agenda dans le calendrier du téléphone (iPhone, Android, Thunderbird…) :
@@ -195,7 +196,7 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 			l("LOCATION:" + echapperIcal(e.Lieu))
 		}
 		if e.Note != "" {
-			l("DESCRIPTION:" + echapperIcal(e.Note))
+			l("DESCRIPTION:" + echapperIcal(riche.SimpleLiens(e.Note)))
 		}
 		// Rappel juste avant : le téléphone prévient au même moment que
 		// l'appli. Sinon « Me le rappeler » : une heure avant (la veille au

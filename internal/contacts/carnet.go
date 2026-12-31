@@ -548,6 +548,9 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if !carnetActif(c) {
 		s.pro = 1
 	}
+	if appli.PasTouche(r, "favori") { // mis en favori d'un doigt entre-temps
+		s.favori = ct.Favori
+	}
 	if err := m.a.Q.ModifierContact(r.Context(), donnees.ModifierContactParams{
 		Nom: s.nom, Relation: s.relation, Naissance: s.naissance, Telephone: s.tel, TelFixe: s.fixe, TelTravail: s.travail,
 		Email: s.email, Adresse: s.adresse, Societe: s.societe, Metier: s.metier, Site: s.site, Favori: s.favori, Pro: s.pro,
@@ -593,7 +596,7 @@ func (m *Module) chercher(ctx context.Context, c *appli.Contexte, q string) ([]a
 	for _, ct := range tous {
 		if correspond(ct, q) {
 			out = append(out, appli.Resultat{Emoji: "👤", Titre: ct.Nom, Detail: ligne(ct).Detail, URL: "/contacts/" + strconv.FormatInt(ct.ID, 10)})
-			if len(out) == 8 {
+			if len(out) == 9 { // la page en montre 8 et dit s'il en reste
 				break
 			}
 		}

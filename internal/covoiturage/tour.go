@@ -143,6 +143,21 @@ func (p *plan) repartir(x donnees.Covoiturage, familles []donnees.CovoiturageFam
 	return "", nil, false
 }
 
+// ranger : les familles envoyées, dans l'ordre actuel du tour ; les nouvelles
+// à la fin.
+func (p *plan) ranger(familles []donnees.CovoiturageFamille) {
+	rang := func(f donnees.CovoiturageFamille) int {
+		if i := slices.IndexFunc(p.Familles, func(x donnees.CovoiturageFamille) bool { return x.ID == f.ID }); i >= 0 {
+			return i
+		}
+		return len(p.Familles)
+	}
+	slices.SortStableFunc(familles, func(a, b donnees.CovoiturageFamille) int { return rang(a) - rang(b) })
+	for i := range familles {
+		familles[i].Rang = int64(i)
+	}
+}
+
 // jourTrajets : les trajets d'un même jour.
 type jourTrajets struct {
 	Cle, Quand string

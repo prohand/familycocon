@@ -86,7 +86,7 @@ func VCard(ct donnees.Contact) string {
 		l("URL:" + ct.Site)
 	}
 	if ct.Notes != "" {
-		l("NOTE:" + echapper(riche.Simple(ct.Notes)))
+		l("NOTE:" + echapper(riche.SimpleLiens(ct.Notes)))
 	}
 	if g := Groupes(ct.Groupes); len(g) > 0 {
 		for i := range g {
@@ -213,13 +213,34 @@ func lignes(ctx context.Context, r io.Reader, rendre func(l string) error) error
 	return nil
 }
 
+// couper sépare une ligne au premier « : », et ce qui est avant à chaque
+// « ; ». Entre guillemets, ces signes font partie du paramètre (vCard 4 :
+// LABEL="Zoé : 3 rue des Lilas; Lyon").
+func couper(l string) (tete []string, valeur string, ok bool) {
+	entre, debut := false, 0
+	for i := 0; i < len(l); i++ {
+		switch {
+		case l[i] == '"':
+			entre = !entre
+		case entre:
+		case l[i] == ';':
+			tete = append(tete, l[debut:i])
+			debut = i + 1
+		case l[i] == ':':
+			return append(tete, l[debut:i]), l[i+1:], i > 0
+		}
+	}
+	// Pas de « : », ou un guillemet jamais fermé : sans tenir compte des guillemets.
+	avant, valeur, ok := strings.Cut(l, ":")
+	return strings.Split(avant, ";"), valeur, ok && avant != ""
+}
+
 func lirePropriete(l string) (propriete, bool) {
-	i := strings.Index(l, ":")
-	if i <= 0 {
+	tete, valeur, ok := couper(l)
+	if !ok {
 		return propriete{}, false
 	}
-	tete := strings.Split(l[:i], ";")
-	p := propriete{nom: strings.ToUpper(tete[0]), valeur: l[i+1:]}
+	p := propriete{nom: strings.ToUpper(tete[0]), valeur: valeur}
 	if j := strings.LastIndex(p.nom, "."); j >= 0 { // « item1.TEL »
 		p.nom = p.nom[j+1:]
 	}

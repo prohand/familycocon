@@ -289,6 +289,22 @@ func Simple(texte string) string {
 	return strings.Join(l, "\n")
 }
 
+// reLienTexte : « [texte](https://…) » ou « [texte](mailto:…) ».
+var reLienTexte = regexp.MustCompile(`\[([^\]\n]*)\]\((?:mailto:([^)\s]+)|(https?://[^)\s]+))\)`)
+
+// SimpleLiens : comme Simple, pour un texte qui sort de l'appli (calendrier du
+// téléphone, carte de contact) : l'adresse d'un lien reste, après son texte.
+func SimpleLiens(texte string) string {
+	return Simple(reLienTexte.ReplaceAllStringFunc(texte, func(l string) string {
+		m := reLienTexte.FindStringSubmatch(l)
+		adresse := m[2] + m[3]
+		if m[1] == adresse {
+			return adresse
+		}
+		return m[1] + " (" + adresse + ")"
+	}))
+}
+
 // LigneSimple : une ligne sans ses signes.
 func LigneSimple(l string) string {
 	x := lireBloc(l, 0)

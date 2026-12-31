@@ -2885,3 +2885,71 @@ Chaque bug a un test (`revue_1230c` à `revue_1230f_test.go`). Pas de migration,
 - Habitudes : un rappel d'avant minuit n'est pas rattrapé après (il compterait pour le mauvais jour).
 - Véhicule réglé sur le budget perso d'un parent parti : le réglage est à changer à la main.
 - Courses : « 1,5 » sans unité ne multiplie pas le prix.
+
+## Revue des bugs, septième tour (31/12/2026)
+Chaque bug a un test qui échouait avant. Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Page restée ouverte** : ce qu'un autre a changé entre-temps n'est plus écrasé en silence. Repas : « … vient d'être prévu à ce repas »
+  (champ caché `nom_avant`). Ingrédients envoyés aux courses : la page demande à être rechargée s'ils ont changé (`vus`). Réserves : le
+  nombre n'est écrit que s'il a été modifié (`nombre_avant`, comme le kilométrage d'un véhicule).
+- **Tâche « une fois » déjà faite, rendue régulière** : elle reste faite et sa coche reste comptée. Avec « après la dernière fois », la coche
+  prend le numéro de sa fois.
+- **Mission répétée passée à « une seule fois »** : seul compte ce qui a été fait aujourd'hui. Avant, elle disparaissait aussitôt.
+- **« Tous les mardis » passé au mercredi** (`jours:2` puis `jours:3`) : les fois annulées ou modifiées suivent, comme « chaque semaine ».
+- **Papier d'école pour demain**, noté après 18 h : le rappel du soir repart, avec tous les papiers de demain.
+- **Covoiturage « un jour chacun »** : trajet du jour fait, puis le jour change : le prochain trajet est à l'autre famille.
+- **Voyage envoyé deux fois** en une minute (même nom, mêmes dates, même personne) : un seul voyage.
+- **Recherche** : une note se trouve même si un mot de la phrase est en gras, souligné, barré ou en italique. Budget, Cadeaux et Contacts
+  disent aussi quand il reste des réponses (9 rendues, 8 montrées).
+- **Export JSON** : `membres` contient aussi les anciens membres (`Actif` : 0). Leurs notes et dépenses citaient un numéro sans nom.
+
+- **`champ_vu`** (suite) : un formulaire de modification envoie aussi, caché, ce que la page montrait. `appli.PasTouche(r, "champ")` : pas
+  changé, on garde la valeur actuelle ; changé exprès, elle est prise. À faire pour tout champ qu'un bouton rapide change aussi. Fait pour :
+  report et sous-tâches d'une tâche, échéances, réserves (endroit, date limite), courses (quantité, liste), covoiturage (tour recalé),
+  recettes, rangements. Une opération qui revient, arrêtée entre-temps, ne repart pas : la page demande à être rechargée.
+- **Recettes d'un site** : une page abîmée ou en Windows-1252 garde ses accents et ses « œ » (une alerte d'allergie en dépend). Les
+  étapes écrites « &lt;p&gt; » ou avec une liste vide sont lues.
+- **Agenda vers le téléphone** : la note part en texte simple, avec l'adresse des liens. Agenda venu d'ailleurs : ses balises (`<br>`,
+  `<b>`) sont mises en forme.
+- **Photos** : 25 millions de pixels au plus (le « 24 Mpx » des iPhone en fait 24,5). `MemoireMax` ne change pas.
+
+**Corrigé aussi**
+- Texte collé : une adresse avec « &section= » reste entière ; « #### » et « ***fort*** » sont compris.
+- « Qui emmène cette fois ? » : la nouvelle donne le titre de cette fois.
+- La même absence envoyée deux fois : une seule. Chercher « photo » ne trouve plus toutes les notes qui en ont une.
+- Entretien de la maison : une tâche « Parents seulement » n'est plus annoncée à un enfant.
+- Fête supprimée : la réponse d'un invité, dans « Ce qui s'est passé », n'ouvre plus la fête suivante (`DetacherActivite`).
+- Contacts : adresse d'une carte vCard 4 dont l'étiquette contient « : » ou « ; ».
+
+**Laissé tel quel**
+- Tâche régulière faite aujourd'hui, puis passée à « une fois » : elle est de nouveau à faire.
+- Le même prêt, colis ou contact envoyé deux fois par un réseau coupé : deux lignes, à supprimer à la main.
+- Affaires de sac ajoutées après 18 h pour demain : le rappel du soir ne repart pas (remplir l'emploi du temps un soir le renverrait).
+- `FC_S3_PREFIXE` sans « / » à la fin est collé au nom du fichier : un préfixe « maison- » peut être voulu.
+
+## Revue des bugs, huitième tour (31/12/2026)
+Relecture des corrections du septième tour, droits (enfant, autre famille), valeurs absurdes, passage du temps, contrastes. Un test par
+bug. Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Page de la veille** : la coche d'une tâche ou d'une mission envoie la fois montrée (`fois`). Après minuit, une page restée ouverte est
+  refusée (« La page n'est plus à jour »), comme pour les médicaments. Pas encore pour le minuteur ni les sous-tâches.
+- **Tâche « une fois » faite un autre jour, rendue régulière** : la coche prend la date de ce jour (historique et comptes gardés).
+- **Mission à valider passée à « une seule fois »** : c'est cette fois-là qui compte, pas d'étoiles en double.
+- **Sous-tâches** : 30 au plus, même quand deux personnes en ajoutent en même temps.
+- **Repas** : les ingrédients pas touchés gardent ce qu'un autre a ajouté. **Notes, contacts** : `epinglee_vu`, `favori_vu`.
+- **Courses** : modifier vérifie `ne` (date de création), comme cocher : le numéro d'un produit supprimé peut resservir.
+- **Covoiturage « un jour chacun »** : la famille qui a conduit aujourd'hui est retirée : le tour repart de demain.
+- **Recherche** : `sans_signes(x)` (SQL) = `plier` sans les signes de l'éditeur ; 9 µs environ par texte.
+- **Texte qui sort de l'appli** (calendrier, carte de contact) : `riche.SimpleLiens`, l'adresse des liens reste (`https`, `mailto`).
+- **Contrastes** : 4,5:1 pour les textes (initiales, noms des membres, titres du budget, 9 modules en clair). `web/contraste_test.go`
+  vérifie les couleurs des modules.
+
+**Corrigé aussi**
+- Recette d'un site : un accent coupé n'abîme plus les autres ; « < 100 °C puis > 40 °C » n'est pas une balise.
+- Texte collé : gras ou souligné sur plusieurs lignes, balises vides.
+
+**Laissé tel quel**
+- Médicament dont le stock est suivi mais pas les prises : « Racheter » peut revenir chaque matin. Le corriger demande de noter en base
+  que le rappel est parti (migration).

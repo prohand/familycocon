@@ -757,7 +757,7 @@ func (q *Queries) ExportListes(ctx context.Context, familleID int64) ([]Liste, e
 
 const exportMembres = `-- name: ExportMembres :many
 
-SELECT id, nom, role, couleur, naissance, cree_le FROM membres WHERE famille_id = ? AND actif = 1 ORDER BY id
+SELECT id, nom, role, couleur, naissance, cree_le, actif FROM membres WHERE famille_id = ? ORDER BY id
 `
 
 type ExportMembresRow struct {
@@ -767,10 +767,12 @@ type ExportMembresRow struct {
 	Couleur   int64
 	Naissance string
 	CreeLe    int64
+	Actif     int64
 }
 
 // Export complet d'une famille (Ma famille > Exporter) : toutes ses donnees,
 // sans aucun secret (ni mot de passe, ni code PIN, ni cle, ni session).
+// Les anciens membres aussi (actif = 0) : leurs notes, depenses et taches citent leur numero.
 func (q *Queries) ExportMembres(ctx context.Context, familleID int64) ([]ExportMembresRow, error) {
 	rows, err := q.db.QueryContext(ctx, exportMembres, familleID)
 	if err != nil {
@@ -787,6 +789,7 @@ func (q *Queries) ExportMembres(ctx context.Context, familleID int64) ([]ExportM
 			&i.Couleur,
 			&i.Naissance,
 			&i.CreeLe,
+			&i.Actif,
 		); err != nil {
 			return nil, err
 		}

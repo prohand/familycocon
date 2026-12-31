@@ -16,7 +16,8 @@ WHERE n.famille_id = sqlc.arg(famille_id) AND (n.auteur_id = sqlc.arg(membre_id)
     OR (sqlc.arg(filtre) = 'enfants' AND n.privee = 0 AND (NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1))
       OR EXISTS (SELECT 1 FROM membres e WHERE e.id = n.auteur_id AND e.role = 'enfant'))))
   AND (sqlc.arg(categorie) = 0 OR (sqlc.arg(categorie) = -1 AND n.categorie_id IS NULL) OR n.categorie_id = sqlc.arg(categorie))
-  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(replace(plier(n.texte), char(92), ''), replace(plier(sqlc.arg(motif)), char(92), '')) > 0)
+  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(replace(replace(plier(n.texte), char(92), ''), '[photo ', ''), replace(plier(sqlc.arg(motif)), char(92), '')) > 0
+    OR instr(replace(replace(replace(replace(replace(replace(plier(n.texte), '[photo ', ''), '**', ''), '++', ''), '~~', ''), '_', ''), char(92), ''), plier(sqlc.arg(motif))) > 0)
 ORDER BY n.epinglee DESC, n.modifie_le DESC LIMIT sqlc.arg(nombre);
 
 -- name: NoteParID :one
@@ -152,7 +153,8 @@ SELECT CAST(count(*) AS INTEGER) AS toutes,
 FROM notes n
 WHERE n.famille_id = sqlc.arg(famille_id) AND (n.auteur_id = sqlc.arg(membre_id) OR (n.privee = 0 AND (CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
   AND (sqlc.arg(categorie) = 0 OR (sqlc.arg(categorie) = -1 AND n.categorie_id IS NULL) OR n.categorie_id = sqlc.arg(categorie))
-  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(replace(plier(n.texte), char(92), ''), replace(plier(sqlc.arg(motif)), char(92), '')) > 0);
+  AND (sqlc.arg(motif) = '' OR instr(plier(n.titre), plier(sqlc.arg(motif))) > 0 OR instr(replace(replace(plier(n.texte), char(92), ''), '[photo ', ''), replace(plier(sqlc.arg(motif)), char(92), '')) > 0
+    OR instr(replace(replace(replace(replace(replace(replace(plier(n.texte), '[photo ', ''), '**', ''), '++', ''), '~~', ''), '_', ''), char(92), ''), plier(sqlc.arg(motif))) > 0);
 
 
 -- Modeles : notes a reutiliser (modele = 1), avec les memes regles de

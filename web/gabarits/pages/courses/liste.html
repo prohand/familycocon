@@ -169,6 +169,7 @@
 {{/* Modification d'un produit (nom, quantité, rayon). */}}
 {{define "edition-produit"}}
 <form class="edition-produit" hx-post="/courses/produit/{{.P.ID}}" hx-target="#liste-courses" hx-swap="outerHTML">
+  <input type="hidden" name="quantite_vu" value="{{.P.Quantite}}"><input type="hidden" name="liste_vu" value="{{.P.ListeID}}"><input type="hidden" name="ne" value="{{.P.CreeLe}}">
   <div class="rangee">
     <label class="champ"><span>Produit</span><input name="nom" value="{{.P.Nom}}" maxlength="80" required></label>
     <label class="champ etroit"><span>Quantité</span><input name="quantite" value="{{.P.Quantite}}" maxlength="40"></label>

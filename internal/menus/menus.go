@@ -344,6 +344,11 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	// Le même plat était déjà prévu là (seule l'écriture du nom a pu changer).
 	ancien, err := m.a.Q.RepasDuCreneau(ctx, donnees.RepasDuCreneauParams{FamilleID: c.Famille.ID, Jour: repetition.CleJour(j), Moment: moment})
 	memePlat := err == nil && courses.Cle(ancien.Nom) == cle
+	// Un autre plat prévu là depuis l'ouverture de la page : jamais écrasé.
+	if vu, ok := r.PostForm["nom_avant"]; ok && err == nil && !memePlat && courses.Cle(ancien.Nom) != courses.Cle(vu[0]) {
+		m.a.Echec(w, r, http.StatusConflict, "« "+ancien.Nom+" » vient d'être prévu à ce repas : rechargez la page.")
+		return
+	}
 	// Recette connue : on reprend ses ingrédients si le champ est vide, s'il
 	// contient encore ceux du plat d'avant (nom changé et enregistré avant que
 	// la page ait reçu les nouveaux : ils écrasaient la recette), ou s'il
@@ -355,6 +360,8 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		if memePlat { // prévu pour 8 : les quantités de la recette, pour 8
 			ingr = adapter(ingr, rec.Personnes, ancien.Personnes)
 		}
+	} else if _, ok := r.PostForm["ingredients_avant"]; ok && memePlat && ingr == avant {
+		ingr = ancien.Ingredients // pas touchés : ceux qu'un autre y a ajoutés entre-temps restent
 	}
 	if memePlat && ancien.Nom != nom {
 		if err := m.a.Q.RenommerRepas(ctx, donnees.RenommerRepasParams{Nom: nom, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {
@@ -569,6 +576,10 @@ func (m *Module) auxCourses(w http.ResponseWriter, r *http.Request, c *appli.Con
 	// Bouton 🛒＋ de la semaine : tous, sauf ce qui est en réserve.
 	var choisis, laisses []string
 	if r.PostFormValue("choix") == "1" {
+		if vu, ok := r.PostForm["vus"]; ok && !slices.Equal(lignes(vu[0]), lignes(rp.Ingredients)) {
+			m.a.Echec(w, r, http.StatusConflict, "Les ingrédients viennent de changer : rechargez la page.")
+			return
+		}
 		choisis = append([]string{}, r.PostForm["ingr"]...)
 	} else {
 		choisis, laisses = saufReserve(rp, reserves.Noms(ctx, m.a, c))

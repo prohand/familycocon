@@ -31,7 +31,7 @@
     <details class="fait">
       <summary class="bouton petit secondaire" aria-label="Modifier {{.Libelle}}">✏️</summary>
       <form method="post" action="/suivi/echeances/{{.ID}}" class="rangee">
-        {{template "jeton" $j}}
+        {{template "jeton" $j}}<input type="hidden" name="vu" value="{{.Jour}}">
         <label class="champ"><span>Quoi ?</span><input name="libelle" value="{{.Libelle}}" maxlength="80" required></label>
         <label class="champ"><span>Quand ?</span><input type="date" name="jour" value="{{.Jour}}" required></label>
         <label class="champ"><span>Revient</span>

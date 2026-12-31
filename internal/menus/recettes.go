@@ -456,6 +456,15 @@ func (m *Module) modifierRecette(w http.ResponseWriter, r *http.Request, c *appl
 	ctx := r.Context()
 	nouvelle := courses.Cle(s.nom)
 	err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		// Pas touchés : ceux qu'un autre a changés entre-temps (au repas du soir)
+		// restent.
+		if appli.PasTouche(r, "ingredients") {
+			rec, err := q.RecetteParCle(ctx, donnees.RecetteParCleParams{FamilleID: c.Famille.ID, Cle: cle})
+			if err != nil {
+				return err
+			}
+			s.ingr = rec.Ingredients
+		}
 		if err := renommerRecette(ctx, q, c, cle, nouvelle, s.nom, s.ingr); err != nil {
 			return err
 		}

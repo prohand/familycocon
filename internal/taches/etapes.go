@@ -5,6 +5,7 @@ package taches
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -88,6 +89,40 @@ func ecrireEtapes(ctx context.Context, q *donnees.Queries, tache int64, textes [
 	}
 	return nil
 }
+
+// suivreEtapes : les sous-tâches à écrire, avec ce qu'un autre a ajouté ou
+// retiré pendant que la page était ouverte. vu : celles que la page montrait.
+func suivreEtapes(ctx context.Context, q *donnees.Queries, tache int64, vu string, ecrites []string) ([]string, error) {
+	l, err := q.EtapesTache(ctx, tache)
+	if err != nil {
+		return nil, err
+	}
+	var actuelles []string
+	for _, e := range l {
+		actuelles = append(actuelles, e.Texte)
+	}
+	vues, _ := lireEtapes(vu)
+	switch {
+	case slices.Equal(vues, actuelles):
+		return ecrites, nil // rien n'a changé entre-temps
+	case slices.Equal(vues, ecrites):
+		return actuelles, nil // champ pas touché
+	}
+	out := slices.DeleteFunc(slices.Clone(ecrites), func(x string) bool {
+		return slices.Contains(vues, x) && !slices.Contains(actuelles, x)
+	})
+	for _, x := range actuelles {
+		if !slices.Contains(vues, x) && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	if len(out) > etapesMax { // les siennes et celles de l'autre
+		return nil, errTropEtapes
+	}
+	return out, nil
+}
+
+var errTropEtapes = errors.New("trop de sous-tâches")
 
 // texteEtapes : les sous-tâches, une par ligne (pour le formulaire).
 func (m *Module) texteEtapes(ctx context.Context, tache int64) (string, error) {
