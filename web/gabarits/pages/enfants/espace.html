@@ -1,7 +1,8 @@
 {{define "contenu"}}
 {{with .Donnees}}
+{{/* Pour l'enfant, pas de lien Accueil si « Étoiles » est dans sa barre (doublon). */}}
 <section class="titre-page">
-  <a class="retour" href="{{if .ParParent}}/enfants{{else}}/{{end}}">‹ {{if .ParParent}}Espace enfants{{else}}Accueil{{end}}</a>
+  {{if or .ParParent (not $.DansBarre)}}<a class="retour" href="{{if .ParParent}}/enfants{{else}}/{{end}}">‹ {{if .ParParent}}Espace enfants{{else}}Accueil{{end}}</a>{{end}}
 </section>
 {{template "espace" $}}
 {{end}}

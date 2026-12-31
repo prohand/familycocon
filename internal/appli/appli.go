@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -142,7 +143,25 @@ func Nouvelle(cfg *config.Config, db *sql.DB, journal *slog.Logger) (*App, error
 	a.Mux.HandleFunc("GET /hors-ligne", func(w http.ResponseWriter, r *http.Request) {
 		a.Statique.Servir(w, r, "hors-ligne.html", false)
 	})
+	a.Mux.HandleFunc("GET /", a.introuvable)
 	return a, nil
+}
+
+// introuvable : adresse inconnue (vieux lien, faute de frappe) ou page
+// rechargée à l'adresse d'un formulaire. Une vraie page, avec un bouton vers
+// l'accueil : dans l'appli installée, il n'y a pas de bouton Retour. Ce qui
+// n'attend pas de page (robot, image) garde la réponse courte.
+func (a *App) introuvable(w http.ResponseWriter, r *http.Request) {
+	if !EstHtmx(r) && !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.NotFound(w, r)
+		return
+	}
+	c, err := a.lireSession(w, r)
+	if err != nil {
+		a.ErreurInterne(w, r, err)
+		return
+	}
+	a.PageErreur(w, r, c, http.StatusNotFound, "Page introuvable", "Cette adresse n'existe pas ou plus.")
 }
 
 // AjouterFonctions : fonctions supplémentaires pour les gabarits.

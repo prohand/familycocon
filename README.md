@@ -143,7 +143,7 @@ sur le téléphone de chacun.
   résumé du soir au choix : le programme de demain en une seule notification.
 - **Personnalisation** :
   - modules activables ou désactivables par un parent ; « Faire le tri » propose de masquer ceux qui ne servent pas ;
-  - barre du bas personnalisable par chacun ; avatar (un emoji) à la place de l'initiale ;
+  - barre de raccourcis (en bas sur téléphone, en haut sur PC) personnalisable par chacun ; avatar (un emoji) à la place de l'initiale ;
   - fuseau horaire et monnaie réglables dans l'interface.
 - **Notifications** : petites notifications en bas de l'écran en temps réel, et notifications Web Push sur le téléphone,
   seulement pour les personnes concernées (participants, enfant de la mission, parents pour une validation…).
