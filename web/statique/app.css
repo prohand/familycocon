@@ -2543,9 +2543,15 @@ details.partie[open] { padding-bottom: 16px; }
 /* Budget plus simple (26/12/2026) : titre et choix du compte sur une ligne,
    deux vues, le reste dans le menu « ⋯ ». */
 .tete-budget { padding-bottom: 6px; }
-.tete-budget .choix-compte { flex: 0 1 230px; margin: 0; }
+/* Largeur selon les mots : « Commun » n'est jamais coupé ; avec un grand texte
+   sur un petit écran, le choix passe sous le titre. */
+.tete-budget .titre-ligne { flex-wrap: wrap; }
+.tete-budget .titre-ligne h1 { flex: none; }
+.tete-budget .choix-compte { flex: 1 0 auto; max-width: 16rem; margin: 0; }
+.tete-budget .choix-compte a { flex: 1 0 auto; padding-inline: 10px; }
 .vues-budget { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
 .vues-budget .segments { flex: 1; min-width: 0; margin: 0; }
+.vues-budget .segments a:not(.etroit) { flex-basis: auto; } /* « Année » en entier à 320 px */
 .plus-budget { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: var(--t-tres-grand); line-height: 1; }
 dialog.menu-budget { padding: 14px 16px 18px; }
 .menu-budget .m-ligne { min-height: 56px; }
