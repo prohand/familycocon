@@ -90,10 +90,21 @@ func lireRecette(page []byte, adresse string) (*recetteLue, error) {
 
 // blocUTF8 : le bloc en UTF-8. Regardé seul : un caractère coupé ailleurs dans
 // la page (description, publicité) ne dit rien de lui. Pas de l'UTF-8 : vieille
-// page en Windows-1252 (Latin-1, avec « œ » et « ’ »).
+// page en Windows-1252 (Latin-1, avec « œ » et « ’ »), sauf si ses autres
+// accents sont de l'UTF-8 : le site a coupé un texte au milieu d'un « é ».
 func blocUTF8(s string) string {
-	if utf8.ValidString(s) {
-		return s
+	bons, mauvais := 0, 0
+	for i := 0; i < len(s); {
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && n == 1 {
+			mauvais++
+		} else if n > 1 {
+			bons++
+		}
+		i += n
+	}
+	if bons >= mauvais {
+		return strings.ToValidUTF8(s, "")
 	}
 	var b strings.Builder
 	b.Grow(len(s) + len(s)/8)
@@ -167,7 +178,9 @@ func liste(v any) []any {
 	return []any{v}
 }
 
-var reBalise = regexp.MustCompile(`<[^<>]*>`)
+// reBalise : une vraie balise (une lettre après « < ») : « < 100 °C puis > 40 °C »
+// reste.
+var reBalise = regexp.MustCompile(`<!--.*?-->|</?[a-zA-Z!][^<>]*>`)
 
 // propre : texte simple sur une ligne, sans balise ni entité (« &eacute; »),
 // de n caractères au plus.

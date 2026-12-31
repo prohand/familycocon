@@ -360,6 +360,8 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 		if memePlat { // prévu pour 8 : les quantités de la recette, pour 8
 			ingr = adapter(ingr, rec.Personnes, ancien.Personnes)
 		}
+	} else if _, ok := r.PostForm["ingredients_avant"]; ok && memePlat && ingr == avant {
+		ingr = ancien.Ingredients // pas touchés : ceux qu'un autre y a ajoutés entre-temps restent
 	}
 	if memePlat && ancien.Nom != nom {
 		if err := m.a.Q.RenommerRepas(ctx, donnees.RenommerRepasParams{Nom: nom, ID: ancien.ID, FamilleID: c.Famille.ID}); err != nil {

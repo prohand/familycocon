@@ -5,6 +5,7 @@ package taches
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -115,8 +116,13 @@ func suivreEtapes(ctx context.Context, q *donnees.Queries, tache int64, vu strin
 			out = append(out, x)
 		}
 	}
+	if len(out) > etapesMax { // les siennes et celles de l'autre
+		return nil, errTropEtapes
+	}
 	return out, nil
 }
+
+var errTropEtapes = errors.New("trop de sous-tâches")
 
 // texteEtapes : les sous-tâches, une par ligne (pour le formulaire).
 func (m *Module) texteEtapes(ctx context.Context, tache int64) (string, error) {

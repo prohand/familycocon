@@ -2927,3 +2927,29 @@ Chaque bug a un test qui échouait avant. Pas de migration, pas de dépendance e
 - Le même prêt, colis ou contact envoyé deux fois par un réseau coupé : deux lignes, à supprimer à la main.
 - Affaires de sac ajoutées après 18 h pour demain : le rappel du soir ne repart pas (remplir l'emploi du temps un soir le renverrait).
 - `FC_S3_PREFIXE` sans « / » à la fin est collé au nom du fichier : un préfixe « maison- » peut être voulu.
+
+## Revue des bugs, huitième tour (31/12/2026)
+Relecture des corrections du septième tour, droits (enfant, autre famille), valeurs absurdes, passage du temps, contrastes. Un test par
+bug. Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Page de la veille** : la coche d'une tâche ou d'une mission envoie la fois montrée (`fois`). Après minuit, une page restée ouverte est
+  refusée (« La page n'est plus à jour »), comme pour les médicaments. Pas encore pour le minuteur ni les sous-tâches.
+- **Tâche « une fois » faite un autre jour, rendue régulière** : la coche prend la date de ce jour (historique et comptes gardés).
+- **Mission à valider passée à « une seule fois »** : c'est cette fois-là qui compte, pas d'étoiles en double.
+- **Sous-tâches** : 30 au plus, même quand deux personnes en ajoutent en même temps.
+- **Repas** : les ingrédients pas touchés gardent ce qu'un autre a ajouté. **Notes, contacts** : `epinglee_vu`, `favori_vu`.
+- **Courses** : modifier vérifie `ne` (date de création), comme cocher : le numéro d'un produit supprimé peut resservir.
+- **Covoiturage « un jour chacun »** : la famille qui a conduit aujourd'hui est retirée : le tour repart de demain.
+- **Recherche** : `sans_signes(x)` (SQL) = `plier` sans les signes de l'éditeur ; 9 µs environ par texte.
+- **Texte qui sort de l'appli** (calendrier, carte de contact) : `riche.SimpleLiens`, l'adresse des liens reste (`https`, `mailto`).
+- **Contrastes** : 4,5:1 pour les textes (initiales, noms des membres, titres du budget, 9 modules en clair). `web/contraste_test.go`
+  vérifie les couleurs des modules.
+
+**Corrigé aussi**
+- Recette d'un site : un accent coupé n'abîme plus les autres ; « < 100 °C puis > 40 °C » n'est pas une balise.
+- Texte collé : gras ou souligné sur plusieurs lignes, balises vides.
+
+**Laissé tel quel**
+- Médicament dont le stock est suivi mais pas les prises : « Racheter » peut revenir chaque matin. Le corriger demande de noter en base
+  que le rappel est parti (migration).

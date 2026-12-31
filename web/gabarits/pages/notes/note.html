@@ -51,6 +51,7 @@
   </fieldset>
   <label class="interrupteur">
     <span class="emoji">📌</span><span class="nom">Épinglée en haut</span>
+    <input type="hidden" name="epinglee_vu" value="{{if eq .Note.Epinglee 1}}1{{end}}">
     <input type="checkbox" name="epinglee" value="1"{{if eq .Note.Epinglee 1}} checked{{end}}><span class="glissiere"></span>
   </label>
   {{if or .PeutPriver .PeutCacher}}{{template "choix-visibilite" dict "Privee" .Note.Privee "Parents" .Note.Parents "PeutPriver" .PeutPriver "PeutCacher" .PeutCacher "CacheeParCategorie" .CacheeParCategorie "AideParents" "les enfants ne la voient pas" "AidePrivee" "vous seul la voyez"}}{{end}}

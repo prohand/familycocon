@@ -239,7 +239,7 @@ SELECT * FROM poche_regles WHERE famille_id = ?;
 -- marque " pas fait " compte pour la periode en cours de la nouvelle regle.
 -- La derniere fois compte, meme faite un autre jour que celui en cours.
 -- name: DerniereMissionFaite :one
-SELECT occurrence, coche_le FROM missions_faites WHERE mission_id = ? AND etat <> 'refusee' ORDER BY coche_le DESC, id DESC LIMIT 1;
+SELECT occurrence, coche_le, etat, decide_le FROM missions_faites WHERE mission_id = ? AND etat <> 'refusee' ORDER BY coche_le DESC, id DESC LIMIT 1;
 
 -- name: ChangerPeriodeFaite :exec
 UPDATE OR IGNORE missions_faites SET occurrence = sqlc.arg(nouvelle) WHERE mission_id = sqlc.arg(mission_id) AND occurrence = sqlc.arg(ancienne);

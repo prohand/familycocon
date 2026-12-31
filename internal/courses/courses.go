@@ -610,8 +610,9 @@ func (m *Module) edition(w http.ResponseWriter, r *http.Request, c *appli.Contex
 func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
 	ctx := r.Context()
 	p, err := m.produit(r, c)
-	if err != nil {
-		m.a.Echec(w, r, http.StatusNotFound, "Produit introuvable.")
+	// « ne » : comme pour cocher, son numéro a pu servir à un autre produit.
+	if ne := r.PostFormValue("ne"); err != nil || (ne != "" && ne != strconv.FormatInt(p.CreeLe, 10)) {
+		m.a.Echec(w, r, http.StatusNotFound, "Produit introuvable (déjà retiré ?).")
 		return
 	}
 	nom := strings.TrimSpace(r.PostFormValue("nom"))

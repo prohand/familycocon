@@ -109,6 +109,7 @@
 | Revue des bugs, cinquième tour : voyage caché, contacts cités, modèles de tâches, événement commencé la veille… (SPEC « Revue des bugs, cinquième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, formulaires envoyés deux fois en même temps, Chromium) |
 | Revue des bugs, sixième tour : serveur éteint la nuit, ajout rapide, montants, imports, tours de rôle… (SPEC « Revue des bugs, sixième tour ») | **fait** (un test par bug, tests -race des paquets touchés, 2 dates, Chromium) |
 | Revue des bugs, septième tour : pages restées ouvertes, tâches et missions dont la répétition change, recherche, papiers d'école, recettes d'un site, agendas externes… (SPEC « Revue des bugs, septième tour ») | **fait** (un test par bug, tests -race, Chromium : 873 affichages) |
+| Revue des bugs, huitième tour : page de la veille, étoiles en double, droits, passage du temps, contrastes (SPEC « Revue des bugs, huitième tour ») | **fait** (un test par bug, tests -race, Chromium) |
 
 ## Mesures
 
@@ -152,7 +153,7 @@
 | 30/12/2026 | revue des bugs, quatrième tour | 27,1 Mo (amd64, `-s -w`), +28 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage, contre 55 pour la v0.17.2 mesurée au même moment (3 démarrages chacune) ; 80 contre 80 après 73 pages |
 | 30/12/2026 | revue des bugs, cinquième tour | 27,1 Mo (amd64, `-s -w`), +16 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 58 Mio (RSS) au démarrage, contre 59 pour la v0.17.3 mesurée au même moment ; 82 contre 82 après 73 pages |
 | 30/12/2026 | revue des bugs, sixième tour | 27,1 Mo (amd64, `-s -w`), pas plus gros, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 52 Mio (RSS) au démarrage ; 78 après 73 pages |
-| 31/12/2026 | design et revue des bugs, septième tour | 27,1 Mo (amd64, `-s -w`), +4 Ko pour la revue, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, contre 51 pour la version d'avant la revue mesurée au même moment (3 démarrages chacune) |
+| 31/12/2026 | design et revue des bugs, septième et huitième tours | 27,1 Mo (amd64, `-s -w`), +40 Ko pour les septième et huitième tours, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, contre 50 pour la version d'avant la revue mesurée au même moment (3 démarrages chacune) |
 
 ## Design : pages plus calmes, barre en haut sur PC (31/12/2026)
 Demande de l'utilisateur : améliorer le design. Couleurs, police et logo gardés. Presque tout est dans `app.css`.

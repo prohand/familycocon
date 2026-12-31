@@ -13,6 +13,7 @@
     <label class="champ"><span>Relation</span>
       <select name="relation">{{range .Relations}}<option value="{{.Cle}}"{{if eq .Cle $.Donnees.Contact.Relation}} selected{{end}}>{{.Emoji}} {{.Nom}}</option>{{end}}</select></label>
     <label class="interrupteur etroit"><span class="nom">⭐ Favori</span>
+      <input type="hidden" name="favori_vu" value="{{if .Contact.Favori}}1{{end}}">
       <input type="checkbox" name="favori" value="1"{{if .Contact.Favori}} checked{{end}}><span class="glissiere"></span></label>
   </div>
   <div class="rangee">

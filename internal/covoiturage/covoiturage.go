@@ -318,9 +318,13 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
-		// Un jour chacun, trajets du jour faits, et plus de trajet ce jour-là :
-		// le tour repart de demain (comme « recaler »).
-		if x.Rotation == parJour && ancien.aLieu(auj, conges) && !(&plan{Covoiturage: x}).aLieu(auj, conges) &&
+		// Un jour chacun, trajets du jour faits, et plus de trajet ce jour-là ou
+		// la famille qui les a faits s'en va : le tour repart de demain (comme
+		// « recaler »).
+		faits := ancien.trajets(auj, auj.AddDate(0, 0, 1), conges)
+		partie := len(faits) > 0 && faits[0].Qui != 0 &&
+			!slices.ContainsFunc(familles, func(f donnees.CovoiturageFamille) bool { return f.ID == faits[0].Qui })
+		if x.Rotation == parJour && ancien.aLieu(auj, conges) && (partie || !(&plan{Covoiturage: x}).aLieu(auj, conges)) &&
 			max(ancien.Aller, ancien.Retour) < c.Maintenant().Format("15:04") {
 			auj = auj.AddDate(0, 0, 1)
 		}

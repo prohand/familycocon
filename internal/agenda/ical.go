@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -197,7 +196,7 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 			l("LOCATION:" + echapperIcal(e.Lieu))
 		}
 		if e.Note != "" {
-			l("DESCRIPTION:" + echapperIcal(noteSimple(e.Note)))
+			l("DESCRIPTION:" + echapperIcal(riche.SimpleLiens(e.Note)))
 		}
 		// Rappel juste avant : le téléphone prévient au même moment que
 		// l'appli. Sinon « Me le rappeler » : une heure avant (la veille au
@@ -213,21 +212,6 @@ func (m *Module) flux(w http.ResponseWriter, r *http.Request) {
 		l("END:VEVENT")
 	}
 	l("END:VCALENDAR")
-}
-
-// reLienNote : « [texte](https://…) ».
-var reLienNote = regexp.MustCompile(`\[([^\]\n]*)\]\((https?://[^)\s]+)\)`)
-
-// noteSimple : la note sans ses signes (« **gras** », « [x] »…), que le
-// calendrier du téléphone montrerait tels quels. L'adresse d'un lien reste.
-func noteSimple(s string) string {
-	return riche.Simple(reLienNote.ReplaceAllStringFunc(s, func(l string) string {
-		m := reLienNote.FindStringSubmatch(l)
-		if m[1] == m[2] {
-			return m[2]
-		}
-		return m[1] + " (" + m[2] + ")"
-	}))
 }
 
 // foisEstimees : à peu près combien de fois donnent ces événements en tant

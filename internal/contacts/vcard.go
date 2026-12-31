@@ -86,7 +86,7 @@ func VCard(ct donnees.Contact) string {
 		l("URL:" + ct.Site)
 	}
 	if ct.Notes != "" {
-		l("NOTE:" + echapper(riche.Simple(ct.Notes)))
+		l("NOTE:" + echapper(riche.SimpleLiens(ct.Notes)))
 	}
 	if g := Groupes(ct.Groupes); len(g) > 0 {
 		for i := range g {
