@@ -200,7 +200,16 @@ openssl s_client -groups X25519MLKEM768 -tls1_3 -connect famille.exemple.fr:443 
 # attendu : Negotiated TLS1.3 group: X25519MLKEM768
 ```
 
-Déjà bon : les sauvegardes envoyées en S3 (AES-256, clé de 32 octets) et les connexions sortantes de FamilyCocon, si le site d'en face l'accepte. Pas encore possible : le contenu des notifications (clé imposée par la norme Web Push), les passkeys et le certificat HTTPS.
+Déjà bon :
+
+- les sauvegardes envoyées en S3 (AES-256, clé de 32 octets) ;
+- les connexions sortantes de FamilyCocon, si le site d'en face l'accepte.
+
+Pas encore possible, car cela dépend des normes et des navigateurs :
+
+- **Passkeys** (P-256 ou Ed25519 le plus souvent) : le [NIST](https://csrc.nist.gov/projects/crypto-transitions) déconseille ces clés et les interdit après fin 2027. Elles seront à remplacer d'ici là, quand les navigateurs accepteront ML-DSA. En attendant, leur clé publique reste dans la base du serveur : protégez vos sauvegardes.
+- **Notifications** : la norme Web Push impose P-256. Leur texte est aussi protégé par un secret de 16 octets propre à chaque appareil, qui n'est pas envoyé avec le message.
+- **Certificat HTTPS** : il dépend de l'autorité qui le délivre (Let's Encrypt…).
 
 ## Premier lancement
 
