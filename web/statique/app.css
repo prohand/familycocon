@@ -536,8 +536,8 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 }
 /* Carte qui commence ou finit par une ligne : la ligne a déjà sa marge (10 px),
    la même place en haut, en bas et sur les côtés. */
-.carte:not(.liste-taches):has(> :is(.ligne, .rubrique):first-child) { padding-top: 8px; }
-.carte:not(.liste-taches):has(> :is(.ligne, .rubrique):last-child) { padding-bottom: 8px; }
+.carte:not(.liste-taches, .partie):has(> :is(.ligne, .rubrique):first-child) { padding-top: 8px; }
+.carte:not(.liste-taches, .partie):has(> :is(.ligne, .rubrique):last-child) { padding-bottom: 8px; }
 .section-titre {
   display: flex;
   align-items: baseline;
