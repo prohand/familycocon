@@ -3012,10 +3012,18 @@ plus.
 - Budget de l'année à 320 px ; impression : première feuille vide quand un rayon est trop long.
 
 **Laissé tel quel**
-- Texte agrandi à 200 % par le navigateur, à 390 px : 12 pages débordent (le réglage « Texte très grand » de l'appli, non).
+- Texte agrandi à 200 % par le navigateur, à 390 px : 12 pages débordent (le réglage « Texte très grand » de l'appli, non). Corrigé ensuite : voir plus bas.
 
 ## Rappel d'une note : interrupteur « Rappels » (31/12/2026)
 - Il suivait « Notes », décoché au départ : le rappel programmé n'arrivait pas. Il suit maintenant « Rappels » (coché au départ), comme
   l'agenda, les médicaments et l'école. Un enfant à qui Notes est caché ne reçoit rien.
 - « Notes » ne règle plus que l'activité (« X a écrit la note »). Qui avait décoché « Rappels » mais gardé « Notes » ne reçoit plus ces
   rappels : la page de la note le dit, avec un lien pour régler.
+
+## Texte agrandi par le navigateur, rappels qui repartent (31/12/2026)
+- **Texte à 150 ou 200 %** sur un téléphone : bloc `@media (max-width: 19em)` à la fin de `app.css` (em : la taille choisie dans le
+  navigateur ; un petit écran sans réglage n'est pas concerné). Il reste le dernier : une règle ajoutée après pourrait l'annuler.
+- **Rappel renvoyé après une panne** (1, 5, puis 15 minutes) : relu juste avant. Agenda : « Dans 15 min » devient « Dans 9 min » ; rien
+  si l'événement est supprimé, déplacé, sans rappel, ou si ce n'est plus ce membre qui emmène. Médicaments : rien s'il est supprimé,
+  terminé, ou si l'heure a changé.
+- Poubelles, école, covoiturage : pas relus (au pire « À sortir ce soir » alors que c'est fait, dans les 20 minutes).

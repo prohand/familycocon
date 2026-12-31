@@ -4,6 +4,8 @@ package medicaments
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"html/template"
 	"slices"
 	"strconv"
@@ -48,15 +50,22 @@ func aRappeler(x donnees.Medicament, ici time.Time) (jour, heure string, ok bool
 
 // priseDue : une prise à rappeler, et la ligne de sa notification.
 type priseDue struct {
-	texte string
-	cle   donnees.PriseNoteeParams
+	texte   string
+	famille int64
+	cle     donnees.PriseNoteeParams
 }
 
 // aDonner : les lignes des prises pas encore cochées. Relu avant un nouvel
-// essai : un médicament donné entre-temps n'est jamais redemandé.
+// essai : un médicament donné, arrêté ou supprimé entre-temps, ou dont l'heure
+// a changé, n'est jamais redemandé.
 func (m *Module) aDonner(ctx context.Context, l []priseDue) string {
 	var t []string
 	for _, x := range l {
+		md, err := m.a.Q.MedicamentParID(ctx, donnees.MedicamentParIDParams{ID: x.cle.MedicamentID, FamilleID: x.famille})
+		if errors.Is(err, sql.ErrNoRows) ||
+			err == nil && (md.Au != "" && md.Au < x.cle.Jour || !slices.Contains(strings.Split(md.Heures, ","), x.cle.Heure)) {
+			continue
+		}
 		if n, err := m.a.Q.PriseNotee(ctx, x.cle); err != nil || n == 0 {
 			t = append(t, x.texte)
 		}
@@ -102,7 +111,7 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 		if x.Dose != "" {
 			t += " (" + x.Dose + ")"
 		}
-		prises[x.FamilleID] = append(prises[x.FamilleID], priseDue{texte: t, cle: donnees.PriseNoteeParams{MedicamentID: x.ID, Jour: jour, Heure: heure}})
+		prises[x.FamilleID] = append(prises[x.FamilleID], priseDue{texte: t, famille: x.FamilleID, cle: donnees.PriseNoteeParams{MedicamentID: x.ID, Jour: jour, Heure: heure}})
 	}
 	for famille, l := range prises {
 		membres, err := m.a.Q.MembresDeFamille(ctx, famille)

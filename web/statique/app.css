@@ -2390,7 +2390,7 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 /* Fermé, « Reporter » laisse 💬 sur la même ligne. */
 .reporter-tache:not([open]) { display: inline-block; }
 .report-date { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
-.report-date input { flex: 0 1 11em; min-width: 0; min-height: 38px; padding: 5px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: var(--fond); color: var(--texte); font: inherit; font-size: max(16px, var(--t-petit)); }
+.report-date input { flex: 0 1 11em; min-width: 0; max-width: 100%; min-height: 38px; padding: 5px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: var(--fond); color: var(--texte); font: inherit; font-size: max(16px, var(--t-petit)); }
 .report-date .passer-tour { min-height: 38px; padding: 6px 14px; margin: 0; }
 .lien-commentaires { display: inline-flex; align-items: center; min-height: 38px; padding-right: 10px; font-size: var(--t-tres-petit); font-weight: 700; color: var(--texte-doux); }
 .actions-tache { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -2787,7 +2787,7 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .tableau-ligne .quoi small { display: block; font-size: .75em; font-weight: 600; color: var(--texte-doux); }
 .tableau-quand { flex-shrink: 0; min-width: 4.2em; font-weight: 800; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
 .tableau-ligne .pastille { font-size: .7em; }
-.tableau-produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
+.tableau-produits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11em, 100%), 1fr)); gap: 4px 20px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
 .tableau-produits small { color: var(--texte-doux); font-weight: 600; }
 .tableau-rien, .tableau-vide { color: var(--texte-doux); font-weight: 600; margin: 4px 0; }
 /* Import d'un relevé : une case à cocher et un choix de catégorie par ligne. */
@@ -2890,7 +2890,7 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .valise-qui small { margin: 0; }
 /* Titre long : le bouton passe dessous plutôt que sur le titre. */
 .titre-ligne.large { flex-wrap: wrap; }
-.titre-ligne.large h1 { flex: none; }
+.titre-ligne.large h1 { flex: 0 0 auto; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
 .modeles-valise { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Ranger les courses : la case, puis où et jusqu'à quand. */
@@ -2948,3 +2948,29 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .carton .texte-long { text-align: center; }
 .souvenir .texte-long { font-size: var(--t-moyen); }
 @media print { .souvenir { break-inside: avoid; } }
+
+/* ---------- Texte agrandi par le navigateur (150 %, 200 %) ----------
+   Un téléphone où il ne reste que 19 fois la taille du texte en largeur (em :
+   celle choisie dans le navigateur ; un petit écran sans réglage n'est pas
+   concerné). Ce qui sortait de l'écran passe à la ligne. */
+@media (max-width: 19em) {
+  .section-titre, .titre-page .titre-ligne, .m-ligne, .gestes-tache { flex-wrap: wrap; }
+  .section-titre { gap: 14px 10px; }
+  .interrupteur .nom { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  .titre-groupe, .conteneur footer { flex-wrap: wrap; }
+  .m-ligne .quoi { flex: 1 1 6em; overflow-wrap: anywhere; }
+  .ligne { flex-wrap: wrap; }
+  .pilules.petites.voir .pilule { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .grille-cat { grid-template-columns: repeat(auto-fill, minmax(min(5.5em, 100%), 1fr)); }
+  .groupe-ajout .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions .action { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+  .barre-mois { grid-template-columns: minmax(0, 1fr); }
+  .report-date input { flex: 1 1 100%; }
+  .reporter-tache { min-width: 0; max-width: 100%; }
+  .tuiles.compactes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .entete .famille small { display: none; } /* la barre garde sa hauteur */
+  .dispo-montant { font-size: min(2.1rem, 9vw); } /* jamais un montant coupé en deux */
+  .fleche { font-size: 26px; line-height: 1; }
+  /* Les cinq mots de la barre du bas tiennent côte à côte. */
+  .nav-bas a:not(.plus) { font-size: min(var(--t-mini), 3.4vw); }
+}
