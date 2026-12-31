@@ -139,7 +139,11 @@ func (a *App) RappelsCoupes(ctx context.Context, c *Contexte, module string) str
 	} else if n == 0 {
 		return "Notifications non activées : vous ne recevrez pas ce rappel."
 	}
-	if m, ok := ModuleParCle(module); ok && !contient(strings.Split(c.Membre.PushModules, ","), module) {
+	m, ok := ModuleParCle(module)
+	if module == moduleRappels {
+		m.Nom, ok = "Rappels", true
+	}
+	if ok && !contient(strings.Split(c.Membre.PushModules, ","), module) {
 		return "Notifications « " + m.Nom + " » décochées : vous ne recevrez pas ce rappel."
 	}
 	return ""

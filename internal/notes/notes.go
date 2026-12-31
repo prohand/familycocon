@@ -31,6 +31,9 @@ type Module struct{ a *appli.App }
 
 const mod = "notes"
 
+// moduleRappels : l'interrupteur « Rappels » de Moi › Notifications.
+const moduleRappels = "rappels"
+
 // Brancher ajoute les routes du module.
 func Brancher(a *appli.App) {
 	m := &Module{a: a}
@@ -366,7 +369,7 @@ type formNote struct {
 	// (« vendredi 28/11 à 18:00 ») ; vides : aucun rappel à venir.
 	RappelValeur, RappelTexte string
 	// RappelsCoupes : « Notifications non activées… » (vide : ce membre
-	// recevra le rappel) ; décochées au départ pour les notes.
+	// recevra le rappel).
 	RappelsCoupes string
 	// PeutPriver : « Moi seul » est proposé dans « Qui la voit ? » (toujours
 	// à la création et pour une note déjà privée ; pour une note partagée,
@@ -437,7 +440,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 		t := time.Unix(f.Note.RappelLe, 0).In(c.Lieu)
 		f.RappelValeur, f.RappelTexte = t.Format(formatRappel), quandRappel(t, c.Maintenant())
 	}
-	f.RappelsCoupes = m.a.RappelsCoupes(r.Context(), c, mod)
+	f.RappelsCoupes = m.a.RappelsCoupes(r.Context(), c, moduleRappels)
 	titre := "Nouvelle note"
 	if !f.Nouvelle {
 		titre = f.Note.Titre

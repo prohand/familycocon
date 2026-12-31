@@ -91,7 +91,7 @@
   <form method="post" action="/moi/notifications">
     {{template "jeton" $c.CSRF}}
     <label class="interrupteur">
-      <span class="emoji">⏰</span><span class="nom">Rappels <small class="aide">(anniversaires, échéances : le jour même et 7 jours avant)</small></span>
+      <span class="emoji">⏰</span><span class="nom">Rappels <small class="aide">(anniversaires, échéances : le jour même et 7 jours avant ; agenda et notes : à l'heure choisie)</small></span>
       <input type="checkbox" name="push_rappels" value="1"{{if contient .Push "rappels"}} checked{{end}}>
       <span class="glissiere"></span>
     </label>
@@ -107,7 +107,7 @@
     </label>
     {{- range .Modules}}
     <label class="interrupteur">
-      <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}{{if or (eq .Cle "taches") (eq .Cle "notes")}} <small class="aide">(avec leurs rappels à une heure choisie)</small>{{end}}</span>
+      <span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}{{if eq .Cle "taches"}} <small class="aide">(avec leurs rappels à une heure choisie)</small>{{end}}</span>
       <input type="checkbox" name="push_{{.Cle}}" value="1"{{if contient $.Donnees.Push .Cle}} checked{{end}}>
       <span class="glissiere"></span>
     </label>
