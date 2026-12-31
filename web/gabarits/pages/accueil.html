@@ -39,6 +39,7 @@
 </div>
 {{- with .Donnees.Petites}}
 {{/* Modules encore vides : petites tuiles, en bas (l'accueil reste court). */}}
+<h2 class="titre-petites">Encore vides</h2>
 <div class="petites-tuiles">
   {{- range .}}
   <a class="tuile petite {{.Cle}}" href="{{.URL}}" title="{{.Info}}"><span class="emoji">{{emoji .Emoji}}</span><span class="nom">{{.Nom}}</span></a>

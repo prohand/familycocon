@@ -39,7 +39,7 @@
     {{- range .Jours}}
     <section class="carte jour-semaine{{if .Aujourdhui}} aujourdhui{{end}}{{if not .Cours}} vide{{end}}">
       <div class="jour-entete">
-        <h3>{{.Nom}}{{if .Aujourdhui}} <span class="etiquette">aujourd'hui</span>{{end}}</h3>
+        <h3>{{.Nom}}{{if .Aujourdhui}} <span class="etiquette du-jour">aujourd'hui</span>{{end}}</h3>
         {{if not .Cours}}<span class="rien-jour">pas cours</span>{{end}}
         {{if $peut}}<a class="ajout-jour" href="/ecole/nouveau?enfant={{$id}}&amp;jour={{.N}}{{with $semaine}}&amp;semaine={{.}}{{end}}" aria-label="Ajouter un cours le {{.Nom}}">＋</a>{{end}}
       </div>

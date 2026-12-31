@@ -152,6 +152,19 @@
 | 30/12/2026 | revue des bugs, cinquième tour | 27,1 Mo (amd64, `-s -w`), +16 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 58 Mio (RSS) au démarrage, contre 59 pour la v0.17.3 mesurée au même moment ; 82 contre 82 après 73 pages |
 | 30/12/2026 | revue des bugs, sixième tour | 27,1 Mo (amd64, `-s -w`), pas plus gros, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 52 Mio (RSS) au démarrage ; 78 après 73 pages |
 
+## Design : pages plus calmes, barre en haut sur PC (31/12/2026)
+Demande de l'utilisateur : améliorer le design. Couleurs, police et logo gardés. Presque tout est dans `app.css`.
+- **PC (dès 900 px)** : la barre du bas monte dans l'en-tête (même HTML, CSS seul) ; elle ne cache plus la page. Le téléphone ne change pas.
+- **Accueil** : les modules vides, sous « Encore vides », sont blancs avec l'icône en couleur ; les grandes tuiles ressortent. La bulle
+  décorative est retirée (elle passait sur le texte). Noms des tuiles un peu plus foncés (4,5:1 au moins).
+- **Une couleur par page** : onglet choisi, flèches de période et « aujourd'hui » prennent celle du module (`--mod`, `--mod-t`).
+- **Moi** : deux groupes, « Pour la famille » et « Mes réglages » ; sur téléphone, les parties qui se suivent forment une seule carte
+  (aussi dans les autres modules). « Ma barre du bas » s'appelle « Mes raccourcis ».
+- **Détails** : boutons discrets pleins au lieu de pointillés, liens-boutons jamais coupés en deux, crayons gris, marges égales dans les
+  cartes, titres de période coupés au milieu.
+- Vérifié dans Chromium : 92 pages à 320, 390, 900, 1200, 1300 et 1366 px, clair et sombre ; nom de famille long, 8 membres, très grand texte.
+- Aucune migration, aucune dépendance ajoutée. Captures de `docs/captures` pas refaites (elles montrent l'ancien affichage).
+
 Notes :
 - v0.6.0 : une seule photo décodée à la fois (pour la reprise Fuelio comme
   pour l'envoi d'une photo) ; le fichier Fuelio est écrit sur le disque,

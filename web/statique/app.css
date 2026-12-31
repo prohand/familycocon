@@ -271,7 +271,8 @@ body {
 }
 
 a { color: inherit; text-decoration: none; }
-h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 800; }
+/* balance : un titre sur deux lignes est coupé au milieu (« Du 28 décembre / au 3 janvier »). */
+h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 800; text-wrap: balance; }
 button, input, select, textarea { font: inherit; color: inherit; }
 
 .conteneur {
@@ -397,8 +398,9 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
   line-height: 1;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .10));
 }
-.tuile .nom { font-size: var(--t-normal); font-weight: 800; color: var(--mod-t); }
-.tuile .info { font-size: var(--t-mini); font-weight: 700; color: var(--texte); opacity: .7; line-height: 1.25; }
+/* Un peu plus foncé que --mod-t : 4,5:1 au moins sur le pastel. */
+.tuile .nom { font-size: var(--t-normal); font-weight: 800; color: color-mix(in srgb, var(--mod-t) 75%, var(--texte)); }
+.tuile .info { font-size: var(--t-mini); font-weight: 700; color: color-mix(in srgb, var(--texte) 78%, var(--mod)); line-height: 1.25; }
 .tuile .badge {
   position: absolute;
   top: 10px;
@@ -414,18 +416,6 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
   display: grid;
   place-items: center;
 }
-/* Petite bulle décorative dans le coin */
-.tuile::after {
-  content: "";
-  position: absolute;
-  right: -30px;
-  bottom: -30px;
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  background: var(--carte);
-  opacity: .25;
-}
 
 /* Blocs du jour (agenda, tâches) : dans la grille, sur 2 colonnes ;
    sur PC, ils remplissent les cases libres après les tuiles. */
@@ -436,7 +426,6 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 /* Programme du jour en haut (« Mon accueil ») : toute la largeur, avant
    les tuiles. */
 .bloc-accueil.en-haut { grid-column: 1 / -1; }
-.blocs-accueil.en-haut + .tuile { margin-top: 4px; }
 /* Tuiles compactes : 3 par ligne sur téléphone, sans le résumé. */
 /* Conseils (compte à protéger, modules à trier) et sondage en cours : une
    ligne chacun, sous les événements du jour. */
@@ -489,11 +478,15 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 .petites-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 @media (min-width: 600px) { .petites-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .petites-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Fond de carte, couleur du module derrière l'icône seulement : les modules
+   qui servent (grandes tuiles en couleur) ressortent. */
 .tuile.petite { min-height: 48px; flex-direction: row; align-items: center; justify-content: flex-start;
-  gap: 8px; padding: 8px 12px; border-radius: 14px; box-shadow: none; }
-.tuile.petite::after { display: none; }
-.tuile.petite .emoji { font-size: var(--t-titre); filter: none; }
-.tuile.petite .nom { font-size: var(--t-petit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  gap: 10px; padding: 7px 10px 7px 7px; border-radius: 16px; box-shadow: none; background: var(--carte); border: 1px solid var(--bordure); }
+.tuile.petite:hover { transform: none; border-color: var(--mod-t); }
+.tuile.petite .emoji { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px;
+  background: var(--mod); font-size: var(--t-titre); filter: none; }
+.titre-petites { margin: 26px 0 0; font-size: var(--t-normal); color: var(--texte-doux); }
+.tuile.petite .nom { min-width: 0; color: var(--texte); font-size: var(--t-petit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tuile.courses, .page-courses { --mod: var(--courses); --mod-t: var(--courses-t); }
 .tuile.agenda, .page-agenda { --mod: var(--agenda); --mod-t: var(--agenda-t); }
@@ -541,6 +534,10 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
   box-shadow: var(--ombre);
   padding: 18px;
 }
+/* Carte qui commence ou finit par une ligne : la ligne a déjà sa marge (10 px),
+   la même place en haut, en bas et sur les côtés. */
+.carte:not(.liste-taches):has(> :is(.ligne, .rubrique):first-child) { padding-top: 8px; }
+.carte:not(.liste-taches):has(> :is(.ligne, .rubrique):last-child) { padding-bottom: 8px; }
 .section-titre {
   display: flex;
   align-items: baseline;
@@ -618,6 +615,9 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 .pilules-souvent form { display: contents; }
 .pilules-souvent .pilule { font-family: inherit; }
 .pilule.active { background: var(--texte); border-color: var(--texte); color: var(--fond); }
+/* Page d'un module : l'onglet choisi prend sa couleur. */
+main[class*=" page-"] .pilule.active { background: var(--mod-t); border-color: var(--mod-t); color: var(--carte); }
+main[class*=" page-"] .segments a.active { background: var(--mod); color: color-mix(in srgb, var(--mod-t) 75%, var(--texte)); }
 
 /* ---------- Formulaires ---------- */
 .ajout {
@@ -654,7 +654,10 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 }
 .bouton:hover { background: var(--bouton-fonce); }
 .bouton:active { transform: scale(.96); }
-.bouton.discret { background: transparent; color: var(--texte-doux); border: 1.5px dashed var(--bordure); }
+.bouton.discret { background: color-mix(in srgb, var(--texte) 7%, transparent); color: var(--texte); }
+.bouton.discret:hover { background: color-mix(in srgb, var(--texte) 13%, transparent); }
+/* Un lien en forme de bouton passe à la ligne en entier (il était coupé en deux). */
+:where(a).bouton { display: inline-block; }
 
 /* Barre de progression */
 .progres {
@@ -830,18 +833,36 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 }
 .nav-bas .plus:active { transform: scale(.92); }
 
-/* Sur PC : la barre devient une pilule flottante, centrée */
+/* Sur PC : la barre monte dans l'en-tête, au milieu ; plus rien ne cache le
+   bas de la page. Même hauteur que l'en-tête (64 px). */
 @media (min-width: 900px) {
+  body { padding-bottom: 40px; }
   .nav-bas {
+    --large: 440px; /* largeur de la barre : le nom de famille s'arrête avant */
+    top: 0;
+    bottom: auto;
     left: 50%;
     right: auto;
-    bottom: 18px;
-    width: 520px;
+    width: var(--large);
+    height: 64px;
+    padding: 0;
     transform: translateX(-50%);
-    border-radius: 999px;
-    box-shadow: var(--ombre-forte);
+    grid-template-columns: 1fr 1fr 60px 1fr 1fr;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
   }
+  .nav-bas a:not(.plus) { padding: 5px 2px; border-radius: 14px; white-space: nowrap; }
+  .nav-bas a:not(.plus):hover { background: color-mix(in srgb, var(--texte) 6%, transparent); }
+  .nav-bas a.actif:not(.plus) { background: color-mix(in srgb, var(--carte) 75%, transparent); }
+  .nav-bas .plus { width: 44px; height: 44px; margin: 0 auto; font-size: 1.7rem; border: 0; box-shadow: none; }
+  .nav-bas .plus:hover { background: var(--bouton-fonce); }
+  /* Demi-largeur de la page, moins la demi-barre, le logo et les marges. */
+  .entete .famille { max-width: calc(min(50vw, 540px) - 296px); }
 }
+/* Grande famille : 5 visages, puis 8 dès 1300 px (la barre ne touche pas la loupe). */
+@media (min-width: 900px) { .membres .avatar:nth-child(n+9) { display: none; } }
+@media (min-width: 900px) and (max-width: 1299px) { .membres .avatar:nth-child(n+6) { display: none; } }
 
 /* ---------- Notifications en bas de l'écran ---------- */
 .toasts {
@@ -857,7 +878,7 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
   pointer-events: none;
   padding: 0 16px;
 }
-@media (min-width: 900px) { .toasts { bottom: 110px; } }
+@media (min-width: 900px) { .toasts { bottom: 24px; } }
 .toast {
   display: flex;
   align-items: center;
@@ -1038,6 +1059,7 @@ details.membre .reglages-membre { padding: 0 0 14px 46px; }
   background: var(--fond);
   color: var(--texte-doux);
 }
+.etiquette.du-jour { background: var(--mod, var(--fond)); color: color-mix(in srgb, var(--mod-t, var(--texte)) 75%, var(--texte)); }
 /* Agenda : jour férié et vacances scolaires, à côté de la date. */
 .etiquette.ferie { background: var(--corail-doux); color: var(--corail-texte); }
 .etiquette.absence { background: var(--ecole); color: var(--ecole-t); }
@@ -1183,10 +1205,11 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
   display: inline-grid; place-items: center; /* lien ou bouton : le crayon au milieu, aligné sur l'avatar */
   border-radius: 50%;
   cursor: pointer;
-  opacity: .65;
-  transition: opacity .15s, background .15s;
+  opacity: .6;
+  filter: grayscale(1); /* discret : le nom de la ligne compte plus que son crayon */
+  transition: opacity .15s, background .15s, filter .15s;
 }
-.crayon:hover, .crayon:focus-visible { opacity: 1; background: var(--fond); }
+.crayon:hover, .crayon:focus-visible { opacity: 1; filter: none; background: var(--fond); }
 .edition-produit { padding: 6px 8px 14px; border-radius: var(--rayon-petit); background: var(--fond); margin: 6px 0; }
 .edition-produit .champ input, .edition-produit .champ select { background: var(--carte); }
 .champ.etroit { flex: 0 1 120px; }
@@ -1251,9 +1274,10 @@ button.coche:hover { border-color: var(--taches-t); }
   width: 42px; height: 42px; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--carte); box-shadow: var(--ombre);
-  font-size: var(--t-gros-titre); font-weight: 800; color: var(--agenda-t);
+  font-size: var(--t-gros-titre); font-weight: 800; color: var(--mod-t, var(--texte));
 }
 .centre-petit { text-align: center; margin: 4px 0 8px; }
+.centre-petit.depart { text-align: left; }
 /* minmax(0, …) : un titre long ne pousse pas la carte hors de l'écran. */
 .semaine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* Emploi du temps : autant de colonnes que de jours montrés (5, 6 ou 7),
@@ -1384,7 +1408,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .navigation-periode + .jours-passes, .navigation-periode + .semaine, .navigation-periode + .jours-passes + .semaine { margin-top: 12px; }
 .jours-passes > summary {
   list-style: none; cursor: pointer; padding: 10px 18px; border-radius: var(--rayon);
-  border: 1.5px dashed var(--bordure); color: var(--texte-doux); font-weight: 700;
+  background: color-mix(in srgb, var(--texte) 5%, transparent); color: var(--texte-doux); font-weight: 700;
 }
 .jours-passes > summary::-webkit-details-marker { display: none; }
 .jours-passes[open] .si-ferme, .jours-passes:not([open]) .si-ouvert { display: none; }
@@ -2389,7 +2413,8 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .minuteur .boutons { justify-content: center; }
 .minuteur form, .minuteur .aide { margin-top: 14px; }
 .mois-habitude + p.aide { margin: 12px 0 0; }
-@media (max-width: 360px) { .ligne.tache { gap: 8px; } }
+/* Téléphone : plus de place pour le titre (« Appeler le plombier » sur une ligne). */
+@media (max-width: 599px) { .ligne.tache { gap: 8px; } .ligne.tache > .crayon:last-child { margin-right: -12px; } }
 /* Projets : une étape touchée s'ouvre pour être modifiée. */
 .etape-modif { flex: 1; min-width: 0; }
 .etape-modif > summary { display: block; list-style: none; cursor: pointer; overflow-wrap: anywhere; }
@@ -2415,6 +2440,15 @@ details.partie > :not(summary) { margin-left: 18px; margin-right: 18px; }
 details.partie[open] { padding-bottom: 16px; }
 .partie-lien { color: inherit; }
 .partie-lien .fleche-droite { margin-left: auto; }
+/* Téléphone : des parties qui se suivent forment une seule carte, un trait
+   entre deux (la page « Moi » tenait sur deux écrans de plus). */
+@media (max-width: 1199px) {
+  .bloc:is(.partie, .partie-lien) + .bloc:is(.partie, .partie-lien) { margin-top: 0; border-top: 1px solid var(--bordure);
+    border-top-left-radius: 0; border-top-right-radius: 0; clip-path: inset(0 -40px -60px); }
+  .bloc:is(.partie, .partie-lien):has(+ .bloc:is(.partie, .partie-lien)) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .partie-lien:focus-visible, .partie > summary:focus-visible { outline-offset: -3px; }
+}
+.groupe-parties { margin: 26px 0 -8px; font-size: var(--t-normal); color: var(--texte-doux); }
 
 /* Mon accueil : un module par ligne, interrupteur et flèches. */
 .ligne-accueil { display: flex; align-items: center; gap: 10px; }
@@ -2651,10 +2685,10 @@ dialog.menu-budget { padding: 14px 16px 18px; }
   .rangee { max-width: 1240px; }
   .ajout { max-width: 900px; }
 
-  /* Barre du bas : plus fine, elle cache moins la page. */
-  .nav-bas { --nav-h: 56px; width: 440px; bottom: 12px; }
-  .nav-bas .plus { width: 52px; height: 52px; margin-top: -20px; font-size: 1.9rem; border-width: 4px; }
-  .toasts { bottom: 90px; }
+  /* Barre de l'en-tête : l'icône à côté du nom. */
+  .nav-bas { --large: 620px; }
+  .nav-bas a:not(.plus) { flex-direction: row; justify-content: center; gap: 7px; min-height: 44px; font-size: var(--t-petit); }
+  .entete .famille { max-width: calc(min(50vw, 1300px) - 402px); }
 
   /* Graphiques : le dessin (340 de large) grandit avec la carte, pas ses
      textes ni ses traits. */

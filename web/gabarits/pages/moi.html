@@ -21,7 +21,7 @@
 </a>
 {{end}}
 
-<a class="carte bloc partie-lien" href="/moi/accueil"><span>🏠 Mon accueil<small>Ordre des modules, modules masqués</small></span><span class="fleche-droite">›</span></a>
+<h2 class="groupe-parties">Pour la famille</h2>
 <a class="carte bloc partie-lien" href="/corbeille"><span>🗑️ Corbeille<small>Remettre ce qui a été supprimé ces 30 derniers jours</small></span><span class="fleche-droite">›</span></a>
 <a class="carte bloc partie-lien" href="/tableau"><span>📺 Tableau de cuisine<small>Pour une tablette posée : le jour, les repas, les tâches, les courses</small></span><span class="fleche-droite">›</span></a>
 {{/* Chargement complet (sans htmx) : le service worker garde la fiche pour une lecture sans réseau. */}}
@@ -31,6 +31,8 @@
 <a class="carte bloc partie-lien" href="/wifi"><span>📶 Wi-Fi des invités<small>Un QR code à scanner</small></span><span class="fleche-droite">›</span></a>
 {{if $.C.EstParent}}<a class="carte bloc partie-lien" href="/urgence/soiree"><span>🌙 Lien pour la baby-sitter<small>Fiche urgence, consignes, programme : sans compte</small></span><span class="fleche-droite">›</span></a>{{end}}
 
+<h2 class="groupe-parties">Mes réglages</h2>
+<a class="carte bloc partie-lien" href="/moi/accueil"><span>🏠 Mon accueil<small>Ordre des modules, modules masqués</small></span><span class="fleche-droite">›</span></a>
 <details class="carte bloc partie">
   <summary><span>🎨 Mon profil<small>Prénom, date de naissance, avatar, couleur</small></span></summary>
   <form method="post" action="/moi/profil">
@@ -65,7 +67,7 @@
 </details>
 
 <details class="carte bloc partie">
-  <summary><span>📌 Ma barre du bas<small>{{.BarreTexte}}</small></span></summary>
+  <summary><span>📌 Mes raccourcis<small>{{.BarreTexte}}</small></span></summary>
   <p class="aide">Les 4 raccourcis autour du bouton « + ».</p>
   <form method="post" action="/moi/raccourcis">
     {{template "jeton" $c.CSRF}}
