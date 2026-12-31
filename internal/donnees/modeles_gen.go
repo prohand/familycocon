@@ -608,6 +608,7 @@ type Medicament struct {
 	Note      string
 	Rappele   string
 	CreeLe    int64
+	StockLe   string
 }
 
 type MedicamentPrise struct {

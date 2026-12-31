@@ -25,6 +25,10 @@
   {{if not .Nouveau}}<input type="hidden" name="stock_avant" value="{{.Stock}}">{{end}}
   <label class="champ"><span>Prises restantes dans la boîte <small class="aide">(facultatif)</small></span><input type="number" name="stock" value="{{.Stock}}" min="0" max="{{.StockMax}}" inputmode="numeric">
     <small class="aide">Baisse à chaque prise cochée ; un rappel arrive 5 jours avant la fin.</small></label>
+  {{- with .Compte}}
+  <label class="interrupteur"><span class="nom">Compté le {{.}}. Recompté aujourd'hui, c'est le bon nombre</span>
+    <input type="checkbox" name="stock_verifie" value="1"><span class="glissiere"></span></label>
+  {{- end}}
   <label class="champ"><span>Note <small class="aide">(facultatif)</small></span><textarea name="note" rows="2" maxlength="{{.NoteMax}}" placeholder="Pendant le repas">{{$x.Note}}</textarea></label>
   <div class="boutons"><button class="bouton">{{if .Nouveau}}Ajouter{{else}}Enregistrer{{end}}</button></div>
 </form>

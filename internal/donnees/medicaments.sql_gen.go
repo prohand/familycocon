@@ -11,18 +11,24 @@ import (
 )
 
 const bougerStock = `-- name: BougerStock :exec
-UPDATE medicaments SET stock = max(0, stock + ?1) WHERE id = ?2 AND famille_id = ?3 AND stock >= 0
+UPDATE medicaments SET stock = max(0, stock + ?1), stock_le = ?2 WHERE id = ?3 AND famille_id = ?4 AND stock >= 0
 `
 
 type BougerStockParams struct {
 	Delta     int64
+	Jour      string
 	ID        int64
 	FamilleID int64
 }
 
 // Stock suivi seulement, jamais sous 0.
 func (q *Queries) BougerStock(ctx context.Context, arg BougerStockParams) error {
-	_, err := q.db.ExecContext(ctx, bougerStock, arg.Delta, arg.ID, arg.FamilleID)
+	_, err := q.db.ExecContext(ctx, bougerStock,
+		arg.Delta,
+		arg.Jour,
+		arg.ID,
+		arg.FamilleID,
+	)
 	return err
 }
 
@@ -83,8 +89,8 @@ func (q *Queries) CompterMedicaments(ctx context.Context, familleID int64) (int6
 }
 
 const creerMedicament = `-- name: CreerMedicament :exec
-INSERT INTO medicaments (famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO medicaments (famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, stock_le, note, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreerMedicamentParams struct {
@@ -97,6 +103,7 @@ type CreerMedicamentParams struct {
 	Du        string
 	Au        string
 	Stock     int64
+	StockLe   string
 	Note      string
 	CreeLe    int64
 }
@@ -112,6 +119,7 @@ func (q *Queries) CreerMedicament(ctx context.Context, arg CreerMedicamentParams
 		arg.Du,
 		arg.Au,
 		arg.Stock,
+		arg.StockLe,
 		arg.Note,
 		arg.CreeLe,
 	)
@@ -228,7 +236,7 @@ func (q *Queries) MarquerRappelMedicament(ctx context.Context, arg MarquerRappel
 }
 
 const medicamentParID = `-- name: MedicamentParID :one
-SELECT id, famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, rappele, cree_le FROM medicaments WHERE id = ? AND famille_id = ?
+SELECT id, famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, rappele, cree_le, stock_le FROM medicaments WHERE id = ? AND famille_id = ?
 `
 
 type MedicamentParIDParams struct {
@@ -253,12 +261,13 @@ func (q *Queries) MedicamentParID(ctx context.Context, arg MedicamentParIDParams
 		&i.Note,
 		&i.Rappele,
 		&i.CreeLe,
+		&i.StockLe,
 	)
 	return i, err
 }
 
 const medicamentsARappeler = `-- name: MedicamentsARappeler :many
-SELECT m.id, m.famille_id, m.membre_id, m.nom, m.dose, m.heures, m.tous_les, m.du, m.au, m.stock, m.note, m.rappele, m.cree_le, f.fuseau, mb.nom AS prenom FROM medicaments m
+SELECT m.id, m.famille_id, m.membre_id, m.nom, m.dose, m.heures, m.tous_les, m.du, m.au, m.stock, m.note, m.rappele, m.cree_le, m.stock_le, f.fuseau, mb.nom AS prenom FROM medicaments m
 JOIN familles f ON f.id = m.famille_id JOIN membres mb ON mb.id = m.membre_id
 WHERE m.heures <> '' AND mb.actif = 1 AND instr(',' || f.modules || ',', ',medicaments,') > 0
 ORDER BY m.famille_id, m.membre_id, m.id LIMIT 5000
@@ -278,6 +287,7 @@ type MedicamentsARappelerRow struct {
 	Note      string
 	Rappele   string
 	CreeLe    int64
+	StockLe   string
 	Fuseau    string
 	Prenom    string
 }
@@ -306,6 +316,7 @@ func (q *Queries) MedicamentsARappeler(ctx context.Context) ([]MedicamentsARappe
 			&i.Note,
 			&i.Rappele,
 			&i.CreeLe,
+			&i.StockLe,
 			&i.Fuseau,
 			&i.Prenom,
 		); err != nil {
@@ -324,7 +335,7 @@ func (q *Queries) MedicamentsARappeler(ctx context.Context) ([]MedicamentsARappe
 
 const medicamentsFamille = `-- name: MedicamentsFamille :many
 
-SELECT id, famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, rappele, cree_le FROM medicaments WHERE famille_id = ? ORDER BY membre_id, plier(nom), id
+SELECT id, famille_id, membre_id, nom, dose, heures, tous_les, du, au, stock, note, rappele, cree_le, stock_le FROM medicaments WHERE famille_id = ? ORDER BY membre_id, plier(nom), id
 `
 
 // Medicaments (parents).
@@ -351,6 +362,7 @@ func (q *Queries) MedicamentsFamille(ctx context.Context, familleID int64) ([]Me
 			&i.Note,
 			&i.Rappele,
 			&i.CreeLe,
+			&i.StockLe,
 		); err != nil {
 			return nil, err
 		}
@@ -368,8 +380,9 @@ func (q *Queries) MedicamentsFamille(ctx context.Context, familleID int64) ([]Me
 const modifierMedicament = `-- name: ModifierMedicament :exec
 UPDATE medicaments SET membre_id = ?1, nom = ?2, dose = ?3, heures = ?4,
   tous_les = ?5, du = ?6, au = ?7, note = ?8,
-  stock = CASE WHEN CAST(?9 AS INTEGER) = 1 THEN stock ELSE ?10 END
-WHERE id = ?11 AND famille_id = ?12
+  stock = CASE WHEN CAST(?9 AS INTEGER) = 1 THEN stock ELSE ?10 END,
+  stock_le = CASE WHEN CAST(?11 AS INTEGER) = 1 THEN stock_le ELSE ?12 END
+WHERE id = ?13 AND famille_id = ?14
 `
 
 type ModifierMedicamentParams struct {
@@ -383,12 +396,14 @@ type ModifierMedicamentParams struct {
 	Note        string
 	GarderStock int64
 	Stock       int64
+	GarderDate  int64
+	StockLe     string
 	ID          int64
 	FamilleID   int64
 }
 
 // garder_stock = 1 : le stock n'a pas ete change dans le formulaire (il a pu
-// baisser depuis son ouverture).
+// baisser depuis son ouverture). garder_date = 1 : ni recompte aujourd'hui.
 func (q *Queries) ModifierMedicament(ctx context.Context, arg ModifierMedicamentParams) error {
 	_, err := q.db.ExecContext(ctx, modifierMedicament,
 		arg.MembreID,
@@ -401,6 +416,8 @@ func (q *Queries) ModifierMedicament(ctx context.Context, arg ModifierMedicament
 		arg.Note,
 		arg.GarderStock,
 		arg.Stock,
+		arg.GarderDate,
+		arg.StockLe,
 		arg.ID,
 		arg.FamilleID,
 	)
@@ -473,6 +490,47 @@ type PrisesDepuisParams struct {
 
 func (q *Queries) PrisesDepuis(ctx context.Context, arg PrisesDepuisParams) ([]MedicamentPrise, error) {
 	rows, err := q.db.QueryContext(ctx, prisesDepuis, arg.FamilleID, arg.Depuis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MedicamentPrise{}
+	for rows.Next() {
+		var i MedicamentPrise
+		if err := rows.Scan(
+			&i.MedicamentID,
+			&i.Jour,
+			&i.Heure,
+			&i.PrisLe,
+			&i.Par,
+			&i.Decompte,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const prisesEtStock = `-- name: PrisesEtStock :many
+SELECT p.medicament_id, p.jour, p.heure, p.pris_le, p.par, p.decompte FROM medicaments_prises p JOIN medicaments m ON m.id = p.medicament_id
+WHERE m.famille_id = ?1 AND p.jour IN (m.stock_le, ?2) ORDER BY p.jour DESC, p.heure DESC
+`
+
+type PrisesEtStockParams struct {
+	FamilleID  int64
+	Aujourdhui string
+}
+
+// Les prises d'aujourd'hui, et celles du jour ou le stock a ete compte.
+func (q *Queries) PrisesEtStock(ctx context.Context, arg PrisesEtStockParams) ([]MedicamentPrise, error) {
+	rows, err := q.db.QueryContext(ctx, prisesEtStock, arg.FamilleID, arg.Aujourdhui)
 	if err != nil {
 		return nil, err
 	}
