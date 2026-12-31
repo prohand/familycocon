@@ -2983,3 +2983,32 @@ pas de dépendance en plus.
 
 **Laissé tel quel**
 - Compteur remplacé deux fois sans relevé entre les deux, noté dans le désordre : le second est pris pour la suite du premier.
+
+## Revue des bugs, dixième tour (31/12/2026)
+Vie des comptes et modules peu relus, rappels et sauvegardes, navigateur (hors ligne, impression). Pas de migration, pas de dépendance en
+plus.
+
+**Règles qui changent**
+- **Membre parti** : une fiche à son nom (opération, opération qui revient, abonnement, frais, activité, étape de projet) le garde quand on
+  l'enregistre : « Ancien membre ». Gabarit : `{{autreChoisi .Membres role .MembreID}}` à la fin de la liste ; serveur :
+  `a.MembreChoisi(r, c, ancien)`. Même chose pour un parent devenu enfant dans les listes « parents ».
+- **Rappel d'une note** : la page dit si les notifications « Notes » sont coupées (elles le sont au départ), comme pour les tâches.
+- **Voyage, mêmes dates** : ajouter un voyageur ne recrée pas l'absence d'un autre, retirée à la main.
+- **Recherche** : les fiches se trouvent aussi avec Adresses, Anniversaires ou Prestataires seuls (Contacts coupé).
+- **Sauvegardes du serveur** : celle qui vient d'être faite n'est jamais effacée (horloge un moment en avance).
+- **Mission « une seule fois » pas faite**, rendue régulière puis remise : elle est de nouveau à faire.
+- `FC_SESSION_MAX_JOURS` pas réglée suit `FC_DUREE_SESSION_JOURS` (jusqu'à 400). Un chemin avec `%`, `#` ou `?` est accepté.
+- **Envoi lent** (photo, pièce jointe, formulaire) : si on a demandé une autre page ou commencé à écrire ailleurs, la réponse ne change plus
+  de page ; un message le dit. « La dernière page demandée gagne » vaut donc aussi contre la réponse d'un formulaire.
+- **Temps réel** : après une réponse d'erreur du proxy (502 pendant un redémarrage), nouvel essai toutes les 30 secondes.
+- **Refus (4xx)** : `base.html` les fait afficher, donc `htmx:responseError` ne vient pas. Regarder le statut dans `htmx:afterRequest`.
+- **Recherche et filtres** (formulaires GET) : le dernier choix gagne (`hx-sync="this:replace"`), le bouton n'est plus grisé.
+
+**Corrigé aussi**
+- Case d'une note refusée : décochée, et la note relue. Fichier refusé : on peut choisir de nouveau le même.
+- « Votre texte n'est pas encore enregistré » n'est plus demandé après un enregistrement réussi.
+- Photos, tickets et reprise Fuelio au clavier (`class="sr"`, jamais `hidden`, sur un champ fichier). Minuteur dans deux onglets.
+- Budget de l'année à 320 px ; impression : première feuille vide quand un rayon est trop long.
+
+**Laissé tel quel**
+- Texte agrandi à 200 % par le navigateur, à 390 px : 12 pages débordent (le réglage « Texte très grand » de l'appli, non).

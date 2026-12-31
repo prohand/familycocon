@@ -39,6 +39,12 @@ var fichiersMigrations embed.FS
 // NomFichier : nom de la base dans le dossier des données.
 const NomFichier = "familycocon.db"
 
+// adresseSQLite : « file:… ». SQLite lit %20, ? et # comme dans une adresse
+// web : « copie%20du%20soir.db » (fichier téléchargé) serait introuvable.
+func adresseSQLite(chemin string) string {
+	return "file:" + strings.NewReplacer("%", "%25", "?", "%3F", "#", "%23").Replace(chemin)
+}
+
 // Ouvrir ouvre (ou crée) la base avec les réglages de sécurité et de
 // performance : WAL, clés étrangères, attente en cas de verrou.
 func Ouvrir(chemin string) (*sql.DB, error) {
@@ -48,7 +54,7 @@ func Ouvrir(chemin string) (*sql.DB, error) {
 	// temp_store(2) : tables temporaires en mémoire. L'image Docker est en
 	// lecture seule et sans /tmp : SQLite ne doit jamais y écrire.
 	// cache_size(-2000) : 2 Mio de cache de pages, largement assez.
-	dsn := "file:" + chemin + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)" +
+	dsn := adresseSQLite(chemin) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)" +
 		"&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=temp_store(2)" +
 		"&_pragma=cache_size(-2000)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
@@ -74,7 +80,7 @@ func OuvrirLecture(chemin string) (*sql.DB, error) {
 	if _, err := os.Stat(chemin); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+chemin+"?mode=ro&_pragma=query_only(1)")
+	db, err := sql.Open("sqlite", adresseSQLite(chemin)+"?mode=ro&_pragma=query_only(1)")
 	if err != nil {
 		return nil, err
 	}
@@ -520,12 +526,14 @@ func SauvegardeAuto(ctx context.Context, db *sql.DB, dossier string, garder int)
 	}
 	var autos []string
 	for _, e := range entrees {
-		if strings.HasPrefix(e.Name(), "auto-") && strings.HasSuffix(e.Name(), ".db") {
+		// La nouvelle est toujours gardée (et comptée à part) : horloge un
+		// moment en avance, d'autres sont datées de plus tard qu'elle.
+		if e.Name() != nom && strings.HasPrefix(e.Name(), "auto-") && strings.HasSuffix(e.Name(), ".db") {
 			autos = append(autos, e.Name())
 		}
 	}
 	sort.Strings(autos) // la date dans le nom : ordre chronologique
-	for len(autos) > garder {
+	for len(autos) >= max(garder, 1) {
 		_ = os.Remove(filepath.Join(dossier, autos[0]))
 		autos = autos[1:]
 	}

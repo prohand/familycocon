@@ -148,6 +148,8 @@ func (m *Module) lireReleve(ctx context.Context, c *appli.Contexte, p donnees.Pa
 		}
 		if mb := parID[x.MembreID.Int64]; mb != nil {
 			y.Pour = mb.Nom
+		} else if x.MembreID.Valid {
+			y.Pour = "Ancien membre"
 		}
 		if j, err := time.Parse(formatJour, x.Jour); err == nil {
 			y.Date = j.Format("02/01/2006")
@@ -365,10 +367,8 @@ func (m *Module) ajouterLigne(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
 	}
-	if x.MembreID, err = m.pourQui(r, c); err != nil {
-		m.a.ErreurInterne(w, r, err)
-		return
-	}
+	x.MembreID = m.a.MembreChoisi(r, c, sql.NullInt64{})
+
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		l, err := q.LignesPartage(ctx, p.ID)
 		if err != nil {

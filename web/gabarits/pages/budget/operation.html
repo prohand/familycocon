@@ -43,7 +43,7 @@
     <label class="champ"><span>Date</span><input type="date" name="jour" value="{{.Op.Jour}}"{{if not .Nouvelle}} required{{end}}></label>
     <label class="champ"><span>Qui ?</span>
       <select name="membre"><option value="0">—</option>
-        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.Op.MembreID.Valid (eq .ID $.Donnees.Op.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}
+        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.Op.MembreID.Valid (eq .ID $.Donnees.Op.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}{{autreChoisi .Membres "parent" $.Donnees.Op.MembreID}}
       </select></label>
   </div>
   {{if .Nouvelle}}

@@ -9,7 +9,7 @@
 <section class="carte bloc">
   {{if .X.Photo}}<p class="photo-recette entiere"><img src="/inventaire/{{.X.ID}}/photo?v={{.X.Photo}}" alt="Photo : {{.X.Nom}}"></p>{{end}}
   <div class="boutons">
-    <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/inventaire/{{.X.ID}}/photo" hidden><span>📷 {{if .X.Photo}}Changer la photo{{else}}Ajouter une photo{{end}}</span></label>
+    <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/inventaire/{{.X.ID}}/photo" class="sr"><span>📷 {{if .X.Photo}}Changer la photo{{else}}Ajouter une photo{{end}}</span></label>
     {{if .X.Photo}}<form method="post" action="/inventaire/{{.X.ID}}/photo/retirer" hx-confirm="Retirer la photo ?">{{template "jeton" $c.CSRF}}<button class="bouton petit secondaire">Retirer</button></form>{{end}}
   </div>
 </section>

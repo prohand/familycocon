@@ -472,8 +472,8 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 // ---------- Étapes ----------
 
 // lireEtape : le texte, la date (facultative) et qui (facultatif) d'une
-// étape, lus dans le formulaire (ajout ou modification).
-func (m *Module) lireEtape(r *http.Request, c *appli.Contexte) (texte, jour string, membre sql.NullInt64, msg string) {
+// étape, lus dans le formulaire (ajout ou modification ; ancien : qui avant).
+func (m *Module) lireEtape(r *http.Request, c *appli.Contexte, ancien sql.NullInt64) (texte, jour string, membre sql.NullInt64, msg string) {
 	texte = strings.TrimSpace(r.PostFormValue("texte"))
 	if n := utf8.RuneCountInString(texte); n < 1 || n > 120 {
 		return "", "", membre, "L'étape doit faire entre 1 et 120 caractères."
@@ -482,12 +482,7 @@ func (m *Module) lireEtape(r *http.Request, c *appli.Contexte) (texte, jour stri
 	if _, ok := budget.LireJour(jour, c.Maintenant()); jour != "" && !ok {
 		return "", "", membre, "Date invalide."
 	}
-	if id, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64); id > 0 {
-		// Seulement un membre de la famille.
-		if _, err := m.a.Q.MembreParID(r.Context(), donnees.MembreParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
-			membre = sql.NullInt64{Int64: id, Valid: true}
-		}
-	}
+	membre = m.a.MembreChoisi(r, c, ancien)
 	return texte, jour, membre, ""
 }
 
@@ -497,7 +492,7 @@ func (m *Module) ajouterEtape(w http.ResponseWriter, r *http.Request, c *appli.C
 		m.a.Echec(w, r, http.StatusNotFound, "Projet introuvable.")
 		return
 	}
-	texte, jour, membre, msg := m.lireEtape(r, c)
+	texte, jour, membre, msg := m.lireEtape(r, c, sql.NullInt64{})
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -563,7 +558,7 @@ func (m *Module) modifierEtape(w http.ResponseWriter, r *http.Request, c *appli.
 		m.a.Echec(w, r, http.StatusNotFound, "Étape introuvable.")
 		return
 	}
-	texte, jour, membre, msg := m.lireEtape(r, c)
+	texte, jour, membre, msg := m.lireEtape(r, c, e.MembreID)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return

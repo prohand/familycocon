@@ -29,7 +29,7 @@
     <label class="champ"><span>Jusqu'au (facultatif)</span><input type="date" name="fin" value="{{.R.Fin}}"></label>
     <label class="champ"><span>Qui ?</span>
       <select name="membre"><option value="0">—</option>
-        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.R.MembreID.Valid (eq .ID $.Donnees.R.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}
+        {{- range .Membres}}{{if eq .Role "parent"}}<option value="{{.ID}}"{{if and $.Donnees.R.MembreID.Valid (eq .ID $.Donnees.R.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{end}}{{autreChoisi .Membres "parent" $.Donnees.R.MembreID}}
       </select></label>
   </div>
   <label class="case-a-cocher"><input type="checkbox" name="a_confirmer" value="1"{{if .R.AConfirmer}} checked{{end}}> ⏳ Date variable : à confirmer chaque fois</label>

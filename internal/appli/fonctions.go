@@ -3,10 +3,12 @@
 package appli
 
 import (
+	"database/sql"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"html/template"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -15,6 +17,7 @@ import (
 
 	"rsc.io/qr"
 
+	"familycocon/internal/donnees"
 	"familycocon/internal/riche"
 )
 
@@ -23,6 +26,8 @@ func fonctionsDeBase(a *App) template.FuncMap {
 	return template.FuncMap{
 		// {{statique "app.css"}} → /statique/app.css?v=…
 		"statique": a.Statique.URL,
+		// Liste de membres : celui qui était choisi et n'y est plus.
+		"autreChoisi": autreChoisi,
 		// {{initiale "marie"}} → M
 		"initiale": Initiale,
 		// {{visage .}} : l'avatar du membre, sinon son initiale.
@@ -230,4 +235,36 @@ func Symbole(devise string) string {
 		return s
 	}
 	return devise
+}
+
+// autreChoisi : l'option d'un membre déjà choisi que la liste ne propose plus
+// (parti de la famille, ou plus parent quand role = "parent"). Sans elle,
+// enregistrer la fiche pour corriger autre chose l'effaçait.
+func autreChoisi(membres []donnees.Membre, role string, choisi sql.NullInt64) template.HTML {
+	if !choisi.Valid {
+		return ""
+	}
+	nom := "Ancien membre"
+	for _, m := range membres {
+		if m.ID == choisi.Int64 {
+			if role == "" || m.Role == role {
+				return "" // déjà dans la liste
+			}
+			nom = m.Nom
+		}
+	}
+	return template.HTML(fmt.Sprintf(`<option value="%d" selected>%s</option>`, choisi.Int64, template.HTMLEscapeString(nom)))
+}
+
+// MembreChoisi : le champ « membre » du formulaire : quelqu'un de la famille,
+// ou ancien (celui déjà noté), gardé même s'il est parti. Sinon, personne.
+func (a *App) MembreChoisi(r *http.Request, c *Contexte, ancien sql.NullInt64) sql.NullInt64 {
+	id, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64)
+	x := sql.NullInt64{Int64: id, Valid: id > 0}
+	if x.Valid && x != ancien {
+		if _, err := a.Q.MembreParID(r.Context(), donnees.MembreParIDParams{ID: id, FamilleID: c.Famille.ID}); err != nil {
+			return sql.NullInt64{}
+		}
+	}
+	return x
 }

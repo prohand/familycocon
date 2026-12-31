@@ -10,7 +10,7 @@
   {{template "jeton" $c.CSRF}}
   <div class="rangee">
     <label class="champ"><span>Quoi ?</span><input name="nom" value="{{.X.Nom}}" maxlength="60" placeholder="Judo, solfège, dessin…" autocomplete="off" required{{if .Nouvelle}} autofocus{{end}}></label>
-    <label class="champ"><span>Pour qui ?</span><select name="membre"><option value="0">Toute la famille</option>{{range .Membres}}<option value="{{.ID}}"{{if and $x.MembreID.Valid (eq .ID $x.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+    <label class="champ"><span>Pour qui ?</span><select name="membre"><option value="0">Toute la famille</option>{{range .Membres}}<option value="{{.ID}}"{{if and $x.MembreID.Valid (eq .ID $x.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{autreChoisi .Membres "" $x.MembreID}}</select></label>
   </div>
   <label class="champ"><span>Club ou professeur</span><input name="club" value="{{.X.Club}}" maxlength="80" autocomplete="off"></label>
   <label class="champ"><span>Séances</span><input name="seances" value="{{.X.Seances}}" maxlength="120" placeholder="Mercredi, 14 h – 15 h" autocomplete="off"></label>

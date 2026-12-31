@@ -19,7 +19,7 @@
       {{- end}}</span>
     {{- end}}
     {{- if .Modifiable}}
-    <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/notes/{{.Note.ID}}/photos" hidden><span>📷 Ajouter une photo</span></label>
+    <label class="ajout-piece"><input type="file" accept="image/*" data-piece="/notes/{{.Note.ID}}/photos" class="sr"><span>📷 Ajouter une photo</span></label>
     {{- end}}
   </div>
 </section>
@@ -79,6 +79,7 @@
     <button class="bouton petit">{{if .RappelTexte}}Changer{{else}}Programmer{{end}}</button>
     {{if .RappelTexte}}<button class="bouton petit secondaire" name="retirer" value="1" formnovalidate>Retirer</button>{{end}}
   </form>
+  {{if .RappelsCoupes}}<p class="aide alerte">🔕 {{.RappelsCoupes}} <a href="/moi?ouvrir=notifications#notifications">Régler</a></p>{{end}}
   <p class="aide">{{if eq .Note.Privee 1}}Vous seul recevrez la notification.{{else}}Tous ceux qui voient la note la recevront (selon leurs réglages de notifications).{{end}}</p>
 </details>
 {{end}}

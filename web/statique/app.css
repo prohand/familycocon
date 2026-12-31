@@ -1564,7 +1564,8 @@ progress.jauge.depense::-moz-progress-bar { background: var(--corail); }
 .barre-mois { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; font-weight: 700; align-items: center; }
 .barre-mois + .barre-mois { border-top: 1px solid var(--bordure); }
 .barre-mois progress { grid-column: 1 / -1; height: 8px; }
-.montants-mois { display: flex; align-items: center; gap: 10px; font-size: var(--t-petit); }
+/* Petit écran ou « Texte très grand » : les deux montants l'un sous l'autre. */
+.montants-mois { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 10px; font-size: var(--t-petit); }
 .montants-mois .revenu { color: var(--budget-t); }
 .operations { padding-top: 4px; padding-bottom: 4px; }
 .ligne.op .montant { white-space: nowrap; }
@@ -2320,6 +2321,11 @@ figure.photo-texte img { display: block; max-width: 100%; max-height: 60vh; bord
 .ajout-joint label { position: relative; overflow: hidden; cursor: pointer; }
 /* Le vrai champ fichier, invisible, couvre le bouton (touché = choisir). */
 .ajout-joint input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+/* Choix d'un fichier au clavier : le champ est invisible (.sr), le contour va
+   sur son bouton. */
+.ajout-piece, .ajout-fuelio { position: relative; }
+.ajout-piece:has(input:focus-visible) span, .ajout-fuelio:has(input:focus-visible),
+.ajout-joint label:has(input:focus-visible) { outline: 3px solid var(--corail); outline-offset: 2px; }
 .ajout-joint.htmx-request label::after { content: " · envoi…"; }
 /* Sur une ligne de tâche : en petit, sous le titre. */
 .joints-tache { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font-size: var(--t-tres-petit); }
@@ -2745,6 +2751,10 @@ dialog.menu-budget { padding: 14px 16px 18px; }
   .depart, .nouvelle-liste, .reglages-liste, .habituels, .crayon, .avancement, progress.progres,
   details.rayon.fini { display: none !important; }
   details.rayon { break-inside: avoid; border: 1px solid #999; box-shadow: none; }
+  /* Rayon trop long pour une feuille : il commence tout de suite (la première
+     feuille restait vide). Jamais une ligne coupée en deux. */
+  details.rayon:has(li:nth-child(16)) { break-inside: auto; }
+  .ligne-produit, .releve tr { break-inside: avoid; }
   details.rayon > summary { list-style: none; }
   details.rayon > summary::-webkit-details-marker { display: none; }
   .produit .coche { border: 1.5px solid #000 !important; background: #fff !important; }

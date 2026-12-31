@@ -79,6 +79,8 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   function boutons(e) {
     var elt = e.detail && e.detail.elt;
     if (!elt || !elt.tagName) return [];
+    // Recherche ou filtre : rien n'est créé, on peut le changer et le renvoyer.
+    if (elt.tagName === "FORM" && elt.method === "get" && !elt.hasAttribute("hx-post")) return [];
     if (elt.tagName === "FORM") return elt.querySelectorAll("button");
     return elt.tagName === "BUTTON" ? [elt] : [];
   }
@@ -96,9 +98,15 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     document.addEventListener(n, function () { rendre(suite); suite = []; });
   });
   window.addEventListener("pageshow", function () { rendre(suite); suite = []; });
+  // Recherche ou filtre changé pendant que le premier était en route (réseau
+  // lent) : le dernier choix gagne. htmx le mettait en attente, puis l'oubliait.
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (f.method === "get" && !f.hasAttribute("hx-post")) f.setAttribute("hx-sync", "this:replace");
+  }, true);
   document.addEventListener("htmx:afterRequest", function (e) {
     var x = e.detail && e.detail.xhr;
-    if (x && x.status === 204 && (x.getResponseHeader("HX-Location") || x.getResponseHeader("HX-Redirect"))) {
+    if (x && x.status === 204 && !x.fcReste && (x.getResponseHeader("HX-Location") || x.getResponseHeader("HX-Redirect"))) {
       suite = Array.prototype.filter.call(boutons(e), function (b) { return b.getAttribute("data-envoi"); });
       return;
     }
@@ -223,7 +231,12 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   }
   document.addEventListener("htmx:sendError", decocher);
   document.addEventListener("htmx:timeout", decocher);
-  document.addEventListener("htmx:responseError", decocher);
+  // Pas « htmx:responseError » : il ne vient pas pour un refus (4xx), car
+  // base.html fait montrer ces réponses (page d'erreur, formulaire à corriger).
+  document.addEventListener("htmx:afterRequest", function (e) {
+    var x = e.detail && e.detail.xhr;
+    if (x && x.status >= 400) decocher(e);
+  });
 
   // Notification demandée par le serveur (en-tête HX-Trigger : « fc-toast »).
   document.addEventListener("fc-toast", function (e) {
@@ -306,7 +319,15 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
     if (!url || source || !window.EventSource) return;
     source = new EventSource(url);
     source.addEventListener("open", function () { document.dispatchEvent(new Event("fc-direct-ouvert")); });
-    source.addEventListener("error", function () { document.dispatchEvent(new Event("fc-direct-erreur")); });
+    source.addEventListener("error", function () {
+      document.dispatchEvent(new Event("fc-direct-erreur"));
+      // Réponse d'erreur (le proxy dit 502 pendant que l'appli redémarre) : le
+      // navigateur ne réessaie plus jamais. Une tablette toujours allumée ne
+      // recevait plus rien : nouvel essai toutes les 30 secondes.
+      if (!source || source.readyState !== 2) return;
+      source = null;
+      setTimeout(connecter, 30000);
+    });
     source.addEventListener("fc", function (e) {
       var m;
       try { m = JSON.parse(e.data); } catch (_) { return; }
@@ -343,10 +364,10 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
       perdu = true; // le navigateur peut avoir gelé la connexion
       return;
     }
-    if (source && source.readyState === 2) {
+    if (!source || source.readyState === 2) {
       source = null;
       connecter();
-    } else if (source && source.readyState === 1) {
+    } else if (source.readyState === 1) {
       reprise();
     }
   });
@@ -458,9 +479,11 @@ window.fcReste = function (champ, conf) {
 // d'autres formulaires autour (pièce jointe, rappel, modèle) : les envoyer
 // change de page, le texte pas enregistré serait perdu. On demande d'abord.
 // dans : seulement les formulaires de ce bloc.
+window.fcPasEnregistre = function (sauf, dans) {
+  return Array.prototype.some.call((dans || document).querySelectorAll("form[data-garde-saisie]"), function (f) { return f !== sauf && window.fcChange(f); });
+};
 window.fcPerdSaisie = function (sauf, dans) {
-  var perdu = Array.prototype.some.call((dans || document).querySelectorAll("form[data-garde-saisie]"), function (f) { return f !== sauf && window.fcChange(f); });
-  return perdu && !window.confirm("Votre texte n'est pas encore enregistré : il sera perdu. Continuer quand même ?");
+  return window.fcPasEnregistre(sauf, dans) && !window.confirm("Votre texte n'est pas encore enregistré : il sera perdu. Continuer quand même ?");
 };
 document.addEventListener("submit", function (e) {
   var f = e.target;
@@ -556,6 +579,7 @@ window.fcReduirePhoto = function (fichier, cote) {
 
 // Carnet : photo d'un ticket ou d'une facture jointe à une ligne
 // (input[data-piece] = adresse d'envoi). La page est rechargée ensuite.
+var photosEnRoute = 0, photoRatee = false;
 document.addEventListener("change", function (e) {
   var p = e.target;
   if (!p.matches || !p.matches("input[data-piece]") || !p.files || !p.files[0]) return;
@@ -563,14 +587,28 @@ document.addEventListener("change", function (e) {
   if (!window.createImageBitmap) { window.fcToast("Photo non prise en charge par ce navigateur", true); return; }
   var jeton = "";
   try { jeton = JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) {}
+  // Quand la photo est arrivée, la page est rechargée. Sauf si on est déjà
+  // ailleurs, ou si on s'est mis à écrire : ce qu'on tape serait perdu.
+  var page = window.fcPage(), sale = window.fcPasEnregistre();
+  if (!photosEnRoute) photoRatee = false;
+  photosEnRoute++;
   window.fcToast("Envoi de la photo…");
   window.fcReduirePhoto(p.files[0], 1600).then(function (blob) {
     return fetch(p.getAttribute("data-piece"), { method: "POST", credentials: "same-origin",
       headers: { "X-Jeton": jeton, "Content-Type": "image/jpeg" }, body: blob });
   }).then(function (rep) {
     if (!rep.ok) throw new Error("refusée");
-    window.location.reload();
-  }).catch(function () { window.fcToast("Photo non envoyée", true); });
+    photosEnRoute--;
+    var ici = window.fcPage() === page, ecrit = ici && !sale && window.fcPasEnregistre();
+    // Une autre photo encore en route : recharger l'arrêterait.
+    if (!ici || ecrit || photosEnRoute || photoRatee) {
+      window.fcToast(ecrit ? "Photo envoyée ✓ Enregistrez maintenant votre texte." : "Photo envoyée ✓");
+    } else window.location.reload();
+  }).catch(function () {
+    photosEnRoute--;
+    photoRatee = true; // le message reste : pas de rechargement par une autre photo
+    window.fcToast("Photo non envoyée", true);
+  });
   p.value = "";
 });
 
@@ -660,7 +698,7 @@ document.addEventListener("change", function (e) {
   var jeton = "";
   try { jeton = JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) {}
   var x = new XMLHttpRequest();
-  var palier = -1;
+  var palier = -1, page = window.fcPage();
   // Budget choisi dans le même bloc (« 💶 Pleins et dépenses au budget »).
   var adresse = p.getAttribute("data-fuelio");
   var bloc = p.closest("details");
@@ -678,6 +716,8 @@ document.addEventListener("change", function (e) {
     window.fcToast(pc < 100 ? "Envoi du fichier… " + pc + " %" : "Lecture des pleins et des photos… (patientez)");
   };
   x.onload = function () {
+    // L'envoi peut durer des minutes : on est peut-être ailleurs, en train d'écrire.
+    if (x.status >= 200 && x.status < 300 && window.fcPage() !== page) { window.fcToast("Sauvegarde Fuelio reprise ✓"); return; }
     if (x.status >= 200 && x.status < 300) { window.location.assign(x.getResponseHeader("HX-Location") || window.location.href); return; }
     var msg = "Reprise impossible";
     try { msg = JSON.parse(x.getResponseHeader("HX-Trigger"))["fc-toast"].texte || msg; } catch (_) {}
@@ -2578,7 +2618,14 @@ document.addEventListener("change", function (e) {
   }
   if (f.matches && f.matches("select[data-envoi-auto]") && f.form) f.form.requestSubmit();
 });
-
+// Envoi raté (réseau coupé, refus) : le choix est vidé, sinon choisir de nouveau
+// le même fichier ne ferait rien (pour le navigateur, rien n'a changé).
+document.addEventListener("htmx:afterRequest", function (e) {
+  var f = e.detail.elt, x = e.detail.xhr;
+  // Pas « successful » : vrai aussi pour un refus (400, 413), voir base.html.
+  if (x && x.status >= 200 && x.status < 300 || !f || !f.matches || !f.matches("form")) return;
+  f.querySelectorAll("input[type=file][data-envoi-auto]").forEach(function (c) { c.value = ""; });
+});
 
 // Notification touchée : si l'appli s'est ouverte ailleurs que sur la page
 // visée (iPhone : souvent l'accueil), on y va. Le service worker garde la
@@ -3283,6 +3330,7 @@ document.addEventListener("change", function (e) {
 (function () {
   "use strict";
   var enRoute = null; // la dernière page demandée
+  var choisie = null; // la même, sans celles où un formulaire envoyé mène tout seul
   function seule(x) {
     var avant = enRoute;
     enRoute = x;
@@ -3290,12 +3338,43 @@ document.addEventListener("change", function (e) {
   }
   document.addEventListener("htmx:beforeSend", function (e) {
     var d = e.detail;
-    if (d.target === document.body && d.requestConfig.verb === "get") seule(d.xhr);
+    if (d.target !== document.body || d.requestConfig.verb !== "get") return;
+    if (d.elt !== document.body) choisie = d.xhr;
+    seule(d.xhr);
   });
   // Écrit après l'autre écouteur de cet événement, qui peut l'annuler.
   document.addEventListener("htmx:historyCacheMiss", function (e) {
-    if (!e.defaultPrevented) seule(e.detail.xhr);
+    if (!e.defaultPrevented) seule(choisie = e.detail.xhr);
   });
+  window.fcPage = function () { return enRoute; }; // change à chaque page demandée
+
+  // Envoi lent (pièce jointe, formulaire) dont la réponse dit « va à telle
+  // page » : si on a demandé une autre page depuis, ou commencé à écrire, on n'y
+  // va pas. Avant : ce qu'on était en train de taper était perdu.
+  // (Écouté sur l'élément : la page d'où il vient a pu disparaître.)
+  document.addEventListener("htmx:beforeSend", function (e) {
+    var d = e.detail, x = d.xhr, f = d.elt, avant = choisie, sale = window.fcPasEnregistre(f);
+    if (d.requestConfig.verb === "get") return;
+    f.addEventListener("htmx:beforeOnLoad", function (r) {
+      if (r.detail.xhr !== x || x.status !== 204 || !x.getResponseHeader("HX-Location")) return;
+      if (f.matches("form[data-garde-saisie]")) enregistre(f, d.requestConfig.parameters);
+      var ailleurs = choisie !== avant && (choisie.readyState !== 4 || !f.isConnected);
+      var ecrit = !sale && window.fcPasEnregistre(f);
+      if (!ailleurs && !ecrit) return;
+      r.preventDefault();
+      x.fcReste = true; // ses boutons sont rendus tout de suite
+      if (!ailleurs) window.fcToast("Envoyé ✓ Enregistrez maintenant votre texte.");
+    });
+  });
+  // Formulaire bien enregistré : ce qu'il a envoyé n'est plus « à enregistrer »
+  // (un lien touché avant l'arrivée de la page suivante posait la question).
+  function enregistre(f, envoye) {
+    f.querySelectorAll("input, textarea, select").forEach(function (c) {
+      if (c.type === "checkbox" || c.type === "radio") c.defaultChecked = c.checked;
+      else if (c.tagName === "SELECT") Array.prototype.forEach.call(c.options, function (o) { o.defaultSelected = o.selected; });
+      else if (c.type !== "hidden" && c.type !== "file") c.defaultValue = typeof envoye[c.name] === "string" ? envoye[c.name] : c.value;
+    });
+  }
 })();
 
 // Papiers : choisir le genre (passeport, permis…) règle tout seul le délai
@@ -3559,6 +3638,8 @@ window.addEventListener("afterprint", function () {
   });
   document.addEventListener("DOMContentLoaded", dessiner);
   document.addEventListener("htmx:afterSettle", dessiner);
+  // Mis en pause ou remis à zéro dans un autre onglet : même affichage ici.
+  window.addEventListener("storage", function (e) { if (!e.key || e.key === CLE) dessiner(); });
   setInterval(battre, 500);
 })();
 

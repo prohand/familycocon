@@ -15,8 +15,10 @@
 package contacts
 
 import (
+	"context"
 	"html/template"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -63,7 +65,17 @@ var Metiers = []string{"Plombier", "Électricien", "Chauffagiste", "Ramoneur", "
 func Brancher(a *appli.App) {
 	m := &Module{a: a}
 	a.Route("GET /contacts", modContacts, appli.Membre, m.pageContacts)
-	a.AjouterRecherche(modContacts, m.chercher)
+	// Quatre modules pour les mêmes fiches : seul le premier ouvert répond
+	// (Prestataires sans Contacts se cherche aussi, et rien en double).
+	modules := []string{modContacts, modAdresses, modAnniv, modPrestataires}
+	for _, module := range modules {
+		a.AjouterRecherche(module, func(ctx context.Context, c *appli.Contexte, q string) ([]appli.Resultat, error) {
+			if i := slices.IndexFunc(modules, c.Voit); modules[i] != module {
+				return nil, nil
+			}
+			return m.chercher(ctx, c, q)
+		})
+	}
 	a.Route("GET /contacts/export.vcf", modContacts, appli.Parent, m.exporter)
 	a.Route("POST /contacts/import", modContacts, appli.Parent, m.importer)
 	a.Route("GET /adresses", modAdresses, appli.Membre, m.pageAdresses)

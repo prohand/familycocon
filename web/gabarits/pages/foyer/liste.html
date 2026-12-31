@@ -32,7 +32,7 @@
     <select data-fuelio-budget>{{range .FuelioBudget}}<option value="{{.Valeur}}"{{if .Actif}} selected{{end}}>{{.Texte}}</option>{{end}}</select></label>
   {{end}}
   <label class="bouton secondaire petit ajout-fuelio">Choisir le fichier
-    <input type="file" data-fuelio="{{.Fuelio}}" accept=".fuelio,.zip,.csv,application/zip,text/csv" hidden>
+    <input type="file" data-fuelio="{{.Fuelio}}" accept=".fuelio,.zip,.csv,application/zip,text/csv" class="sr">
   </label>
 </details>
 {{end}}

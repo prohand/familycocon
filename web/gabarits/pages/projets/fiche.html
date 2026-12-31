@@ -32,7 +32,7 @@
         <div class="rangee">
           <label class="champ"><span>Pour le (facultatif)</span><input type="date" name="jour" value="{{.Jour}}"></label>
           <label class="champ"><span>Qui ?</span>
-            <select name="membre"><option value="0">Quelqu'un</option>{{range $d.Membres}}<option value="{{.ID}}"{{if and $e.MembreID.Valid (eq .ID $e.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+            <select name="membre"><option value="0">Quelqu'un</option>{{range $d.Membres}}<option value="{{.ID}}"{{if and $e.MembreID.Valid (eq .ID $e.MembreID.Int64)}} selected{{end}}>{{.Nom}}</option>{{end}}{{autreChoisi $d.Membres "" $e.MembreID}}</select></label>
         </div>
         <button class="bouton petit">Enregistrer</button>
       </form>

@@ -713,12 +713,7 @@ func (m *Module) modifierRecurrence(w http.ResponseWriter, r *http.Request, c *a
 		m.a.Echec(w, r, http.StatusBadRequest, msgN)
 		return
 	}
-	var membre sql.NullInt64
-	if id, _ := strconv.ParseInt(r.PostFormValue("membre"), 10, 64); id > 0 {
-		if _, err := m.a.Q.MembreParID(r.Context(), donnees.MembreParIDParams{ID: id, FamilleID: c.Famille.ID}); err == nil {
-			membre = sql.NullInt64{Int64: id, Valid: true}
-		}
-	}
+	membre := m.a.MembreChoisi(r, c, x.MembreID)
 	// Un abonnement reste une dépense, quelle que soit la catégorie choisie
 	// (sinon il serait un revenu dans le budget et un coût dans Abonnements).
 	if _, err := m.a.Q.AbonnementDeRecurrence(r.Context(), donnees.AbonnementDeRecurrenceParams{RecurrenceID: x.ID, FamilleID: c.Famille.ID}); err == nil {
