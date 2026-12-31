@@ -99,7 +99,8 @@
   --membre-6: #11899A;
   --membre-7: #E5534B;
   --membre-8: #7A8B3A;
-  --rouge: #D9483B;
+  --rouge: #D9483B;        /* fonds, bords, jauges */
+  --rouge-texte: #B5382B;  /* texte rouge : 4,5:1 au moins */
 
   --rayon: 20px;
   --rayon-petit: 14px;
@@ -138,6 +139,7 @@
     --bouton-fonce: #F59680;
     --sur-bouton: #1A1110; /* texte foncé sur corail clair : 7:1 */
     --bordure-forte: #8C817A;
+    --rouge-texte: #FF8A7C;
 
     --courses: #1E3A2D;  --courses-t: #8FDDB5;
     --agenda: #1D2C44;   --agenda-t: #9DBFF5;
@@ -201,6 +203,7 @@
     --bouton-fonce: #F59680;
     --sur-bouton: #1A1110; /* texte foncé sur corail clair : 7:1 */
     --bordure-forte: #8C817A;
+    --rouge-texte: #FF8A7C;
 
     --courses: #1E3A2D;  --courses-t: #8FDDB5;
     --agenda: #1D2C44;   --agenda-t: #9DBFF5;
@@ -606,7 +609,7 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 .pilules-souvent { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Tirelire (argent de poche) : le solde à droite du titre. */
 .solde-poche { font-size: var(--t-tres-grand); color: var(--enfants-t); }
-.solde-poche.negatif { color: var(--rouge); }
+.solde-poche.negatif { color: var(--rouge-texte); }
 /* Notes : « 📋 Depuis un modèle : [Valise] [Rentrée] ». */
 .modeles-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 12px; }
 .modeles-notes .aide { margin: 0; }
@@ -970,13 +973,13 @@ input[type=datetime-local]::-webkit-date-and-time-value { text-align: left; marg
 .boutons.centre-boutons { justify-content: center; gap: 8px; }
 .bouton.secondaire { background: var(--fond); color: var(--texte); border: 1.5px solid color-mix(in srgb, var(--bordure-forte) 50%, var(--bordure)); }
 .bouton.secondaire:hover { background: var(--bordure); }
-.bouton.danger { background: transparent; color: var(--rouge); border: 1.5px solid currentColor; }
+.bouton.danger { background: transparent; color: var(--rouge-texte); border: 1.5px solid currentColor; }
 .bouton.danger:hover { background: var(--rouge); color: #fff; }
 .bouton.petit { padding: 7px 14px; font-size: var(--t-petit); }
 .bouton.large { width: 100%; padding: 14px; font-size: var(--t-grand); }
 .message-erreur {
   background: color-mix(in srgb, var(--rouge) 12%, var(--carte));
-  color: var(--rouge);
+  color: var(--rouge-texte);
   border-radius: var(--rayon-petit);
   padding: 10px 14px;
   font-weight: 800;
@@ -1451,7 +1454,7 @@ button.coche:hover { border-color: var(--taches-t); }
 .reste { text-align: center; background: var(--budget); }
 .reste-titre { margin: 0; font-weight: 800; color: var(--budget-t); }
 .reste-montant { margin: 4px 0 10px; font-size: clamp(2.2rem, 11vw, 3.2rem); font-weight: 900; color: var(--budget-t); letter-spacing: -.02em; }
-.reste-montant.negatif { color: var(--rouge); }
+.reste-montant.negatif { color: var(--rouge-texte); }
 .reste-detail { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; font-weight: 700; font-size: var(--t-moyen); }
 .reste-titre small { font-weight: 700; opacity: .75; }
 .reste-detail small { display: block; font-weight: 600; font-size: var(--t-mini); opacity: .75; }
@@ -1466,7 +1469,7 @@ details.attente + details.attente { border-top: 1px solid var(--bordure); }
 .carte-dispo { background: var(--budget); }
 .dispo-titre { margin: 0; font-weight: 800; color: var(--budget-t); }
 .dispo-montant { margin: 2px 0 10px; font-size: clamp(2.1rem, 10vw, 3rem); font-weight: 900; color: var(--budget-t); letter-spacing: -.02em; }
-.dispo-montant.negatif { color: var(--rouge); }
+.dispo-montant.negatif { color: var(--rouge-texte); }
 .jauge-mois { display: block; width: 100%; height: 14px; border-radius: 7px; }
 .jauge-mois .fond { fill: var(--carte); }
 .jauge-mois .deja { fill: var(--corail); }
@@ -1553,7 +1556,7 @@ progress.jauge::-moz-progress-bar { background: var(--budget-t); border-radius: 
 /* Plafond presque atteint (90 %), revenus de la vue de l'année. */
 progress.jauge.alerte::-webkit-progress-value { background: var(--rouge); }
 progress.jauge.alerte::-moz-progress-bar { background: var(--rouge); }
-.barre-cat.alerte .nom-cat small { color: var(--rouge); font-weight: 800; }
+.barre-cat.alerte .nom-cat small { color: var(--rouge-texte); font-weight: 800; }
 .barre-cat .nom-cat small { color: var(--texte-doux); font-weight: 700; }
 progress.jauge.depense::-webkit-progress-value { background: var(--corail); }
 progress.jauge.depense::-moz-progress-bar { background: var(--corail); }
@@ -1837,7 +1840,7 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 800; cursor
 /* ---------- Suivi : échéances et carnet ---------- */
 .echeance { padding: 6px 0; }
 .echeance + .echeance { border-top: 1px solid var(--bordure); }
-.echeance.retard .quoi small { color: var(--rouge); font-weight: 800; }
+.echeance.retard .quoi small { color: var(--rouge-texte); font-weight: 800; }
 .echeance.proche .quoi small { color: var(--corail-texte); font-weight: 800; }
 details.fait > summary, details.ajout-echeance > summary { list-style: none; cursor: pointer; display: inline-block; }
 details.fait > summary::-webkit-details-marker, details.ajout-echeance > summary::-webkit-details-marker { display: none; }
@@ -1853,10 +1856,10 @@ details.fait[open] > summary { margin-bottom: 4px; }
 .objet:hover { transform: translateY(-2px); }
 .objet .grand-emoji { font-size: 2.6rem; }
 .objet small { color: var(--texte-doux); font-weight: 700; }
-.objet .alerte { color: var(--rouge); font-weight: 800; font-size: var(--t-tres-petit); }
+.objet .alerte { color: var(--rouge-texte); font-weight: 800; font-size: var(--t-tres-petit); }
 
 /* ---------- Projets ---------- */
-.alerte, .ligne .quoi small.alerte { color: var(--rouge); font-weight: 800; }
+.alerte, .ligne .quoi small.alerte { color: var(--rouge-texte); font-weight: 800; }
 .liste-projets { display: grid; gap: 12px; }
 .projet { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--rayon);
   background: var(--carte); box-shadow: var(--ombre); border-left: 6px solid var(--c); transition: transform .15s; }
@@ -1878,7 +1881,7 @@ details.termines > summary { cursor: pointer; }
 .ligne.prevue { opacity: .6; }
 .ligne.terminee { opacity: .5; }
 .case-a-cocher { display: flex; align-items: center; gap: 8px; font-size: var(--t-petit); font-weight: 700; color: var(--texte-doux); margin-bottom: 8px; }
-.negatif { color: var(--rouge); }
+.negatif { color: var(--rouge-texte); }
 .pastille-abo { font-size: var(--t-mini); font-weight: 800; padding: 1px 8px; border-radius: 10px; background: var(--abonnements); color: var(--abonnements-t); vertical-align: middle; }
 
 /* ---------- Agenda : tâches du jour, en petit ---------- */
@@ -2105,7 +2108,7 @@ input.lu, select.lu { background: var(--corail-doux); border-color: var(--corail
 .case-resume small { display: block; color: var(--texte-doux); font-size: var(--t-tres-petit); }
 .case-resume b { display: block; font-size: var(--t-grand); overflow-wrap: anywhere; }
 .case-resume.alerte { background: var(--corail-doux); }
-.case-resume.alerte b { color: var(--rouge); }
+.case-resume.alerte b { color: var(--rouge-texte); }
 .case-resume.proche { background: var(--corail-doux); }
 details.case-km > summary { cursor: pointer; list-style: none; }
 details.case-km > summary::-webkit-details-marker { display: none; }
@@ -2145,7 +2148,7 @@ dialog.fenetre form { padding: 14px 16px 18px; }
 .grands-champs .champ { margin-bottom: 4px; }
 .calcul { text-align: center; font-weight: 800; color: var(--texte-doux); min-height: 1.2em; margin: 0 0 4px; }
 [data-etat-km] { margin-top: -6px; }
-[data-etat-km].attention { color: var(--rouge); font-weight: 800; }
+[data-etat-km].attention { color: var(--rouge-texte); font-weight: 800; }
 .pilules-choix label.lu span { background: var(--corail-doux); border-color: var(--corail); }
 .stations { margin: -4px 0 10px; }
 .bouton.gros { width: 100%; justify-content: center; font-size: var(--t-grand); padding: 15px; margin-top: 8px; }
@@ -2783,12 +2786,14 @@ body:has(.tableau) main.conteneur { max-width: none; }
 /* Corbeille : le bouton passe sous le texte quand la place manque. */
 .ligne-corbeille { flex-wrap: wrap; }
 .ligne-corbeille .quoi { flex: 1 1 9.5em; }
-.ligne-corbeille .bientot { color: var(--rouge); }
+.ligne-corbeille .bientot { color: var(--rouge-texte); }
 .actions-corbeille { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 
 /* ---------- Habitudes ---------- */
 .habitude { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--bordure); }
 .habitude:first-of-type { border-top: 0; }
+.carte:has(> .habitude:first-child) { padding-top: 6px; }
+.carte:has(> .habitude:last-child) { padding-bottom: 6px; }
 .habitude .quoi { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; color: var(--texte); }
 .habitude .quoi small { display: block; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
 .habitude-geste { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -2915,7 +2920,7 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .sans-bord > legend { font-weight: 800; padding: 0; margin-bottom: 6px; }
 .sans-bord > legend small { font-weight: 600; color: var(--texte-doux); }
 .entretien .etiquette { white-space: nowrap; }
-.creneau small.alerte { color: var(--rouge); font-weight: 700; }
+.creneau small.alerte { color: var(--rouge-texte); font-weight: 700; }
 /* Poubelles, colis, page de la baby-sitter (7e lot, 22/12/2026) */
 .jour-collecte { margin: 12px 0 0; font-size: var(--t-petit); color: var(--texte-doux); }
 .code-colis { font-family: ui-monospace, monospace; user-select: all; overflow-wrap: anywhere; }

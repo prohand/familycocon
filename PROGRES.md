@@ -162,6 +162,9 @@ Demande de l'utilisateur : améliorer le design. Couleurs, police et logo gardé
   (aussi dans les autres modules). « Ma barre du bas » s'appelle « Mes raccourcis ».
 - **Détails** : boutons discrets pleins au lieu de pointillés, liens-boutons jamais coupés en deux, crayons gris, marges égales dans les
   cartes, titres de période coupés au milieu.
+- **Bugs corrigés au passage** : adresse inconnue ou formulaire rechargé, une vraie page « Page introuvable » (avant : « 404 page not found »,
+  sans bouton de retour) ; texte rouge lisible en clair et en sombre (`--rouge-texte`, 4,5:1 au moins ; avant 3,0 à 4,3) ;
+  « ‹ Accueil » en double sur l'espace d'un enfant.
 - Vérifié dans Chromium : 92 pages à 320, 390, 900, 1200, 1300 et 1366 px, clair et sombre ; nom de famille long, 8 membres, très grand texte.
 - Aucune migration, aucune dépendance ajoutée. Captures de `docs/captures` pas refaites (elles montrent l'ancien affichage).
 

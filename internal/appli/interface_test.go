@@ -5,6 +5,7 @@ package appli
 import (
 	"context"
 	"html/template"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -228,5 +229,40 @@ func TestIconesModules(t *testing.T) {
 	}
 	if Icone("🦄") != "🦄" {
 		t.Fatal("emoji sans dessin : rendu tel quel")
+	}
+}
+
+// Adresse inconnue, ou adresse d'un formulaire rechargée : une page en
+// français avec un bouton vers l'accueil. Un robot garde la réponse courte.
+func TestPageIntrouvable(t *testing.T) {
+	_, srv, marie := familleTest(t)
+	lire := func(client *http.Client, chemin, accept string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, srv.URL+chemin, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Accept", accept)
+		rep, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rep.Body.Close()
+		b, _ := io.ReadAll(rep.Body)
+		return rep.StatusCode, string(b)
+	}
+	const page = "text/html,application/xhtml+xml"
+	for _, chemin := range []string{"/nimporte", "/moi/theme"} { // la seconde : un formulaire
+		code, corps := lire(marie.c, chemin, page)
+		if code != 404 || !strings.Contains(corps, "Page introuvable") || !strings.Contains(corps, "Retour à l'accueil") || !strings.Contains(corps, `class="nav-bas"`) {
+			t.Errorf("%s : %d\n%s", chemin, code, corps)
+		}
+	}
+	// Sans compte : la page, sans rien de la famille.
+	if code, corps := lire(srv.Client(), "/nimporte", page); code != 404 || !strings.Contains(corps, "Page introuvable") || strings.Contains(corps, "Martin") {
+		t.Errorf("sans compte : %d\n%s", code, corps)
+	}
+	if code, corps := lire(srv.Client(), "/robots.txt", "*/*"); code != 404 || strings.Contains(corps, "<html") {
+		t.Errorf("robot : %d\n%s", code, corps)
 	}
 }
