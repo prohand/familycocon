@@ -24,7 +24,7 @@
   </div>
   {{with .Tache}}
   <form method="post" action="/taches/{{.ID}}/faire" data-fait hidden>
-    {{template "jeton" $c.CSRF}}
+    {{template "jeton" $c.CSRF}}<input type="hidden" name="fois" value="{{$.Donnees.Fois}}">
     <button class="bouton">✅ C'est fait</button>
   </form>
   {{end}}

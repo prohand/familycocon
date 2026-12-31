@@ -226,16 +226,17 @@ func (q *Queries) NoterReleve(ctx context.Context, arg NoterReleveParams) error 
 }
 
 const releveNeuf = `-- name: ReleveNeuf :exec
-UPDATE OR IGNORE compteurs_releves SET neuf = 1 WHERE compteurs_releves.id = ? AND compteur_id = ?
+UPDATE OR IGNORE compteurs_releves SET neuf = ? WHERE compteurs_releves.id = ? AND compteur_id = ?
 `
 
 type ReleveNeufParams struct {
+	Neuf       int64
 	ID         int64
 	CompteurID int64
 }
 
 func (q *Queries) ReleveNeuf(ctx context.Context, arg ReleveNeufParams) error {
-	_, err := q.db.ExecContext(ctx, releveNeuf, arg.ID, arg.CompteurID)
+	_, err := q.db.ExecContext(ctx, releveNeuf, arg.Neuf, arg.ID, arg.CompteurID)
 	return err
 }
 

@@ -115,6 +115,9 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   // un élément de ce genre est dans le bloc (liste de courses : un produit
   // en modification ; ses rayons dépliés et ses cases ne comptent pas).
   function occupe(b) {
+    // Une ligne qu'on est en train de glisser : le bloc remplacé, elle serait
+    // rangée n'importe où (à la fin).
+    if (b.querySelector(".en-glisse")) return true;
     var choix = b.getAttribute("data-maj-prudent");
     if (choix) return !!b.querySelector(choix);
     var actif = document.activeElement;
@@ -152,6 +155,8 @@ if (window.HTMLFormElement && !HTMLFormElement.prototype.requestSubmit) {
   }
   document.addEventListener("toggle", rattraper, true);
   document.addEventListener("focusout", rattraper);
+  document.addEventListener("pointerup", rattraper); // fin d'un glisser
+  document.addEventListener("pointercancel", rattraper);
   // Un bloc replié ouvert à la main bloque le rechargement. Un bloc que le
   // serveur envoie déjà ouvert (formulaire d'une fiche vide, liste filtrée)
   // ne le bloque que si quelque chose y a été changé : sinon la page ne se
@@ -452,8 +457,9 @@ window.fcReste = function (champ, conf) {
 // Page avec un texte à enregistrer (form[data-garde-saisie] : note, tâche) et
 // d'autres formulaires autour (pièce jointe, rappel, modèle) : les envoyer
 // change de page, le texte pas enregistré serait perdu. On demande d'abord.
-window.fcPerdSaisie = function (sauf) {
-  var perdu = Array.prototype.some.call(document.querySelectorAll("form[data-garde-saisie]"), function (f) { return f !== sauf && window.fcChange(f); });
+// dans : seulement les formulaires de ce bloc.
+window.fcPerdSaisie = function (sauf, dans) {
+  var perdu = Array.prototype.some.call((dans || document).querySelectorAll("form[data-garde-saisie]"), function (f) { return f !== sauf && window.fcChange(f); });
   return perdu && !window.confirm("Votre texte n'est pas encore enregistré : il sera perdu. Continuer quand même ?");
 };
 document.addEventListener("submit", function (e) {
@@ -466,6 +472,12 @@ document.addEventListener("submit", function (e) {
 document.addEventListener("htmx:beforeRequest", function (e) {
   var d = e.detail;
   if (d.boosted && d.elt && d.elt.tagName === "A" && window.fcPerdSaisie()) e.preventDefault();
+});
+// Liste en mode « Ranger » : ↑, ✕, « Terminé »… rechargent le bloc, un élément
+// modifié sans toucher ✓ serait perdu.
+document.addEventListener("htmx:confirm", function (e) {
+  var elt = e.detail.elt, b = elt && elt.closest && elt.closest(".en-rangement");
+  if (b && window.fcPerdSaisie(elt, b)) e.preventDefault();
 });
 
 // Formulaires d'ajout rapide (data-vider) : vidés après l'envoi, le curseur
@@ -2130,12 +2142,13 @@ if ("serviceWorker" in navigator) {
       if (!b) return;
       var o = b.getAttribute("data-outil");
       if (document.activeElement !== ed && o !== "photo") { ed.focus(); if (derniere && derniere.parentNode === ed) curseurAuBout(derniere); }
+      if (plusieurs(o)) { maj(); memo(); return; }
       var bl = blocCurseur(ed);
       switch (o) {
         case "h1": case "h2": case "h3": case "blockquote":
           var deja = bl && bl.nodeType === 1 && (bl.tagName === o.toUpperCase() || (o === "blockquote" && bl.closest && bl.closest("blockquote")));
           // Une ligne de liste en sort d'abord (un titre dans une puce serait perdu).
-          if (bl && /^[UO]L$/.test(bl.tagName)) document.execCommand(bl.tagName === "UL" ? "insertUnorderedList" : "insertOrderedList", false, null);
+          if (bl && /^[UO]L$/.test(bl.tagName)) puces(bl.tagName === "UL" ? "insertUnorderedList" : "insertOrderedList");
           document.execCommand("formatBlock", false, deja ? "div" : o);
           break;
         case "case":
@@ -2208,11 +2221,86 @@ if ("serviceWorker" in navigator) {
           // (sinon la liste se met dedans, et n'est pas enregistrée).
           if (/List$/.test(o) && bl && bl.nodeType === 1 && bl.parentNode === ed && window.getSelection().isCollapsed &&
               (/^H[1-6]$/.test(bl.tagName) || bl.hasAttribute("data-case"))) ligneSimple(bl);
-          document.execCommand(o, false, null);
+          if (/List$/.test(o)) puces(o); else document.execCommand(o, false, null);
       }
       maj();
       memo();
     });
+    // Liste mise ou enlevée. Chrome remet le curseur au début de la ligne : la
+    // suite de la phrase s'écrivait devant (« lait », •, « frais » : « fraislait »).
+    function puces(commande) {
+      var s = window.getSelection(), seul = s.isCollapsed && ed.contains(s.focusNode), r = document.createRange();
+      // La ligne du curseur : la puce, ou la ligne de l'éditeur.
+      var ligne = function () { var n = s.focusNode; return n && ((n.nodeType === 1 ? n : n.parentElement).closest("li") || blocCurseur(ed)); };
+      if (seul && ligne()) { r.selectNodeContents(ligne()); r.setEnd(s.focusNode, s.focusOffset); }
+      var place = r.toString().length;
+      document.execCommand(commande, false, null);
+      if (!seul || !place || !ligne()) return;
+      var textes = document.createTreeWalker(ligne(), NodeFilter.SHOW_TEXT), t;
+      while ((t = textes.nextNode())) {
+        if (place <= t.length) { s.collapse(t, place); return; }
+        place -= t.length;
+      }
+    }
+    // Plusieurs lignes sélectionnées : ☑ et T1 à T3 se mettent sur chacune (la
+    // première seulement devenait une case ; un titre les collait en une ligne).
+    // Vrai : tout est fait. Faux : au bouton de faire comme d'habitude.
+    function plusieurs(o) {
+      var l = lignesChoisies(), titre = /^h[1-3]$/.test(o), k = o === "case";
+      if (l.length < 2) return false;
+      if (o === "code") { window.fcToast("Le code se met sur une seule ligne à la fois"); return true; }
+      var forme = function (n) { return n.hasAttribute("data-case") || /^H[1-6]$/.test(n.tagName); };
+      if (!titre && !k) {
+        // Puces, numéros, citation : d'abord des lignes simples, comme pour une seule.
+        if (!/List$|^blockquote$/.test(o) || !l.some(forme)) return false;
+        choisir(l.map(function (n) { return forme(n) ? changer(n, document.createElement("div")) : n; }));
+        return false;
+      }
+      // Toutes le sont déjà : elles redeviennent des lignes simples.
+      var pareil = function (n) { return k ? n.hasAttribute("data-case") : n.tagName === o.toUpperCase(); };
+      var deja = l.every(pareil), faites = [];
+      l.forEach(function (n) {
+        if (!deja && pareil(n)) { faites.push(n); return; }
+        if (forme(n) || /^(DIV|P)$/.test(n.tagName) && !n.querySelector("ul, ol")) {
+          faites.push(changer(n, k && !deja ? caseVide("") : document.createElement(deja ? "div" : o)));
+        } else if (k && n.tagName !== "BLOCKQUOTE") {
+          enCases(n, function (x) { ed.insertBefore(x, n); faites.push(x); });
+          ed.removeChild(n);
+        } else faites.push(n); // une liste ou une citation reste comme elle est
+      });
+      choisir(faites);
+      return true;
+    }
+    // Les lignes où du texte est sélectionné (pas celle que la sélection ne fait
+    // que toucher, après un triple clic).
+    function lignesChoisies() {
+      var s = window.getSelection();
+      if (!s.rangeCount || s.isCollapsed || !ed.contains(s.anchorNode)) return [];
+      var r = s.getRangeAt(0);
+      return Array.prototype.filter.call(ed.children, function (n) {
+        if (figee(n) || n.classList.contains("photo-attente") || !r.intersectsNode(n)) return false;
+        var x = document.createRange();
+        x.selectNodeContents(n);
+        if (r.compareBoundaryPoints(Range.START_TO_START, x) > 0) x.setStart(r.startContainer, r.startOffset);
+        if (r.compareBoundaryPoints(Range.END_TO_END, x) < 0) x.setEnd(r.endContainer, r.endOffset);
+        return x.toString() !== "";
+      });
+    }
+    // De la première à la dernière de ces lignes : sélectionnées.
+    function choisir(l) {
+      var r = document.createRange(), s = window.getSelection();
+      r.setStart(l[0], 0);
+      r.setEnd(l[l.length - 1], l[l.length - 1].childNodes.length);
+      s.removeAllRanges();
+      s.addRange(r);
+    }
+    // Le contenu de la ligne n passe dans l'élément x, qui prend sa place.
+    function changer(n, x) {
+      x.textContent = "";
+      enfants(n, x);
+      ed.replaceChild(x, n);
+      return x;
+    }
     // enCases : le contenu d'une liste, puce par puce ; un texte à côté de la
     // liste (dans le même bloc) reste une ligne.
     function enCases(n, donner) {
@@ -3066,6 +3154,7 @@ document.addEventListener("change", function (e) {
 
   function envoyer(c) {
     var b = c.boite, l = groupe(c.el), corps;
+    if (b.classList.contains("en-rangement") && window.fcPerdSaisie(null, b)) { remettre(c); return; }
     formulaire(b);
     if (b.hasAttribute("data-glisser-formulaire")) {
       corps = new URLSearchParams(new FormData(b));
@@ -3154,8 +3243,20 @@ document.addEventListener("change", function (e) {
     try { u = new URL(chemin, location.href); } catch (_) { return false; }
     return /^\/joints\/\d+\/voir$/.test(u.pathname) && u.searchParams.get("images") === "1";
   }
+  // L'adresse de la page affichée (au « Retour », la barre d'adresse a déjà changé).
+  var ici = location.href;
+  ["htmx:pushedIntoHistory", "htmx:replacedInHistory", "htmx:historyRestore"].forEach(function (n) {
+    document.addEventListener(n, function () { ici = location.href; });
+  });
   // Avant la demande à htmx (événement annulable) : un seul chargement.
   document.addEventListener("htmx:historyCacheMiss", function (e) {
+    // Texte pas enregistré : on demande, comme pour un lien. Non : on reste, et
+    // la page reprend sa place après celle où l'on allait.
+    if (window.fcPerdSaisie()) {
+      e.preventDefault();
+      history.pushState({ htmx: true }, "", ici);
+      return;
+    }
     if (avecImages(e.detail && e.detail.path)) {
       e.preventDefault();
       location.reload();
@@ -3173,6 +3274,27 @@ document.addEventListener("change", function (e) {
   document.addEventListener("htmx:historyRestore", function (e) {
     if (e.detail && e.detail.cacheMiss) return;
     if (avecImages(location.pathname + location.search)) location.reload();
+  });
+})();
+
+// La dernière page demandée gagne. Réseau lent : « Budget » touché, puis
+// « Agenda » (ou Retour) ; la réponse du budget, arrivée après, prenait la place
+// de l'agenda, sous l'adresse de l'agenda. La demande d'avant est arrêtée.
+(function () {
+  "use strict";
+  var enRoute = null; // la dernière page demandée
+  function seule(x) {
+    var avant = enRoute;
+    enRoute = x;
+    if (avant && avant !== x && avant.readyState !== 4) avant.abort();
+  }
+  document.addEventListener("htmx:beforeSend", function (e) {
+    var d = e.detail;
+    if (d.target === document.body && d.requestConfig.verb === "get") seule(d.xhr);
+  });
+  // Écrit après l'autre écouteur de cet événement, qui peut l'annuler.
+  document.addEventListener("htmx:historyCacheMiss", function (e) {
+    if (!e.defaultPrevented) seule(e.detail.xhr);
   });
 })();
 
@@ -3326,7 +3448,9 @@ window.addEventListener("afterprint", function () {
 // Minuteur (/taches/minuteur, data-minuteur) : tout se passe ici, le serveur
 // n'en sait rien. L'heure de fin est gardée par l'appareil (localStorage) :
 // on peut changer de page dans l'appli, il sonne quand même.
-//   état : { duree, reste } en pause ; { duree, fin } en marche (en ms).
+//   état : { duree, reste } en pause ; { duree, fin } en marche (en ms) ;
+//   titre, fait : la tâche et l'adresse de son « C'est fait » ; membre : qui l'a
+//   lancé (appareil partagé : le titre d'une tâche privée n'est dit qu'à lui).
 (function () {
   "use strict";
   var CLE = "fc-minuteur", son = null, titrePage = null;
@@ -3337,6 +3461,7 @@ window.addEventListener("afterprint", function () {
     try { if (e) localStorage.setItem(CLE, JSON.stringify(e)); else localStorage.removeItem(CLE); } catch (_) {}
   }
   function bloc() { return document.querySelector("[data-minuteur]"); }
+  function membre() { return document.body.getAttribute("data-membre") || ""; }
   function deux(n) { return (n < 10 ? "0" : "") + n; }
   function texte(ms) {
     var s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600);
@@ -3390,11 +3515,12 @@ window.addEventListener("afterprint", function () {
       var b = bloc();
       // Fini depuis longtemps (appli fermée entre-temps) : dit, sans sonner.
       if (Date.now() - e.fin < 60000) sonner();
-      window.fcToast("⏱️ C'est fini !" + (e.titre ? " " + e.titre : ""));
+      window.fcToast("⏱️ C'est fini !" + (e.titre && e.membre === membre() ? " " + e.titre : ""));
       if (b) {
         b.querySelector("[data-fin]").hidden = false;
         var f = b.querySelector("[data-fait]");
-        if (f) f.hidden = false;
+        // La page d'une autre tâche : pas de « C'est fait » pour elle.
+        if (f && f.getAttribute("action") === e.fait) f.hidden = false;
       }
       dessiner();
     } else if (e && e.fin && bloc()) {
@@ -3410,13 +3536,18 @@ window.addEventListener("afterprint", function () {
     } else if (!e) {
       preparerSon();
       b.querySelector("[data-fin]").hidden = true;
-      var d = choisie(b);
-      ecrire({ duree: d, fin: Date.now() + d, titre: b.getAttribute("data-titre") });
+      var d = choisie(b), f = b.querySelector("[data-fait]");
+      if (f) f.hidden = true;
+      ecrire({ duree: d, fin: Date.now() + d, titre: b.getAttribute("data-titre"), fait: f ? f.getAttribute("action") : "", membre: membre() });
     } else if (e.fin) {
-      ecrire({ duree: e.duree, reste: Math.max(0, e.fin - Date.now()), titre: e.titre });
+      e.reste = Math.max(0, e.fin - Date.now());
+      delete e.fin;
+      ecrire(e);
     } else {
       preparerSon();
-      ecrire({ duree: e.duree, fin: Date.now() + e.reste, titre: e.titre });
+      e.fin = Date.now() + e.reste;
+      delete e.reste;
+      ecrire(e);
     }
     dessiner();
   });

@@ -49,3 +49,29 @@ func TestTachePageDeLaVeille(t *testing.T) {
 		t.Errorf("décocher sur la page d'hier : réponse %d, faite aujourd'hui %d fois (attendu 409, 1)", code, n)
 	}
 }
+
+// Pareil pour une sous-tâche, et pour « C'est fait » du minuteur.
+func TestEtapeEtMinuteurDeLaVeille(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	marie := essai.Famille(t, srv)
+	marie.Get("/taches/nouvelle")
+	marie.Post("/taches", map[string]string{"titre": "Devoirs", "repetition": "jour", "etapes": "Lecture"})
+	id := idTache(t, a, "Devoirs")
+	u := fmt.Sprintf("/taches/%d", id)
+	auj, hier := repetition.CleJour(essai.Maintenant()), repetition.CleJour(essai.Maintenant().AddDate(0, 0, -1))
+	if _, p := marie.Get("/taches"); !regexp.MustCompile(u + `/etapes/1"[^>]*?fois[^>]*?` + auj).MatchString(p) {
+		t.Error("la sous-tâche n'envoie pas la fois montrée")
+	}
+	_, p := marie.Get(fmt.Sprintf("/taches/minuteur?tache=%d", id))
+	if v := essai.Formulaire(t, p, u+"/faire"); v.Get("fois") != auj {
+		t.Errorf("minuteur : fois %q, attendu %q", v.Get("fois"), auj)
+	}
+	for _, x := range []struct {
+		fois string
+		code int
+	}{{hier, http.StatusConflict}, {auj, http.StatusOK}} {
+		if code, _ := marie.Post(u+"/etapes/1", map[string]string{"fois": x.fois, "cochee": "1"}); code != x.code {
+			t.Errorf("sous-tâche, page du %s : réponse %d, attendu %d", x.fois, code, x.code)
+		}
+	}
+}

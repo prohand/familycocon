@@ -69,11 +69,13 @@ DELETE FROM taches_etapes WHERE tache_id = ?;
 -- name: CocherEtapeTache :execrows
 UPDATE taches_etapes SET cochee = ? WHERE id = ? AND tache_id = ?;
 
+-- La liste (sqlc.slice) toujours en dernier : elle s'allonge a l'envoi, et un
+-- argument ecrit apres elle ("?3") recevrait la 2e valeur de la liste.
 -- name: TachesFaitesOccurrences :many
 SELECT taches_faites.* FROM taches_faites JOIN taches ON taches.id = taches_faites.tache_id
 WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
-  AND taches_faites.occurrence IN (sqlc.slice('occurrences'))
-  AND (taches_faites.occurrence <> 'unique' OR taches_faites.fait_le >= sqlc.arg(depuis));
+  AND (taches_faites.occurrence <> 'unique' OR taches_faites.fait_le >= sqlc.arg(depuis))
+  AND taches_faites.occurrence IN (sqlc.slice('occurrences'));
 
 -- 0 ligne si elle est deja cochee (deux membres en meme temps).
 -- name: MarquerFaite :execrows

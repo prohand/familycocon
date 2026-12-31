@@ -34,10 +34,10 @@
     <small>{{if .Serie}}🔥 {{if .EtPlus}}{{.Serie}} jours ou plus{{else}}{{pluriel .Serie "jour" "jours"}}{{end}} de suite{{else}}{{.Regle.Texte}}{{end}}{{if not .Prevue}} · pas aujourd'hui{{end}}{{with .Rappel}} · ⏰ {{.}}{{end}}</small>
     <span class="sept-jours" role="img" aria-label="7 derniers jours">{{range .Sept}}<i class="{{.Etat}}" title="{{.Texte}}"></i>{{end}}</span></a>
   <span class="habitude-geste">
-    {{- if gt .Nombre 0}}<button class="moins" hx-post="/habitudes/{{.ID}}/moins" hx-target="#habitudes" hx-swap="outerHTML" aria-label="{{.Nom}} : une fois de moins">−</button>{{end}}
+    {{- if gt .Nombre 0}}<button class="moins" hx-post="/habitudes/{{.ID}}/moins" hx-vals='{"jour": "{{.Auj}}"}' hx-target="#habitudes" hx-swap="outerHTML" aria-label="{{.Nom}} : une fois de moins">−</button>{{end}}
     {{- if gt .Cible 1}}<span class="compte">{{.Nombre}}/{{.Cible}}</span>{{end}}
     {{- if .Faite}}<button class="fait" disabled aria-label="{{.Nom}} : fait">✓</button>
-    {{- else}}<button hx-post="/habitudes/{{.ID}}/plus" hx-target="#habitudes" hx-swap="outerHTML" aria-label="{{if gt .Cible 1}}{{.Nom}} : une fois de plus{{else}}J'ai fait {{.Nom}}{{end}}">{{if gt .Cible 1}}+{{else}}✓{{end}}</button>{{end}}
+    {{- else}}<button hx-post="/habitudes/{{.ID}}/plus" hx-vals='{"jour": "{{.Auj}}"}' hx-target="#habitudes" hx-swap="outerHTML" aria-label="{{if gt .Cible 1}}{{.Nom}} : une fois de plus{{else}}J'ai fait {{.Nom}}{{end}}">{{if gt .Cible 1}}+{{else}}✓{{end}}</button>{{end}}
   </span>
 </div>
 {{end}}
@@ -58,7 +58,7 @@
   <span class="habitude-geste">
     {{- if gt .Cible 1}}<span class="compte">{{.Nombre}}/{{.Cible}}</span>{{end}}
     {{- if .Faite}}<button class="fait" disabled aria-label="{{.Nom}} : fait">✓</button>
-    {{- else}}<button hx-post="/habitudes/{{.ID}}/plus" hx-vals='{"depuis": "accueil"}' hx-target="closest .habitude" hx-swap="outerHTML" aria-label="{{if gt .Cible 1}}{{.Nom}} : une fois de plus{{else}}J'ai fait {{.Nom}}{{end}}">{{if gt .Cible 1}}+{{else}}✓{{end}}</button>{{end}}
+    {{- else}}<button hx-post="/habitudes/{{.ID}}/plus" hx-vals='{"depuis": "accueil", "jour": "{{.Auj}}"}' hx-target="closest .habitude" hx-swap="outerHTML" aria-label="{{if gt .Cible 1}}{{.Nom}} : une fois de plus{{else}}J'ai fait {{.Nom}}{{end}}">{{if gt .Cible 1}}+{{else}}✓{{end}}</button>{{end}}
   </span>
 </div>
 {{end}}

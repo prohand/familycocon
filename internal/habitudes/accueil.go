@@ -17,7 +17,8 @@ import (
 // ligneAccueil : une habitude à cocher sur l'accueil.
 type ligneAccueil struct {
 	donnees.Habitude
-	Nombre int64 // fois faites aujourd'hui
+	Auj    string // le jour montré, renvoyé par le bouton
+	Nombre int64  // fois faites aujourd'hui
 	Faite  bool
 }
 
@@ -36,7 +37,7 @@ func (m *Module) blocAccueil(ctx context.Context, c *appli.Contexte) (template.H
 		}
 		if h.Fait < h.Cible {
 			v = append(v, ligneAccueil{Habitude: donnees.Habitude{ID: h.ID, FamilleID: h.FamilleID, MembreID: h.MembreID, Nom: h.Nom, Emoji: h.Emoji,
-				Repetition: h.Repetition, Cible: h.Cible}, Nombre: h.Fait})
+				Repetition: h.Repetition, Cible: h.Cible}, Auj: repetition.CleJour(auj), Nombre: h.Fait})
 		}
 	}
 	if len(v) == 0 {

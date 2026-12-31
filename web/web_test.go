@@ -65,6 +65,13 @@ func TestNavigateurGardeFous(t *testing.T) {
 		{"statique/js/app.js", "geste.d !== d", "rayon : seul un toucher change la mémoire (pas un rechargement)"},
 		{"statique/js/app.js", `document.addEventListener("htmx:afterSettle", function () { appliquer(); bande(); });`, "courses : cases suivant la file après un rechargement"},
 		{"statique/js/app.js", `window.matchMedia("screen and (min-width: 1200px)")`, "colonnes serrées : grand écran seulement, même largeur que app.css"},
+		{"statique/js/app.js", "avant.abort()", "réseau lent : la page d'un lien abandonné ne remplace plus la suivante"},
+		{"statique/js/app.js", `history.pushState({ htmx: true }, "", ici)`, "bouton Retour avec un texte pas enregistré : on demande d'abord"},
+		{"statique/js/app.js", "e.membre === membre()", "minuteur : le titre d'une tâche privée n'est dit qu'à celui qui l'a lancé"},
+		{"statique/js/app.js", `f.getAttribute("action") === e.fait`, "minuteur : « C'est fait » pour sa tâche, pas pour une autre"},
+		{"statique/js/app.js", `b.querySelector(".en-glisse")`, "glisser-déposer : le bloc ne se recharge pas pendant le geste"},
+		{"statique/js/app.js", "if (plusieurs(o))", "éditeur : ☑ et titres sur chaque ligne sélectionnée"},
+		{"statique/js/app.js", `document.addEventListener("htmx:confirm"`, "« Ranger » : un élément modifié sans ✓ n'est plus perdu sans rien dire"},
 		{"gabarits/base.html", `"attributesToSettle":["class","width","height"]`, "htmx ne remet pas l'attribut style (refusé par la CSP, et il déferait les colonnes serrées)"},
 		{"gabarits/pages/courses/liste.html", `data-maj-prudent=".edition-produit"`, "liste : pas de rechargement pendant une modification"},
 	}

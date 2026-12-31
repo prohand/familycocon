@@ -362,7 +362,16 @@ func (m *Module) noter(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	if neuf {
 		p.Neuf = 1
 	}
-	if err := m.a.Q.NoterReleve(ctx, p); err != nil {
+	// Le départ du compteur neuf noté après coup : le relevé suivant, déjà coché
+	// « remplacé », est du même compteur. Il compte de nouveau à partir de là.
+	i := slices.IndexFunc(e.releves, func(x donnees.CompteurReleve) bool { return x.Jour > jour || x.Jour == jour && x.Neuf == 1 })
+	suite := neuf && i >= 0 && e.releves[i].Jour > jour && e.releves[i].Neuf == 1 && e.releves[i].Valeur >= valeur
+	if err := m.a.Transaction(ctx, func(q *donnees.Queries) error {
+		if err := q.NoterReleve(ctx, p); err != nil || !suite {
+			return err
+		}
+		return q.ReleveNeuf(ctx, donnees.ReleveNeufParams{Neuf: 0, ID: e.releves[i].ID, CompteurID: e.ID})
+	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
@@ -393,7 +402,7 @@ func (m *Module) supprimerReleve(w http.ResponseWriter, r *http.Request, c *appl
 		// d'avant, prend sa place (sinon la consommation serait négative).
 		i := slices.IndexFunc(e.releves, func(x donnees.CompteurReleve) bool { return x.ID == id })
 		if i > 0 && i < len(e.releves)-1 && e.releves[i+1].Valeur < e.releves[i-1].Valeur {
-			return q.ReleveNeuf(r.Context(), donnees.ReleveNeufParams{ID: e.releves[i+1].ID, CompteurID: e.ID})
+			return q.ReleveNeuf(r.Context(), donnees.ReleveNeufParams{Neuf: 1, ID: e.releves[i+1].ID, CompteurID: e.ID})
 		}
 		return nil
 	}); err != nil {
