@@ -2992,7 +2992,8 @@ plus.
 - **Membre parti** : une fiche à son nom (opération, opération qui revient, abonnement, frais, activité, étape de projet) le garde quand on
   l'enregistre : « Ancien membre ». Gabarit : `{{autreChoisi .Membres role .MembreID}}` à la fin de la liste ; serveur :
   `a.MembreChoisi(r, c, ancien)`. Même chose pour un parent devenu enfant dans les listes « parents ».
-- **Rappel d'une note** : la page dit si les notifications « Notes » sont coupées (elles le sont au départ), comme pour les tâches.
+- **Rappel d'une note** : la page dit si les notifications « Notes » sont coupées (elles le sont au départ), comme pour les tâches. (Depuis, il suit
+  « Rappels » : voir plus bas.)
 - **Voyage, mêmes dates** : ajouter un voyageur ne recrée pas l'absence d'un autre, retirée à la main.
 - **Recherche** : les fiches se trouvent aussi avec Adresses, Anniversaires ou Prestataires seuls (Contacts coupé).
 - **Sauvegardes du serveur** : celle qui vient d'être faite n'est jamais effacée (horloge un moment en avance).
@@ -3012,3 +3013,9 @@ plus.
 
 **Laissé tel quel**
 - Texte agrandi à 200 % par le navigateur, à 390 px : 12 pages débordent (le réglage « Texte très grand » de l'appli, non).
+
+## Rappel d'une note : interrupteur « Rappels » (31/12/2026)
+- Il suivait « Notes », décoché au départ : le rappel programmé n'arrivait pas. Il suit maintenant « Rappels » (coché au départ), comme
+  l'agenda, les médicaments et l'école. Un enfant à qui Notes est caché ne reçoit rien.
+- « Notes » ne règle plus que l'activité (« X a écrit la note »). Qui avait décoché « Rappels » mais gardé « Notes » ne reçoit plus ces
+  rappels : la page de la note le dit, avec un lien pour régler.

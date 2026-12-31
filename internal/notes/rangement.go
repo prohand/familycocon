@@ -353,7 +353,9 @@ func (m *Module) envoyerRappels(ctx context.Context, maintenant time.Time) {
 			continue // module Notes retiré : la notification ouvrirait une page absente
 		}
 		texte := "⏰ " + apercu(n.Titre, n.Texte)
-		m.a.Rappeler(ctx, n.FamilleID, mod, texte, "/notes/"+strconv.FormatInt(n.ID, 10), pour, appli.Validite{Texte: func(ctx context.Context) string {
+		// Sous l'interrupteur « Rappels » (coché au départ) : un rappel programmé
+		// arrive sans autre réglage. L'origine : rien à un enfant à qui Notes est caché.
+		m.a.RappelerDepuis(ctx, n.FamilleID, moduleRappels, mod, texte, "/notes/"+strconv.FormatInt(n.ID, 10), pour, appli.Validite{Texte: func(ctx context.Context) string {
 			_, err := m.a.Q.NoteParID(ctx, donnees.NoteParIDParams{ID: n.ID, FamilleID: n.FamilleID})
 			if errors.Is(err, sql.ErrNoRows) {
 				return "" // supprimée entre-temps
