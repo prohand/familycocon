@@ -333,7 +333,7 @@ func (m *Module) chercherGlobal(ctx context.Context, c *appli.Contexte, q string
 	sort.SliceStable(ops, func(i, j int) bool { return ops[i].Jour > ops[j].Jour })
 	var out []appli.Resultat
 	for i, o := range ops {
-		if i == 8 {
+		if i == 9 { // la page en montre 8 et dit s'il en reste
 			break
 		}
 		cat, ok := CategorieParCle(o.Categorie)

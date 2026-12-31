@@ -1208,7 +1208,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 				return err
 			}
 		}
-		if regle.String() != t.Repetition && repetition.Lire(t.Repetition).Repete() {
+		if regle.String() != t.Repetition {
 			if err := garderCoche(r.Context(), q, t, regle, c.Maintenant()); err != nil {
 				return err
 			}
@@ -1267,8 +1267,23 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 // cours de la nouvelle règle, elle le reste (« chaque jour » faite ce matin,
 // puis « chaque semaine »).
 func garderCoche(ctx context.Context, q *donnees.Queries, t donnees.Tache, regle repetition.Regle, maintenant time.Time) error {
-	if !regle.Repete() || regle.Type == repetition.Apres {
-		return nil // « … après la dernière fois » compte déjà depuis la dernière coche
+	if !regle.Repete() {
+		return nil
+	}
+	if regle.Type == repetition.Apres {
+		// Compte depuis la dernière coche. Celle d'une tâche « une fois » compte
+		// aussi : elle prend le numéro de sa fois (voir passageRegle).
+		x, err := q.DerniereCoche(ctx, t.ID)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && x.Occurrence != repetition.CleUnique) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		l, err := q.DernieresFaites(ctx, donnees.DernieresFaitesParams{FamilleID: t.FamilleID, TacheID: t.ID})
+		if err != nil || len(l) == 0 {
+			return err
+		}
+		return q.ChangerPeriodeCoche(ctx, donnees.ChangerPeriodeCocheParams{Occurrence: "a" + strconv.FormatInt(l[0].Nombre-1, 10), ID: x.ID})
 	}
 	p := passageRegle(t, regle, maintenant, derniere{})
 	if !p.AFaire || p.AVenir {

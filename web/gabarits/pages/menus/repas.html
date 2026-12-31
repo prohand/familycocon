@@ -6,7 +6,7 @@
   <h1>{{emoji "🍽️"}} {{.Titre}}</h1>
 </section>
 <form class="carte" method="post" action="/menus/{{.Creneau.Jour}}/{{.Creneau.Moment}}">
-  {{template "jeton" $c.CSRF}}
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="nom_avant" value="{{with .Creneau.Repas}}{{.Nom}}{{end}}">
   <label class="champ"><span>Plat</span>
     <input name="nom" value="{{with .Creneau.Repas}}{{.Nom}}{{end}}" list="recettes" placeholder="Ex. : Gratin dauphinois" maxlength="80" required autofocus autocomplete="off"
            hx-get="/menus/ingredients" hx-trigger="change" hx-include="[name=ingredients],[name=ingredients_avant]" hx-target="#champ-ingredients" hx-swap="outerHTML"></label>
@@ -26,7 +26,7 @@
 {{end}}
 {{if and .Courses .Lignes .Creneau.Repas (eq .Creneau.Repas.DansCourses 0)}}
 <form class="carte bloc" method="post" action="/menus/{{.Creneau.Jour}}/{{.Creneau.Moment}}/courses">
-  {{template "jeton" $c.CSRF}}<input type="hidden" name="choix" value="1">
+  {{template "jeton" $c.CSRF}}<input type="hidden" name="choix" value="1"><input type="hidden" name="vus" value="{{.Ingredients}}">
   <h2>🛒 Aux courses</h2>
   <p class="aide">Décochez ce qui est déjà à la maison.</p>
   {{- range .Lignes}}

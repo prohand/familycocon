@@ -312,6 +312,12 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
+		// Un jour chacun, trajets du jour faits, et plus de trajet ce jour-là :
+		// le tour repart de demain (comme « recaler »).
+		if x.Rotation == parJour && ancien.aLieu(auj, conges) && !(&plan{Covoiturage: x}).aLieu(auj, conges) &&
+			max(ancien.Aller, ancien.Retour) < c.Maintenant().Format("15:04") {
+			auj = auj.AddDate(0, 0, 1)
+		}
 		if depuis, ordre, ok := ancien.repartir(x, familles, auj, conges); ok {
 			x.Depuis, familles = depuis, ordre
 			for i := range familles {

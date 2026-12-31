@@ -330,6 +330,11 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		return
 	}
 	x.ID, x.OuvertLe, x.CongeleLe = ancien.ID, ancien.OuvertLe, ancien.CongeleLe
+	// Champ pas touché : ce qui a été pris pendant que la fiche était ouverte
+	// reste pris (comme le kilométrage d'un véhicule).
+	if r.PostFormValue("nombre_avant") == strconv.FormatInt(x.Nombre, 10) {
+		x.Nombre = ancien.Nombre
+	}
 	if x.Lieu != "congelateur" {
 		x.CongeleLe = "" // sorti du congélateur
 	}

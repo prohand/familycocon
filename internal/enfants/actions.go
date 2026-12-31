@@ -738,7 +738,13 @@ func changerPeriode(ctx context.Context, q *donnees.Queries, mi donnees.Mission,
 		return nil
 	}
 	dedans := func(le int64) bool {
-		cle, _ := regle.Occurrence(time.Unix(le, 0).In(maintenant.Location()))
+		jour := time.Unix(le, 0).In(maintenant.Location())
+		// « Une seule fois » n'a pas de période : seul compte ce qui est fait
+		// aujourd'hui (sinon une mission faite avant était archivée aussitôt).
+		if !regle.Repete() {
+			return repetition.CleJour(jour) == repetition.CleJour(maintenant)
+		}
+		cle, _ := regle.Occurrence(jour)
 		return cle == nouvelle
 	}
 	// La dernière fois faite, même hier : « chaque jour » devenu « chaque mois ».

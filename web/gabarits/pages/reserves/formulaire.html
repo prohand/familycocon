@@ -26,6 +26,7 @@
       <label><input type="radio" name="lieu" value="{{.Cle}}"{{if eq .Cle $x.Lieu}} checked{{end}}><span>{{.Emoji}} {{.Nom}}</span></label>
       {{- end}}
     </div></fieldset>
+  {{if not .Nouveau}}<input type="hidden" name="nombre_avant" value="{{$x.Nombre}}">{{end}}
   <div class="rangee">
     <label class="champ"><span>Combien ?</span><input type="number" name="nombre" value="{{$x.Nombre}}" min="1" max="{{.NombreMax}}" inputmode="numeric" required></label>
     <label class="champ"><span>Détail <small class="aide">(facultatif)</small></span><input name="detail" value="{{$x.Detail}}" maxlength="{{.DetailMax}}" placeholder="500 g, pour 4…" autocomplete="off"></label>

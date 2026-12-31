@@ -185,16 +185,20 @@ func deplacerFois(ctx context.Context, q *donnees.Queries, avant, apres donnees.
 // de plus d'une semaine : le nouveau jour de la même semaine. Vide : rien à
 // déplacer.
 func memeSemaine(avant, apres donnees.Evenement, lieu *time.Location, cle string) string {
-	if avant.Repetition != apres.Repetition || (avant.Repetition != "semaine" && avant.Repetition != "2semaines") {
-		return ""
+	ecart := 0
+	if j0, j1 := seulJour(avant.Repetition), seulJour(apres.Repetition); j0 > 0 && j1 > 0 {
+		ecart = j1 - j0 // « tous les mardis » devient « tous les mercredis »
+	} else if avant.Repetition == apres.Repetition && (avant.Repetition == "semaine" || avant.Repetition == "2semaines") {
+		d0, d1 := time.Unix(avant.Debut, 0).In(lieu), time.Unix(apres.Debut, 0).In(lieu)
+		if d0.Weekday() != d1.Weekday() {
+			ecart = int(math.Round(minuit(d1).Sub(minuit(d0)).Hours() / 24)) // arrondi : changement d'heure
+		}
+		if ecart > 6 || ecart < -6 {
+			ecart = int(d1.Weekday()+6)%7 - int(d0.Weekday()+6)%7 // du lundi au dimanche
+		}
 	}
-	d0, d1 := time.Unix(avant.Debut, 0).In(lieu), time.Unix(apres.Debut, 0).In(lieu)
-	if d0.Weekday() == d1.Weekday() {
+	if ecart == 0 {
 		return ""
-	}
-	ecart := int(math.Round(minuit(d1).Sub(minuit(d0)).Hours() / 24)) // arrondi : changement d'heure
-	if ecart > 6 || ecart < -6 {
-		ecart = int(d1.Weekday()+6)%7 - int(d0.Weekday()+6)%7 // du lundi au dimanche
 	}
 	if _, ok := foisDu(avant, lieu, cle); !ok {
 		return ""
@@ -208,6 +212,19 @@ func memeSemaine(avant, apres donnees.Evenement, lieu *time.Location, cle string
 		return ""
 	}
 	return cible
+}
+
+// seulJour : 2 pour « certains jours » avec le mardi seul ; 0 sinon.
+func seulJour(rep string) int {
+	seul := 0
+	for i, coche := range lireRegle(rep).Jours {
+		if coche && seul > 0 {
+			return 0
+		} else if coche {
+			seul = i
+		}
+	}
+	return seul
 }
 
 // foisDu : le début et la fin de la fois qui commence le jour cle

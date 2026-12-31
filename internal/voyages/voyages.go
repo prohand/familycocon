@@ -446,7 +446,19 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.Echec(w, r, http.StatusBadRequest, "Il y a déjà 200 voyages : supprimez-en d'abord.")
 		return
 	}
+	deja := false
 	if err := m.a.Transaction(ctx, func(q *donnees.Queries) (err error) {
+		// Double envoi (réseau coupé, on touche de nouveau) : un seul voyage.
+		l, err := q.VoyagesFamille(ctx, c.Famille.ID)
+		if err != nil {
+			return err
+		}
+		for _, x := range l {
+			if x.Nom == v.Nom && x.Du == v.Du && x.Au == v.Au && x.CreePar == appli.IDMembre(c) && x.CreeLe >= time.Now().Unix()-60 {
+				v.ID, deja = x.ID, true
+				return nil
+			}
+		}
 		if v.ID, err = q.CreerVoyage(ctx, donnees.CreerVoyageParams{FamilleID: c.Famille.ID, Nom: v.Nom, Emoji: v.Emoji, Du: v.Du, Au: v.Au,
 			Adresse: v.Adresse, Notes: v.Notes, Budget: v.Budget, CreePar: appli.IDMembre(c), CreeLe: time.Now().Unix()}); err != nil {
 			return err
@@ -454,6 +466,11 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		return noterVoyageurs(ctx, q, c, v, partants)
 	}); err != nil {
 		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if deja {
+		m.a.Flash(w, "Voyage ajouté "+v.Emoji)
+		m.a.Rediriger(w, r, adresse(v.ID))
 		return
 	}
 	m.a.PublierLien(c, mod, "Voyage : "+v.Nom+", "+appli.Minuscule(appli.Periode(v.Du, v.Au, c.Maintenant()))+" "+v.Emoji, adresse(v.ID), nil)

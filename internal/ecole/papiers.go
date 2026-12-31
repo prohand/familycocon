@@ -131,6 +131,12 @@ func (m *Module) creerPapier(w http.ResponseWriter, r *http.Request, c *appli.Co
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	// Pour demain, noté après 18 h : le rappel de ce soir repart avec lui.
+	if jour == repetition.CleJour(auj.AddDate(0, 0, 1)) {
+		if err := m.a.Q.NoterServeur(ctx, donnees.NoterServeurParams{Nom: "papiers-ecole:" + strconv.FormatInt(c.Famille.ID, 10), Valeur: []byte{}}); err != nil {
+			m.a.Journal.Warn("papiers de l'école : rappel de ce soir", "erreur", err)
+		}
+	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Papier noté ✓")
 	m.a.Rediriger(w, r, adressePapiers(eleve))

@@ -318,7 +318,8 @@ SELECT CAST(count(*) AS INTEGER) AS toutes,
 FROM notes n
 WHERE n.famille_id = ?1 AND (n.auteur_id = ?2 OR (n.privee = 0 AND (CAST(?3 AS INTEGER) = 1 OR NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1)))))
   AND (?4 = 0 OR (?4 = -1 AND n.categorie_id IS NULL) OR n.categorie_id = ?4)
-  AND (?5 = '' OR instr(plier(n.titre), plier(?5)) > 0 OR instr(replace(plier(n.texte), char(92), ''), replace(plier(?5), char(92), '')) > 0)
+  AND (?5 = '' OR instr(plier(n.titre), plier(?5)) > 0 OR instr(replace(plier(n.texte), char(92), ''), replace(plier(?5), char(92), '')) > 0
+    OR instr(replace(replace(replace(replace(replace(plier(n.texte), '**', ''), '++', ''), '~~', ''), '_', ''), char(92), ''), plier(?5)) > 0)
 `
 
 type CompterNotesVoirParams struct {
@@ -798,7 +799,8 @@ WHERE n.famille_id = ?1 AND (n.auteur_id = ?2 OR (n.privee = 0 AND (CAST(?3 AS I
     OR (?4 = 'enfants' AND n.privee = 0 AND (NOT (n.parents = 1 OR EXISTS (SELECT 1 FROM categories_notes k WHERE k.id = n.categorie_id AND k.parents = 1))
       OR EXISTS (SELECT 1 FROM membres e WHERE e.id = n.auteur_id AND e.role = 'enfant'))))
   AND (?5 = 0 OR (?5 = -1 AND n.categorie_id IS NULL) OR n.categorie_id = ?5)
-  AND (?6 = '' OR instr(plier(n.titre), plier(?6)) > 0 OR instr(replace(plier(n.texte), char(92), ''), replace(plier(?6), char(92), '')) > 0)
+  AND (?6 = '' OR instr(plier(n.titre), plier(?6)) > 0 OR instr(replace(plier(n.texte), char(92), ''), replace(plier(?6), char(92), '')) > 0
+    OR instr(replace(replace(replace(replace(replace(plier(n.texte), '**', ''), '++', ''), '~~', ''), '_', ''), char(92), ''), plier(?6)) > 0)
 ORDER BY n.epinglee DESC, n.modifie_le DESC LIMIT ?7
 `
 

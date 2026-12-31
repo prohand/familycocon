@@ -2885,3 +2885,29 @@ Chaque bug a un test (`revue_1230c` à `revue_1230f_test.go`). Pas de migration,
 - Habitudes : un rappel d'avant minuit n'est pas rattrapé après (il compterait pour le mauvais jour).
 - Véhicule réglé sur le budget perso d'un parent parti : le réglage est à changer à la main.
 - Courses : « 1,5 » sans unité ne multiplie pas le prix.
+
+## Revue des bugs, septième tour (31/12/2026)
+Chaque bug a un test qui échouait avant. Pas de migration, pas de dépendance en plus.
+
+**Règles qui changent**
+- **Page restée ouverte** : ce qu'un autre a changé entre-temps n'est plus écrasé en silence. Repas : « … vient d'être prévu à ce repas »
+  (champ caché `nom_avant`). Ingrédients envoyés aux courses : la page demande à être rechargée s'ils ont changé (`vus`). Réserves : le
+  nombre n'est écrit que s'il a été modifié (`nombre_avant`, comme le kilométrage d'un véhicule).
+- **Tâche « une fois » déjà faite, rendue régulière** : elle reste faite et sa coche reste comptée. Avec « après la dernière fois », la coche
+  prend le numéro de sa fois.
+- **Mission répétée passée à « une seule fois »** : seul compte ce qui a été fait aujourd'hui. Avant, elle disparaissait aussitôt.
+- **« Tous les mardis » passé au mercredi** (`jours:2` puis `jours:3`) : les fois annulées ou modifiées suivent, comme « chaque semaine ».
+- **Papier d'école pour demain**, noté après 18 h : le rappel du soir repart, avec tous les papiers de demain.
+- **Covoiturage « un jour chacun »** : trajet du jour fait, puis le jour change : le prochain trajet est à l'autre famille.
+- **Voyage envoyé deux fois** en une minute (même nom, mêmes dates, même personne) : un seul voyage.
+- **Recherche** : une note se trouve même si un mot de la phrase est en gras, souligné, barré ou en italique. Budget, Cadeaux et Contacts
+  disent aussi quand il reste des réponses (9 rendues, 8 montrées).
+- **Export JSON** : `membres` contient aussi les anciens membres (`Actif` : 0). Leurs notes et dépenses citaient un numéro sans nom.
+
+**Corrigé aussi**
+- Fête supprimée : la réponse d'un invité, dans « Ce qui s'est passé », n'ouvre plus la fête suivante (`DetacherActivite`).
+- Contacts : adresse d'une carte vCard 4 dont l'étiquette contient « : » ou « ; ».
+
+**Laissé tel quel**
+- Tâche régulière faite aujourd'hui, puis passée à « une fois » : elle est de nouveau à faire.
+- Le même prêt, colis ou contact envoyé deux fois par un réseau coupé : deux lignes, à supprimer à la main.
