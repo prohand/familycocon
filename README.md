@@ -316,6 +316,14 @@ Pensez à copier ces fichiers ailleurs (autre machine, stockage externe).
 
 **3. Copie chiffrée vers un stockage S3** (facultatif) : chaque sauvegarde automatique de la base part aussi hors de la maison. Réglages `FC_S3_…` et `FC_SAUVEGARDE_CLE` : voir [`.env.exemple`](.env.exemple). Les photos ne partent pas.
 
+Pour relire une copie : récupérez le fichier `.db.gz.fcsav`, mettez-le à côté d'un `.env` qui contient `FC_SAUVEGARDE_CLE`, puis, en root :
+
+```bash
+docker run --rm --user 0 --env-file .env -v "$PWD:/copie" ghcr.io/prohand/familycocon:latest -dechiffrer /copie/FICHIER.db.gz.fcsav
+```
+
+Le fichier `.db` obtenu se remet en place comme une autre sauvegarde (voir [Restauration](#restauration)). Sans la clé, la copie est illisible : gardez-la dans un gestionnaire de mots de passe.
+
 ## Restauration
 
 Dans le dossier du `docker-compose.yml` :

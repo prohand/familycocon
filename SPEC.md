@@ -3038,3 +3038,6 @@ liens secrets masqués, rafale de connexions bloquée, IP réelle lue).
 - README : les scripts n'étaient pas dans les étapes d'installation ; « serveur neuf » et copie S3 ajoutés.
 - Photo réduite de plus de 1 Mo : refaite en qualité moindre au lieu d'être refusée.
 - Tests : `cmd/familycocon/scripts_test.go` (faux `docker`).
+- Essayés aussi, sans défaut : mise à jour v0.9.9 → v0.18.2 (schéma 38 → 91), copie S3 puis relecture et restauration, Traefik et Nginx
+  (temps réel en moins de 15 ms, compression comprise), 47 Mo de pièces jointes d'un coup (30 Mio de RAM sur 128), commandes de
+  secours (`-nouveau-mot-de-passe`, `-reinitialiser-mfa`, `-sauvegarde -`).
