@@ -274,6 +274,9 @@ body {
 }
 
 a { color: inherit; text-decoration: none; }
+/* Un lien au milieu d'une phrase : souligné, sinon rien ne dit qu'on peut le
+   toucher. (Les boutons, retours et pilules ont une classe.) */
+main :is(p, .aide, .vide) a:is(:not([class]), .lien) { text-decoration: underline; text-underline-offset: .15em; }
 /* balance : un titre sur deux lignes est coupé au milieu (« Du 28 décembre / au 3 janvier »). */
 h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 800; text-wrap: balance; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -472,6 +475,9 @@ main[class*=" page-"] > .titre-page:first-of-type :is(p, .retour), .entete[class
 .tuiles.compactes .tuile { min-height: 76px; padding: 10px; border-radius: 16px; gap: 4px; }
 .tuiles.compactes .tuile .emoji { font-size: var(--t-gros-titre); }
 .tuiles.compactes .tuile .nom { font-size: var(--t-petit); overflow-wrap: anywhere; }
+/* Téléphone étroit (360 px) : « Abonnements » tient en un mot. */
+@media (max-width: 379px) { .tuiles.compactes .tuile { padding-inline: 7px; } .tuiles.compactes .tuile .nom { font-size: var(--t-tres-petit); letter-spacing: -.01em; } }
+@media (max-width: 339px) { .tuiles.compactes .tuile { padding-inline: 5px; } .tuiles.compactes .tuile .nom { font-size: var(--t-mini); } }
 .tuiles.compactes .tuile .info, .tuiles.compactes .tuile br { display: none; }
 .tuiles.compactes .tuile .badge { top: 6px; right: 6px; min-width: 22px; height: 22px; font-size: var(--t-mini); }
 .tuiles.compactes .bloc-accueil { grid-column: 1 / -1; }
@@ -2885,6 +2891,7 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .heures-prises { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: 8px; }
 .heures-prises .champ { margin: 0; }
 .voyageurs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ligne .voyageurs { margin-top: 6px; } /* sous les dates : huit avatars n'écrasent plus le nom */
 .voyageurs.grands { gap: 8px; font-weight: 700; }
 .voyageurs.grands span + .avatar { margin-left: 8px; }
 .valise-qui { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: var(--t-normal); }

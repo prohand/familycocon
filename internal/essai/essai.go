@@ -92,6 +92,11 @@ func NouveauNavigateur(t *testing.T, srv *httptest.Server) *Navigateur {
 
 var reJeton = regexp.MustCompile(`name="_jeton" value="([^"]+)"|"X-Jeton": "([^"]+)"`)
 
+// guillemets : les pages ont des espaces insécables dans les « guillemets »
+// (voir appli.ChargerGabarits) ; les tests les cherchent avec des espaces
+// ordinaires.
+var guillemets = strings.NewReplacer("«\u00a0", "« ", "\u00a0»", " »")
+
 func (n *Navigateur) lire(rep *http.Response, err error) (int, string) {
 	n.t.Helper()
 	if err != nil {
@@ -105,7 +110,7 @@ func (n *Navigateur) lire(rep *http.Response, err error) (int, string) {
 	if m := reJeton.FindSubmatch(b); m != nil {
 		n.Jeton = string(m[1]) + string(m[2])
 	}
-	return rep.StatusCode, string(b)
+	return rep.StatusCode, guillemets.Replace(string(b))
 }
 
 // Get : page complète (ou fragment si Htmx).
