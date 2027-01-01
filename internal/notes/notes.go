@@ -311,17 +311,16 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, filtre string, cate
 	return v, nil
 }
 
-// dateCourte : « 14:32 » aujourd'hui, « 22 novembre » sinon (avec l'année
-// si ce n'est pas celle en cours).
+// dateCourte : « 14:32 » aujourd'hui, « 22 novembre » sinon ; une autre
+// année, « 22 nov. 2025 » (en entier, la date passait sur deux lignes).
 func dateCourte(t, maintenant time.Time) string {
 	if t.Format("2006-01-02") == maintenant.Format("2006-01-02") {
 		return t.Format("15:04")
 	}
-	s := appli.QuantiemeFR(t) + " " + appli.MoisFR(t.Month())
 	if t.Year() != maintenant.Year() {
-		s += " " + strconv.Itoa(t.Year())
+		return appli.QuantiemeFR(t) + " " + appli.MoisCourtFR(t.Month()) + " " + strconv.Itoa(t.Year())
 	}
-	return s
+	return appli.QuantiemeFR(t) + " " + appli.MoisFR(t.Month())
 }
 
 func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {

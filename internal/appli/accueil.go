@@ -277,6 +277,11 @@ func Age(naissance string, maintenant time.Time) string {
 // MoisFR : « novembre ».
 func MoisFR(m time.Month) string { return moisFR[m-1] }
 
+// MoisCourtFR : « nov. », là où la place manque.
+func MoisCourtFR(m time.Month) string {
+	return [...]string{"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."}[m-1]
+}
+
 // JourProche : « aujourd'hui », « demain », « hier », sinon « 28/11 ».
 func JourProche(j, maintenant time.Time) string {
 	switch j.Format("2006-01-02") {

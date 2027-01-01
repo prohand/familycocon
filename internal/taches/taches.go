@@ -275,6 +275,21 @@ var emojis = []struct{ mot, emoji string }{
 	{"vacances", "🧳"}, {"valise", "🧳"}, {"rentrée", "🎒"}, {"rentree", "🎒"}, {"anniversaire", "🎂"}, {"invité", "🍽️"},
 }
 
+// emojiDefaut : aucun mot connu dans le titre.
+const emojiDefaut = "✅"
+
+// image : l'emoji à montrer devant le titre. Rien pour celui par défaut : un ✅
+// à côté d'une tâche pas faite laisse croire qu'elle l'est.
+func image(emoji string) string {
+	if emoji == emojiDefaut {
+		return ""
+	}
+	return emoji
+}
+
+// Image : la même chose, pour les gabarits.
+func (l ligneTache) Image() string { return image(l.Emoji) }
+
 // DevinerEmoji : un emoji qui va avec le titre (✅ par défaut).
 func DevinerEmoji(titre string) string {
 	t := strings.ToLower(titre)
@@ -283,7 +298,7 @@ func DevinerEmoji(titre string) string {
 			return e.emoji
 		}
 	}
-	return "✅"
+	return emojiDefaut
 }
 
 // motsEntiers : mots trop courts pour être cherchés au début d'un autre
@@ -1372,7 +1387,7 @@ func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		if n == 0 {
 			par = m.faitePar(r.Context(), c, t.ID, cle)
 		}
-		m.a.Fragment(w, r, c, "taches/liste", "accueil-tache-faite", struct{ Emoji, Titre, Par string }{t.Emoji, t.Titre, par})
+		m.a.Fragment(w, r, c, "taches/liste", "accueil-tache-faite", struct{ Image, Titre, Par string }{image(t.Emoji), t.Titre, par})
 		return
 	}
 	m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c))

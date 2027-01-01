@@ -38,7 +38,7 @@
 
 {{template "liste" $}}
 {{/* Imprimer : utile dans l'appli installée, où le téléphone n'a pas de menu « Imprimer ». */}}
-<p class="boutons centre-boutons non-imprime"><button class="bouton discret" type="button" data-imprimer>🖨️ Imprimer la liste</button> <a class="bouton discret" href="/tailles">📏 Tailles de chacun</a></p>
+<p class="boutons centre-boutons non-imprime"><button class="bouton secondaire petit" type="button" data-imprimer>🖨️ Imprimer la liste</button> <a class="bouton secondaire petit" href="/tailles">📏 Tailles de chacun</a></p>
 
 {{/* En bas de page : en haut, ce champ se confondait avec « Ajouter un produit ». */}}
 <details class="nouvelle-liste">
@@ -155,7 +155,7 @@
   {{else}}
   <p class="centre">
     {{if $c.Voit "budget"}}<button class="bouton petit secondaire" hx-get="/courses/liste/{{.Liste.ID}}/budget" hx-target="#liste-courses" hx-swap="outerHTML">💶 Mettre au budget</button>{{end}}
-    <button class="bouton discret" hx-post="/courses/liste/{{.Liste.ID}}/vider" hx-target="#liste-courses" hx-swap="outerHTML">🧹 Retirer les produits pris</button>
+    <button class="bouton secondaire petit" hx-post="/courses/liste/{{.Liste.ID}}/vider" hx-target="#liste-courses" hx-swap="outerHTML">🧹 Retirer les produits pris</button>
   </p>
   {{end}}
   {{end}}

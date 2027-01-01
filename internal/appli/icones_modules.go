@@ -44,6 +44,9 @@ var iconesModules = map[string]template.HTML{
 	// Tâches : une case cochée.
 	"✅": dessin(`<rect x="6" y="6" width="52" height="52" rx="14" fill="#5DAE48"/>` +
 		`<path d="M18 33l10 10 18-21" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`),
+	// Minuteur : un chronomètre (celui d'Android est si pâle qu'il semble éteint).
+	"⏱️": dessin(`<rect x="26" y="3" width="12" height="7" rx="2.5" fill="#E8735A"/><circle cx="32" cy="36" r="21" fill="#fff" stroke="#E8735A" stroke-width="6"/>` +
+		`<path class="it" d="M32 24v12l8 5" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`),
 	// Menus : une assiette, une fourchette et un couteau.
 	"🍽️": dessin(`<circle cx="32" cy="34" r="19" fill="#fff" stroke="#D6DCE6" stroke-width="2"/><circle cx="32" cy="34" r="12" fill="#FFE7B8"/>` +
 		`<path d="M5 8v10a4 4 0 0 0 8 0V8M9 8v50" fill="none" stroke="#8A94A6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` +

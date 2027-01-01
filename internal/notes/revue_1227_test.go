@@ -22,7 +22,7 @@ import (
 func TestDatesAutreAnnee(t *testing.T) {
 	paris, _ := time.LoadLocation("Europe/Paris")
 	maintenant := time.Date(2026, 12, 27, 10, 0, 0, 0, paris)
-	if d := dateCourte(time.Date(2025, 11, 22, 9, 0, 0, 0, paris), maintenant); d != "22 novembre 2025" {
+	if d := dateCourte(time.Date(2025, 11, 22, 9, 0, 0, 0, paris), maintenant); d != "22 nov. 2025" {
 		t.Errorf("note de l'an passé : %q", d)
 	}
 	if d := dateCourte(time.Date(2026, 11, 22, 9, 0, 0, 0, paris), maintenant); d != "22 novembre" {

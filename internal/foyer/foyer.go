@@ -55,7 +55,8 @@ func Brancher(a *appli.App, s *suivi.Suivi) {
 // Element : une ligne de la liste d'un module.
 type Element struct {
 	URL, Emoji, Nom, Detail string
-	Alerte                  string // échéance en retard ou proche
+	Alerte                  string          // échéance en retard ou proche
+	Membre                  *donnees.Membre // fiche d'une personne : son visage, pas l'emoji
 }
 
 type vueListe struct {

@@ -18,8 +18,8 @@
     <a class="fleche" href="/menus?date={{.Suivant}}" aria-label="Semaine suivante">›</a>
   </div>
   <p class="actions-menus">
-    <button class="bouton discret" hx-post="/menus/semaine/reprendre" hx-vals='{"date": "{{.Ref}}"}' hx-target="#menus" hx-swap="outerHTML">🔁 Reprendre la semaine dernière</button>
-    <a class="bouton discret" href="/menus/recettes">📖 Recettes</a>
+    <button class="bouton secondaire petit" hx-post="/menus/semaine/reprendre" hx-vals='{"date": "{{.Ref}}"}' hx-target="#menus" hx-swap="outerHTML">🔁 Reprendre la semaine dernière</button>
+    <a class="bouton secondaire petit" href="/menus/recettes">📖 Recettes</a>
   </p>
   {{- /* Jours passés de la semaine en cours : cachés sur téléphone tant que
          ce repli est fermé (CSS : .jours-passes:not([open]) + .semaine). */}}
