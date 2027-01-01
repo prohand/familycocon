@@ -1,0 +1,38 @@
+{{define "contenu"}}
+{{with .Donnees}}
+<section class="titre-page">
+  <a class="retour" href="/moi">‹ Moi</a>
+  <h1>📥 Reprendre Tududi</h1>
+  <p>Vos tâches, projets et notes arrivent ici, <b>pour vous seul</b>.</p>
+</section>
+
+<section class="carte bloc">
+  <h2>1. Dans Tududi</h2>
+  <ul class="liste-puces">
+    <li>Menu du profil › <b>Sauvegarde &amp; Restauration</b>.</li>
+    <li><b>Créer une sauvegarde</b>, puis la télécharger (fichier .json.gz).</li>
+  </ul>
+</section>
+
+<section class="carte bloc">
+  <h2>2. Ici</h2>
+  <p class="aide">{{.Mo}} Mo au plus. Un bilan s'affiche à la fin : ce qui est repris, à vérifier, ou laissé. Rien n'est ajouté deux fois si vous recommencez.</p>
+  <label class="bouton ajout-fuelio">Choisir la sauvegarde
+    <input type="file" data-tududi="/moi/tududi" accept=".gz,.json,application/gzip,application/json" class="sr">
+  </label>
+</section>
+
+<section class="carte bloc">
+  <h2>Ce que ça donne</h2>
+  <ul class="liste-puces">
+    <li><b>Tâches ouvertes</b> : tâches privées, avec sous-tâches, date, répétition et commentaires.</li>
+    <li><b>Projets</b> : projets privés, et une catégorie « 🔒 Moi seul » pour ranger leurs tâches.</li>
+    <li><b>Notes et objectifs</b> : notes privées.</li>
+    <li><b>Boîte de réception</b> : tâches rangées dans « À trier ».</li>
+    <li><b>Habitudes</b> : vos habitudes, avec les jours faits.</li>
+    <li><b>Tâches finies</b> : une liste, dans une note.</li>
+  </ul>
+  <p class="aide">Gardez Tududi jusqu'à ce que vous ayez tout vérifié.</p>
+</section>
+{{end}}
+{{end}}

@@ -53,6 +53,7 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}", mod, appli.Membre, m.modifier)
 	a.Route("POST /taches/{id}/faire", mod, appli.Membre, m.faire)
 	a.Route("POST /taches/{id}/defaire", mod, appli.Membre, m.defaire)
+	a.Route("POST /taches/{id}/etat", mod, appli.Membre, m.changerEtat) // vue kanban
 	a.Route("POST /taches/{id}/passer", mod, appli.Membre, m.passer)
 	a.Route("POST /taches/{id}/reporter", mod, appli.Membre, m.reporter)
 	a.Route("POST /taches/{id}/etapes/{etape}", mod, appli.Membre, m.cocherEtape)
@@ -72,6 +73,9 @@ func Brancher(a *appli.App) {
 	a.Route("POST /taches/{id}/commentaires/{commentaire}/supprimer", mod, appli.Membre, m.retirerCommentaire)
 	a.AjouterDepart(func(ctx context.Context, q *donnees.Queries, famille, membre int64) error {
 		if err := departTour(ctx, q, famille, membre); err != nil {
+			return err
+		}
+		if err := q.SupprimerCategoriesTachesMembre(ctx, donnees.SupprimerCategoriesTachesMembreParams{FamilleID: famille, PersoDe: membre}); err != nil {
 			return err
 		}
 		return q.SupprimerModelesPrivesMembre(ctx, donnees.SupprimerModelesPrivesMembreParams{FamilleID: famille,
@@ -340,6 +344,8 @@ type ligneTache struct {
 	// tard) : dans « Les autres jours », pas dans celles du jour (accueil),
 	// mais on peut déjà la cocher.
 	AVenir bool
+	// Etape : où elle en est (vue kanban) : afaire, encours, attente ou fait.
+	Etape string
 	// Cle : la fois montrée, renvoyée par la coche (« fois »).
 	Cle string
 	// Retard : prévue un jour précis, déjà passé, et pas faite.
@@ -404,7 +410,11 @@ type vueTaches struct {
 	FiltresOuverts bool
 	Resume         string
 	NbFiltres      int
-	NomPour        string // membre filtré (« Ajouter une tâche pour Léa… »)
+	// Kanban : la vue en colonnes (nil : la liste).
+	Kanban []colonne
+	// AutresJours : tâches qui reviennent un autre jour, pas dans le kanban.
+	AutresJours int
+	NomPour     string // membre filtré (« Ajouter une tâche pour Léa… »)
 }
 
 // tachesMax : tâches en cours par famille ; descriptionMax : caractères
@@ -520,6 +530,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		l.Rappel = texteQuand(t, l.Regle, p, maintenant)
 		l.Etapes, l.NbCochees = etapesDe(etapes[t.ID], p.Cle)
 		l.NbCommentaires = nbComms[t.ID]
+		l.Etape = etapeKanban(t, p.Cle)
 		lignes = append(lignes, l)
 	}
 	if len(cles) > 0 {
@@ -545,14 +556,12 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 			if !ok {
 				continue
 			}
-			lignes[i].Faite = true
+			lignes[i].Faite, lignes[i].Etape = true, etapeFait
 			lignes[i].FaiteLe = c.Heure(f.FaitLe).Format("15:04")
 			lignes[i].FaiteJour = repetition.CleJour(c.Heure(f.FaitLe))
+			lignes[i].Decochable = decochable(c, f)
 			if f.FaitPar.Valid {
 				lignes[i].ParQui = parID[f.FaitPar.Int64]
-				lignes[i].Decochable = c.EstParent() || f.FaitPar.Int64 == c.Membre.ID
-			} else {
-				lignes[i].Decochable = c.EstParent()
 			}
 		}
 	}
@@ -564,7 +573,7 @@ func (m *Module) etat(ctx context.Context, c *appli.Contexte) ([]ligneTache, map
 		// montré dans « Les autres jours ».
 		if l.Faite && l.FaiteJour != aujourdhui && (l.Regle.Datee() || (passages[i].Reporte && l.Regle.Type == repetition.Jours)) {
 			l.Faite, l.AFaire, l.AVenir, l.Jour = false, false, false, ""
-			l.Etapes, l.NbCochees = nil, 0
+			l.Etapes, l.NbCochees, l.Etape = nil, 0, etapeAFaire
 			p := passage{}
 			if l.Regle.Type != repetition.Jours {
 				suivant := l.Regle.Suivant(maintenant)
@@ -720,7 +729,7 @@ func grouperJours(l []ligneTache, maintenant time.Time) []groupeJours {
 	return gs
 }
 
-func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, voir string) (*vueTaches, error) {
+func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, voir string, kanban bool) (*vueTaches, error) {
 	lignes, parID, membres, err := m.etat(ctx, c)
 	if err != nil {
 		return nil, err
@@ -782,6 +791,12 @@ func (m *Module) vue(ctx context.Context, c *appli.Contexte, pour, cat int64, vo
 	}
 	trierAFaire(v.Retard)
 	trierAFaire(v.AFaire)
+	if kanban {
+		// Ni scores ni historique : le tableau seul.
+		v.Kanban = colonnes(v, plusTard, c.Maintenant())
+		v.resumer()
+		return v, nil
+	}
 	v.PlusTard = grouperJours(plusTard, c.Maintenant())
 	// Historique : 7 jours ; scores : depuis lundi.
 	maintenant := c.Maintenant()
@@ -862,7 +877,7 @@ func (m *Module) page(w http.ResponseWriter, r *http.Request, c *appli.Contexte)
 	} else if n, err := strconv.ParseInt(m.a.LirePreference(r, "taches_pour"), 10, 64); err == nil {
 		pour = n
 	}
-	v, err := m.vue(r.Context(), c, pour, lireFiltreCategorie(r.URL.Query().Get("cat")), lireVoir(r.URL.Query().Get("voir"), c))
+	v, err := m.vue(r.Context(), c, pour, lireFiltreCategorie(r.URL.Query().Get("cat")), lireVoir(r.URL.Query().Get("voir"), c), m.enKanban(w, r))
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -876,7 +891,7 @@ func (m *Module) renvoyer(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		http.Redirect(w, r, "/taches", http.StatusSeeOther)
 		return
 	}
-	v, err := m.vue(r.Context(), c, pour, cat, voir)
+	v, err := m.vue(r.Context(), c, pour, cat, voir, m.enKanban(w, r))
 	if err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -1196,11 +1211,12 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	if !c.EstParent() {
 		s.parents = t.Parents
-		// Un enfant ne voit pas les catégories des parents : une tâche
-		// qu'un parent y a rangée y reste.
-		if m.categorieParents(r.Context(), t.CategorieID) {
-			s.categorie = t.CategorieID
-		}
+	}
+	// Rangée par quelqu'un d'autre dans une catégorie que ce membre ne voit
+	// pas (celles des parents pour un enfant, une catégorie personnelle) :
+	// elle y reste.
+	if t.CategorieID.Valid && !m.categorieOuverte(r.Context(), c, t.CategorieID.Int64) {
+		s.categorie = t.CategorieID
 	}
 	if s.privee == 1 {
 		s.assigne, s.tour, s.pourParents = t.CreePar, "", 0
@@ -1433,7 +1449,7 @@ func (m *Module) defaire(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c)) // déjà décochée
 		return
 	}
-	if !c.EstParent() && (!f.FaitPar.Valid || f.FaitPar.Int64 != c.Membre.ID) {
+	if !decochable(c, f) {
 		m.a.Echec(w, r, http.StatusForbidden, "Seul un parent peut décocher la tâche de quelqu'un d'autre.")
 		return
 	}

@@ -89,7 +89,8 @@ sur le téléphone de chacun.
   - rappel à l'heure, et en avance (15 min, 1 h, la veille) ;
   - modèles avec sous-tâches (départ en vacances, rentrée…), dupliquer, commentaires ;
   - entretien de la maison : une liste toute prête (détecteur de fumée, hotte, joints…), à cocher ;
-  - sous-tâches à cocher ; minuteur dans le navigateur.
+  - sous-tâches à cocher ; minuteur dans le navigateur ;
+  - vue kanban au besoin (À faire, En cours, En attente, Fait) ; catégories « 🔒 Moi seul ».
 - **Habitudes** (eau, lecture, sport) : un toucher par jour, jours de suite, calendrier des 5 dernières semaines, rappel ; cochées depuis l'accueil ;
   chacun ne voit que les siennes (les parents voient aussi celles des enfants).
 - **Menus de la semaine** : midi et soir ; les ingrédients d'une recette connue reviennent tout seuls ; un clic
@@ -135,6 +136,7 @@ sur le téléphone de chacun.
 - **Garanties** : appareils achetés, fin de garantie rappelée, où est rangée la facture, réparations.
 - **Projets** (privés au choix) : étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses,
   épargne avec une barre qui avance (versements, somme à mettre de côté chaque mois).
+- **Reprise de Tududi** (parents, Moi → Reprendre Tududi) : tâches, projets, notes, habitudes et fichiers d'une sauvegarde `.json.gz`, en privé.
 - **Corbeille** : une note, une tâche, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours
   (Moi → Corbeille).
 - **Rappels** : bloc « À venir » sur l'accueil (30 jours) et notification chaque jour à 9 h, ou à l'heure choisie

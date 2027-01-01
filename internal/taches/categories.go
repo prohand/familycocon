@@ -49,6 +49,7 @@ type Categorie struct {
 	Nombre  int64 // tâches en cours (que ce membre voit)
 	Active  bool  // filtre choisi
 	Parents bool  // cachée aux enfants
+	Perso   bool  // vue par ce membre seul
 }
 
 // Etiquette : « 🧹 Ménage ».
@@ -56,13 +57,13 @@ func (c Categorie) Etiquette() string { return strings.TrimSpace(c.Emoji + " " +
 
 // categories : celles de la famille, dans l'ordre alphabétique.
 func (m *Module) categories(ctx context.Context, c *appli.Contexte) ([]Categorie, error) {
-	l, err := m.a.Q.CategoriesTaches(ctx, donnees.CategoriesTachesParams{FamilleID: c.Famille.ID, MembreID: moi(c), Parent: estParent(c), Depuis: debutDuJour(c)})
+	l, err := m.a.Q.CategoriesTaches(ctx, donnees.CategoriesTachesParams{FamilleID: c.Famille.ID, MembreID: moi(c), Parent: estParent(c), Depuis: debutDuJour(c), Moi: c.Membre.ID})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Categorie, 0, len(l))
 	for _, x := range l {
-		out = append(out, Categorie{ID: x.ID, Nom: x.Nom, Emoji: x.Emoji, Nombre: x.Nombre, Parents: x.Parents == 1})
+		out = append(out, Categorie{ID: x.ID, Nom: x.Nom, Emoji: x.Emoji, Nombre: x.Nombre, Parents: x.Parents == 1, Perso: x.PersoDe != 0})
 	}
 	return out, nil
 }
@@ -75,10 +76,17 @@ func (m *Module) lireCategorie(r *http.Request, c *appli.Contexte) sql.NullInt64
 	if err != nil || id <= 0 {
 		return sql.NullInt64{}
 	}
-	if n, err := m.a.Q.CategorieTacheExiste(r.Context(), donnees.CategorieTacheExisteParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)}); err != nil || n == 0 {
+	if !m.categorieOuverte(r.Context(), c, id) {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: id, Valid: true}
+}
+
+// categorieOuverte : ce membre voit-il cette catégorie (et peut-il s'en
+// servir) ?
+func (m *Module) categorieOuverte(ctx context.Context, c *appli.Contexte, id int64) bool {
+	n, err := m.a.Q.CategorieTacheExiste(ctx, donnees.CategorieTacheExisteParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c), Moi: c.Membre.ID})
+	return err == nil && n > 0
 }
 
 // categorieParents : vrai si la catégorie est réservée aux parents. Si la
@@ -151,8 +159,15 @@ func (m *Module) pageCategories(w http.ResponseWriter, r *http.Request, c *appli
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	// Les communes et les personnelles ont chacune leur plafond.
+	perso := 0
+	for _, x := range l {
+		if x.Perso {
+			perso++
+		}
+	}
 	m.a.Afficher(w, r, c, "taches/categories", "Catégories des tâches", mod,
-		vueCategories{Categories: l, Plein: len(l) >= categoriesMax, Emojis: emojisCategories})
+		vueCategories{Categories: l, Plein: perso >= categoriesMax && len(l)-perso >= categoriesMax, Emojis: emojisCategories})
 }
 
 // lireNomEmoji : le nom (obligatoire) et l'emoji (facultatif) du formulaire.
@@ -184,7 +199,7 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 					return err
 				}
 			}
-			return q.SupprimerCategorieTache(ctx, donnees.SupprimerCategorieTacheParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)})
+			return q.SupprimerCategorieTache(ctx, donnees.SupprimerCategorieTacheParams{ID: id, FamilleID: c.Famille.ID, Parent: estParent(c), Moi: c.Membre.ID})
 		}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
@@ -196,7 +211,7 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 			m.a.Echec(w, r, http.StatusBadRequest, msg)
 			return
 		}
-		if err := m.a.Q.ModifierCategorieTache(ctx, donnees.ModifierCategorieTacheParams{Nom: nom, Emoji: emoji, ID: id, FamilleID: c.Famille.ID, Parent: estParent(c)}); err != nil {
+		if err := m.a.Q.ModifierCategorieTache(ctx, donnees.ModifierCategorieTacheParams{Nom: nom, Emoji: emoji, ID: id, FamilleID: c.Famille.ID, Parent: estParent(c), Moi: c.Membre.ID}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
@@ -231,7 +246,12 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 			m.a.Echec(w, r, http.StatusBadRequest, msg)
 			return
 		}
-		if n, err := m.a.Q.CompterCategoriesTaches(ctx, c.Famille.ID); err != nil {
+		// « 🔒 Moi seul » : une catégorie personnelle, avec son propre plafond.
+		parents, perso := lireParents(r, c), int64(0)
+		if r.PostFormValue("perso") == "1" {
+			parents, perso = 0, c.Membre.ID
+		}
+		if n, err := m.a.Q.CompterCategoriesTaches(ctx, donnees.CompterCategoriesTachesParams{FamilleID: c.Famille.ID, PersoDe: perso}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		} else if n >= categoriesMax {
@@ -239,7 +259,7 @@ func (m *Module) categoriesPost(w http.ResponseWriter, r *http.Request, c *appli
 			return
 		}
 		if _, err := m.a.Q.CreerCategorieTache(ctx, donnees.CreerCategorieTacheParams{FamilleID: c.Famille.ID, Nom: nom, Emoji: emoji,
-			Parents: lireParents(r, c), CreeLe: time.Now().Unix()}); err != nil {
+			Parents: parents, PersoDe: perso, CreeLe: time.Now().Unix()}); err != nil {
 			m.a.ErreurInterne(w, r, err)
 			return
 		}

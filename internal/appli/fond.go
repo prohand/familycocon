@@ -446,6 +446,13 @@ func (a *App) EffacerProvisoires() {
 	if err := os.RemoveAll(filepath.Join(a.Config.Donnees, "sauvegardes", "essai")); err != nil {
 		a.Journal.Warn("essai de restauration non effacé", "erreur", err)
 	}
+	// Reprise de Tududi coupée : un dossier (la sauvegarde et ses fichiers).
+	m, _ = filepath.Glob(filepath.Join(a.Config.Donnees, "tududi-*.tmp"))
+	for _, d := range m {
+		if err := os.RemoveAll(d); err != nil {
+			a.Journal.Warn("dossier provisoire non effacé", "dossier", d, "erreur", err)
+		}
+	}
 	for _, f := range l {
 		if err := os.Remove(f); err != nil {
 			a.Journal.Warn("fichier provisoire non effacé", "fichier", f, "erreur", err)

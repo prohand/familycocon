@@ -33,6 +33,7 @@
 
 <h2 class="groupe-parties">Mes réglages</h2>
 <a class="carte bloc partie-lien" href="/moi/accueil"><span>🏠 Mon accueil<small>Ordre des modules, modules masqués</small></span><span class="fleche-droite">›</span></a>
+{{if $.C.EstParent}}<a class="carte bloc partie-lien" href="/moi/tududi"><span>📥 Reprendre Tududi<small>Mes tâches, projets et notes, pour moi seul</small></span><span class="fleche-droite">›</span></a>{{end}}
 <details class="carte bloc partie">
   <summary><span>🎨 Mon profil<small>Prénom, date de naissance, avatar, couleur</small></span></summary>
   <form method="post" action="/moi/profil">

@@ -34,6 +34,9 @@ const mod = "projets"
 const (
 	ProjetsMax = 200
 	EtapesMax  = 200 // par projet
+	// Caractères du nom et de la description.
+	NomMax         = 80
+	DescriptionMax = 2000
 )
 
 // Emojis proposés pour un projet.
@@ -316,7 +319,7 @@ func (m *Module) enregistrer(w http.ResponseWriter, r *http.Request, c *appli.Co
 	}
 	nom := strings.TrimSpace(r.PostFormValue("nom"))
 	desc := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("description"), "\r\n", "\n"))
-	if n := utf8.RuneCountInString(nom); n < 1 || n > 80 || utf8.RuneCountInString(desc) > 2000 {
+	if n := utf8.RuneCountInString(nom); n < 1 || n > NomMax || utf8.RuneCountInString(desc) > DescriptionMax {
 		m.a.Echec(w, r, http.StatusBadRequest, "Nom (80 caractères) ou description (2000) invalide.")
 		return
 	}

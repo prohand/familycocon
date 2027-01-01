@@ -156,6 +156,7 @@ func TestExportToutesLesTables(t *testing.T) {
 		"evenements_rappels": "rappels déjà envoyés", "taches_rappels": "rappels déjà envoyés",
 		"ecole_sacs": "coches du sac, effacées après quelques jours", "poubelles_sorties": "coches des bacs, effacées après quelques jours",
 		"corbeille_fichiers": "fichiers cités par la corbeille", "fuelio_lignes": "repères de la reprise Fuelio",
+		"reprises": "repères de la reprise Tududi",
 	}
 	rows, err := b.a.DB.Query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
 	if err != nil {

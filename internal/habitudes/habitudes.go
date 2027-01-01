@@ -45,6 +45,13 @@ const (
 	cibleMax     = 20
 )
 
+// Les mêmes, pour la reprise d'une autre appli (voir internal/tududi).
+const (
+	HabitudesMax = habitudesMax
+	NomMax       = nomMax
+	CibleMax     = cibleMax
+)
+
 // joursLus : jours relus pour compter les jours de suite.
 const joursLus = 400
 

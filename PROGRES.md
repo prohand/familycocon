@@ -111,6 +111,8 @@
 | Revue des bugs, septième tour : pages restées ouvertes, tâches et missions dont la répétition change, recherche, papiers d'école, recettes d'un site, agendas externes… (SPEC « Revue des bugs, septième tour ») | **fait** (un test par bug, tests -race, Chromium : 873 affichages) |
 | Revue des bugs, huitième tour : page de la veille, étoiles en double, droits, passage du temps, contrastes (SPEC « Revue des bugs, huitième tour ») | **fait** (un test par bug, tests -race, Chromium) |
 | Médicaments : « Racheter » une seule fois même sans cocher les prises (migration 0091, SPEC « Médicaments : stock compté le… ») | **fait** |
+| Tâches : vue kanban au besoin, catégories « Moi seul » (SPEC « Tâches : vue kanban et catégories personnelles », migration 0092) | **fait** (tests -race ; essai Chromium : glisser, téléphone, clair et sombre) |
+| Reprise d'une sauvegarde de Tududi, en privé (SPEC « Reprise de Tududi ») | **fait** (tests -race ; essai Chromium ; à essayer avec une vraie sauvegarde) |
 
 ## Mesures
 
@@ -157,6 +159,7 @@
 | 31/12/2026 | design et revue des bugs, septième et huitième tours | 27,1 Mo (amd64, `-s -w`), +40 Ko pour les septième et huitième tours, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, contre 50 pour la version d'avant la revue mesurée au même moment (3 démarrages chacune) |
 | 31/12/2026 | revue des bugs, neuvième tour | 27,1 Mo (amd64, `-s -w`), +12 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 51 Mio (RSS) au démarrage, comme la version d'avant mesurée au même moment (3 démarrages chacune) |
 | 31/12/2026 | revue des bugs, dixième tour | 27,2 Mo (amd64, `-s -w`), +12 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 50 Mio (RSS) au démarrage, comme la v0.18.0 mesurée au même moment (3 démarrages chacune) |
+| 01/01/2027 | vue kanban, reprise de Tududi (migration 0092) | 27,4 Mo (amd64, `-s -w`), +272 Kio, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 56 à 59 Mio (RSS) au démarrage, contre 57 pour la version d'avant mesurée au même moment ; reprise de 120 Mo de fichiers et 15 Mo de texte : pic de 80 |
 
 ## Design : pages plus calmes, barre en haut sur PC (31/12/2026)
 Demande de l'utilisateur : améliorer le design. Couleurs, police et logo gardés. Presque tout est dans `app.css`.
@@ -191,6 +194,7 @@ Notes :
 
 ## Non vérifié ici
 
+- Reprise de Tududi (01/01/2027) : sauvegardes d'essai écrites d'après le code de Tududi 1.9 et 2.2, pas un vrai fichier.
 - Cartes de fidélité (29/12/2026) : codes relus par le lecteur de l'appli, à l'écran d'un téléphone simulé ; pas essayés en vraie caisse.
 - Relevés de banque (29/12/2026) : exemples écrits de mémoire (BNP, LCL, N26…), pas de vrais fichiers. Corrections du navigateur : Chromium seulement,
   ni iPhone, ni Firefox, ni vrai lecteur d'écran.

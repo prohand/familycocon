@@ -35,6 +35,7 @@ import (
 	"familycocon/internal/suivi"
 	"familycocon/internal/taches"
 	"familycocon/internal/tailles"
+	"familycocon/internal/tududi"
 	"familycocon/internal/urgence"
 	"familycocon/internal/voyages"
 	"familycocon/internal/wifi"
@@ -76,5 +77,6 @@ func brancherModules(a *appli.App) error {
 	urgence.Brancher(a) // socle : la fiche urgence (pas un module)
 	tailles.Brancher(a) // socle : tailles et pointures
 	wifi.Brancher(a)    // socle : le Wi-Fi des invités
+	tududi.Brancher(a)  // socle : reprise d'une sauvegarde de Tududi
 	return nil
 }

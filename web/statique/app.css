@@ -2970,6 +2970,35 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .souvenir .texte-long { font-size: var(--t-moyen); }
 @media print { .souvenir { break-inside: avoid; } }
 
+/* ---------- Tâches : vue kanban (01/01/2027) ----------
+   Téléphone : les colonnes défilent sur le côté (le tableau seul, pas la
+   page) ; dès 900 px, les quatre côte à côte. */
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: min(82%, 320px); gap: 12px; align-items: start;
+  overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px 14px; padding: 4px 16px 10px; scroll-padding-inline: 16px; }
+.kanban-colonne { min-width: 0; scroll-snap-align: start; background: var(--bordure); border: 2px solid transparent; border-radius: var(--rayon); padding: 10px; }
+.kanban-colonne.survol { border-color: var(--taches-t); }
+.kanban-colonne h2 { font-size: var(--t-moyen); margin: 2px 4px 8px; }
+.kanban-colonne h2 small { color: var(--texte-doux); }
+.kanban-colonne summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; padding: 0 4px; font-size: var(--t-petit); font-weight: 700; color: var(--texte-doux); }
+.kanban-vide { margin: 6px 4px; font-size: var(--t-petit); color: var(--texte-doux); }
+.kanban-carte { background: var(--carte); border-radius: var(--rayon-petit); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); padding: 10px; margin-bottom: 8px; }
+.kanban-carte.en-glisse { pointer-events: none; z-index: 5; }
+.kanban-tete { display: flex; align-items: flex-start; gap: 8px; }
+.kanban-tete .quoi { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; padding-top: 2px; }
+.kanban-tete .quoi a { color: inherit; }
+.kanban-carte.faite .quoi { text-decoration: line-through; color: var(--texte-doux); }
+.kanban-tete .poignee { margin: -8px -8px -4px 0; }
+.kanban-resume { margin: 4px 0 0; font-size: var(--t-petit); color: var(--texte-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-infos { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 4px 0 0; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
+.kanban-infos a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 6px; text-decoration: none; color: inherit; }
+.kanban-infos .etiquette-categorie { margin: 0; overflow-wrap: anywhere; }
+.kanban-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kanban-pied button { min-height: 38px; padding: 4px 10px; border: 1.5px solid var(--bordure); border-radius: 999px; background: none; color: var(--texte); font: inherit; font-size: var(--t-tres-petit); font-weight: 700; cursor: pointer; }
+.kanban-pied .avatar { margin-left: auto; }
+@media (min-width: 900px) {
+  .kanban { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: 0; padding-inline: 0; overflow-x: visible; }
+}
+
 /* ---------- Texte agrandi par le navigateur (150 %, 200 %) ----------
    Un téléphone où il ne reste que 19 fois la taille du texte en largeur (em :
    celle choisie dans le navigateur ; un petit écran sans réglage n'est pas

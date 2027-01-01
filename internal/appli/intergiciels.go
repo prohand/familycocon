@@ -49,6 +49,10 @@ const TailleMaxJoints = 5*JointMax + 1<<20
 // jamais gardée en mémoire).
 const TailleMaxFuelio = 1 << 30
 
+// TailleMaxTududi : 512 Mio pour une sauvegarde de Tududi (ses pièces jointes
+// sont dedans ; écrite sur le disque, lue petit à petit).
+const TailleMaxTududi = 512 << 20
+
 // enregistreur garde le statut renvoyé, pour le journal.
 type enregistreur struct {
 	http.ResponseWriter
@@ -147,6 +151,10 @@ func (a *App) Envelopper(h http.Handler) http.Handler {
 			rc := http.NewResponseController(w)
 			_ = rc.SetReadDeadline(time.Now().Add(30 * time.Minute))
 			_ = rc.SetWriteDeadline(time.Now().Add(30 * time.Minute))
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/moi/tududi" {
+			taille = TailleMaxTududi
+			allongerDelais(w, 30*time.Minute)
 		}
 		// Un formulaire simple (urlencoded) est gardé en entier en mémoire
 		// par Go : jamais plus de TailleMaxCorps, même sur un chemin d'envoi

@@ -47,7 +47,9 @@ var sectionsExport = []sectionExport{
 	s("courses_listes", (*donnees.Queries).ExportListes),
 	s("courses_produits", (*donnees.Queries).ExportProduits),
 	s("courses_produits_connus", (*donnees.Queries).ExportProduitsConnus),
-	s("taches_categories", (*donnees.Queries).ExportCategoriesTaches),
+	sm("taches_categories", (*donnees.Queries).ExportCategoriesTaches, func(f, m int64) donnees.ExportCategoriesTachesParams {
+		return donnees.ExportCategoriesTachesParams{FamilleID: f, Membre: m}
+	}),
 	sm("taches", (*donnees.Queries).ExportTaches, func(f, m int64) donnees.ExportTachesParams {
 		return donnees.ExportTachesParams{FamilleID: f, Membre: sql.NullInt64{Int64: m, Valid: true}}
 	}),

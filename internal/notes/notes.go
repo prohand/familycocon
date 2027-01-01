@@ -134,6 +134,13 @@ const (
 	debutMax   = 300
 )
 
+// Bornes d'une note, pour la reprise d'une autre appli (voir internal/tududi).
+const (
+	NotesMax = notesMax
+	TitreMax = 80
+	TexteMax = 10000
+)
+
 func lireFiltre(r *http.Request) (filtre string, categorie int64, recherche string) {
 	q := r.URL.Query()
 	filtre = q.Get("voir")
@@ -461,10 +468,10 @@ func lire(r *http.Request) (saisie, string) {
 	s := saisie{titre: strings.TrimSpace(r.PostFormValue("titre")),
 		// Le navigateur envoie « \r\n » : un seul signe par fin de ligne.
 		texte: strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("texte"), "\r\n", "\n"))}
-	if utf8.RuneCountInString(s.titre) > 80 {
+	if utf8.RuneCountInString(s.titre) > TitreMax {
 		return s, "Titre : 80 caractères au plus."
 	}
-	if utf8.RuneCountInString(s.texte) > 10000 {
+	if utf8.RuneCountInString(s.texte) > TexteMax {
 		return s, "Note trop longue (10 000 caractères au plus)."
 	}
 	// Une case laissée vide (« [ ] » seul, au bout d'une liste) ne compte pas.

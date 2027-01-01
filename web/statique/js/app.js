@@ -694,16 +694,17 @@ document.addEventListener("toggle", function (e) {
 // Véhicule : reprise d'une sauvegarde Fuelio (input[data-fuelio] = adresse
 // d'envoi). Le fichier part tel quel (il peut peser des centaines de Mo,
 // photos comprises) ; l'avancement s'affiche, puis la fiche est rechargée
-// avec le bilan.
+// avec le bilan. Même envoi pour une sauvegarde de Tududi (input[data-tududi]).
 document.addEventListener("change", function (e) {
   var p = e.target;
-  if (!p.matches || !p.matches("input[data-fuelio]") || !p.files || !p.files[0]) return;
+  if (!p.matches || !p.matches("input[data-fuelio], input[data-tududi]") || !p.files || !p.files[0]) return;
   var jeton = "";
   try { jeton = JSON.parse(document.body.getAttribute("hx-headers"))["X-Jeton"]; } catch (_) {}
   var x = new XMLHttpRequest();
   var palier = -1, page = window.fcPage();
   // Budget choisi dans le même bloc (« 💶 Pleins et dépenses au budget »).
-  var adresse = p.getAttribute("data-fuelio");
+  var tududi = p.hasAttribute("data-tududi");
+  var adresse = p.getAttribute(tududi ? "data-tududi" : "data-fuelio");
   var bloc = p.closest("details");
   var budget = bloc && bloc.querySelector("select[data-fuelio-budget]");
   if (budget) adresse += "?budget=" + encodeURIComponent(budget.value);
@@ -716,11 +717,11 @@ document.addEventListener("change", function (e) {
     var pc = Math.floor(ev.loaded * 10 / ev.total) * 10;
     if (pc === palier) return;
     palier = pc;
-    window.fcToast(pc < 100 ? "Envoi du fichier… " + pc + " %" : "Lecture des pleins et des photos… (patientez)");
+    window.fcToast(pc < 100 ? "Envoi du fichier… " + pc + " %" : tududi ? "Lecture de la sauvegarde… (patientez)" : "Lecture des pleins et des photos… (patientez)");
   };
   x.onload = function () {
     // L'envoi peut durer des minutes : on est peut-être ailleurs, en train d'écrire.
-    if (x.status >= 200 && x.status < 300 && window.fcPage() !== page) { window.fcToast("Sauvegarde Fuelio reprise ✓"); return; }
+    if (x.status >= 200 && x.status < 300 && window.fcPage() !== page) { window.fcToast(tududi ? "Tududi repris ✓ (bilan dans les notes)" : "Sauvegarde Fuelio reprise ✓"); return; }
     if (x.status >= 200 && x.status < 300) { window.location.assign(x.getResponseHeader("HX-Location") || window.location.href); return; }
     var msg = "Reprise impossible";
     try { msg = JSON.parse(x.getResponseHeader("HX-Trigger"))["fc-toast"].texte || msg; } catch (_) {}
@@ -3279,6 +3280,78 @@ document.addEventListener("change", function (e) {
   }
   document.addEventListener("pointerup", fin);
   document.addEventListener("pointercancel", fin);
+})();
+
+// Tâches, vue kanban (01/01/2027) : une carte glissée par sa poignée ⠿ change
+// de colonne (POST /taches/12/etat). Balisage : [data-kanban] le tableau,
+// [data-colonne="encours"] ses colonnes, [data-carte="12"] les cartes, avec les
+// valeurs à envoyer dans data-valeurs. Les flèches de la carte font la même
+// chose (clavier, lecteurs d'écran).
+(function () {
+  "use strict";
+  var g = null; // la carte en cours : { el, tableau, id, x, y, vers }
+  var defile = 0; // défilement du tableau, remis après une mise à jour
+
+  function survoler(col) {
+    if (g.vers === col) return;
+    if (g.vers) g.vers.classList.remove("survol");
+    g.vers = col;
+    if (col) col.classList.add("survol");
+  }
+
+  document.addEventListener("pointerdown", function (e) {
+    var p = e.target.closest && e.target.closest(".poignee");
+    var el = p && p.closest("[data-carte]");
+    if (!el || g || e.button > 0) return;
+    e.preventDefault();
+    try { p.setPointerCapture(e.pointerId); } catch (_) {}
+    var t = el.closest("[data-kanban]");
+    g = { el: el, tableau: t, id: e.pointerId, x: e.clientX + t.scrollLeft + window.scrollX, y: e.clientY + window.scrollY, vers: null };
+    el.classList.add("en-glisse"); // bloque aussi la mise à jour automatique
+  });
+
+  document.addEventListener("pointermove", function (e) {
+    if (!g || e.pointerId !== g.id) return;
+    e.preventDefault();
+    // Près d'un bord : le tableau (sur le côté) ou la page défile.
+    var r = g.tableau.getBoundingClientRect();
+    if (e.clientX < r.left + 40) g.tableau.scrollLeft -= 14;
+    else if (e.clientX > r.right - 40) g.tableau.scrollLeft += 14;
+    if (e.clientY < 80) window.scrollBy(0, -12);
+    else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 12);
+    g.el.style.transform = "translate(" + (e.clientX + g.tableau.scrollLeft + window.scrollX - g.x) + "px," + (e.clientY + window.scrollY - g.y) + "px)";
+    // La colonne sous le doigt, à n'importe quelle hauteur.
+    var col = Array.prototype.find.call(g.tableau.querySelectorAll("[data-colonne]"), function (c) {
+      var b = c.getBoundingClientRect();
+      return e.clientX >= b.left && e.clientX <= b.right;
+    });
+    survoler(col && col !== g.el.closest("[data-colonne]") ? col : null);
+  });
+
+  function fin(e) {
+    if (!g || e.pointerId !== g.id) return;
+    var c = g, vers = g.vers;
+    survoler(null);
+    g = null;
+    c.el.classList.remove("en-glisse");
+    c.el.style.transform = "";
+    if (e.type === "pointercancel" || !vers) return;
+    var valeurs = JSON.parse(c.el.getAttribute("data-valeurs"));
+    valeurs.etat = vers.getAttribute("data-colonne");
+    htmx.ajax("POST", "/taches/" + c.el.getAttribute("data-carte") + "/etat", { source: c.el, target: "#taches", swap: "outerHTML", values: valeurs });
+  }
+  document.addEventListener("pointerup", fin);
+  document.addEventListener("pointercancel", fin);
+
+  // Le tableau remplacé garde la colonne affichée (téléphone).
+  document.addEventListener("scroll", function (e) {
+    if (e.target.matches && e.target.matches("[data-kanban]")) defile = e.target.scrollLeft;
+  }, true);
+  document.addEventListener("htmx:afterSwap", function (e) {
+    var t = document.querySelector("[data-kanban]");
+    if (!t) { defile = 0; return; }
+    if (e.detail && e.detail.target && e.detail.target.id === "taches") t.scrollLeft = defile;
+  });
 })();
 
 // Retour arrière vers un courriel affiché avec ses images d'Internet

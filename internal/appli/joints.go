@@ -410,6 +410,12 @@ func (a *App) ajouterJoint(ctx context.Context, c *Contexte, module string, obje
 	return nil
 }
 
+// GarderPiece : attache un fichier venu d'ailleurs que d'un formulaire (la
+// reprise d'une autre appli), avec les mêmes droits et les mêmes bornes.
+func (a *App) GarderPiece(ctx context.Context, c *Contexte, module string, objet int64, nom string, corps io.Reader) error {
+	return a.ajouterJoint(ctx, c, module, objet, nom, corps)
+}
+
 // messageJoint : le statut et le message à montrer pour une erreur
 // d'envoi (statut 500 : erreur interne, sans détail).
 func messageJoint(err error) (int, string) {

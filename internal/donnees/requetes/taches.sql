@@ -39,6 +39,10 @@ WHERE id = ? AND famille_id = ?;
 UPDATE taches SET date_rappel = ?, rappel = ?, reporte_cle = ?, reporte_au = ?, reporte_heure = ?
 WHERE id = ? AND famille_id = ?;
 
+-- Vue kanban : ou en est la tache, pour l'occurrence etat_cle.
+-- name: ChangerEtatTache :exec
+UPDATE taches SET etat = ?, etat_cle = ? WHERE id = ? AND famille_id = ?;
+
 -- Derniere fois ou chaque tache " ... apres la derniere fois " a ete faite,
 -- et combien de fois en tout (la famille ; tache_id : 0, toutes).
 -- name: DernieresFaites :many
@@ -152,40 +156,49 @@ DELETE FROM taches_rappels WHERE envoye_le < ?;
 -- seulement), avec le nombre de taches en cours qu'il y voit (sans les
 -- taches " une fois " faites avant aujourd'hui, comme TachesActives).
 -- name: CategoriesTaches :many
-SELECT c.id, c.nom, c.emoji, c.parents,
+SELECT c.id, c.nom, c.emoji, c.parents, c.perso_de,
   (SELECT count(*) FROM taches WHERE taches.categorie_id = c.id AND taches.active = 1 AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
     AND NOT (taches.repetition = '' AND EXISTS (
       SELECT 1 FROM taches_faites f
       WHERE f.tache_id = taches.id AND f.occurrence = 'unique' AND f.fait_le < sqlc.arg(depuis)))) AS nombre
 FROM categories_taches c WHERE c.famille_id = sqlc.arg(famille_id) AND (CAST(sqlc.arg(parent) AS INTEGER) = 1 OR c.parents = 0)
+  AND c.perso_de IN (0, sqlc.arg(moi))
 ORDER BY plier(c.nom);
 
+-- Celles de la famille (perso_de : 0), ou celles d'un membre.
 -- name: CompterCategoriesTaches :one
-SELECT count(*) FROM categories_taches WHERE famille_id = ?;
+SELECT count(*) FROM categories_taches WHERE famille_id = ? AND perso_de = ?;
 
 -- Categorie utilisable par ce membre (parent : 1 pour un parent).
 -- name: CategorieTacheExiste :one
 SELECT count(*) FROM categories_taches
-WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1);
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1)
+  AND perso_de IN (0, sqlc.arg(moi));
 
 -- name: CategorieTacheParents :one
 SELECT parents FROM categories_taches WHERE id = ?;
 
 -- Reserver une categorie aux parents (ou la rendre a tous) : un parent seulement.
 -- name: ChangerParentsCategorieTache :exec
-UPDATE categories_taches SET parents = ? WHERE id = ? AND famille_id = ?;
+UPDATE categories_taches SET parents = ? WHERE id = ? AND famille_id = ? AND perso_de = 0;
 
 -- name: CreerCategorieTache :one
-INSERT INTO categories_taches (famille_id, nom, emoji, parents, cree_le) VALUES (?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO categories_taches (famille_id, nom, emoji, parents, perso_de, cree_le) VALUES (?, ?, ?, ?, ?, ?) RETURNING *;
+
+-- Membre parti : ses categories personnelles, que personne d'autre ne voyait.
+-- name: SupprimerCategoriesTachesMembre :exec
+DELETE FROM categories_taches WHERE famille_id = ? AND perso_de = ?;
 
 -- name: ModifierCategorieTache :exec
 UPDATE categories_taches SET nom = sqlc.arg(nom), emoji = sqlc.arg(emoji)
-WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1);
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1)
+  AND perso_de IN (0, sqlc.arg(moi));
 
 -- Les taches de la categorie restent, sans categorie (ON DELETE SET NULL).
 -- name: SupprimerCategorieTache :exec
 DELETE FROM categories_taches
-WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1);
+WHERE id = sqlc.arg(id) AND famille_id = sqlc.arg(famille_id) AND (parents = 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1)
+  AND perso_de IN (0, sqlc.arg(moi));
 
 -- Tour de role : " Passer au suivant " (voir migration 0048).
 
