@@ -1383,7 +1383,17 @@ if ("serviceWorker" in navigator) {
     var nom = document.getElementById("nom-passkey");
     var mdp = document.getElementById("mdp-passkey");
     if (mdp && !mdp.value) return Promise.reject(new Error("Tapez votre mot de passe."));
-    return fetch("/moi/securite/passkeys/defi", { credentials: "same-origin" }).then(lire).then(function (o) {
+    return creer(fetch("/moi/securite/passkeys/defi", { credentials: "same-origin" }), nom ? nom.value : "", mdp ? mdp.value : "");
+  }
+  // Remplacer une passkey par une plus solide : le mot de passe part avant la
+  // création, car l'appareil efface l'ancienne dès que la nouvelle est créée.
+  function remplacer(b) {
+    var mdp = b.form.querySelector("[name=mdp]");
+    if (!mdp.value) { mdp.focus(); return Promise.reject(new Error("Tapez votre mot de passe.")); }
+    return creer(poster("/moi/securite/passkeys/" + b.getAttribute("data-id") + "/remplacer/defi", { mdp: mdp.value }), "", "");
+  }
+  function creer(options, nom, mdp) {
+    return options.then(lire).then(function (o) {
       o.challenge = enOctets(o.challenge);
       o.user.id = enOctets(o.user.id);
       (o.excludeCredentials || []).forEach(function (c) { c.id = enOctets(c.id); });
@@ -1392,8 +1402,10 @@ if ("serviceWorker" in navigator) {
       return poster("/moi/securite/passkeys", {
         clientDataJSON: enB64(cred.response.clientDataJSON),
         attestationObject: enB64(cred.response.attestationObject),
-        nom: nom ? nom.value : "",
-        mdp: mdp ? mdp.value : ""
+        nom: nom,
+        mdp: mdp
+      }).catch(function () { // réseau coupé : l'appareil a la passkey, pas le serveur
+        throw new Error("Connexion coupée : passkey non enregistrée. Connectez-vous avec le mot de passe et recommencez.");
       });
     }).then(function (r) {
       if (!r.ok) return lire(r);
@@ -1413,9 +1425,13 @@ if ("serviceWorker" in navigator) {
     e.preventDefault();
     b.disabled = true;
     var mode = b.getAttribute("data-passkey");
-    var action = mode === "ajouter" ? ajouter() : seConnecter(mode);
+    var action = mode === "ajouter" ? ajouter() : mode === "remplacer" ? remplacer(b) : seConnecter(mode);
     action.catch(function (err) {
-      var msg = err && err.name === "NotAllowedError" ? "Annulé." : (err && err.message) || "Passkey refusée.";
+      var nom = err && err.name;
+      var msg = (err && err.message) || "Passkey refusée.";
+      if (nom === "NotAllowedError") msg = mode === "remplacer" ? "Annulé, ou clé plus solide impossible ici. L'ancienne marche toujours." : "Annulé.";
+      if (nom === "NotSupportedError" || nom === "ConstraintError") msg = "Cet appareil ne sait pas encore faire cette passkey. Rien n'est changé.";
+      if (nom === "InvalidStateError") msg = "Cet appareil a déjà une passkey pour ce compte.";
       if (window.fcToast) window.fcToast(msg, true);
     }).finally(function () { b.disabled = false; });
   });

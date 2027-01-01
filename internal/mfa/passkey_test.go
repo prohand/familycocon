@@ -19,9 +19,10 @@ const (
 	origineTest = "https://famille.example.org"
 )
 
-// Création puis connexion, pour les trois algorithmes acceptés.
+// Création puis connexion, pour tous les algorithmes acceptés.
 func TestPasskeyCreationEtConnexion(t *testing.T) {
-	for nom, alg := range map[string]int{"ES256": algES256, "EdDSA": algEdDSA, "RS256": algRS256} {
+	for nom, alg := range map[string]int{"ES256": algES256, "EdDSA": algEdDSA, "RS256": algRS256,
+		"ES384": algES384, "ML-DSA-44": algMLDSA44, "ML-DSA-65": algMLDSA65, "ML-DSA-87": algMLDSA87} {
 		t.Run(nom, func(t *testing.T) {
 			cle := fauxcle.Nouvelle(alg, domaineTest, origineTest)
 			defi, _ := NouveauDefiPasskey()
@@ -155,5 +156,49 @@ func TestDomaineEtOrigine(t *testing.T) {
 	}
 	if PasskeyPossible("192.0.2.1") || PasskeyPossible("::1") || !PasskeyPossible("famille.example.org") {
 		t.Error("PasskeyPossible : une adresse IP n'est pas un domaine")
+	}
+}
+
+// Chaque algorithme proposé est classé ; un remplacement ne propose que mieux.
+func TestSoliditePasskey(t *testing.T) {
+	for _, alg := range AlgorithmesPasskey {
+		if SoliditePasskey(alg) == 0 || TypePasskey(alg) == "type inconnu" {
+			t.Errorf("algorithme %d non classé", alg)
+		}
+	}
+	for _, alg := range AlgorithmesPlusSolides(SolideFaible) {
+		if alg == algES256 || alg == algEdDSA {
+			t.Errorf("algorithme %d proposé en remplacement", alg)
+		}
+	}
+	if n := len(AlgorithmesPlusSolides(SolideFaible)); n != len(AlgorithmesPasskey)-2 {
+		t.Errorf("%d algorithmes proposés en remplacement", n)
+	}
+}
+
+// Une clé annoncée avec un autre algorithme que le sien est refusée, à la
+// création comme à la connexion.
+func TestPasskeyAlgorithmeEchange(t *testing.T) {
+	for _, cas := range [][2]int{{algES256, algES384}, {algES384, algES256}, {algMLDSA44, algMLDSA65}, {algMLDSA87, algMLDSA65}, {algEdDSA, algMLDSA44}} {
+		cle := fauxcle.Nouvelle(cas[0], domaineTest, origineTest)
+		defi, _ := NouveauDefiPasskey()
+		client, att := cle.Creer(defi)
+		p, err := VerifierCreation(client, att, defi, domaineTest, origineTest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, a, s := cle.Signer(defi)
+		p.Algorithme = cas[1]
+		if _, err := VerifierConnexion(p, c, a, s, defi, domaineTest, origineTest, false); !errors.Is(err, ErrPasskey) {
+			t.Errorf("%v : connexion acceptée", cas)
+		}
+		if cas[0] == algEdDSA {
+			continue // la fausse clé écrit toujours -8
+		}
+		cle.Algorithme = cas[1]
+		client, att = cle.Creer(defi)
+		if _, err := VerifierCreation(client, att, defi, domaineTest, origineTest); !errors.Is(err, ErrPasskey) {
+			t.Errorf("%v : création acceptée", cas)
+		}
 	}
 }

@@ -181,6 +181,7 @@ func (a *App) routesMFA() {
 	}
 	a.Route("GET /moi/securite/passkeys/defi", "", Membre, a.defiInscription)
 	a.Route("POST /moi/securite/passkeys", "", Membre, a.ajouterPasskey)
+	a.Route("POST /moi/securite/passkeys/{id}/remplacer/defi", "", Membre, a.defiRemplacement)
 	a.Route("POST /moi/securite/passkeys/{id}/supprimer", "", Membre, a.supprimerPasskey)
 	a.Route("POST /famille/membres/{id}/securite", "", Parent, a.reinitialiserSecurite)
 }
@@ -433,6 +434,8 @@ func (a *App) connexionPasskey(w http.ResponseWriter, r *http.Request) {
 type ligneCle struct {
 	donnees.Passkey
 	Cree, Utilise string
+	Type          string // « P-256 », « post-quantique (ML-DSA) »…
+	ARemplacer    bool   // P-256, Ed25519 : avant fin 2027
 }
 
 type donneesSecurite struct {
@@ -442,6 +445,7 @@ type donneesSecurite struct {
 	QR              template.URL // image du QR code
 	Passkeys        []ligneCle
 	PasskeyPossible bool
+	ARemplacer      bool     // une passkey au moins est à remplacer
 	Codes           []string // codes de secours, montrés une seule fois
 }
 
@@ -481,7 +485,9 @@ func (a *App) afficherSecurite(w http.ResponseWriter, r *http.Request, c *Contex
 		return
 	}
 	for _, p := range cles {
-		l := ligneCle{Passkey: p, Cree: Minuscule(DateLongueAn(c.Heure(p.CreeLe), c.Maintenant()))}
+		l := ligneCle{Passkey: p, Cree: Minuscule(DateLongueAn(c.Heure(p.CreeLe), c.Maintenant())),
+			Type: mfa.TypePasskey(int(p.Algorithme)), ARemplacer: mfa.SoliditePasskey(int(p.Algorithme)) == mfa.SolideFaible}
+		d.ARemplacer = d.ARemplacer || l.ARemplacer
 		if p.UtiliseLe > 0 {
 			l.Utilise = Minuscule(DateLongueAn(c.Heure(p.UtiliseLe), c.Maintenant()))
 		}
@@ -625,6 +631,16 @@ func (a *App) nouveauxCodes(w http.ResponseWriter, r *http.Request, c *Contexte)
 	a.afficherSecurite(w, r, c, codes)
 }
 
+// inscriptionPasskey : création d'une passkey en cours (mémoire courte).
+type inscriptionPasskey struct {
+	Defi string
+	// Remplace : passkey à retirer quand la nouvelle est enregistrée (0 :
+	// simple ajout). Le mot de passe a alors déjà été vérifié.
+	Remplace int64
+	Solidite int    // de la passkey remplacée : la nouvelle doit faire mieux
+	Nom      string // de la passkey remplacée : la nouvelle le garde
+}
+
 // defiInscription : options de navigator.credentials.create.
 func (a *App) defiInscription(w http.ResponseWriter, r *http.Request, c *Contexte) {
 	domaine, _, possible := a.domaineWebAuthn()
@@ -641,14 +657,67 @@ func (a *App) defiInscription(w http.ResponseWriter, r *http.Request, c *Context
 		erreurJSON(w, http.StatusBadRequest, fmt.Sprintf("%d passkeys au plus : supprimez-en une.", mfa.PasskeysMax))
 		return
 	}
+	a.envoyerOptions(w, c, domaine, cles, inscriptionPasskey{}, mfa.AlgorithmesPasskey)
+}
+
+// defiRemplacement : comme defiInscription, pour remplacer une passkey P-256
+// ou Ed25519 par une plus solide, sur le même appareil.
+//
+// L'appareil efface l'ancienne passkey dès qu'il crée la nouvelle (même
+// compte, même site). Tout ce qui peut faire refuser la nouvelle est donc
+// vérifié ICI, avant la création : le mot de passe, et l'algorithme (seuls
+// les plus solides sont proposés : un appareil qui n'en connaît aucun ne crée
+// rien, et l'ancienne reste).
+func (a *App) defiRemplacement(w http.ResponseWriter, r *http.Request, c *Contexte) {
+	var rep struct {
+		Mdp string `json:"mdp"`
+	}
+	if !lireReponse(w, r, &rep) {
+		return
+	}
+	domaine, _, possible := a.domaineWebAuthn()
+	if !possible || !c.Membre.Mdp.Valid {
+		erreurJSON(w, http.StatusBadRequest, "Passkeys indisponibles ici (adresse IP ou compte à code PIN).")
+		return
+	}
+	cles, err := a.Q.PasskeysMembre(r.Context(), c.Membre.ID)
+	if err != nil {
+		erreurJSON(w, http.StatusInternalServerError, "Erreur interne.")
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	i := slices.IndexFunc(cles, func(p donnees.Passkey) bool { return p.ID == id })
+	if i < 0 {
+		erreurJSON(w, http.StatusNotFound, "Cette passkey n'existe plus : rechargez la page.")
+		return
+	}
+	vieille := cles[i] // copiée : slices.Delete vide la case
+	solidite := mfa.SoliditePasskey(int(vieille.Algorithme))
+	if solidite != mfa.SolideFaible {
+		erreurJSON(w, http.StatusBadRequest, "Cette passkey est déjà assez solide.")
+		return
+	}
+	if statut, msg := a.verifierMotDePasse(r, c, rep.Mdp); msg != "" {
+		erreurJSON(w, statut, msg)
+		return
+	}
+	// L'ancienne n'est pas dans la liste des passkeys « déjà là » : sinon
+	// l'appareil refuserait d'en créer une autre.
+	a.envoyerOptions(w, c, domaine, slices.Delete(cles, i, i+1), inscriptionPasskey{Remplace: id, Solidite: solidite, Nom: vieille.Nom}, mfa.AlgorithmesPlusSolides(solidite))
+}
+
+// envoyerOptions garde le défi en mémoire et envoie les options de création.
+// cles : passkeys déjà là (l'appareil qui en a une refuse d'en créer une autre).
+func (a *App) envoyerOptions(w http.ResponseWriter, c *Contexte, domaine string, cles []donnees.Passkey, ins inscriptionPasskey, algorithmes []int) {
 	defi, _ := mfa.NouveauDefiPasskey()
-	a.Memoire.Mettre(groupeMembre("inscription", c.Membre.ID), cleMemoire("inscription", string(c.jeton)), defi, dureeAttente)
+	ins.Defi = defi
+	a.Memoire.Mettre(groupeMembre("inscription", c.Membre.ID), cleMemoire("inscription", string(c.jeton)), ins, dureeAttente)
 	exclues := []map[string]string{}
 	for _, p := range cles {
 		exclues = append(exclues, map[string]string{"type": "public-key", "id": b64(p.Identifiant)})
 	}
 	algos := []map[string]any{}
-	for _, alg := range mfa.AlgorithmesPasskey {
+	for _, alg := range algorithmes {
 		algos = append(algos, map[string]any{"type": "public-key", "alg": alg})
 	}
 	// Identifiant WebAuthn du compte : opaque (pas le nom).
@@ -678,33 +747,59 @@ func (a *App) ajouterPasskey(w http.ResponseWriter, r *http.Request, c *Contexte
 	if !lireReponse(w, r, &rep) {
 		return
 	}
-	// Mot de passe redemandé : une session volée ne suffit pas à ajouter
-	// une passkey (un accès durable sans mot de passe).
-	if statut, msg := a.verifierMotDePasse(r, c, rep.Mdp); msg != "" {
-		erreurJSON(w, statut, msg)
-		return
-	}
+	// Le défi est pris d'abord : c'est lui qui dit si le mot de passe a déjà
+	// été vérifié (remplacement). Le lire puis le prendre laisserait le temps
+	// de l'échanger contre un autre.
 	v, ok := a.Memoire.Prendre(cleMemoire("inscription", string(c.jeton)))
 	if !ok {
 		erreurJSON(w, http.StatusBadRequest, "Trop tard : recommencez.")
 		return
 	}
+	ins := v.(inscriptionPasskey)
+	// Mot de passe redemandé : une session volée ne suffit pas à ajouter
+	// une passkey (un accès durable sans mot de passe).
+	if ins.Remplace == 0 {
+		if statut, msg := a.verifierMotDePasse(r, c, rep.Mdp); msg != "" {
+			erreurJSON(w, statut, msg)
+			return
+		}
+	}
 	domaine, origine, _ := a.domaineWebAuthn()
-	p, err := mfa.VerifierCreation(rep.ClientDataJSON, rep.AttestationObject, v.(string), domaine, origine)
+	p, err := mfa.VerifierCreation(rep.ClientDataJSON, rep.AttestationObject, ins.Defi, domaine, origine)
 	if err != nil {
 		a.Journal.Warn("passkey refusée à l'enregistrement", "membre", c.Membre.ID, "erreur", err)
 		erreurJSON(w, http.StatusBadRequest, "Passkey refusée.")
 		return
 	}
+	if ins.Remplace != 0 && mfa.SoliditePasskey(p.Algorithme) <= ins.Solidite {
+		erreurJSON(w, http.StatusBadRequest, "La nouvelle passkey n'est pas plus solide : l'ancienne est gardée.")
+		return
+	}
 	nom := mfa.NomPasskey(rep.Nom)
+	if ins.Remplace != 0 {
+		nom = ins.Nom
+	}
 	err = a.Transaction(ctx, func(q *donnees.Queries) error {
-		if n, err := q.CompterPasskeys(ctx, c.Membre.ID); err != nil || n >= mfa.PasskeysMax {
-			return errors.Join(err, errTropDeCles)
-		}
-		return q.AjouterPasskey(ctx, donnees.AjouterPasskeyParams{
+		err := q.AjouterPasskey(ctx, donnees.AjouterPasskeyParams{
 			MembreID: c.Membre.ID, Identifiant: p.Identifiant, ClePublique: p.ClePublique, Algorithme: int64(p.Algorithme),
 			Compteur: int64(p.Compteur), Domaine: p.Domaine, Nom: nom, CreeLe: time.Now().Unix(),
 		})
+		if err != nil {
+			return err
+		}
+		// L'ancienne part après : la nouvelle ne reprend pas son numéro (une
+		// page restée ouverte la supprimerait à sa place). Déjà supprimée
+		// entre-temps : la nouvelle est enregistrée quand même.
+		if ins.Remplace != 0 {
+			if _, err := q.SupprimerPasskey(ctx, donnees.SupprimerPasskeyParams{ID: ins.Remplace, MembreID: c.Membre.ID}); err != nil {
+				return err
+			}
+		}
+		n, err := q.CompterPasskeys(ctx, c.Membre.ID)
+		if err == nil && n > mfa.PasskeysMax {
+			err = errTropDeCles
+		}
+		return err
 	})
 	switch {
 	case errors.Is(err, errTropDeCles):
@@ -717,8 +812,13 @@ func (a *App) ajouterPasskey(w http.ResponseWriter, r *http.Request, c *Contexte
 		erreurJSON(w, http.StatusInternalServerError, "Erreur interne.")
 		return
 	}
-	a.Journal.Info("passkey ajoutée", "membre", c.Membre.ID, "nom", nom)
-	a.Flash(w, "Passkey ajoutée 🔑")
+	if ins.Remplace != 0 {
+		a.Journal.Info("passkey remplacée", "membre", c.Membre.ID, "nom", nom, "type", mfa.TypePasskey(p.Algorithme))
+		a.Flash(w, "Passkey remplacée 🔑")
+	} else {
+		a.Journal.Info("passkey ajoutée", "membre", c.Membre.ID, "nom", nom, "type", mfa.TypePasskey(p.Algorithme))
+		a.Flash(w, "Passkey ajoutée 🔑")
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
