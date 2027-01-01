@@ -12,9 +12,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -23,7 +25,7 @@ import (
 
 // Cle : une passkey simulée.
 type Cle struct {
-	Algorithme  int // -7 ES256, -8 EdDSA, -257 RS256
+	Algorithme  int // -7 ES256, -8 EdDSA, -35 ES384, -48 à -50 ML-DSA, -257 RS256
 	Identifiant []byte
 	Compteur    uint32
 	Domaine     string
@@ -44,6 +46,13 @@ func Nouvelle(algorithme int, domaine, origine string) *Cle {
 		c.prive = k
 	case -257:
 		k, _ := rsa.GenerateKey(rand.Reader, 2048)
+		c.prive = k
+	case -48, -49, -50:
+		params := map[int]mldsa.Parameters{-48: mldsa.MLDSA44(), -49: mldsa.MLDSA65(), -50: mldsa.MLDSA87()}[algorithme]
+		k, _ := mldsa.GenerateKey(params)
+		c.prive = k
+	case -35:
+		k, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 		c.prive = k
 	default:
 		k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -100,11 +109,17 @@ func (c *Cle) cose() []byte {
 	case *rsa.PublicKey:
 		e := big.NewInt(int64(k.E)).Bytes()
 		return table(entier(1), entier(3), entier(3), entier(-257), entier(-1), octets(k.N.Bytes()), entier(-2), octets(e))
+	case *mldsa.PublicKey:
+		return table(entier(1), entier(7), entier(3), entier(c.Algorithme), entier(-1), octets(k.Bytes()))
 	case *ecdsa.PublicKey:
-		x, y := make([]byte, 32), make([]byte, 32)
+		courbe, taille := 1, 32
+		if k.Curve == elliptic.P384() {
+			courbe, taille = 2, 48
+		}
+		x, y := make([]byte, taille), make([]byte, taille)
 		k.X.FillBytes(x)
 		k.Y.FillBytes(y)
-		return table(entier(1), entier(2), entier(3), entier(-7), entier(-1), entier(1), entier(-2), octets(x), entier(-3), octets(y))
+		return table(entier(1), entier(2), entier(3), entier(c.Algorithme), entier(-1), entier(courbe), entier(-2), octets(x), entier(-3), octets(y))
 	}
 	return nil
 }
@@ -151,7 +166,14 @@ func (c *Cle) Signer(defi string) (client, authentificateur, signature string) {
 	switch k := c.prive.(type) {
 	case ed25519.PrivateKey:
 		sig = ed25519.Sign(k, message)
+	case *mldsa.PrivateKey:
+		sig, _ = k.Sign(rand.Reader, message, &mldsa.Options{})
 	default:
+		if c.Algorithme == -35 {
+			d := sha512.Sum384(message)
+			sig, _ = k.Sign(rand.Reader, d[:], crypto.SHA384)
+			break
+		}
 		d := sha256.Sum256(message)
 		sig, _ = k.Sign(rand.Reader, d[:], crypto.SHA256)
 	}

@@ -1738,6 +1738,10 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 .qr { display: flex; justify-content: center; margin: 8px 0; }
 .qr img { border-radius: 14px; background: #fff; padding: 8px; image-rendering: pixelated; }
 .cle-totp { font-size: var(--t-petit); word-break: break-all; }
+/* Une passkey : sur un téléphone, mot de passe et boutons passent dessous. */
+.ligne-passkey { flex-wrap: wrap; }
+.ligne-passkey .quoi { flex: 1 1 200px; }
+.ligne-passkey form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .codes-secours { border: 3px dashed var(--corail); }
 .liste-codes { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; }
 .liste-codes code { font-size: var(--t-normal); font-weight: 800; letter-spacing: .05em; }

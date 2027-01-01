@@ -48,15 +48,23 @@
   <p class="aide">Une passkey (empreinte, visage, code du téléphone, clé de sécurité) permet de se connecter <b>sans mot de passe</b>,
     ou sert de second facteur après le mot de passe.</p>
   {{- range .Passkeys}}
-  <div class="ligne">
+  <div class="ligne ligne-passkey">
     <span class="p-emoji">🔑</span>
-    <span class="quoi">{{.Nom}}<small>Ajoutée le {{.Cree}}{{with .Utilise}} · utilisée le {{.}}{{end}}</small></span>
+    <span class="quoi">{{.Nom}}<small>Ajoutée le {{.Cree}}{{with .Utilise}} · utilisée le {{.}}{{end}}</small>
+      <small>{{.Type}}{{if .ARemplacer}} · <b>à remplacer avant fin 2027</b>{{end}}</small></span>
     <form method="post" action="/moi/securite/passkeys/{{.ID}}/supprimer" hx-confirm="Supprimer la passkey « {{.Nom}} » ?">
       {{template "jeton" $c.CSRF}}
       <input class="mdp-court" type="password" maxlength="128" name="mdp" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe" required>
+      {{- if and .ARemplacer $.Donnees.PasskeyPossible}}
+      <button class="bouton petit secondaire" type="button" data-passkey="remplacer" data-id="{{.ID}}" hidden>Remplacer</button>
+      {{- end}}
       <button class="bouton petit danger">Supprimer</button>
     </form>
   </div>
+  {{- end}}
+  {{- if .ARemplacer}}
+  <p class="aide">Les passkeys P-256 et Ed25519 marchent toujours, mais sont à remplacer par une clé plus solide. Touchez « Remplacer » depuis
+    l'appareil où se trouve la passkey. S'il ne sait pas encore faire mieux, rien ne change : réessayez après une mise à jour.</p>
   {{- end}}
   {{if .PasskeyPossible}}
   <div class="rangee bloc">

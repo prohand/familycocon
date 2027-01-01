@@ -59,6 +59,7 @@ Pour les comptes à mot de passe (parents, ados). Code repris de mirador-stack
     empreinte, visage) ;
   - ou en second facteur après le mot de passe (un simple toucher suffit).
   - Domaine et origine tirés de `FC_URL_PUBLIQUE` ; impossible sur une adresse IP.
+  - Algorithmes : ML-DSA, P-384, RSA, puis P-256 et Ed25519 en secours (voir « Passkeys plus solides »).
 - Connexion en attente du second facteur : 5 minutes, en mémoire (cookie `fc_attente`).
 - Désactiver la 2FA ou refaire des codes de secours : mot de passe redemandé.
 - Téléphone perdu : un parent réinitialise la 2FA et les passkeys d'un membre
@@ -3082,3 +3083,17 @@ Moi → Reprendre Tududi (`internal/tududi`, parents, chacun pour lui). Fichier 
   fuseau horaire est gardé du compte ; la lecture s'arrête avant les autres comptes ; le fichier est effacé à la fin (et au démarrage après une coupure).
 - Écarté : lire Tududi par son API (adresse et jeton à donner, requêtes sortantes, et un simple fichier suffit).
 - Nginx : `location = /moi/tududi` à ajouter (512 Mo), sinon le fichier est refusé au-delà de 1 Mo.
+
+## Passkeys plus solides (01/01/2027)
+Alerte NSA / NIST du 30/12/2026 : P-256 et Ed25519 à remplacer avant fin 2027.
+- **Algorithmes ajoutés** : ML-DSA-44, 65 et 87 (RFC 9964), P-384. Tout vient de la bibliothèque standard de Go (`crypto/mldsa`) : aucune
+  dépendance, +16 Ko. Signature acceptée jusqu'à 8 Ko (4,6 pour ML-DSA-87 ; avant : 1 Ko).
+- **Ordre proposé à l'appareil** : ML-DSA, P-384, RSA, P-256, Ed25519. RSA passe avant P-256 : il n'est pas dans la liste à remplacer.
+- **Anciennes passkeys** : toujours acceptées, vérifiées avec l'algorithme noté dans la base. Aucune migration. Rien ne sera coupé tout seul fin 2027.
+- **Page Sécurité** : type de chaque passkey ; « à remplacer avant fin 2027 » et bouton « Remplacer » pour P-256 et Ed25519.
+- **Remplacer** : l'appareil efface l'ancienne passkey dès qu'il crée la nouvelle (même compte, même site). Le mot de passe est donc vérifié
+  *avant* la création, et seuls les algorithmes plus solides sont proposés : sinon rien n'est créé et l'ancienne reste. En base, l'ancienne
+  part dans la même transaction que l'ajout de la nouvelle, qui garde son nom.
+- **Reste un cas** : réseau coupé juste après la création. L'ancienne est perdue sur l'appareil ; un message dit de se connecter avec le mot
+  de passe et de recommencer.
+- **Pas changé** : notifications (la norme Web Push impose P-256).

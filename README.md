@@ -213,11 +213,25 @@ Déjà bon :
 - les sauvegardes envoyées en S3 (AES-256, clé de 32 octets) ;
 - les connexions sortantes de FamilyCocon, si le site d'en face l'accepte.
 
-Pas encore possible, car cela dépend des normes et des navigateurs :
+Passkeys, à refaire avant fin 2027 :
 
-- **Passkeys** (P-256 ou Ed25519 le plus souvent) : le [NIST](https://csrc.nist.gov/projects/crypto-transitions) déconseille ces clés et les interdit après fin 2027. Elles seront à remplacer d'ici là, quand les navigateurs accepteront ML-DSA. En attendant, leur clé publique reste dans la base du serveur : protégez vos sauvegardes.
+- La NSA et le [NIST](https://csrc.nist.gov/projects/crypto-transitions/timelines) demandent de remplacer les clés P-256 et Ed25519 avant fin 2027. Les passkeys déjà créées marchent toujours.
+- FamilyCocon propose d'abord des clés plus solides : ML-DSA (post-quantique), puis P-384 et RSA. P-256 reste accepté pour les appareils qui ne savent rien faire d'autre.
+- **Moi** › *Sécurité* montre le type de chaque passkey. *Remplacer* en crée une plus solide sur le même appareil ; s'il ne sait pas le faire, l'ancienne reste.
+- La base contient la clé publique des passkeys : protégez vos sauvegardes.
+
+Certificat HTTPS : choisissez P-384 ou RSA, en attendant les certificats post-quantiques.
+
+- **Traefik** : RSA 4096 par défaut, rien à faire, sauf si `keyType` vaut `EC256` (mettez `EC384`).
+- **Certbot** : P-256 par défaut depuis la version 2.0. Pour passer en P-384 :
+
+```bash
+certbot renew --cert-name famille.exemple.fr --key-type ecdsa --elliptic-curve secp384r1 --force-renewal
+```
+
+Pas encore possible, car cela dépend des normes :
+
 - **Notifications** : la norme Web Push impose P-256. Leur texte est aussi protégé par un secret de 16 octets propre à chaque appareil, qui n'est pas envoyé avec le message.
-- **Certificat HTTPS** : il dépend de l'autorité qui le délivre (Let's Encrypt…).
 
 ## Premier lancement
 

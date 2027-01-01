@@ -114,6 +114,7 @@
 | Tâches : vue kanban au besoin, catégories « Moi seul » (SPEC « Tâches : vue kanban et catégories personnelles », migration 0092) | **fait** (tests -race ; essai Chromium : glisser, téléphone, clair et sombre) |
 | Reprise d'une sauvegarde de Tududi, en privé (SPEC « Reprise de Tududi ») | **fait** (tests -race ; essai Chromium ; à essayer avec une vraie sauvegarde) |
 | Projets : liste des tâches du projet, lien fait aussi pour les tâches déjà reprises de Tududi (SPEC « Tâches d'un projet », migration 0093) | **fait** (tests ; essai Chromium) |
+| Passkeys plus solides : ML-DSA et P-384, type affiché, bouton « Remplacer » (SPEC « Passkeys plus solides ») | **fait** (make verif, tests -race ; essai Chromium avec une clé simulée, ML-DSA compris ; pas essayé sur un vrai téléphone) |
 
 ## Mesures
 
@@ -162,6 +163,7 @@
 | 31/12/2026 | revue des bugs, dixième tour | 27,2 Mo (amd64, `-s -w`), +12 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 50 Mio (RSS) au démarrage, comme la v0.18.0 mesurée au même moment (3 démarrages chacune) |
 | 01/01/2027 | vue kanban, reprise de Tududi (migration 0092) | 27,4 Mo (amd64, `-s -w`), +272 Kio, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 56 à 59 Mio (RSS) au démarrage, contre 57 pour la version d'avant mesurée au même moment ; reprise de 120 Mo de fichiers et 15 Mo de texte : pic de 80 |
 | 01/01/2027 | tâches d'un projet (migration 0093) | 27,5 Mo (amd64, `-s -w`), +84 Kio, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 55 Mio (RSS) au démarrage |
+| 01/01/2027 | passkeys ML-DSA et P-384 | 27,5 Mo (amd64, `-s -w`), +16 Ko, aucune dépendance ajoutée | non remesurée (pas de Docker ici) | 52 à 57 Mio (RSS) au démarrage, base neuve, contre 52 pour la version d'avant mesurée au même moment (3 démarrages chacune) |
 
 ## Design : pages plus calmes, barre en haut sur PC (31/12/2026)
 Demande de l'utilisateur : améliorer le design. Couleurs, police et logo gardés. Presque tout est dans `app.css`.
@@ -196,6 +198,8 @@ Notes :
 
 ## Non vérifié ici
 
+- Passkeys ML-DSA et P-384 (01/01/2027) : essayées avec la clé simulée de Chromium, pas avec 1Password, Dashlane, un iPhone, Windows Hello ou
+  une vraie clé de sécurité.
 - Reprise de Tududi (01/01/2027) : sauvegardes d'essai écrites d'après le code de Tududi 1.9 et 2.2, pas un vrai fichier.
 - Cartes de fidélité (29/12/2026) : codes relus par le lecteur de l'appli, à l'écran d'un téléphone simulé ; pas essayés en vraie caisse.
 - Relevés de banque (29/12/2026) : exemples écrits de mémoire (BNP, LCL, N26…), pas de vrais fichiers. Corrections du navigateur : Chromium seulement,

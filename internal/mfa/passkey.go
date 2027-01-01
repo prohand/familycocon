@@ -10,9 +10,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/subtle"
 	"crypto/x509"
 	"encoding/base64"
@@ -43,13 +45,69 @@ import (
 
 // Algorithmes de signature acceptés (numéros COSE).
 const (
-	algES256 = -7   // ECDSA P-256 + SHA-256 (le plus courant)
-	algEdDSA = -8   // Ed25519
-	algRS256 = -257 // RSA PKCS#1 v1.5 + SHA-256 (Windows Hello)
+	algES256   = -7   // ECDSA P-256 + SHA-256 (le plus courant)
+	algEdDSA   = -8   // Ed25519
+	algES384   = -35  // ECDSA P-384 + SHA-384
+	algMLDSA44 = -48  // ML-DSA (FIPS 204, RFC 9964) : résiste à un ordinateur quantique
+	algMLDSA65 = -49  // idem, niveau au-dessus
+	algMLDSA87 = -50  // idem, le plus haut niveau
+	algRS256   = -257 // RSA PKCS#1 v1.5 + SHA-256 (Windows Hello)
 )
 
-// AlgorithmesPasskey : proposés au navigateur, par ordre de préférence.
-var AlgorithmesPasskey = []int{algES256, algEdDSA, algRS256}
+// AlgorithmesPasskey : proposés au navigateur, par ordre de préférence. Les
+// plus solides d'abord ; P-256 et Ed25519 en secours, pour les appareils qui
+// ne savent rien faire d'autre. Une passkey déjà enregistrée n'est pas
+// concernée : elle est vérifiée avec son propre algorithme.
+var AlgorithmesPasskey = []int{algMLDSA65, algMLDSA87, algMLDSA44, algES384, algRS256, algES256, algEdDSA}
+
+// Solidité d'une passkey (SoliditePasskey).
+const (
+	SolideFaible  = 1 // P-256, Ed25519 : à remplacer avant fin 2027 (NIST, NSA)
+	SolideMoyenne = 2 // P-384, RSA : acceptés jusqu'à fin 2028
+	SolideForte   = 3 // ML-DSA : post-quantique
+)
+
+// SoliditePasskey classe un algorithme ; 0 : inconnu.
+func SoliditePasskey(alg int) int {
+	switch alg {
+	case algMLDSA44, algMLDSA65, algMLDSA87:
+		return SolideForte
+	case algES384, algRS256:
+		return SolideMoyenne
+	case algES256, algEdDSA:
+		return SolideFaible
+	}
+	return 0
+}
+
+// AlgorithmesPlusSolides : ceux à proposer pour remplacer une passkey de
+// cette solidité.
+func AlgorithmesPlusSolides(solidite int) []int {
+	var out []int
+	for _, alg := range AlgorithmesPasskey {
+		if SoliditePasskey(alg) > solidite {
+			out = append(out, alg)
+		}
+	}
+	return out
+}
+
+// TypePasskey : nom de l'algorithme montré dans la page Sécurité.
+func TypePasskey(alg int) string {
+	switch alg {
+	case algMLDSA44, algMLDSA65, algMLDSA87:
+		return "post-quantique (ML-DSA)"
+	case algES384:
+		return "P-384"
+	case algRS256:
+		return "RSA"
+	case algES256:
+		return "P-256"
+	case algEdDSA:
+		return "Ed25519"
+	}
+	return "type inconnu"
+}
 
 // PasskeysMax : passkeys par compte.
 const PasskeysMax = 10
@@ -184,23 +242,43 @@ func octetsCOSE(m map[any]any, cle int64, min, max int) ([]byte, bool) {
 	return v, ok && len(v) >= min && len(v) <= max
 }
 
+// parametresMLDSA : variante de ML-DSA d'un numéro COSE (nil : pas ML-DSA).
+func parametresMLDSA(alg int64) *mldsa.Parameters {
+	var p mldsa.Parameters
+	switch alg {
+	case algMLDSA44:
+		p = mldsa.MLDSA44()
+	case algMLDSA65:
+		p = mldsa.MLDSA65()
+	case algMLDSA87:
+		p = mldsa.MLDSA87()
+	default:
+		return nil
+	}
+	return &p
+}
+
 // cleCOSE lit la clé publique (format COSE) et la rend au format PKIX, avec
-// son algorithme. Seules les trois familles ci-dessus sont acceptées.
+// son algorithme. Seuls les algorithmes ci-dessus sont acceptés.
 func cleCOSE(m map[any]any) ([]byte, int, error) {
 	kty, _ := entierCOSE(m, 1)
 	alg, _ := entierCOSE(m, 3)
 	var pub any
 	switch {
-	case kty == 2 && alg == algES256: // courbe P-256
-		crv, _ := entierCOSE(m, -1)
-		x, okx := octetsCOSE(m, -2, 32, 32)
-		y, oky := octetsCOSE(m, -3, 32, 32)
-		if crv != 1 || !okx || !oky {
-			return nil, 0, refus("clé ES256 mal formée")
+	case kty == 2 && (alg == algES256 || alg == algES384): // courbe P-256 ou P-384
+		courbe, numero, taille := elliptic.P256(), int64(1), 32
+		if alg == algES384 {
+			courbe, numero, taille = elliptic.P384(), 2, 48
 		}
-		k := &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+		crv, _ := entierCOSE(m, -1)
+		x, okx := octetsCOSE(m, -2, taille, taille)
+		y, oky := octetsCOSE(m, -3, taille, taille)
+		if crv != numero || !okx || !oky {
+			return nil, 0, refus("clé ECDSA mal formée (algorithme %d)", alg)
+		}
+		k := &ecdsa.PublicKey{Curve: courbe, X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
 		if _, err := k.ECDH(); err != nil { // refuse un point hors de la courbe
-			return nil, 0, refus("clé ES256 hors de la courbe")
+			return nil, 0, refus("clé ECDSA hors de la courbe (algorithme %d)", alg)
 		}
 		pub = k
 	case kty == 1 && alg == algEdDSA: // Ed25519
@@ -221,6 +299,17 @@ func cleCOSE(m map[any]any) ([]byte, int, error) {
 			return nil, 0, refus("exposant RSA invalide")
 		}
 		pub = &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: exp}
+	case kty == 7 && parametresMLDSA(alg) != nil: // ML-DSA
+		params := *parametresMLDSA(alg)
+		b, ok := octetsCOSE(m, -1, params.PublicKeySize(), params.PublicKeySize())
+		if !ok {
+			return nil, 0, refus("clé ML-DSA mal formée (algorithme %d)", alg)
+		}
+		k, err := mldsa.NewPublicKey(params, b)
+		if err != nil {
+			return nil, 0, refus("clé ML-DSA refusée (algorithme %d)", alg)
+		}
+		pub = k
 	default:
 		return nil, 0, refus("algorithme de clé non accepté (type %d, algorithme %d)", kty, alg)
 	}
@@ -310,7 +399,7 @@ func VerifierConnexion(p *Passkey, clientB64, authentificateurB64, signatureB64,
 	if exigerVerification && drapeaux&drapeauVerifie == 0 {
 		return 0, refus("l'appareil n'a pas vérifié l'utilisateur (code PIN ou biométrie)")
 	}
-	signature, err := decoderB64(signatureB64, 1<<10)
+	signature, err := decoderB64(signatureB64, 8<<10) // ML-DSA-87 : 4627 octets
 	if err != nil {
 		return 0, refus("signature illisible")
 	}
@@ -324,8 +413,17 @@ func VerifierConnexion(p *Passkey, clientB64, authentificateurB64, signatureB64,
 	valide := false
 	switch k := pub.(type) {
 	case *ecdsa.PublicKey:
-		d := sha256.Sum256(message)
-		valide = p.Algorithme == algES256 && ecdsa.VerifyASN1(k, d[:], signature)
+		switch {
+		case p.Algorithme == algES256 && k.Curve == elliptic.P256():
+			d := sha256.Sum256(message)
+			valide = ecdsa.VerifyASN1(k, d[:], signature)
+		case p.Algorithme == algES384 && k.Curve == elliptic.P384():
+			d := sha512.Sum384(message)
+			valide = ecdsa.VerifyASN1(k, d[:], signature)
+		}
+	case *mldsa.PublicKey:
+		params := parametresMLDSA(int64(p.Algorithme))
+		valide = params != nil && *params == k.Parameters() && mldsa.Verify(k, message, signature, nil) == nil
 	case ed25519.PublicKey:
 		valide = p.Algorithme == algEdDSA && ed25519.Verify(k, message, signature)
 	case *rsa.PublicKey:
