@@ -13,7 +13,7 @@
 <div class="liste-objets bloc">
   {{- range .Elements}}
   <a class="objet" href="{{.URL}}">
-    <span class="grand-emoji">{{.Emoji}}</span>
+    {{if .Membre}}<span class="avatar grand c{{.Membre.Couleur}}" aria-hidden="true">{{visage .Membre}}</span>{{else}}<span class="grand-emoji">{{.Emoji}}</span>{{end}}
     <b>{{.Nom}}</b>
     {{if .Detail}}<small>{{.Detail}}</small>{{end}}
     {{if .Alerte}}<span class="alerte">{{.Alerte}}</span>{{end}}

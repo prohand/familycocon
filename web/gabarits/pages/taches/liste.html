@@ -4,7 +4,7 @@
   {{if not $.DansBarre}}<a class="retour" href="/">‹ Accueil</a>{{end}}
   <div class="titre-ligne">
     <h1>{{emoji "✅"}} Tâches</h1>
-    <a class="bouton secondaire petit vers-minuteur" href="/taches/minuteur" aria-label="Minuteur" title="Minuteur">⏱️</a>
+    <a class="bouton secondaire petit vers-minuteur" href="/taches/minuteur" aria-label="Minuteur" title="Minuteur">{{emoji "⏱️"}}</a>
     <a class="bouton" href="/taches/nouvelle{{if gt .Categorie 0}}?cat={{.Categorie}}{{end}}">＋ Tâche</a>
   </div>
 </section>
@@ -148,9 +148,8 @@
   {{- else}}
   <span class="coche attente" role="img" aria-label="Pas aujourd'hui" title="Pas aujourd'hui"></span>
   {{- end}}
-  <span class="p-emoji">{{$l.Emoji}}</span>
-  <span class="quoi">{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{$l.Titre}}
-    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}}{{with $l.Remplace}} (🧳 {{.Nom}} n'est pas là){{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · {{.}}{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
+  <span class="quoi">{{with $l.Image}}<span class="image">{{.}}</span>{{end}}{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{$l.Titre}}
+    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}}{{with $l.Remplace}} (🧳 {{.Nom}} n'est pas là){{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · <span class="quand">{{.}}</span>{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
     {{- if $l.Description}}<details class="description-tache" data-garder-ouvert="desc-{{$l.ID}}"><summary>{{or $l.Resume "Description"}}</summary><div class="contenu-note">{{riche $l.Description}}</div></details>{{end}}
     {{- if $l.Etapes}}
     <details class="etapes-tache" data-garder-ouvert="etapes-{{$l.ID}}"><summary>☑️ {{$l.NbCochees}}/{{len $l.Etapes}}</summary>
@@ -193,8 +192,7 @@
   {{- range .Donnees}}
   <div class="ligne tache">
     <button class="coche" hx-post="/taches/{{.ID}}/faire" hx-vals='{"depuis": "accueil", "fois": "{{.Cle}}"}' hx-target="closest .ligne" hx-swap="outerHTML" aria-label="J'ai fait {{.Titre}}"></button>
-    <span>{{.Emoji}}</span>
-    <span class="quoi">{{if eq .Important 1}}❗{{end}}{{.Titre}}<small>{{if .Retard}}<b class="titre-retard">En retard</b> · {{end}}{{.Regle.Texte}}{{if .Etapes}} · ☑️ {{.NbCochees}}/{{len .Etapes}}{{end}}</small></span>
+    <span class="quoi">{{with .Image}}<span class="image">{{.}}</span>{{end}}{{if eq .Important 1}}❗{{end}}{{.Titre}}<small>{{if .Retard}}<b class="titre-retard">En retard</b> · {{end}}{{.Regle.Texte}}{{if .Etapes}} · ☑️ {{.NbCochees}}/{{len .Etapes}}{{end}}</small></span>
     {{if and (not .Assigne) (eq .PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" .Assigne}}{{end}}
   </div>
   {{- end}}
@@ -205,8 +203,7 @@
 {{define "accueil-tache-faite"}}
 <div class="ligne tache faite">
   <span class="coche cochee" aria-hidden="true"></span>
-  <span>{{.Donnees.Emoji}}</span>
-  <span class="quoi">{{.Donnees.Titre}}<small>{{if .Donnees.Par}}Fait par {{.Donnees.Par}}{{else}}Déjà faite{{end}}</small></span>
+  <span class="quoi">{{with .Donnees.Image}}<span class="image">{{.}}</span>{{end}}{{.Donnees.Titre}}<small>{{if .Donnees.Par}}Fait par {{.Donnees.Par}}{{else}}Déjà faite{{end}}</small></span>
 </div>
 {{end}}
 
@@ -219,7 +216,7 @@
 <section class="tableau-bloc">
   <h2>✅ À faire aujourd'hui</h2>
   {{- range .Donnees.Taches}}
-  <div class="tableau-ligne"><span class="tableau-quand">{{.Emoji}}</span><span class="quoi">{{if eq .Important 1}}❗{{end}}{{.Titre}}{{if or .Rappel .Retard}}<small>{{if .Retard}}En retard {{end}}{{.Rappel}}</small>{{end}}</span>
+  <div class="tableau-ligne"><span class="quoi">{{with .Image}}{{.}} {{end}}{{if eq .Important 1}}❗{{end}}{{.Titre}}{{if or .Rappel .Retard}}<small>{{if .Retard}}En retard {{end}}{{.Rappel}}</small>{{end}}</span>
     {{if and (not .Assigne) (eq .PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" .Assigne}}{{end}}</div>
   {{- else}}
   <p class="tableau-rien">Tout est fait 🎉</p>

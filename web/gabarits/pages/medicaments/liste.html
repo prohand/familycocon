@@ -43,7 +43,7 @@
   <section class="carte bloc">
     <h2>Traitements</h2>
     {{- range .Lignes}}{{template "ligne-traitement" .}}{{end}}
-    <p class="centre"><a class="bouton discret" href="/medicaments/imprimer">🖨️ Liste pour le médecin</a></p>
+    <p class="centre"><a class="bouton secondaire petit" href="/medicaments/imprimer">🖨️ Liste pour le médecin</a></p>
   </section>
   {{- else}}
   <div class="carte vide bloc"><span class="emoji">💊</span>Notez un traitement : les parents ont un rappel à chaque prise.</div>

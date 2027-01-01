@@ -60,7 +60,7 @@ func TestSante(t *testing.T) {
 		t.Fatalf("santé ouverte à un enfant : %d", code)
 	}
 	_, page := marie.Get("/sante")
-	id := essai.Trouver(t, page, `href="/sante/(\d+)">\s*<span class="grand-emoji">[^<]*</span>\s*<b>Léa`)
+	id := essai.Trouver(t, page, `href="/sante/(\d+)">\s*<span class="avatar grand c\d+" aria-hidden="true">L</span>\s*<b>Léa`)
 	if code, _ := marie.Post("/sante/"+id+"/mesures", map[string]string{"jour": essai.Maintenant().Format("2006-01-02"), "taille": "112,5", "poids": "18,4"}); code != 200 {
 		t.Fatalf("mesure : %d", code)
 	}
@@ -132,7 +132,7 @@ func TestPapiersSanteDocumentsDetaches(t *testing.T) {
 
 	// Santé : mesure et document de Léa, puis Léa quitte la famille.
 	_, page = marie.Get("/sante")
-	idLea := essai.Trouver(t, page, `href="/sante/(\d+)">\s*<span class="grand-emoji">[^<]*</span>\s*<b>Léa`)
+	idLea := essai.Trouver(t, page, `href="/sante/(\d+)">\s*<span class="avatar grand c\d+" aria-hidden="true">L</span>\s*<b>Léa`)
 	marie.Post("/sante/"+idLea+"/mesures", map[string]string{"jour": essai.Maintenant().Format("2006-01-02"), "poids": "18,4"})
 	if code, _ := marie.PostFichiers("/joints/sante/"+idLea, map[string]string{"retour": "/sante/" + idLea}, scan); code != 200 {
 		t.Fatalf("envoi du document santé : %d", code)

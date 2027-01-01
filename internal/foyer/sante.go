@@ -204,7 +204,7 @@ func (m *Module) listeSante(w http.ResponseWriter, r *http.Request, c *appli.Con
 	alertes := m.alertes(ctx, c, modSante)
 	for _, x := range l {
 		detail := age(x.Naissance, c.Maintenant())
-		v.Elements = append(v.Elements, Element{URL: fmt.Sprintf("/sante/%d", x.ID), Emoji: "🩺", Nom: x.Nom, Detail: detail, Alerte: alertes[x.ID]})
+		v.Elements = append(v.Elements, Element{URL: fmt.Sprintf("/sante/%d", x.ID), Membre: &x, Nom: x.Nom, Detail: detail, Alerte: alertes[x.ID]})
 	}
 	m.a.Afficher(w, r, c, "foyer/liste", "Santé", modSante, v)
 }

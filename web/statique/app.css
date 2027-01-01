@@ -657,8 +657,6 @@ main[class*=" page-"] .segments a.active { background: var(--mod); color: color-
 }
 .bouton:hover { background: var(--bouton-fonce); }
 .bouton:active { transform: scale(.96); }
-.bouton.discret { background: color-mix(in srgb, var(--texte) 7%, transparent); color: var(--texte); }
-.bouton.discret:hover { background: color-mix(in srgb, var(--texte) 13%, transparent); }
 /* Un lien en forme de bouton passe à la ligne en entier (il était coupé en deux). */
 :where(a).bouton { display: inline-block; }
 
@@ -1229,6 +1227,9 @@ progress.progres::-moz-progress-bar { background: linear-gradient(90deg, var(--c
 .liste-taches { padding-top: 6px; padding-bottom: 6px; }
 .liste-taches.discret { opacity: .75; }
 .ligne.tache .quoi small { font-size: var(--t-tres-petit); }
+.ligne.tache .quand { white-space: nowrap; } /* « 📅 30/12/2026 » : jamais coupé */
+.ligne.tache .image { margin-right: 6px; }
+.ligne.tache.faite .quoi small { display: inline-block; width: 100%; } /* « Fait par Claire » : pas barré avec le titre */
 button.coche { background: transparent; cursor: pointer; padding: 0; position: relative; }
 /* Zone touchée de 44 px autour de la coche de 28 px (le dessin ne change pas). */
 button.coche::before { content: ""; position: absolute; inset: -9px; }
@@ -1279,7 +1280,7 @@ button.coche:hover { border-color: var(--taches-t); }
   background: var(--carte); box-shadow: var(--ombre);
   font-size: var(--t-gros-titre); font-weight: 800; color: var(--mod-t, var(--texte));
 }
-.centre-petit { text-align: center; margin: 4px 0 8px; }
+.centre-petit { text-align: center; margin: 14px 0 8px; }
 .centre-petit.depart { text-align: left; }
 /* minmax(0, …) : un titre long ne pousse pas la carte hors de l'écran. */
 .semaine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -1405,7 +1406,7 @@ button.coche:hover { border-color: var(--taches-t); }
 /* Menus : boutons du haut sur plusieurs lignes au besoin (320 px). */
 .actions-menus { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 12px; }
 .envoi-semaine { margin: 18px 0 8px; text-align: center; }
-.actions-menus .bouton { padding: 9px 14px; font-size: var(--t-moyen); max-width: 100%; }
+.actions-menus .bouton { max-width: 100%; }
 /* Jours déjà passés de la semaine en cours : repliés sur téléphone. */
 .jours-passes { margin: 0 0 12px; }
 .navigation-periode + .jours-passes, .navigation-periode + .semaine, .navigation-periode + .jours-passes + .semaine { margin-top: 12px; }
