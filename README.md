@@ -134,7 +134,7 @@ sur le téléphone de chacun.
   - véhicule : reprise d'une sauvegarde Fuelio (pleins, dépenses et leurs photos) ;
   - plein : scan du ticket avec le téléphone (date, litres, prix remplis tout seuls ; lecture dans le téléphone, rien n'est envoyé ailleurs).
 - **Garanties** : appareils achetés, fin de garantie rappelée, où est rangée la facture, réparations.
-- **Projets** (privés au choix) : étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses,
+- **Projets** (privés au choix) : liste des tâches du projet, étapes à cocher (avec une date et qui s'en occupe), date d'objectif, budget et dépenses,
   épargne avec une barre qui avance (versements, somme à mettre de côté chaque mois).
 - **Reprise de Tududi** (parents, Moi → Reprendre Tududi) : tâches, projets, notes, habitudes et fichiers d'une sauvegarde `.json.gz`, en privé.
 - **Corbeille** : une note, une tâche, un événement, un contact ou un véhicule supprimé peut être remis pendant 30 jours

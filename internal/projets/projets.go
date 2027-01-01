@@ -26,6 +26,7 @@ import (
 	"familycocon/internal/budget"
 	"familycocon/internal/donnees"
 	"familycocon/internal/suivi"
+	"familycocon/internal/taches"
 )
 
 const mod = "projets"
@@ -149,6 +150,7 @@ type LigneProjet struct {
 	donnees.ProjetsFamilleRow
 	Objectif string // « Dans 3 semaines », « En retard »…
 	Retard   bool
+	Taches   int64 // tâches pas encore faites
 }
 
 type vueListe struct {
@@ -161,9 +163,14 @@ func (m *Module) liste(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.ErreurInterne(w, r, err)
 		return
 	}
+	ouvertes, err := taches.OuvertesParProjet(r.Context(), m.a, c)
+	if err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	var v vueListe
 	for _, p := range l {
-		lp := LigneProjet{ProjetsFamilleRow: p}
+		lp := LigneProjet{ProjetsFamilleRow: p, Taches: ouvertes[p.ID]}
 		if p.TermineLe > 0 {
 			v.Termines = append(v.Termines, lp)
 			continue
@@ -212,6 +219,7 @@ type vueFiche struct {
 	Joints           appli.VueJoints
 	PeutSupprimer    bool // projet et étapes (voir peutSupprimer)
 	Epargne          *vueEpargne
+	Taches           *taches.BlocProjet // nil : module Tâches fermé
 }
 
 func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -265,6 +273,10 @@ func (m *Module) fiche(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		v.Restant = -v.Restant
 	}
 	if v.Epargne, err = m.epargne(ctx, c, p, v.Membres); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
+	if v.Taches, err = taches.DuProjet(ctx, m.a, c, p.ID); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
 	}

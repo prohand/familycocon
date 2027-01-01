@@ -2,12 +2,13 @@
 {{$c := .C}}
 {{with .Donnees}}
 <section class="titre-page">
-  <a class="retour" href="/taches">‹ Tâches</a>
+  {{if .DepuisProjet}}<a class="retour" href="/projets/{{.DepuisProjet}}">‹ Projet</a>{{else}}<a class="retour" href="/taches">‹ Tâches</a>{{end}}
   <h1>{{if .Nouvelle}}✨ Nouvelle tâche{{else}}✏️ {{.Tache.Titre}}{{end}}</h1>
   {{with .Origine}}<p>📋 {{.}}</p>{{end}}
 </section>
 <form data-garde-saisie class="carte" method="post" action="{{if .Nouvelle}}/taches{{else}}/taches/{{.Tache.ID}}{{end}}"{{if .Nouvelle}} enctype="multipart/form-data"{{end}}>
   {{template "jeton" $c.CSRF}}
+  {{if .DepuisProjet}}<input type="hidden" name="depuis" value="projet">{{end}}
   {{/* Ce que la page montrait : un champ pas touché n'écrase pas un report. */}}
   {{if not .Nouvelle}}<input type="hidden" name="date_rappel_vu" value="{{.Tache.DateRappel}}"><input type="hidden" name="rappel_vu" value="{{.Tache.Rappel}}"><input type="hidden" name="etapes_vu" value="{{.Etapes}}">{{end}}
   <label class="champ"><span>Quoi ?</span>
@@ -42,6 +43,13 @@
       <a class="bouton petit secondaire" href="/taches/categories">{{if .Categories}}Gérer{{else}}＋ Créer{{end}}</a>
     </div>
   </div>
+  {{if .Projets}}{{$projet := .Tache.ProjetID.Int64}}
+  <label class="champ"><span>Projet <small class="aide">(facultatif : sa page la montre aussi)</small></span>
+    <select name="projet">
+      <option value="0">Aucun</option>
+      {{- range .Projets}}<option value="{{.ID}}"{{if eq .ID $projet}} selected{{end}}>{{if .PersoDe}}🔒 {{end}}{{.Emoji}} {{.Nom}}</option>{{end}}
+    </select></label>
+  {{end}}
   <label class="case-a-cocher"><input type="checkbox" name="important" value="1"{{if eq .Tache.Important 1}} checked{{end}}> ❗ Importante (en tête de la liste)</label>
   {{template "quand-tache" .}}
   <fieldset class="rappel-tache">
@@ -86,6 +94,7 @@
 {{if and (not .Nouvelle) .Supprimable}}
 <form class="bloc" method="post" action="/taches/{{.Tache.ID}}/supprimer" hx-confirm="Mettre cette tâche à la corbeille ? (30 jours pour la remettre)">
   {{template "jeton" $c.CSRF}}
+  {{if .DepuisProjet}}<input type="hidden" name="depuis" value="projet">{{end}}
   <button class="bouton danger">Supprimer la tâche</button>
 </form>
 {{end}}

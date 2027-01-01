@@ -25,12 +25,12 @@ WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1
 SELECT * FROM taches WHERE id = ? AND famille_id = ? AND active = 1;
 
 -- name: CreerTache :one
-INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, projet_id, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 
 -- name: ModifierTache :exec
 UPDATE taches SET titre = ?, emoji = ?, assigne_a = ?, tour = ?, repetition = ?, categorie_id = ?, rappel = ?, date_rappel = ?,
-  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?
+  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?, projet_id = ?
 WHERE id = ? AND famille_id = ?;
 
 -- Reporter : la date et l'heure d'une tache " une fois ", ou une seule fois
@@ -263,3 +263,23 @@ SELECT id, occurrence, fait_le FROM taches_faites WHERE tache_id = ? ORDER BY fa
 
 -- name: ChangerPeriodeCoche :exec
 UPDATE OR IGNORE taches_faites SET occurrence = ? WHERE id = ?;
+
+-- Taches ouvertes de chaque projet, vues par ce membre (memes regles que
+-- TachesActives).
+-- name: NombreTachesProjets :many
+SELECT CAST(taches.projet_id AS INTEGER) AS projet, count(*) AS nombre FROM taches
+WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1 AND taches.projet_id IS NOT NULL
+  AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
+  AND NOT (taches.repetition = '' AND EXISTS (
+    SELECT 1 FROM taches_faites f WHERE f.tache_id = taches.id AND f.occurrence = 'unique'))
+GROUP BY taches.projet_id;
+
+-- Taches " une fois " d'un projet faites avant aujourd'hui (TachesActives ne
+-- les donne plus), les plus recentes d'abord.
+-- name: TachesFaitesProjet :many
+SELECT taches.titre, taches.emoji, taches.privee, x.fait_le, x.fait_par
+FROM taches JOIN taches_faites x ON x.tache_id = taches.id AND x.occurrence = 'unique'
+WHERE taches.famille_id = sqlc.arg(famille_id) AND taches.active = 1 AND taches.repetition = ''
+  AND taches.projet_id = sqlc.arg(projet_id) AND x.fait_le < sqlc.arg(depuis)
+  AND (taches.cree_par = sqlc.arg(membre_id) OR (taches.privee = 0 AND (taches.assigne_a = sqlc.arg(membre_id) OR instr(',' || taches.tour || ',', ',' || sqlc.arg(membre_id) || ',') > 0 OR CAST(sqlc.arg(parent) AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
+ORDER BY x.fait_le DESC LIMIT 50;

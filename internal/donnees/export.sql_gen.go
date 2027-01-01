@@ -1443,7 +1443,7 @@ func (q *Queries) ExportSondagesVotes(ctx context.Context, familleID int64) ([]S
 }
 
 const exportTaches = `-- name: ExportTaches :many
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle FROM taches WHERE famille_id = ?1 AND (privee = 0 OR cree_par = ?2)
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle, projet_id FROM taches WHERE famille_id = ?1 AND (privee = 0 OR cree_par = ?2)
 `
 
 type ExportTachesParams struct {
@@ -1486,6 +1486,7 @@ func (q *Queries) ExportTaches(ctx context.Context, arg ExportTachesParams) ([]T
 			&i.RappelAvant,
 			&i.Etat,
 			&i.EtatCle,
+			&i.ProjetID,
 		); err != nil {
 			return nil, err
 		}

@@ -3053,6 +3053,18 @@ liens secrets masqués, rafale de connexions bloquée, IP réelle lue).
 - **Catégorie « 🔒 Moi seul »** (`categories_taches.perso_de`) : son nom n'est vu que par son auteur ; 50 par membre, en plus des 50 de la
   famille ; supprimée si le membre part.
 
+## Tâches d'un projet (01/01/2027, migration 0093)
+Demandé : « Dans les projets on n'a pas la liste des tâches. »
+- **`taches.projet_id`** : un vrai lien. La page du projet montre ses tâches (à faire, puis « Faites », 50 au plus), avec ajout rapide ; on les
+  coche et on les modifie de là, puis on y revient. La liste des projets dit combien il en reste.
+- **Choisir le projet** : champ « Projet » du formulaire d'une tâche (projets en cours que le membre voit).
+- **Mêmes droits que dans Tâches** : chacun n'y voit que les tâches qu'il voit déjà. Ajoutée depuis un projet privé, une tâche est privée. Le
+  projet privé d'un autre n'est ni montré ni proposé, et une modification n'en sort pas la tâche.
+- **Étapes et tâches** : les étapes restent (petites, propres au projet) ; une tâche a en plus rappels, répétition, sous-tâches, kanban.
+- **Projet supprimé** : ses tâches restent, sans projet.
+- **Reprise de Tududi** : tâches reliées à leur projet. Pour une reprise déjà faite, la migration les relie par le nom de la catégorie
+  personnelle ; rien n'est relié si le projet ou la catégorie a été renommé, ou si deux projets ont ce nom.
+
 ## Reprise de Tududi (01/01/2027)
 Moi → Reprendre Tududi (`internal/tududi`, parents, chacun pour lui). Fichier : Tududi › Sauvegarde & Restauration (`.json.gz`).
 - **Tout est privé** : tâches, projets, notes, catégories, habitudes. Rien n'est annoncé aux autres.

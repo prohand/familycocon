@@ -1144,6 +1144,7 @@ type Tache struct {
 	RappelAvant  string
 	Etat         string
 	EtatCle      string
+	ProjetID     sql.NullInt64
 }
 
 type TacheFaite struct {

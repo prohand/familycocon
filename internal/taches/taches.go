@@ -936,6 +936,10 @@ type formTache struct {
 	Copiable               bool   // « Dupliquer » et « Garder comme modèle »
 	RappelsCoupes          string // « Notifications non activées… » (vide : ce membre les recevra)
 	Origine                string // « modèle « Valise » », « copie de… » (nouvelle tâche)
+	// Projets proposés (aucun : le choix n'est pas montré) ; DepuisProjet : la
+	// page du projet où revenir ensuite (0 : la liste des tâches).
+	Projets      []donnees.ProjetsFamilleRow
+	DepuisProjet int64
 }
 
 // lireTour : les cases cochées du tour de rôle.
@@ -983,6 +987,7 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			m.a.ErreurInterne(w, r, err)
 			return
 		}
+		m.pourProjet(r, c, f)
 	} else {
 		t, err := m.tache(r, c)
 		if err != nil {
@@ -1007,8 +1012,15 @@ func (m *Module) formulaire(w http.ResponseWriter, r *http.Request, c *appli.Con
 			return
 		}
 		f.lireTour()
+		if r.URL.Query().Get("depuis") == "projet" {
+			f.DepuisProjet = t.ProjetID.Int64
+		}
 	}
 	var err error
+	if f.Projets, err = m.projetsProposes(r.Context(), c, f.Tache.ProjetID); err != nil {
+		m.a.ErreurInterne(w, r, err)
+		return
+	}
 	if f.Membres, err = m.a.Membres(r.Context(), c); err != nil {
 		m.a.ErreurInterne(w, r, err)
 		return
@@ -1039,7 +1051,7 @@ type saisieTache struct {
 	// Catégorie (nulle : aucune) ; rappel : heure (« 18:00 », vide : aucun)
 	// et jour d'une tâche « une fois » (vide : chaque jour jusqu'à ce
 	// qu'elle soit faite).
-	categorie          sql.NullInt64
+	categorie, projet  sql.NullInt64
 	rappel, dateRappel string
 	rappelAvant        string // en avance : '', 15min, 1h, veille
 	privee, parents    int64  // privée ; réservée aux parents
@@ -1048,8 +1060,9 @@ type saisieTache struct {
 }
 
 // lireFormulaire : titre, membre (ou tour de rôle) et répétition d'une tâche.
-// ancienne : la règle d'avant (tâche modifiée), pour garder son premier jour.
-func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte, ancienne repetition.Regle) (s saisieTache, msg string) {
+// ancienne : la règle d'avant (tâche modifiée), pour garder son premier jour ;
+// projet : son projet d'avant.
+func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte, ancienne repetition.Regle, projet sql.NullInt64) (s saisieTache, msg string) {
 	if err := r.ParseForm(); err != nil {
 		return s, "Formulaire invalide."
 	}
@@ -1121,7 +1134,7 @@ func (m *Module) lireFormulaire(r *http.Request, c *appli.Contexte, ancienne rep
 	if r.PostForm.Get("important") == "1" {
 		s.important = 1
 	}
-	s.categorie = m.lireCategorie(r, c)
+	s.categorie, s.projet = m.lireCategorie(r, c), m.lireProjet(r, c, projet)
 	// « Qui la voit ? » : toute la famille, parents seulement ou moi seul.
 	s.privee, s.parents = appli.LireVisibilite(r, c)
 	return s, ""
@@ -1135,7 +1148,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		m.a.EchecCreation(w, r, err)
 		return
 	}
-	s, msg := m.lireFormulaire(r, c, repetition.Regle{})
+	s, msg := m.lireFormulaire(r, c, repetition.Regle{}, sql.NullInt64{})
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -1157,7 +1170,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 		if t, err = q.CreerTache(r.Context(), donnees.CreerTacheParams{
 			FamilleID: c.Famille.ID, Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour,
 			Repetition: s.regle.String(), CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel,
-			Privee: s.privee, Parents: s.parents, PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
+			Privee: s.privee, Parents: s.parents, PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, ProjetID: s.projet, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 		}); err != nil {
 			return err
 		}
@@ -1170,7 +1183,7 @@ func (m *Module) creer(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	// Confiée à quelqu'un (ou à tour de rôle) : seuls eux sont notifiés.
 	m.annoncer(r.Context(), c, t, fmt.Sprintf("%s a ajouté la tâche « %s » %s", c.Membre.Nom, t.Titre, t.Emoji), s.pour)
 	m.a.Flash(w, "Tâche ajoutée ✓"+j.Garder(r.Context(), c, mod, t.ID))
-	m.a.Rediriger(w, r, "/taches")
+	m.a.Rediriger(w, r, retour(r, t.ProjetID))
 }
 
 // peutPriver : qui peut passer une tâche en « Moi seul » ? Celui qui l'a
@@ -1200,7 +1213,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	if appli.PasTouche(r, "rappel") {
 		r.PostForm.Set("rappel", t.Rappel)
 	}
-	s, msg := m.lireFormulaire(r, c, repetition.Lire(t.Repetition))
+	s, msg := m.lireFormulaire(r, c, repetition.Lire(t.Repetition), t.ProjetID)
 	if msg != "" {
 		m.a.Echec(w, r, http.StatusBadRequest, msg)
 		return
@@ -1237,7 +1250,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 		if err := q.ModifierTache(r.Context(), donnees.ModifierTacheParams{
 			Titre: s.titre, Emoji: DevinerEmoji(s.titre), AssigneA: s.assigne, Tour: s.tour, Repetition: regle.String(),
 			CategorieID: s.categorie, Rappel: s.rappel, DateRappel: s.dateRappel, Privee: s.privee, Parents: s.parents,
-			PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, ID: t.ID, FamilleID: c.Famille.ID,
+			PourParents: s.pourParents, Description: s.description, Important: s.important, RappelAvant: s.rappelAvant, ProjetID: s.projet, ID: t.ID, FamilleID: c.Famille.ID,
 		}); err != nil {
 			return err
 		}
@@ -1315,7 +1328,7 @@ func (m *Module) modifier(w http.ResponseWriter, r *http.Request, c *appli.Conte
 	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "Tâche enregistrée ✓")
-	m.a.Rediriger(w, r, "/taches")
+	m.a.Rediriger(w, r, retour(r, t.ProjetID))
 }
 
 // garderCoche : la répétition d'une tâche change. Déjà faite dans la période en
@@ -1394,7 +1407,15 @@ func (m *Module) faire(w http.ResponseWriter, r *http.Request, c *appli.Contexte
 	// Déjà cochée (double clic, deux membres en même temps) : ni annonce ni bravo.
 	if n == 1 {
 		m.annoncer(r.Context(), c, t, fmt.Sprintf("%s a fait « %s » %s", c.Membre.Nom, t.Titre, t.Emoji), nil)
-		appli.Notifier(w, "Bravo "+c.Membre.Nom+" ! 🎉", false)
+		if depuisProjet(r, t.ProjetID) {
+			m.a.Flash(w, "Bravo "+c.Membre.Nom+" ! 🎉")
+		} else {
+			appli.Notifier(w, "Bravo "+c.Membre.Nom+" ! 🎉", false)
+		}
+	}
+	if depuisProjet(r, t.ProjetID) {
+		m.a.Rediriger(w, r, retour(r, t.ProjetID))
+		return
 	}
 	// Cochée depuis l'accueil : seule la ligne change.
 	if r.PostFormValue("depuis") == "accueil" && appli.EstFragment(r) {
@@ -1440,13 +1461,20 @@ func (m *Module) defaire(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		return
 	}
 	cle := p.Cle
+	revenir := func() {
+		if depuisProjet(r, t.ProjetID) {
+			m.a.Rediriger(w, r, retour(r, t.ProjetID))
+			return
+		}
+		m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c))
+	}
 	if autreFois(r, p) {
 		m.a.Echec(w, r, http.StatusConflict, "La page n'est plus à jour : rechargez-la.")
 		return
 	}
 	f, err := m.a.Q.FaiteParOccurrence(ctx, donnees.FaiteParOccurrenceParams{TacheID: t.ID, Occurrence: cle})
 	if err != nil {
-		m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c)) // déjà décochée
+		revenir() // déjà décochée
 		return
 	}
 	if !decochable(c, f) {
@@ -1458,7 +1486,7 @@ func (m *Module) defaire(w http.ResponseWriter, r *http.Request, c *appli.Contex
 		return
 	}
 	m.a.Publier(c, mod, "")
-	m.renvoyer(w, r, c, lirePourForm(r), lireFiltreCategorie(r.PostFormValue("cat")), lireVoir(r.PostFormValue("voir"), c))
+	revenir()
 }
 
 func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Contexte) {
@@ -1482,7 +1510,7 @@ func (m *Module) supprimer(w http.ResponseWriter, r *http.Request, c *appli.Cont
 	}
 	m.a.Publier(c, mod, "")
 	m.a.Flash(w, "« "+t.Titre+" » mise à la corbeille (30 jours)")
-	m.a.Rediriger(w, r, "/taches")
+	m.a.Rediriger(w, r, retour(r, t.ProjetID))
 }
 
 // aFaireAujourdhui : tâches dues et pas faites. Sur l'accueil, la tuile

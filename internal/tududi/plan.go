@@ -67,6 +67,7 @@ type planTache struct {
 	cle, titre, description string
 	entier                  string // description trop longue : tout le texte, dans une note
 	categorie               string
+	projetCle, projetNom    string // son projet (vide : aucun)
 	important               bool
 	repetition, date, heure string
 	etat                    string // colonne du kanban
@@ -383,6 +384,10 @@ func (p *prepa) uneTache(t *tache) {
 	var infos []string
 	var genre, entier string
 	y.categorie, genre, entier = p.rangement(t)
+	if x := p.projetDe[p.ref(t.ProjetUID, t.ProjetID)]; x != nil && !bool(x.Modele) {
+		y.projetCle = "projet:" + x.cle()
+		y.projetNom, _ = nomCourt(x.Nom, "", projets.NomMax)
+	}
 	if entier != y.categorie {
 		ajouterInfo(&infos, genre, uneLigne(entier))
 	}
