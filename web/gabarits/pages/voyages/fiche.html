@@ -12,7 +12,7 @@
   <p>{{$k.Dates}}{{with $k.Quand}} · <b>{{.}}</b>{{end}}</p>
 </section>
 <section class="carte bloc">
-  <div class="voyageurs grands">{{range $k.Voyageurs}}{{template "avatar-petit" .}}<span>{{.Nom}}</span>{{end}}</div>
+  <div class="voyageurs grands">{{range $k.Voyageurs}}<span class="voyageur">{{template "avatar-petit" .}}{{.Nom}}</span>{{end}}</div>
   {{with $k.Adresse}}<p>📍 <a href="{{$v.Carte}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}
   {{with $k.Notes}}<div class="contenu-note">{{riche .}}</div>{{end}}
 </section>

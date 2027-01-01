@@ -340,6 +340,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* Un lien collé (« Où ? ») ne fait pas déborder la page du téléphone. */
 main { overflow-wrap: break-word; }
+/* Un mot très long (une adresse collée comme titre) se coupe au lieu d'élargir
+   la page : dans ces blocs, le réglage au-dessus ne suffit pas. Le nom d'un
+   module (avec son icône dessinée) à côté d'un bouton reste entier. */
+.titre-page > h1, .titre-ligne h1:not(:has(svg)), .titre-page .retour, .objet, .recompense, .projet { overflow-wrap: anywhere; }
+.projet .quoi { min-width: 0; }
 .titre-page { padding: 10px 0 16px; }
 /* Couleur du module en haut de sa page : un voile sur toute la largeur de
    l'écran, qui s'efface. --mod et --mod-t : voir les tuiles, plus bas. */
@@ -1709,7 +1714,7 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 .perte { color: var(--enfants-t); }
 .neutre { color: var(--texte-doux); }
 .enfants-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
-.enfants-grille > .vide { grid-column: 1 / -1; }
+.enfants-grille > .vide, .missions > .vide { grid-column: 1 / -1; }
 .carte-enfant {
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
   padding: 18px 12px; border-radius: 24px;
@@ -2901,7 +2906,7 @@ body:has(.tableau) main.conteneur { max-width: none; }
 .voyageurs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .ligne .voyageurs { margin-top: 6px; } /* sous les dates : huit avatars n'écrasent plus le nom */
 .voyageurs.grands { gap: 8px; font-weight: 700; }
-.voyageurs.grands span + .avatar { margin-left: 8px; }
+.voyageur { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; } /* l'avatar et son prénom ne se quittent pas */
 .valise-qui { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: var(--t-normal); }
 .valise-qui small { margin: 0; }
 /* Titre long : le bouton passe dessous plutôt que sur le titre. */
