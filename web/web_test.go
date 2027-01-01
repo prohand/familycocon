@@ -124,3 +124,25 @@ func TestFichiersAuClavier(t *testing.T) {
 		t.Error("aucun champ de fichier trouvé : test à revoir")
 	}
 }
+
+// Texte agrandi à 200 % par le navigateur, sur un téléphone : le bloc qui fait
+// passer à la ligne ce qui sortait de l'écran (12 pages) reste à la fin de la
+// feuille, après les règles qu'il corrige.
+func TestTexteAgrandi(t *testing.T) {
+	css, err := fs.ReadFile(Fichiers, "statique/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, bloc, ok := strings.Cut(string(css), "@media (max-width: 19em) {")
+	if !ok {
+		t.Fatal("bloc du texte agrandi absent")
+	}
+	for _, x := range []string{".m-ligne", ".pilules.petites.voir .pilule", ".groupe-ajout .actions", ".barre-mois", ".report-date input"} {
+		if !strings.Contains(bloc, x) {
+			t.Errorf("%s : plus dans le bloc du texte agrandi", x)
+		}
+	}
+	if strings.Count(bloc, "@media") > 0 {
+		t.Error("règles ajoutées après le bloc du texte agrandi : elles pourraient l'annuler, à mettre avant")
+	}
+}

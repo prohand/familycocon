@@ -22,7 +22,7 @@ func TestRevueRappelDejaDonne(t *testing.T) {
 		if _, err := a.DB.Exec("INSERT INTO medicaments (id, famille_id, membre_id, nom, heures, du, cree_le) VALUES (?, 1, 1, ?, '08:00', ?, 0)", i+1, nom, jour); err != nil {
 			t.Fatal(err)
 		}
-		l = append(l, priseDue{texte: nom, cle: donnees.PriseNoteeParams{MedicamentID: int64(i + 1), Jour: jour, Heure: "08:00"}})
+		l = append(l, priseDue{texte: nom, famille: 1, cle: donnees.PriseNoteeParams{MedicamentID: int64(i + 1), Jour: jour, Heure: "08:00"}})
 	}
 	m := &Module{a: a}
 	for i, veut := range []string{"Doliprane\nSirop", "Sirop", ""} {
@@ -68,6 +68,32 @@ func TestRevueHeureCorrigee(t *testing.T) {
 		}
 		if got != x.veut {
 			t.Errorf("%s : %q, attendu %q", x.nom, got, x.veut)
+		}
+	}
+}
+
+// Rappel réessayé après une panne : un médicament supprimé, terminé ou dont
+// l'heure a changé entre-temps n'est plus demandé.
+func TestRappelMedicamentArrete(t *testing.T) {
+	a, srv := essai.NouvelleApp(t, Brancher)
+	essai.Famille(t, srv)
+	jour := repetition.CleJour(essai.Maintenant())
+	m := &Module{a: a}
+	for i, x := range []struct{ change, veut string }{
+		{"UPDATE medicaments SET dose = '5 ml' WHERE id = ?", "Sirop"},
+		{"DELETE FROM medicaments WHERE id = ?", ""},
+		{"UPDATE medicaments SET au = '2020-01-01' WHERE id = ?", ""},
+		{"UPDATE medicaments SET heures = '09:30,20:00' WHERE id = ?", ""},
+	} {
+		if _, err := a.DB.Exec("INSERT INTO medicaments (id, famille_id, membre_id, nom, heures, du, cree_le) VALUES (?, 1, 1, 'Sirop', '08:00,20:00', ?, 0)", i+1, jour); err != nil {
+			t.Fatal(err)
+		}
+		l := []priseDue{{texte: "Sirop", famille: 1, cle: donnees.PriseNoteeParams{MedicamentID: int64(i + 1), Jour: jour, Heure: "08:00"}}}
+		if _, err := a.DB.Exec(x.change, i+1); err != nil {
+			t.Fatal(err)
+		}
+		if s := m.aDonner(t.Context(), l); s != x.veut {
+			t.Errorf("%s : %q, attendu %q", x.change, s, x.veut)
 		}
 	}
 }

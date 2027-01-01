@@ -92,6 +92,8 @@ type envoiAvant struct {
 	// « Qui emmène ? » : le conducteur (0 : personne) et son texte à lui.
 	conducteur      int64
 	texteConducteur string
+	fois            time.Time // début de cette fois, tel qu'annoncé
+	lieu            *time.Location
 }
 
 // texteConducteur : « 🚗 C'est toi qui emmènes · Dans 15 min : Judo à 17 h 00 ».
@@ -184,35 +186,81 @@ func (m *Module) rappelsAvantDus(ctx context.Context, maintenant time.Time) []en
 				continue // déjà envoyé
 			}
 			o := Occurrence{Evt: f.evt, Debut: f.debut, Jour: f.jour}
-			e := envoiAvant{famille: fam.ID, evt: f.evt.ID, texte: texteRappelAvant(f, ici), url: o.Lien()}
+			e := envoiAvant{famille: fam.ID, evt: f.evt.ID, url: o.Lien(), fois: f.debut, lieu: lieu}
 			e.valide = appli.Validite{Jusqua: f.debut}
 			if f.evt.RappelAvant == rappelVeille || f.evt.Journee == 1 {
 				e.valide = appli.FinDeJour(ici)
 			}
-			// « Qui emmène ? » : un membre encore dans la famille seulement.
-			if id := f.evt.ConducteurID; id.Valid {
-				if mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: id.Int64, FamilleID: fam.ID}); err == nil {
-					e.conducteur, e.texteConducteur = mb.ID, texteConducteur(e.texte)
-					e.texte += " · 🚗 " + mb.Nom
-				}
-			}
+			e.conducteur, e.texteConducteur, e.texte = m.textesAvant(ctx, fam.ID, f, ici)
 			out = append(out, e)
 		}
 	}
 	return out
 }
 
+// textesAvant : le conducteur (« Qui emmène ? », un membre encore dans la
+// famille ; 0 : personne), son texte à lui, et celui des autres.
+func (m *Module) textesAvant(ctx context.Context, famille int64, f fois, ici time.Time) (conducteur int64, sien, commun string) {
+	commun = texteRappelAvant(f, ici)
+	if id := f.evt.ConducteurID; id.Valid {
+		if mb, err := m.a.Q.MembreParID(ctx, donnees.MembreParIDParams{ID: id.Int64, FamilleID: famille}); err == nil {
+			return mb.ID, texteConducteur(commun), commun + " · 🚗 " + mb.Nom
+		}
+	}
+	return 0, "", commun
+}
+
+// relireAvant : le texte de ce rappel, avant un nouvel essai (box coupée, service de
+// push en panne). « Dans 15 min » est devenu « Dans 9 min » ; vide : l'événement
+// est supprimé, déplacé (son nouveau rappel viendra), ou n'a plus de rappel.
+// pour : le conducteur, pour son texte à lui (0 : le texte commun).
+func (m *Module) relireAvant(ctx context.Context, e envoiAvant, pour int64, maintenant time.Time) string {
+	avant := e.texte
+	if pour != 0 {
+		avant = e.texteConducteur
+	}
+	ici := maintenant.In(e.lieu)
+	fin := ici.Add(48 * time.Hour)
+	evts, err := m.a.Q.EvenementsRappelAvant(ctx, donnees.EvenementsRappelAvantParams{FamilleID: e.famille,
+		FinPeriode: fin.Unix(), DebutPeriode: ici.Unix(), JourMin: repetition.CleJour(ici.AddDate(-1, 0, -1))})
+	if err != nil {
+		return avant // illisible : plutôt l'ancien texte que rien
+	}
+	l, err := m.lesFois(ctx, e.famille, e.lieu, ici, fin, evts, func(x donnees.Evenement) bool { return x.RappelAvant != "" })
+	if err != nil {
+		return avant
+	}
+	for _, f := range l {
+		if f.evt.ID != e.evt || !f.debut.Equal(e.fois) {
+			continue
+		}
+		conducteur, sien, commun := m.textesAvant(ctx, e.famille, f, ici)
+		switch pour {
+		case 0:
+			return commun
+		case conducteur:
+			return sien
+		}
+		return "" // ce n'est plus lui qui emmène
+	}
+	return ""
+}
+
 // envoyerRappelsAvant : chaque minute, les rappels juste avant arrivés à
 // leur heure (même aux membres qui ont l'appli ouverte).
 func (m *Module) envoyerRappelsAvant(ctx context.Context, maintenant time.Time) {
 	for _, e := range m.rappelsAvantDus(ctx, maintenant) {
+		// Relu avant un nouvel essai, si le premier envoi rate.
+		valide := func(pour int64) appli.Validite {
+			return appli.Validite{Jusqua: e.valide.Jusqua, Texte: func(ctx context.Context) string { return m.relireAvant(ctx, e, pour, time.Now()) }}
+		}
 		// L'origine (agenda) : pas de rappel à un enfant à qui l'agenda est caché.
 		if e.conducteur != 0 {
 			// Le conducteur a son texte à lui ; les autres, le texte commun.
-			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texteConducteur, e.url, []int64{e.conducteur}, e.valide)
-			m.a.RappelerSauf(ctx, e.famille, moduleRappels, mod, e.texte, e.url, []int64{e.conducteur}, e.valide)
+			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texteConducteur, e.url, []int64{e.conducteur}, valide(e.conducteur))
+			m.a.RappelerSauf(ctx, e.famille, moduleRappels, mod, e.texte, e.url, []int64{e.conducteur}, valide(0))
 		} else {
-			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texte, e.url, nil, e.valide)
+			m.a.RappelerDepuis(ctx, e.famille, moduleRappels, mod, e.texte, e.url, nil, valide(0))
 		}
 		m.a.Journal.Info("rappel d'un événement envoyé", "evenement", e.evt)
 	}
