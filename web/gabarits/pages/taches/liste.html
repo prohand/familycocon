@@ -50,6 +50,8 @@
   </nav>
   {{if .Resume}}<p class="centre-petit"><a href="{{.Adresse 0 "" ""}}">✕ Retirer les filtres</a></p>{{end}}
 </details>
+{{if .Kanban}}<a class="bouton secondaire petit" href="{{.Adresse .Pour .Cat .Voir}}&amp;vue=liste">☰ Vue liste</a>
+{{- else}}<a class="bouton secondaire petit" href="{{.Adresse .Pour .Cat .Voir}}&amp;vue=kanban">🗂️ Vue kanban</a>{{end}}
 <a class="bouton secondaire petit" href="/taches/modeles">📋 Modèles</a>
 <details class="astuce-taches"><summary><span class="bouton secondaire petit">💡 Aide</span></summary>
   <p>Écrivez aussi le jour et l'heure :</p>
@@ -68,6 +70,7 @@
 {{$c := .C}}
 {{with .Donnees}}
 <div id="taches" data-maj-prudent=".reporter-tache[open]" hx-get="/taches/contenu?pour={{.Pour}}{{with .Cat}}&amp;cat={{.}}{{end}}{{with .Voir}}&amp;voir={{.}}{{end}}" hx-trigger="maj-taches from:body delay:300ms, maj-tout from:body delay:300ms" hx-swap="outerHTML">
+  {{if .Kanban}}{{template "kanban" $}}{{else}}
   {{if .Retard}}
   <section class="bloc">
     <div class="section-titre"><h2 class="titre-retard">En retard</h2><span class="aide">{{pluriel (len .Retard) "tâche" "tâches"}}</span></div>
@@ -134,8 +137,57 @@
     </div>
   </section>
   {{end}}
+  {{end}}
 </div>
 {{end}}
+{{end}}
+
+{{/* Vue kanban : une colonne par étape (voir taches/kanban.go). La poignée ⠿
+     glisse une carte d'une colonne à l'autre (app.js) ; les flèches font pareil. */}}
+{{define "kanban"}}
+{{$v := .Donnees}}
+<div class="kanban" data-kanban tabindex="0" role="group" aria-label="Tâches par étape">
+  {{- range $col := $v.Kanban}}
+  <section class="kanban-colonne {{$col.Cle}}" data-colonne="{{$col.Cle}}" aria-label="{{$col.Nom}}">
+    <h2>{{$col.Emoji}} {{$col.Nom}} <small>{{len $col.L}}</small></h2>
+    {{- range $col.L}}{{template "carte-kanban" dict "L" . "Col" $col "V" $v}}{{end}}
+    {{- if not $col.L}}<p class="kanban-vide">{{if eq $col.Cle "fait"}}Rien de fait aujourd'hui{{else}}Rien ici{{end}}</p>{{end}}
+    {{- if $col.PlusTard}}
+    <details data-garder-ouvert="kanban-plus-tard"><summary>📅 Les autres jours ({{len $col.PlusTard}})</summary>
+      {{- range $col.PlusTard}}{{template "carte-kanban" dict "L" . "Col" $col "V" $v}}{{end}}
+    </details>
+    {{- end}}
+  </section>
+  {{- end}}
+</div>
+{{with $v.AutresJours}}<p class="aide">{{pluriel . "tâche qui revient un autre jour est" "tâches qui reviennent un autre jour sont"}} dans la vue liste.</p>{{end}}
+{{end}}
+
+{{define "carte-kanban"}}
+{{$l := .L}}{{$v := .V}}{{$fixe := and $l.Faite (not $l.Decochable)}}
+<article class="kanban-carte{{if $l.Faite}} faite{{end}}{{if $l.Retard}} en-retard{{end}}" id="carte-{{$l.ID}}"
+  {{- if not $fixe}} data-carte="{{$l.ID}}" data-valeurs='{"fois": "{{$l.Cle}}", "pour": "{{$v.Pour}}", "cat": "{{$v.Cat}}", "voir": "{{$v.Voir}}"}'{{end}}>
+  <div class="kanban-tete">
+    <button class="coche{{if $l.Faite}} cochee{{end}}" id="coche-tache-{{$l.ID}}"{{if $fixe}} disabled aria-label="Fait"{{else}} hx-post="/taches/{{$l.ID}}/{{if $l.Faite}}defaire{{else}}faire{{end}}" hx-vals='{"fois": "{{$l.Cle}}", "pour": "{{$v.Pour}}", "cat": "{{$v.Cat}}", "voir": "{{$v.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="{{if $l.Faite}}Décocher{{else}}J'ai fait{{end}} {{$l.Titre}}"{{end}}></button>
+    <span class="quoi">{{with $l.Image}}<span class="image">{{.}}</span> {{end}}{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{if $l.Modifiable}}<a href="/taches/{{$l.ID}}/modifier">{{$l.Titre}}</a>{{else}}{{$l.Titre}}{{end}}</span>
+    {{if not $fixe}}<span class="poignee" aria-hidden="true" title="Glisser vers une autre colonne">⠿</span>{{end}}
+  </div>
+  {{with $l.Resume}}<p class="kanban-resume">{{.}}</p>{{end}}
+  <p class="kanban-infos">
+    {{- if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}
+    {{- if $l.Retard}}<b class="titre-retard">En retard</b> {{end}}{{with $l.Rappel}}<span>{{.}}</span> {{end}}{{if $l.Regle.Repete}}<span>🔁 {{$l.Regle.Texte}}</span> {{end}}
+    {{- if $l.Etapes}}<span>☑️ {{$l.NbCochees}}/{{len $l.Etapes}}</span> {{end}}{{with $l.Joints}}<span>📎 {{len .}}</span> {{end}}
+    <a href="/taches/{{$l.ID}}/commentaires" aria-label="Commentaires de {{$l.Titre}}{{if $l.NbCommentaires}} : {{$l.NbCommentaires}}{{end}}">💬{{with $l.NbCommentaires}} {{.}}{{end}}</a>{{end}}
+    {{- with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}
+  </p>
+  <div class="kanban-pied">
+    {{- if not $l.Faite}}
+    {{- with .Col.Avant}}<button id="avant-{{$l.ID}}" hx-post="/taches/{{$l.ID}}/etat" hx-vals='{"etat": "{{.Cle}}", "fois": "{{$l.Cle}}", "pour": "{{$v.Pour}}", "cat": "{{$v.Cat}}", "voir": "{{$v.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="{{$l.Titre}} : remettre dans « {{.Nom}} »">‹ {{.Nom}}</button>{{end}}
+    {{- with .Col.Apres}}<button id="apres-{{$l.ID}}" hx-post="/taches/{{$l.ID}}/etat" hx-vals='{"etat": "{{.Cle}}", "fois": "{{$l.Cle}}", "pour": "{{$v.Pour}}", "cat": "{{$v.Cat}}", "voir": "{{$v.Voir}}"}' hx-target="#taches" hx-swap="outerHTML" aria-label="{{$l.Titre}} : passer dans « {{.Nom}} »">{{.Nom}} ›</button>{{end}}
+    {{- end}}
+    {{if and (not $l.Assigne) (eq $l.PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" $l.Assigne}}{{end}}
+  </div>
+</article>
 {{end}}
 
 {{define "ligne-tache"}}
@@ -149,7 +201,7 @@
   <span class="coche attente" role="img" aria-label="Pas aujourd'hui" title="Pas aujourd'hui"></span>
   {{- end}}
   <span class="quoi">{{with $l.Image}}<span class="image">{{.}}</span>{{end}}{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{$l.Titre}}
-    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}}{{with $l.Remplace}} (🧳 {{.Nom}} n'est pas là){{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · <span class="quand">{{.}}</span>{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
+    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{with $l.Assigne}}{{.Nom}}{{else}}{{if eq $l.PourParents 1}}Parents{{else}}Tout le monde{{end}}{{end}}{{if $l.Tour}} 🔄{{end}}{{with $l.Remplace}} (🧳 {{.Nom}} n'est pas là){{end}}{{with $l.NomEtape}} · {{.}}{{end}} · {{$l.Regle.Texte}}{{with $l.Rappel}} · <span class="quand">{{.}}</span>{{end}}{{end}}{{with $l.Categorie}} <span class="etiquette-categorie">{{.}}</span>{{end}}</small>
     {{- if $l.Description}}<details class="description-tache" data-garder-ouvert="desc-{{$l.ID}}"><summary>{{or $l.Resume "Description"}}</summary><div class="contenu-note">{{riche $l.Description}}</div></details>{{end}}
     {{- if $l.Etapes}}
     <details class="etapes-tache" data-garder-ouvert="etapes-{{$l.ID}}"><summary>☑️ {{$l.NbCochees}}/{{len $l.Etapes}}</summary>

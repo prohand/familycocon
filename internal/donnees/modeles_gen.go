@@ -176,6 +176,7 @@ type CategoriesTach struct {
 	Emoji     string
 	CreeLe    int64
 	Parents   int64
+	PersoDe   int64
 }
 
 type CodesSecour struct {
@@ -1000,6 +1001,12 @@ type Repas struct {
 	Personnes   int64
 }
 
+type Reprise struct {
+	MembreID int64
+	Source   string
+	Cle      string
+}
+
 type Reserve struct {
 	ID        int64
 	FamilleID int64
@@ -1135,6 +1142,8 @@ type Tache struct {
 	ReporteAu    string
 	ReporteHeure string
 	RappelAvant  string
+	Etat         string
+	EtatCle      string
 }
 
 type TacheFaite struct {

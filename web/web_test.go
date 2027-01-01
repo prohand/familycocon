@@ -99,7 +99,7 @@ func TestNavigateurGardeFous(t *testing.T) {
 // champ dont seul le nom du bouton est montré doit être invisible (.sr), pas
 // caché. (Ceux qu'un vrai bouton ouvre, « Scanner… », restent cachés.)
 func TestFichiersAuClavier(t *testing.T) {
-	balise := regexp.MustCompile(`<input type="file"[^>]*data-(?:piece|fuelio)=(?:"[^"]*"|[^ >]*)[^>]*>`)
+	balise := regexp.MustCompile(`<input type="file"[^>]*data-(?:piece|fuelio|tududi)=(?:"[^"]*"|[^ >]*)[^>]*>`)
 	n := 0
 	err := fs.WalkDir(Fichiers, "gabarits", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {

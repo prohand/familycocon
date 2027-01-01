@@ -16,7 +16,7 @@ SELECT * FROM produits_connus WHERE famille_id = ?;
 SELECT * FROM taches WHERE famille_id = sqlc.arg(famille_id) AND (privee = 0 OR cree_par = sqlc.arg(membre));
 
 -- name: ExportCategoriesTaches :many
-SELECT * FROM categories_taches WHERE famille_id = ?;
+SELECT * FROM categories_taches WHERE famille_id = sqlc.arg(famille_id) AND perso_de IN (0, sqlc.arg(membre));
 
 -- name: ExportEvenements :many
 SELECT * FROM evenements WHERE famille_id = ?;

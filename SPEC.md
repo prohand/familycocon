@@ -3041,3 +3041,32 @@ liens secrets masqués, rafale de connexions bloquée, IP réelle lue).
 - Essayés aussi, sans défaut : mise à jour v0.9.9 → v0.18.2 (schéma 38 → 91), copie S3 puis relecture et restauration, Traefik et Nginx
   (temps réel en moins de 15 ms, compression comprise), 47 Mo de pièces jointes d'un coup (30 Mio de RAM sur 128), commandes de
   secours (`-nouveau-mot-de-passe`, `-reinitialiser-mfa`, `-sauvegarde -`).
+
+## Tâches : vue kanban et catégories personnelles (01/01/2027, migration 0092)
+- **À activer au besoin** : bouton « Vue kanban » / « Vue liste ». Le choix est gardé par l'appareil, comme le filtre « pour qui » ; la
+  liste reste la vue de départ.
+- **4 colonnes** : À faire, En cours, En attente, Fait. Mêmes tâches, mêmes filtres, mêmes droits que la liste. « Fait » est la coche
+  habituelle (historique, tour de rôle, notifications).
+- `taches.etat` + `etat_cle` : l'étape vaut pour une fois précise. Une tâche qui revient repart dans « À faire » à la fois suivante.
+- **Déplacer** : boutons « ‹ » « › » (clavier, sans JavaScript), ou glisser par la poignée ⠿ (souris et doigt). Sur un téléphone, les
+  colonnes défilent de côté.
+- **Catégorie « 🔒 Moi seul »** (`categories_taches.perso_de`) : son nom n'est vu que par son auteur ; 50 par membre, en plus des 50 de la
+  famille ; supprimée si le membre part.
+
+## Reprise de Tududi (01/01/2027)
+Moi → Reprendre Tududi (`internal/tududi`, parents, chacun pour lui). Fichier : Tududi › Sauvegarde & Restauration (`.json.gz`).
+- **Tout est privé** : tâches, projets, notes, catégories, habitudes. Rien n'est annoncé aux autres.
+- **Correspondances** : tableau en tête de `plan.go`. Sans équivalent (étiquettes, temps estimé, personnes, « commencer le ») : écrit à la fin
+  du texte. Tâches finies : une liste dans des notes. Titre ou texte trop long : entier dans une note.
+- **Répétitions** : traduites quand la même règle existe ; sinon la plus proche, signalée dans « À vérifier » (2e mardi du mois, une semaine sur
+  deux avec plusieurs jours, date de fin).
+- **Pas repris** : vues, liens entre tâches, modèles de projet, habitudes archivées ou « à arrêter », anciennes fois des tâches répétées,
+  fichiers d'un type refusé ou de plus de 10 Mo. Le bilan (une note privée) les compte ou les nomme.
+- **Une seule fois** : table `reprises` (identifiants Tududi). Le même fichier renvoyé n'ajoute rien, même ce qui a été supprimé ici depuis.
+- **Tout ou rien** : une transaction ; plafonds de l'appli vérifiés avant (500 tâches, 200 projets, 5000 notes). Les fichiers viennent après.
+- **Mémoire** : Tududi écrit les fichiers en base64 dans le JSON. `filtre.go` les envoie sur le disque pendant la lecture ; 16 Mo de texte au
+  plus, 8 Mo par élément, 1 Go décompressé. Mesuré : 120 Mo de fichiers et 15 Mo de texte, pic de 80 Mo (conteneur : 128).
+- **Secrets** : la sauvegarde contient les jetons Telegram et, pour un administrateur, les empreintes de mots de passe des autres comptes. Seul le
+  fuseau horaire est gardé du compte ; la lecture s'arrête avant les autres comptes ; le fichier est effacé à la fin (et au démarrage après une coupure).
+- Écarté : lire Tududi par son API (adresse et jeton à donner, requêtes sortantes, et un simple fichier suffit).
+- Nginx : `location = /moi/tududi` à ajouter (512 Mo), sinon le fichier est refusé au-delà de 1 Mo.

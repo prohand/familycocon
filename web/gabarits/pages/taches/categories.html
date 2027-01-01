@@ -15,6 +15,7 @@
     <label class="champ"><span>Nom</span><input name="nom" maxlength="30" placeholder="Ménage" required autocomplete="off"></label>
   </div>
   {{if $c.EstParent}}<label class="case-a-cocher"><input type="checkbox" name="parents" value="1"> 👥 Parents seulement (cachée aux enfants)</label>{{end}}
+  <label class="case-a-cocher"><input type="checkbox" name="perso" value="1"> 🔒 Moi seul (personne d'autre ne la voit)</label>
   <button class="bouton petit">Ajouter</button>
 </form>
 {{end}}
@@ -32,7 +33,9 @@
       {{template "jeton" $c.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="supprimer">
       <button class="crayon" aria-label="Supprimer {{.Nom}}">🗑️</button>
     </form>
-    {{- if $c.EstParent}}
+    {{- if .Perso}}
+    <span class="parents-categorie"><span class="aide">🔒 Moi seul</span></span>
+    {{- else if $c.EstParent}}
     <form class="parents-categorie" method="post" action="/taches/categories">
       {{template "jeton" $c.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="parents">
       <input type="hidden" name="parents" value="{{if .Parents}}0{{else}}1{{end}}">

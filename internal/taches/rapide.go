@@ -115,9 +115,7 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 	// Dans la catégorie filtrée, si ce membre peut s'en servir.
 	var categorie sql.NullInt64
 	if cat > 0 {
-		if n, err := m.a.Q.CategorieTacheExiste(ctx, donnees.CategorieTacheExisteParams{ID: cat, FamilleID: c.Famille.ID, Parent: estParent(c)}); err == nil && n > 0 {
-			categorie = sql.NullInt64{Int64: cat, Valid: true}
-		}
+		categorie = sql.NullInt64{Int64: cat, Valid: m.categorieOuverte(ctx, c, cat)}
 	}
 	// Filtre « 🔒 Privées » : la tâche ajoutée est privée (avant : partagée,
 	// elle disparaissait aussitôt de la liste affichée).

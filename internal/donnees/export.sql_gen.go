@@ -253,11 +253,16 @@ func (q *Queries) ExportCategoriesNotes(ctx context.Context, familleID int64) ([
 }
 
 const exportCategoriesTaches = `-- name: ExportCategoriesTaches :many
-SELECT id, famille_id, nom, emoji, cree_le, parents FROM categories_taches WHERE famille_id = ?
+SELECT id, famille_id, nom, emoji, cree_le, parents, perso_de FROM categories_taches WHERE famille_id = ?1 AND perso_de IN (0, ?2)
 `
 
-func (q *Queries) ExportCategoriesTaches(ctx context.Context, familleID int64) ([]CategoriesTach, error) {
-	rows, err := q.db.QueryContext(ctx, exportCategoriesTaches, familleID)
+type ExportCategoriesTachesParams struct {
+	FamilleID int64
+	Membre    int64
+}
+
+func (q *Queries) ExportCategoriesTaches(ctx context.Context, arg ExportCategoriesTachesParams) ([]CategoriesTach, error) {
+	rows, err := q.db.QueryContext(ctx, exportCategoriesTaches, arg.FamilleID, arg.Membre)
 	if err != nil {
 		return nil, err
 	}
@@ -272,6 +277,7 @@ func (q *Queries) ExportCategoriesTaches(ctx context.Context, familleID int64) (
 			&i.Emoji,
 			&i.CreeLe,
 			&i.Parents,
+			&i.PersoDe,
 		); err != nil {
 			return nil, err
 		}
@@ -1437,7 +1443,7 @@ func (q *Queries) ExportSondagesVotes(ctx context.Context, familleID int64) ([]S
 }
 
 const exportTaches = `-- name: ExportTaches :many
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant FROM taches WHERE famille_id = ?1 AND (privee = 0 OR cree_par = ?2)
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle FROM taches WHERE famille_id = ?1 AND (privee = 0 OR cree_par = ?2)
 `
 
 type ExportTachesParams struct {
@@ -1478,6 +1484,8 @@ func (q *Queries) ExportTaches(ctx context.Context, arg ExportTachesParams) ([]T
 			&i.ReporteAu,
 			&i.ReporteHeure,
 			&i.RappelAvant,
+			&i.Etat,
+			&i.EtatCle,
 		); err != nil {
 			return nil, err
 		}
