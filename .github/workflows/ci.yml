@@ -57,9 +57,15 @@ jobs:
         run: ~/outils/govulncheck ./...
 
   tests:
-    name: Tests
+    # Sur trois machines en même temps : sur une seule, 8 à 12 minutes, trop
+    # près de la limite. Chaque paquet est dans un lot, et un seul.
+    name: Tests (lot ${{ matrix.lot }} sur 3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false # un lot qui échoue n'arrête pas les autres
+      matrix:
+        lot: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,7 +75,9 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Tests (accès concurrents compris)
-        run: go test -race ./...
+        env:
+          LOT: ${{ matrix.lot }}
+        run: make test-lot LOT="$LOT" LOTS=3
 
   # L'image ne dépend que du Dockerfile et des dépendances Go : elle n'est
   # reconstruite que si l'un d'eux change, et toujours sur main (le code

@@ -14,13 +14,21 @@ VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 LDFLAGS := -s -w -buildid= -X familycocon/internal/version.Version=$(VERSION) -X familycocon/internal/version.Commit=$(COMMIT)
 
-.PHONY: lancer test verif sql binaires image
+.PHONY: lancer test test-lot verif sql binaires image
 
 lancer:
 	FC_URL_PUBLIQUE=http://localhost:8080 FC_FORMAT_LOGS=texte go run ./cmd/familycocon
 
 test:
 	go test -race ./...
+
+# Un lot des tests (un paquet sur LOTS) : la CI les lance tous en même temps.
+LOT ?= 1
+LOTS ?= 1
+test-lot:
+	@paquets=$$(go list ./... | awk -v lot=$(LOT) -v lots=$(LOTS) 'NR % lots == lot - 1'); \
+	test -n "$$paquets" || { echo "lot $(LOT) vide"; exit 1; }; \
+	go test -race $$paquets
 
 verif:
 	@test -z "$$(gofmt -l .)" || (echo "fichiers mal formatés :"; gofmt -l .; exit 1)
