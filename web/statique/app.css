@@ -1295,11 +1295,11 @@ button.coche:hover { border-color: var(--taches-t); }
 #ecole .semaine { margin-top: 18px; }
 @media (min-width: 1000px) { #ecole .semaine { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
 /* Jour sans rien : une ligne fine. */
-.jour-semaine.vide { padding: 8px 18px; }
+.jour-semaine.vide { padding: 8px 18px; text-align: left; } /* .carte.vide centre son texte */
 .jour-semaine.vide h3 { font-size: var(--t-moyen); color: var(--texte-doux); }
 .jour-semaine.vide .ajout-jour { width: 26px; height: 26px; font-size: var(--t-petit); position: relative; }
 .jour-semaine.vide .ajout-jour::before { content: ""; position: absolute; inset: -9px; }
-.rien-jour { margin-left: auto; margin-right: 10px; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
+.rien-jour { flex: none; white-space: nowrap; margin-left: auto; margin-right: 10px; font-size: var(--t-tres-petit); font-weight: 600; color: var(--texte-doux); }
 .pilules.petites .aide { white-space: nowrap; }
 /* Grand écran : la semaine en 7 colonnes, comme un agenda papier. */
 @media (min-width: 1000px) {
@@ -1709,6 +1709,7 @@ progress.jauge.etoiles::-moz-progress-bar { background: linear-gradient(90deg, #
 .perte { color: var(--enfants-t); }
 .neutre { color: var(--texte-doux); }
 .enfants-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.enfants-grille > .vide { grid-column: 1 / -1; }
 .carte-enfant {
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
   padding: 18px 12px; border-radius: 24px;
@@ -2766,6 +2767,13 @@ dialog.menu-budget { padding: 14px 16px 18px; }
   details.rayon > summary::-webkit-details-marker { display: none; }
   .produit .coche { border: 1.5px solid #000 !important; background: #fff !important; }
   .produit .avatar { display: none; }
+  /* Déjà dans le chariot : plus rien à acheter. */
+  .ligne-produit:has(input:checked), .rayon > summary .compte { display: none; }
+  /* Menus, agenda : la semaine seule ; un repas pas prévu reste en blanc,
+     à remplir au stylo. */
+  .fleche, .jours-passes, .ajout-jour, .etiquette.du-jour, .menu-choix, .astuce-taches { display: none !important; }
+  .rayon > summary::after { display: none; }
+  .vide-plat { visibility: hidden; }
   /* Traitements pour le médecin : une feuille par personne. */
   .feuille + .feuille { break-before: page; }
 }
