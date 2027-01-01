@@ -2,7 +2,7 @@
 {{$c := .C}}
 {{with .Donnees}}
 {{$d := .}}
-<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-projets from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
+<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-projets from:body delay:300ms, maj-taches from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target" data-maj-prudent>
 <section class="titre-page">
   <a class="retour" href="/projets">‹ Projets</a>
   <h1>{{.P.Emoji}} {{.P.Nom}}</h1>
@@ -11,6 +11,8 @@
 </section>
 {{if .P.Description}}<section class="carte bloc"><div class="contenu-note">{{riche .P.Description}}</div></section>{{end}}
 
+{{/* Des tâches et pas d'étape : le bloc des étapes reste replié. */}}
+{{$avecTaches := false}}{{with .Taches}}{{if or .AFaire .NbFaites}}{{$avecTaches = true}}{{end}}{{end}}
 <section class="carte bloc" data-glisser="/projets/{{.P.ID}}/etapes/ordre">
   <div class="section-titre"><h2>✅ Étapes</h2>{{if .Total}}<span class="aide">{{.NbFaites}} / {{.Total}}</span>{{end}}</div>
   {{if .Total}}<progress class="progres projets" max="{{.Total}}" value="{{.NbFaites}}"></progress>{{end}}
@@ -41,9 +43,9 @@
     {{if $d.PeutSupprimer}}<form method="post" action="/projets/etapes/{{.ID}}/supprimer" hx-confirm="Supprimer cette étape ?">{{template "jeton" $c.CSRF}}<button class="crayon" aria-label="Supprimer">🗑️</button></form>{{end}}
   </div>
   {{- else}}
-  <p class="aide">Découpez le projet en petites étapes : réserver, acheter, appeler…</p>
+  {{if not $avecTaches}}<p class="aide">Découpez le projet en petites étapes : réserver, acheter, appeler…</p>{{end}}
   {{- end}}
-  <details class="ajout-echeance"{{if not .Total}} open{{end}}>
+  <details class="ajout-echeance"{{if not (or .Total $avecTaches)}} open{{end}}>
     <summary class="lien-ajout">＋ Ajouter une étape</summary>
     <form method="post" action="/projets/{{.P.ID}}/etapes">
       {{template "jeton" $c.CSRF}}
@@ -57,6 +59,30 @@
     </form>
   </details>
 </section>
+
+{{with .Taches}}
+<section class="carte bloc taches-projet">
+  <div class="section-titre"><h2>📋 Tâches</h2>{{with .AFaire}}<span class="aide">{{pluriel (len .) "à faire" "à faire"}}</span>{{end}}</div>
+  {{- range .AFaire}}{{template "tache-projet" dict "L" . "J" $c.CSRF}}
+  {{- else}}<p class="aide">{{if .NbFaites}}🎉 Tout est fait.{{else}}Pas encore de tâche dans ce projet.{{end}}</p>{{end}}
+  {{/* Ajout rapide, comme dans Tâches (« Peindre samedi 10h Léa »). */}}
+  <form class="ajout" method="post" action="/taches/rapide">
+    {{template "jeton" $c.CSRF}}<input type="hidden" name="depuis" value="projet"><input type="hidden" name="projet" value="{{$d.P.ID}}">
+    <input name="titre" placeholder="Ajouter une tâche…" aria-label="Tâche à ajouter au projet" maxlength="140" autocomplete="off" required>
+    <button class="bouton">Ajouter</button>
+  </form>
+  <a class="lien-ajout" href="/taches/nouvelle?projet={{$d.P.ID}}">＋ Avec une date, des sous-tâches…</a>
+  {{- if .NbFaites}}
+  <details class="ajout-echeance" data-garder-ouvert="projet-faites-{{$d.P.ID}}">
+    <summary class="lien-ajout">✅ Faites ({{.NbFaites}})</summary>
+    {{- range .Faites}}{{template "tache-projet" dict "L" . "J" $c.CSRF}}{{end}}
+    {{- range .Anciennes}}
+    <div class="ligne tache faite"><span class="coche cochee" aria-hidden="true"></span><span class="quoi">{{with .Image}}<span class="image">{{.}}</span>{{end}}{{if .Privee}}<span title="Privée">🔒</span> {{end}}{{.Titre}}<small>{{with .ParQui}}par {{.Nom}}, {{end}}{{.Quand}}</small></span></div>
+    {{- end}}
+  </details>
+  {{- end}}
+</section>
+{{end}}
 
 {{with .Epargne}}
 <section class="carte bloc epargne-projet">
@@ -123,11 +149,31 @@
     <button class="bouton secondaire">{{if .P.TermineLe}}↩️ Rouvrir{{else}}🎉 Terminer le projet{{end}}</button>
   </form>
   {{if .PeutSupprimer}}
-  <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes, ses dépenses et ses versements ? Ce qui est déjà au budget y reste.">
+  <form method="post" action="/projets/{{.P.ID}}/supprimer" hx-confirm="Supprimer {{.P.Nom}}, ses étapes, ses dépenses et ses versements ? Ses tâches restent dans Tâches. Ce qui est déjà au budget y reste.">
     {{template "jeton" $c.CSRF}}<button class="bouton danger">Supprimer</button>
   </form>
   {{end}}
 </div>
 </div>
 {{end}}
+{{end}}
+
+{{/* Une tâche du projet : la cocher, l'ouvrir pour la modifier. */}}
+{{define "tache-projet"}}
+{{$l := .L}}
+<div class="ligne tache{{if $l.Faite}} faite{{end}}">
+  {{- if or $l.Decochable (and $l.AFaire (not $l.Faite))}}
+  <form method="post" action="/taches/{{$l.ID}}/{{if $l.Faite}}defaire{{else}}faire{{end}}">
+    {{template "jeton" .J}}<input type="hidden" name="depuis" value="projet"><input type="hidden" name="fois" value="{{$l.Cle}}">
+    <button class="coche{{if $l.Faite}} cochee{{end}}" aria-label="{{if $l.Faite}}Décocher{{else}}J'ai fait{{end}} {{$l.Titre}}"></button>
+  </form>
+  {{- else}}
+  <span class="coche {{if $l.Faite}}cochee{{else}}attente{{end}}" role="img" aria-label="{{if $l.Faite}}Fait{{else}}Pas aujourd'hui{{end}}"></span>
+  {{- end}}
+  <span class="quoi">{{with $l.Image}}<span class="image">{{.}}</span>{{end}}{{if eq $l.Privee 1}}<span title="Privée">🔒</span> {{else if $l.Cachee}}<span title="Parents seulement">👥</span> {{end}}{{if eq $l.Important 1}}<span title="Importante">❗</span>{{end}}{{$l.Titre}}
+    <small>{{if $l.Faite}}{{with $l.ParQui}}par {{.Nom}} {{end}}à {{$l.FaiteLe}}{{else}}{{if $l.Retard}}<b class="titre-retard">En retard</b> · {{end}}{{with $l.NomEtape}}{{.}} · {{end}}{{$l.Regle.Texte}}{{with $l.Rappel}} · {{.}}{{end}}{{if $l.Etapes}} · ☑️ {{$l.NbCochees}}/{{len $l.Etapes}}{{end}}{{end}}</small></span>
+  {{if not $l.Faite}}<a class="crayon" href="/taches/{{$l.ID}}/commentaires" aria-label="Commentaires de {{$l.Titre}}">💬{{with $l.NbCommentaires}} {{.}}{{end}}</a>{{end}}
+  {{if and (not $l.Assigne) (eq $l.PourParents 1)}}{{template "avatar-parents"}}{{else}}{{template "avatar-petit" $l.Assigne}}{{end}}
+  {{if $l.Modifiable}}<a class="crayon" href="/taches/{{$l.ID}}/modifier?depuis=projet" aria-label="Modifier {{$l.Titre}}">✏️</a>{{end}}
+</div>
 {{end}}

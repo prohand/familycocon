@@ -312,8 +312,8 @@ func (q *Queries) CreerCategorieTache(ctx context.Context, arg CreerCategorieTac
 }
 
 const creerTache = `-- name: CreerTache :one
-INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, cree_par, cree_le)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle
+INSERT INTO taches (famille_id, titre, emoji, assigne_a, tour, repetition, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, rappel_avant, projet_id, cree_par, cree_le)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle, projet_id
 `
 
 type CreerTacheParams struct {
@@ -332,6 +332,7 @@ type CreerTacheParams struct {
 	Description string
 	Important   int64
 	RappelAvant string
+	ProjetID    sql.NullInt64
 	CreePar     sql.NullInt64
 	CreeLe      int64
 }
@@ -353,6 +354,7 @@ func (q *Queries) CreerTache(ctx context.Context, arg CreerTacheParams) (Tache, 
 		arg.Description,
 		arg.Important,
 		arg.RappelAvant,
+		arg.ProjetID,
 		arg.CreePar,
 		arg.CreeLe,
 	)
@@ -382,6 +384,7 @@ func (q *Queries) CreerTache(ctx context.Context, arg CreerTacheParams) (Tache, 
 		&i.RappelAvant,
 		&i.Etat,
 		&i.EtatCle,
+		&i.ProjetID,
 	)
 	return i, err
 }
@@ -773,7 +776,7 @@ func (q *Queries) ModifierCategorieTache(ctx context.Context, arg ModifierCatego
 
 const modifierTache = `-- name: ModifierTache :exec
 UPDATE taches SET titre = ?, emoji = ?, assigne_a = ?, tour = ?, repetition = ?, categorie_id = ?, rappel = ?, date_rappel = ?,
-  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?
+  privee = ?, parents = ?, pour_parents = ?, description = ?, important = ?, rappel_avant = ?, projet_id = ?
 WHERE id = ? AND famille_id = ?
 `
 
@@ -792,6 +795,7 @@ type ModifierTacheParams struct {
 	Description string
 	Important   int64
 	RappelAvant string
+	ProjetID    sql.NullInt64
 	ID          int64
 	FamilleID   int64
 }
@@ -812,10 +816,56 @@ func (q *Queries) ModifierTache(ctx context.Context, arg ModifierTacheParams) er
 		arg.Description,
 		arg.Important,
 		arg.RappelAvant,
+		arg.ProjetID,
 		arg.ID,
 		arg.FamilleID,
 	)
 	return err
+}
+
+const nombreTachesProjets = `-- name: NombreTachesProjets :many
+SELECT CAST(taches.projet_id AS INTEGER) AS projet, count(*) AS nombre FROM taches
+WHERE taches.famille_id = ?1 AND taches.active = 1 AND taches.projet_id IS NOT NULL
+  AND (taches.cree_par = ?2 OR (taches.privee = 0 AND (taches.assigne_a = ?2 OR instr(',' || taches.tour || ',', ',' || ?2 || ',') > 0 OR CAST(?3 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
+  AND NOT (taches.repetition = '' AND EXISTS (
+    SELECT 1 FROM taches_faites f WHERE f.tache_id = taches.id AND f.occurrence = 'unique'))
+GROUP BY taches.projet_id
+`
+
+type NombreTachesProjetsParams struct {
+	FamilleID int64
+	MembreID  sql.NullInt64
+	Parent    int64
+}
+
+type NombreTachesProjetsRow struct {
+	Projet int64
+	Nombre int64
+}
+
+// Taches ouvertes de chaque projet, vues par ce membre (memes regles que
+// TachesActives).
+func (q *Queries) NombreTachesProjets(ctx context.Context, arg NombreTachesProjetsParams) ([]NombreTachesProjetsRow, error) {
+	rows, err := q.db.QueryContext(ctx, nombreTachesProjets, arg.FamilleID, arg.MembreID, arg.Parent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NombreTachesProjetsRow{}
+	for rows.Next() {
+		var i NombreTachesProjetsRow
+		if err := rows.Scan(&i.Projet, &i.Nombre); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const oublierRappelTache = `-- name: OublierRappelTache :exec
@@ -1055,7 +1105,7 @@ func (q *Queries) SupprimerEtapesTache(ctx context.Context, tacheID int64) error
 }
 
 const tacheParID = `-- name: TacheParID :one
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle FROM taches WHERE id = ? AND famille_id = ? AND active = 1
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle, projet_id FROM taches WHERE id = ? AND famille_id = ? AND active = 1
 `
 
 type TacheParIDParams struct {
@@ -1091,13 +1141,14 @@ func (q *Queries) TacheParID(ctx context.Context, arg TacheParIDParams) (Tache, 
 		&i.RappelAvant,
 		&i.Etat,
 		&i.EtatCle,
+		&i.ProjetID,
 	)
 	return i, err
 }
 
 const tachesActives = `-- name: TachesActives :many
 
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle FROM taches
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle, projet_id FROM taches
 WHERE taches.famille_id = ?1 AND taches.active = 1
   AND (taches.cree_par = ?2 OR (taches.privee = 0 AND (taches.assigne_a = ?2 OR instr(',' || taches.tour || ',', ',' || ?2 || ',') > 0 OR CAST(?3 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
   AND NOT (taches.repetition = '' AND EXISTS (
@@ -1158,6 +1209,7 @@ func (q *Queries) TachesActives(ctx context.Context, arg TachesActivesParams) ([
 			&i.RappelAvant,
 			&i.Etat,
 			&i.EtatCle,
+			&i.ProjetID,
 		); err != nil {
 			return nil, err
 		}
@@ -1255,7 +1307,7 @@ func (q *Queries) TachesAvecRappel(ctx context.Context) ([]TachesAvecRappelRow, 
 }
 
 const tachesDeCategorie = `-- name: TachesDeCategorie :many
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle FROM taches WHERE categorie_id = ?1 AND famille_id = ?2 AND privee = 0
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle, projet_id FROM taches WHERE categorie_id = ?1 AND famille_id = ?2 AND privee = 0
 `
 
 type TachesDeCategorieParams struct {
@@ -1298,6 +1350,7 @@ func (q *Queries) TachesDeCategorie(ctx context.Context, arg TachesDeCategoriePa
 			&i.RappelAvant,
 			&i.Etat,
 			&i.EtatCle,
+			&i.ProjetID,
 		); err != nil {
 			return nil, err
 		}
@@ -1313,7 +1366,7 @@ func (q *Queries) TachesDeCategorie(ctx context.Context, arg TachesDeCategoriePa
 }
 
 const tachesDuTour = `-- name: TachesDuTour :many
-SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle FROM taches WHERE famille_id = ?1
+SELECT id, famille_id, titre, emoji, assigne_a, repetition, active, cree_par, cree_le, tour, categorie_id, rappel, date_rappel, privee, parents, pour_parents, description, important, reporte_cle, reporte_au, reporte_heure, rappel_avant, etat, etat_cle, projet_id FROM taches WHERE famille_id = ?1
   AND instr(',' || tour || ',', ',' || CAST(?2 AS INTEGER) || ',') > 0
 `
 
@@ -1358,6 +1411,7 @@ func (q *Queries) TachesDuTour(ctx context.Context, arg TachesDuTourParams) ([]T
 			&i.RappelAvant,
 			&i.Etat,
 			&i.EtatCle,
+			&i.ProjetID,
 		); err != nil {
 			return nil, err
 		}
@@ -1414,6 +1468,68 @@ func (q *Queries) TachesFaitesOccurrences(ctx context.Context, arg TachesFaitesO
 			&i.Occurrence,
 			&i.FaitPar,
 			&i.FaitLe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tachesFaitesProjet = `-- name: TachesFaitesProjet :many
+SELECT taches.titre, taches.emoji, taches.privee, x.fait_le, x.fait_par
+FROM taches JOIN taches_faites x ON x.tache_id = taches.id AND x.occurrence = 'unique'
+WHERE taches.famille_id = ?1 AND taches.active = 1 AND taches.repetition = ''
+  AND taches.projet_id = ?2 AND x.fait_le < ?3
+  AND (taches.cree_par = ?4 OR (taches.privee = 0 AND (taches.assigne_a = ?4 OR instr(',' || taches.tour || ',', ',' || ?4 || ',') > 0 OR CAST(?5 AS INTEGER) = 1 OR NOT (taches.parents = 1 OR EXISTS (SELECT 1 FROM categories_taches k WHERE k.id = taches.categorie_id AND k.parents = 1)))))
+ORDER BY x.fait_le DESC LIMIT 50
+`
+
+type TachesFaitesProjetParams struct {
+	FamilleID int64
+	ProjetID  sql.NullInt64
+	Depuis    int64
+	MembreID  sql.NullInt64
+	Parent    int64
+}
+
+type TachesFaitesProjetRow struct {
+	Titre   string
+	Emoji   string
+	Privee  int64
+	FaitLe  int64
+	FaitPar sql.NullInt64
+}
+
+// Taches " une fois " d'un projet faites avant aujourd'hui (TachesActives ne
+// les donne plus), les plus recentes d'abord.
+func (q *Queries) TachesFaitesProjet(ctx context.Context, arg TachesFaitesProjetParams) ([]TachesFaitesProjetRow, error) {
+	rows, err := q.db.QueryContext(ctx, tachesFaitesProjet,
+		arg.FamilleID,
+		arg.ProjetID,
+		arg.Depuis,
+		arg.MembreID,
+		arg.Parent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TachesFaitesProjetRow{}
+	for rows.Next() {
+		var i TachesFaitesProjetRow
+		if err := rows.Scan(
+			&i.Titre,
+			&i.Emoji,
+			&i.Privee,
+			&i.FaitLe,
+			&i.FaitPar,
 		); err != nil {
 			return nil, err
 		}

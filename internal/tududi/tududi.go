@@ -156,6 +156,7 @@ type ecriture struct {
 	deja       int
 	nb         struct{ projets, taches, notes, habitudes, finis int }
 	categories map[string]int64
+	projetDe   map[string]int64 // « projet:… » → projet créé ici
 	verifier   []string
 	perdus     []string
 }
@@ -199,7 +200,7 @@ func (m *Module) ecrire(ctx context.Context, c *appli.Contexte, p *plan) (note i
 	if len(fermes) > 0 {
 		return 0, "", refus("Activez d'abord : " + strings.Join(fermes, ", ") + " (Réglages de la famille), puis recommencez.")
 	}
-	e := &ecriture{c: c, maintenant: time.Now().Unix(), categories: map[string]int64{}, verifier: p.verifier, perdus: p.perdus}
+	e := &ecriture{c: c, maintenant: time.Now().Unix(), categories: map[string]int64{}, projetDe: map[string]int64{}, verifier: p.verifier, perdus: p.perdus}
 	err = m.a.Transaction(ctx, func(q *donnees.Queries) error {
 		e.q = q
 		var err error
@@ -330,6 +331,7 @@ func (e *ecriture) projet(ctx context.Context, x planProjet, rang int) error {
 			return err
 		}
 	}
+	e.projetDe[x.cle] = p.ID
 	e.nb.projets++
 	e.fichiers(x.pieces, "projets", p.ID)
 	return e.entier(ctx, "Projet : "+x.nom, x.entier, x.cree)
@@ -412,7 +414,34 @@ func (e *ecriture) categorie(ctx context.Context, nom string) (sql.NullInt64, er
 	return sql.NullInt64{Int64: x.ID, Valid: true}, nil
 }
 
+// duProjet : le projet de la tâche. Déjà repris une autre fois, il est
+// retrouvé par son nom parmi les projets privés de ce membre.
+func (e *ecriture) duProjet(ctx context.Context, x planTache) (sql.NullInt64, error) {
+	if x.projetCle == "" {
+		return sql.NullInt64{}, nil
+	}
+	if _, vu := e.projetDe[x.projetCle]; !vu {
+		l, err := e.q.ProjetsFamille(ctx, donnees.ProjetsFamilleParams{FamilleID: e.c.Famille.ID, Membre: e.c.Membre.ID})
+		if err != nil {
+			return sql.NullInt64{}, err
+		}
+		e.projetDe[x.projetCle] = 0
+		for _, p := range l {
+			if p.PersoDe == e.c.Membre.ID && p.Nom == x.projetNom {
+				e.projetDe[x.projetCle] = p.ID
+				break
+			}
+		}
+	}
+	id := e.projetDe[x.projetCle]
+	return sql.NullInt64{Int64: id, Valid: id > 0}, nil
+}
+
 func (e *ecriture) tache(ctx context.Context, x planTache) error {
+	projet, err := e.duProjet(ctx, x)
+	if err != nil {
+		return err
+	}
 	categorie, err := e.categorie(ctx, x.categorie)
 	if err != nil {
 		return err
@@ -426,7 +455,7 @@ func (e *ecriture) tache(ctx context.Context, x planTache) error {
 	}
 	t, err := e.q.CreerTache(ctx, donnees.CreerTacheParams{FamilleID: e.c.Famille.ID, Titre: x.titre, Emoji: taches.DevinerEmoji(x.titre),
 		AssigneA: e.moi(), Repetition: x.repetition, CategorieID: categorie, Rappel: x.heure, DateRappel: x.date, Privee: 1,
-		Description: x.description, Important: important, CreePar: e.moi(), CreeLe: x.cree})
+		Description: x.description, Important: important, ProjetID: projet, CreePar: e.moi(), CreeLe: x.cree})
 	if err != nil {
 		return err
 	}

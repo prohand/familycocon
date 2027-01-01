@@ -136,6 +136,8 @@
 
 {{/* Avatar d'un membre (ou « tout le monde » si nil). */}}
 {{define "avatar-petit"}}{{if .}}<span class="avatar petit c{{.Couleur}}" title="{{.Nom}}">{{visage .}}</span>{{else}}<span class="avatar petit ctous" title="Tout le monde">👪</span>{{end}}{{end}}
+{{/* Tâche « Parents » : l'un ou l'autre des parents. */}}
+{{define "avatar-parents"}}<span class="avatar petit ctous" title="Parents">👥</span>{{end}}
 
 {{/* Pastilles des membres d'un événement (liste vide : toute la famille). */}}
 {{define "pastilles"}}{{range .}}<span class="pastille c{{.Couleur}}">{{.Nom}}</span>{{else}}<span class="pastille ctous">Tous</span>{{end}}{{end}}

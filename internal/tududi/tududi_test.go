@@ -233,6 +233,31 @@ func TestReprise(t *testing.T) {
 			}
 		}
 	}
+	// La page du projet montre ses tâches.
+	liees := `SELECT count(*) FROM taches t JOIN projets p ON p.id = t.projet_id WHERE t.titre = 'Appeler le plombier' AND p.nom = 'Salle de bain'`
+	compter("tâche liée au projet", liees, 1)
+	compter("tâches liées", "SELECT count(*) FROM taches WHERE projet_id IS NOT NULL", 1)
+	_, page = marie.Get("/projets/" + essai.Trouver(t, func() string { _, p := marie.Get("/projets"); return p }(), `href="/projets/(\d+)"[^§]*?Salle de bain`))
+	if !strings.Contains(page, "Appeler le plombier") {
+		t.Error("tâche absente de la page du projet")
+	}
+	// Reprise faite avec la version d'avant (pas de lien) : la migration le
+	// retrouve par le nom de la catégorie, même coupé.
+	migration, err := os.ReadFile("../base/migrations/0093_taches_projet.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, relier, _ := strings.Cut(string(migration), "UPDATE taches")
+	for _, noms := range [][2]string{{"Salle de bain", "Salle de bain"}, {"Une très longue salle de bain à refaire", couper("Une très longue salle de bain à refaire", taches.CategorieMax)}} {
+		for _, q := range []string{"UPDATE taches SET projet_id = NULL", "UPDATE projets SET nom = '" + noms[0] + "' WHERE termine_le = 0",
+			"UPDATE categories_taches SET nom = '" + noms[1] + "' WHERE nom <> 'À trier'", "UPDATE taches" + relier} {
+			if _, err := a.DB.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		compter("tâche reliée par la migration", "SELECT count(*) FROM taches t JOIN projets p ON p.id = t.projet_id WHERE t.titre = 'Appeler le plombier' AND p.nom = '"+noms[0]+"'", 1)
+		compter("tâches reliées", "SELECT count(*) FROM taches WHERE projet_id IS NOT NULL", 1)
+	}
 	// Le même fichier : rien en double (un bilan de plus).
 	if code, _, msg := envoyer(t, srv.URL, marie, fichier); code >= 300 {
 		t.Fatalf("seconde reprise : %d %s", code, msg)

@@ -112,6 +112,9 @@ func (m *Module) preremplir(r *http.Request, c *appli.Contexte, f *formTache) er
 				t.RappelAvant = "" // la veille de quoi ? refusé sans date
 			}
 		}
+		if _, ok := m.projetVisible(r.Context(), c, t.ProjetID.Int64); !ok {
+			t.ProjetID = sql.NullInt64{} // projet privé d'un autre
+		}
 		f.Tache, f.Regle = t, repetition.Lire(t.Repetition)
 		f.lireTour()
 		// Une règle datée repart d'aujourd'hui, sauf si elle n'a pas commencé.

@@ -123,13 +123,19 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 	if voir == voirPrivees {
 		privee, assigne, notifier, x.Membre = 1, moi(c), nil, nil
 	}
+	// Depuis la page d'un projet : la tâche y va, sans les filtres de la liste ;
+	// projet privé : la tâche l'est aussi.
+	projet := m.lireProjet(r, c, sql.NullInt64{})
+	if p, ok := m.projetVisible(ctx, c, projet.Int64); ok && p.PersoDe != 0 {
+		privee, assigne, notifier, x.Membre = 1, moi(c), nil, nil
+	}
 	var important int64
 	if x.Important {
 		important = 1
 	}
 	t, err := m.a.Q.CreerTache(ctx, donnees.CreerTacheParams{
 		Repetition: x.Regle.String(), Rappel: x.Heure, DateRappel: x.Date, Important: important,
-		FamilleID: c.Famille.ID, Titre: titre, Emoji: DevinerEmoji(titre), AssigneA: assigne, CategorieID: categorie,
+		FamilleID: c.Famille.ID, Titre: titre, Emoji: DevinerEmoji(titre), AssigneA: assigne, CategorieID: categorie, ProjetID: projet,
 		Privee: privee, CreePar: sql.NullInt64{Int64: c.Membre.ID, Valid: true}, CreeLe: time.Now().Unix(),
 	})
 	if err != nil {
@@ -140,6 +146,11 @@ func (m *Module) ajoutRapide(w http.ResponseWriter, r *http.Request, c *appli.Co
 	bilan := "Tâche ajoutée ✓"
 	if s := x.Resume(c.Maintenant()); s != "" {
 		bilan = "Tâche ajoutée ✓ " + s
+	}
+	if depuisProjet(r, t.ProjetID) {
+		m.a.Flash(w, bilan)
+		m.a.Rediriger(w, r, retour(r, t.ProjetID))
+		return
 	}
 	if !appli.EstFragment(r) {
 		m.a.Flash(w, bilan)

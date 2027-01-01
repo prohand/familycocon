@@ -8,14 +8,14 @@
   </div>
   <p>Vacances, travaux, fêtes… on avance ensemble</p>
 </section>
-<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-projets from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
+<div id="maj" hx-get="{{$.Adresse}}" hx-trigger="maj-projets from:body delay:300ms, maj-taches from:body delay:300ms, maj-tout from:body delay:300ms" hx-select="#maj" hx-swap="outerHTML" hx-disinherit="hx-select hx-swap hx-target">
 {{if .EnCours}}
 <div class="liste-projets bloc">
   {{- range .EnCours}}
   <a class="projet c{{.Couleur}}" href="/projets/{{.ID}}">
     <span class="grand-emoji">{{.Emoji}}</span>
     <span class="quoi">{{if .PersoDe}}🔒 {{end}}{{.Nom}}
-      <small>{{if .NbEtapes}}{{.NbFaites}} / {{.NbEtapes}} étapes{{else}}Pas encore d'étape{{end}}{{if .Objectif}} · {{end}}<span class="{{if .Retard}}alerte{{end}}">{{.Objectif}}</span></small>
+      <small>{{if .NbEtapes}}{{.NbFaites}} / {{.NbEtapes}} étapes{{if .Taches}} · {{end}}{{else if not .Taches}}Pas encore d'étape{{end}}{{with .Taches}}{{pluriel . "tâche à faire" "tâches à faire"}}{{end}}{{if .Objectif}} · {{end}}<span class="{{if .Retard}}alerte{{end}}">{{.Objectif}}</span></small>
       {{if and $.C.EstParent (or .Budget .Depense)}}<small class="{{if and .Budget (gt .Depense .Budget)}}alerte{{end}}">💶 {{montant .Depense $.C.Famille.Devise}}{{if .Budget}} sur {{montant .Budget $.C.Famille.Devise}}{{end}}</small>{{end}}
       {{if .Epargne}}<small>🐷 {{.PourcentEpargne}} % de côté</small>{{end}}
       {{if .NbEtapes}}<progress class="progres projets" max="{{.NbEtapes}}" value="{{.NbFaites}}"></progress>{{end}}
