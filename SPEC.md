@@ -3027,3 +3027,17 @@ plus.
   si l'événement est supprimé, déplacé, sans rappel, ou si ce n'est plus ce membre qui emmène. Médicaments : rien s'il est supprimé,
   terminé, ou si l'heure a changé.
 - Poubelles, école, covoiturage : pas relus (au pire « À sortir ce soir » alors que c'est fait, dans les 20 minutes).
+
+## Sauvegarde et restauration essayées avec Docker (01/01/2027)
+Première fois avec le vrai Docker : image publiée v0.18.2, `docker-compose.yml` et `deploy/nginx.conf` fournis (redirection, HTTP/2,
+liens secrets masqués, rafale de connexions bloquée, IP réelle lue).
+- **Restauration sur un serveur neuf** : `restauration.sh` remet aussi les photos et pièces jointes de l'hôte (`pieces/`, à côté du
+  fichier). Elles étaient perdues pour l'appli, sans un mot. Envoyées par `tar | docker cp -` au nom de 65532 : une simple copie
+  arrive au nom de root, illisible. Puis `up -d --no-recreate` : `start` échouait si le conteneur n'existait pas encore.
+- **Sauvegarde** : photos pas copiées (disque plein…) : le script le dit et finit en erreur. Avant : silence.
+- README : les scripts n'étaient pas dans les étapes d'installation ; « serveur neuf » et copie S3 ajoutés.
+- Photo réduite de plus de 1 Mo : refaite en qualité moindre au lieu d'être refusée.
+- Tests : `cmd/familycocon/scripts_test.go` (faux `docker`).
+- Essayés aussi, sans défaut : mise à jour v0.9.9 → v0.18.2 (schéma 38 → 91), copie S3 puis relecture et restauration, Traefik et Nginx
+  (temps réel en moins de 15 ms, compression comprise), 47 Mo de pièces jointes d'un coup (30 Mio de RAM sur 128), commandes de
+  secours (`-nouveau-mot-de-passe`, `-reinitialiser-mfa`, `-sauvegarde -`).

@@ -38,12 +38,22 @@ echo "sauvegarde : $fichier ($(du -h "$fichier" | cut -f1))"
 # base, copiés eux aussi (elles ne changent jamais : seules les nouvelles
 # comptent). Rien à faire s'il n'y en a pas encore.
 DONNEES=${DONNEES:-/donnees}
-if docker exec "$CONTENEUR" /familycocon -sante >/dev/null 2>&1 \
-   && docker cp "$CONTENEUR:$DONNEES/pieces/." "$DOSSIER/pieces/" 2>/dev/null; then
+ratees=0
+if erreur=$(docker cp "$CONTENEUR:$DONNEES/pieces/." "$DOSSIER/pieces/" 2>&1); then
   echo "photos : $DOSSIER/pieces"
+else
+  case "$erreur" in
+  *"ould not find the file"*) ;; # aucune photo pour le moment
+  *)
+    # Disque plein, droits… : la base est bonne, mais il faut le savoir.
+    echo "photos NON sauvegardées : $erreur" >&2
+    ratees=1
+    ;;
+  esac
 fi
 
 # Rotation : seules les GARDER plus récentes sont gardées.
 ls -1t "$DOSSIER"/familycocon-*.db 2>/dev/null | tail -n +"$((GARDER + 1))" | while read -r ancien; do
   rm -f -- "$ancien"
 done
+exit "$ratees" # en erreur si les photos manquent : cron envoie un courriel

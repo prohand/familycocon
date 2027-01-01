@@ -170,6 +170,12 @@ Prérequis : Docker avec Docker Compose, et un nom de domaine en HTTPS (reverse 
    curl -fsSL -o .env https://raw.githubusercontent.com/prohand/familycocon/main/.env.exemple
    ```
 
+   Les scripts de sauvegarde et de restauration :
+
+   ```bash
+   mkdir -p scripts && curl -fsSL --output-dir scripts --remote-name-all https://raw.githubusercontent.com/prohand/familycocon/main/scripts/{sauvegarde,restauration}.sh && chmod +x scripts/*.sh
+   ```
+
 2. Régler `.env`. Au minimum `FC_URL_PUBLIQUE` (votre adresse en `https://`) et `FC_PROXYS`. Voir [Configuration](#configuration).
 
 3. Démarrer :
@@ -260,7 +266,7 @@ Variables d'environnement, dans le fichier `.env` (modèle : [`.env.exemple`](.e
 | `FC_SAUVEGARDE_HEURE` | `03:30` | Sauvegarde automatique quotidienne (`non` pour la couper). |
 | `FC_SAUVEGARDE_GARDER` | `7` | Nombre de sauvegardes automatiques gardées. |
 | `FC_DUREE_SESSION_JOURS` | `90` | Sans visite pendant ce temps, la session expire (prolongée à chaque visite). |
-| `FC_SESSION_MAX_JOURS` | `365` | Durée maximale d'une session, même utilisée chaque jour : il faut ensuite se reconnecter. |
+| `FC_SESSION_MAX_JOURS` | `365` (ou `FC_DUREE_SESSION_JOURS`, si elle est plus longue) | Durée maximale d'une session, même utilisée chaque jour : il faut ensuite se reconnecter. |
 | `FC_NIVEAU_LOGS` / `FC_FORMAT_LOGS` | `info` / `json` | Journal (`debug`, `info`, `warn`, `error` ; `json` ou `texte`). En `info` : démarrage, connexions, sauvegardes, accès refusés et erreurs ; chaque requête n'apparaît qu'en `debug`. |
 | `FC_CONTACT_PUSH` | `mailto:admin@<domaine>` | Contact transmis aux services de notification. |
 | `FC_METRICS_JETON` | (vide) | Ouvre `GET /metrics` (Prometheus) à qui présente ce jeton. 24 caractères au moins (`openssl rand -hex 32`). Vide : la page n'existe pas. |
@@ -297,6 +303,7 @@ La base SQLite est copiée **à chaud**, le serveur continue de tourner (`VACUUM
 - Le script fait une copie `familycocon-AAAAMMJJ-HHMMSS.db` sur l'hôte.
 - Il en garde 30 (variable `GARDER`).
 - Il copie aussi les photos du carnet (tickets, factures) dans `pieces/` (seulement les nouvelles).
+- Si les photos ne peuvent pas être copiées (disque plein…), il le dit et finit en erreur.
 - Exemple de ligne cron : `15 2 * * * /opt/familycocon/scripts/sauvegarde.sh /srv/sauvegardes/familycocon`.
 
 **À la main**, en une commande :
@@ -306,6 +313,16 @@ docker exec familycocon /familycocon -sauvegarde - > familycocon.db
 ```
 
 Pensez à copier ces fichiers ailleurs (autre machine, stockage externe).
+
+**3. Copie chiffrée vers un stockage S3** (facultatif) : chaque sauvegarde automatique de la base part aussi hors de la maison. Réglages `FC_S3_…` et `FC_SAUVEGARDE_CLE` : voir [`.env.exemple`](.env.exemple). Les photos ne partent pas.
+
+Pour relire une copie : récupérez le fichier `.db.gz.fcsav`, mettez-le à côté d'un `.env` qui contient `FC_SAUVEGARDE_CLE`, puis, en root :
+
+```bash
+docker run --rm --user 0 --env-file .env -v "$PWD:/copie" ghcr.io/prohand/familycocon:latest -dechiffrer /copie/FICHIER.db.gz.fcsav
+```
+
+Le fichier `.db` obtenu se remet en place comme une autre sauvegarde (voir [Restauration](#restauration)). Sans la clé, la copie est illisible : gardez-la dans un gestionnaire de mots de passe.
 
 ## Restauration
 
@@ -320,7 +337,10 @@ Le script :
 1. arrête le conteneur ;
 2. vérifie la sauvegarde (intégrité, version pas plus récente que le binaire) ;
 3. la met en place, en gardant l'ancienne base dans le volume (`familycocon.db.avant-restauration-…`) ;
-4. redémarre le conteneur.
+4. remet dans le volume les photos et pièces jointes du dossier `pieces`, à côté du fichier ;
+5. redémarre le conteneur.
+
+**Serveur neuf** (disque perdu) : refaites les étapes 1 et 2 de l'[installation](#installation), copiez le dossier de sauvegarde **entier** (le fichier `.db` et `pieces/`), puis lancez ce script. Pas besoin de démarrer FamilyCocon avant.
 
 Si le fichier est refusé (abîmé, version trop récente), l'ancienne base reste en
 place et le service est relancé. Le binaire refuse aussi de restaurer tant
