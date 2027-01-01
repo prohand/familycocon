@@ -573,7 +573,10 @@ window.fcReduirePhoto = function (fichier, cote) {
     x.fillStyle = "#fff";
     x.fillRect(0, 0, c.width, c.height);
     x.drawImage(img, 0, 0, c.width, c.height);
-    return new Promise(function (ok) { c.toBlob(ok, "image/jpeg", 0.85); });
+    return new Promise(function (ok) {
+      // Photo très détaillée (feuillage…) : le serveur refuse plus de 1 Mo.
+      c.toBlob(function (b) { if (b && b.size > 1000000) c.toBlob(ok, "image/jpeg", 0.6); else ok(b); }, "image/jpeg", 0.85);
+    });
   });
 };
 
