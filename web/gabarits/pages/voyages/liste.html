@@ -26,7 +26,7 @@
 {{define "ligne-voyage"}}
 <a class="ligne" href="/voyages/{{.ID}}">
   <span class="p-emoji">{{.Emoji}}</span>
-  <span class="quoi">{{.Nom}}<small>{{.Dates}}{{with .Quand}} · {{.}}{{end}}</small></span>
-  <span class="voyageurs">{{range .Voyageurs}}{{template "avatar-petit" .}}{{end}}</span>
+  <span class="quoi">{{.Nom}}<small>{{.Dates}}{{with .Quand}} · {{.}}{{end}}</small>
+    {{- with .Voyageurs}}<span class="voyageurs">{{range .}}{{template "avatar-petit" .}}{{end}}</span>{{end}}</span>
 </a>
 {{end}}

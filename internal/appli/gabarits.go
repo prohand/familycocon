@@ -59,15 +59,42 @@ func alleger(p *template.Template, blocs []string, fonctions template.FuncMap) (
 	return out, nil
 }
 
+// guillemets : l'espace des « guillemets » ne se coupe pas, pour ne jamais
+// laisser un « seul au bout d'une ligne.
+var guillemets = strings.NewReplacer("« ", "«\u00a0", " »", "\u00a0»")
+
+// lireGabarits ajoute ces fichiers à t, chacun sous son nom (comme ParseFS),
+// avec des espaces insécables dans les guillemets.
+func lireGabarits(t *template.Template, racine fs.FS, fichiers ...string) error {
+	for _, p := range fichiers {
+		b, err := fs.ReadFile(racine, p)
+		if err != nil {
+			return err
+		}
+		cible := t
+		if nom := path.Base(p); nom != t.Name() {
+			cible = t.New(nom)
+		}
+		if _, err := cible.Parse(guillemets.Replace(string(b))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ChargerGabarits analyse tous les gabarits au démarrage : une erreur de
 // syntaxe empêche le serveur de démarrer (et fait échouer les tests).
 func ChargerGabarits(racine fs.FS, fonctions template.FuncMap) (*Gabarits, error) {
 	commun := template.New("base.html").Funcs(fonctions)
-	if _, err := commun.ParseFS(racine, "base.html", "partiels/*.html"); err != nil {
+	partiels, err := fs.Glob(racine, "partiels/*.html")
+	if err != nil {
+		return nil, err
+	}
+	if err := lireGabarits(commun, racine, append([]string{"base.html"}, partiels...)...); err != nil {
 		return nil, err
 	}
 	g := &Gabarits{pages: map[string]*template.Template{}, commun: commun}
-	err := fs.WalkDir(racine, "pages", func(p string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(racine, "pages", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".html" {
 			return err
 		}
@@ -76,8 +103,8 @@ func ChargerGabarits(racine fs.FS, fonctions template.FuncMap) (*Gabarits, error
 			return err
 		}
 		// Les blocs de la page elle-même, à part des morceaux partagés.
-		seule, err := template.New(path.Base(p)).Funcs(fonctions).ParseFS(racine, p)
-		if err != nil {
+		seule := template.New(path.Base(p)).Funcs(fonctions)
+		if err := lireGabarits(seule, racine, p); err != nil {
 			return err
 		}
 		var blocs []string

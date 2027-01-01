@@ -27,7 +27,7 @@
     {{- range .Objets}}
     <a class="ligne" href="/inventaire/{{.ID}}">{{if .Photo}}<img class="mini-photo" src="/inventaire/{{.ID}}/photo" alt="" loading="lazy" width="48" height="48">{{end}}<span class="quoi">{{.Nom}}{{with .Marque}}<small>{{.}}</small>{{end}}</span>{{if .Valeur}}<span class="montant">{{montant .Valeur $d}}</span>{{end}}</a>
     {{- end}}
-    <p><a href="/inventaire/nouveau?piece={{urlquery .Nom}}">＋ Un objet ici</a></p>
+    <p><a class="lien-ajout" href="/inventaire/nouveau?piece={{urlquery .Nom}}">＋ Un objet ici</a></p>
   </section>
   {{- end}}
 </div>

@@ -26,7 +26,7 @@
   <div class="carte vide bloc"><span class="emoji">💭</span>« Maman, la lune nous suit ! » Notez-le tout de suite : l'accueil vous le rappellera dans un an.</div>
   {{- end}}
   {{- if .Suite}}<p class="centre"><a class="bouton secondaire" href="/souvenirs?qui={{.Qui}}&amp;n={{.Suite}}">Plus anciens</a></p>{{end}}
-  {{- if .L}}<p class="centre"><a href="/souvenirs/imprimer?qui={{.Qui}}">🖨️ À imprimer</a></p>{{end}}
+  {{- if .L}}<p class="centre"><a class="bouton secondaire petit" href="/souvenirs/imprimer?qui={{.Qui}}">🖨️ À imprimer</a></p>{{end}}
 </div>
 {{end}}
 {{end}}
